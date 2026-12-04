@@ -184,8 +184,10 @@ What limits a release:
   set of files ([3][B], [3][C]), and 3D Realms can end the grant with 30 days notice ([5]). A CI job may download the package from a
   public mirror at run time and verify a pinned hash. It should not be committed, and the GRP alone may not be redistributed.
 - Traces derived from retail demos: per-tic CRC lines contain no game data. Raw dumps contain map geometry and must stay local.
-- The DOS oracle needs the retail EXE (and CD image for 1.5), so it can only run on a machine that has them. Public CI can check the port
-  against committed CRC traces. It cannot regenerate them.
+- The DOS oracle needs the retail EXE (and CD image for 1.5), so it can only run on a machine that has them. The port side needs the
+  retail GRP and demo file to play a retail demo at all. So no retail trace test can run on GitHub-hosted machines, in either
+  direction. Those jobs run on the local runner (`tools/ci-runner/`). Hosted runners can build, package, run unit tests, and run
+  trace tests on shareware data fetched at run time.
 - FreeDOS, HIMEMX, UDVD2 and SHSUCDX are free software but should be fetched, not committed.
 - Trademarks: "Duke Nukem" and the 3D Realms marks are reserved (`LICENSE.DOC` [1]). The project name and release assets should not use them
   as a brand.

@@ -1,0 +1,21 @@
+# Checks the local runner that holds the original game files (tools/ci-runner/README.md).
+# No pull_request trigger: code from outside must never reach that runner unreviewed.
+name: oracle-preflight
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - tools/ci-runner/**
+      - .github/workflows/oracle-preflight.yml
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: [self-hosted, dn3d-data]
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sh tools/ci-runner/preflight.sh
