@@ -191,7 +191,7 @@ Coverage of the shipped demos, measured with gcov on the scratch build over all 
 | `movestandables` | 50% of 498 |
 | `processinput` | 61% of 975 |
 
-The build that matched all 9879 tics still contains four known departures: the deleted `IFMOVING;` statements near
+The build that matched all 9879 tics still contains four known departures in simulation code: the deleted `IFMOVING;` statements near
 `G/actors.c:1296, 1572, 1667` and the precedence change at `G/actors.c:1474`. None of those lines is executed by any shipped demo.
 Trace equality on the shipped demos is therefore not proof that a change is safe.
 
@@ -259,6 +259,40 @@ not derived). Only single-player demos exist, so nothing here exercises net sync
 
 Fallback if the emulator route ever fails (it did not): build the 1.4 and 1.5 EXEs from gamesrc-ver-recreation with Watcom C 10.0,
 add the dump there, and run them under any DOS emulator. This gives no oracle for 1.3D.
+
+### Pixel comparison
+
+Method. A frame depends on the simulation state, on the clock, and on a little state left by earlier frames. Both sides remove the
+last two, then draw:
+
+1. At the entry of tic N, hold the clock at that tic's boundary (`totalclock = lockclock + 4`). On DOS the harness masks the timer
+   interrupt at the interrupt controller; the scratch build skips its timer sampling. Interpolation is then 0 on both sides.
+2. Reset what earlier frames left: `lastvisinc = 0`, `cloudtotalclock = totalclock`, cloud ceiling panning 0.
+3. The clock is held, so the game redraws the same state. Take the second frame; the first one settles `visibility`.
+4. DOS: read the 64000 palette indexes at 0xA0000 and QEMU's screen dump after `nextpage()` returns to `playback()`.
+   Scratch build: dump the frame buffer and the last palette at the same point. `framediff.py` compares indexes, then colours.
+
+1.5 link addresses used: `totalclock` 0x2aa1ac, `lockclock` 0x185ce8, `lastvisinc` 0x18c200, `cloudtotalclock` 0xd8374, the call
+to `nextpage()` in `playback()` 0x239f6.
+
+Results on 27 frames (9, 10 and 8 from DEMO1, DEMO2, DEMO3):
+
+| Check | Result |
+|---|---|
+| DOS against a second DOS run | 27 of 27 identical, indexes and displayed image |
+| Traces with capture against traces without | identical on all 9879 tics, DOS and scratch build |
+| Palette entries in use | equal in all 27 frames |
+| Scratch build against DOS, first run | 13 identical; DEMO1 tics 1800 and 2600 differ by 5905 and 5800 pixels |
+| After restoring one expression (below) | 15 identical, 11 differ by 1 to 7 pixels, 1 by 162 pixels on one row |
+
+Departure found: `G/player.c`, `displayweapon`, rocket launcher: the tree has `sintable[(768+(((*kb)<<7)&2047))]` where the
+original has `sintable[(768+((*kb)<<7)&2047)]` (2003: `PLAYER.C:1420`). The tree's form reads past the 2048 entries of
+`sintable[]` while the launcher fires. Drawing code only, so no trace can see it.
+
+Not traced: the remaining differences (1 to 7 scattered pixels; one full row of the view off by one shade at DEMO1 tic 300). They
+repeat exactly from run to run. The tree draws with a C translation of Ken's assembly (`E/draw.c`), which is the first suspect.
+
+Limits: frames of `playback()` only (no menus, no 2D screens, no palette fades in these 27 frames), 320x200, 1.5 only.
 
 ## 1d. Constraints
 

@@ -18,6 +18,8 @@ VERSIONS = {
     '1.5': dict(krand=0x76455, domovethings=0x24d10, randomseed=0x2a8ec4, head_operand=0x2c5f10,
                 sprite=0x2258a4, wall=0x251aa4, sector=0x29d2a4, ps=0x155bd8,
                 hittype=0xf0888, script=0x13f0f0,
+                totalclock=0x2aa1ac, lockclock=0x185ce8, lastvisinc=0x18c200, cloudtotalclock=0xd8374,
+                preflip=0x239f6, flipped=0x239fb,   # playback()'s call to nextpage() and where it returns
                 head='53 51 52 56 57 55 66 8b 15', ps_size=911, magic=0x32525444),
     '1.3d': dict(krand=0x6c241, domovethings=0x22170, randomseed=0x251998, head_operand=0x14dde0,
                  sprite=0x1cdbc0, wall=0x1fabc0, sector=0x245ec0, ps=0x11bd30,
@@ -113,6 +115,8 @@ def main():
     ap.add_argument('--port', type=int, default=27015)
     ap.add_argument('--boot-timeout', type=int, default=240)
     ap.add_argument('--snapshot', default='', help='TIC:PATH, write all guest RAM to PATH at that tic')
+    ap.add_argument('--frames', default='', help='PREFIX:TIC[,TIC...], save the frame drawn right after each of these tics '
+                    'as PREFIX.TIC.vga (320x200 palette indexes) and PREFIX.TIC.ppm (what QEMU displays)')
     ap.add_argument('--qemu-args', default='', help="extra QEMU arguments, e.g. '-audiodev none,id=snd -device sb16,audiodev=snd'")
     a = ap.parse_args()
     LINK = VERSIONS[a.version]; DOMOVE_HEAD = bytes.fromhex(LINK['head']); PS_SIZE = LINK['ps_size']
@@ -163,7 +167,7 @@ def main():
             time.time() - t0, delta[0], delta[1], paging, numsectors, numwalls), file=sys.stderr)
         if paging:
             raise SystemExit('paging is on: linear != physical, page walk not implemented')
-        A = {k: v + (delta[0] if k in ('krand', 'domovethings') else delta[1]) for k, v in LINK.items() if k not in ('head', 'ps_size', 'magic')}
+        A = {k: v + (delta[0] if k in ('krand', 'domovethings', 'preflip', 'flipped') else delta[1]) for k, v in LINK.items() if k not in ('head', 'ps_size', 'magic')}
         # Two alternating hardware breakpoints: A at the entry, B one instruction later (the entry is a
         # 1-byte push). Resuming on A by single-stepping is wrong: when an interrupt is pending the step
         # lands in its handler, the handler returns to A and the same tic is recorded twice.
@@ -176,6 +180,7 @@ def main():
             if eip != addr:
                 raise SystemExit('stopped at %#x, expected %#x (tic %d)' % (eip, addr, tic))
         assert g.cmd(b'Z1,' + bp_a + b',1') == b'OK'
+        frames = {int(t) for t in a.frames.split(':', 1)[1].split(',')} if a.frames else set()
         out = open(a.out, 'wb'); tic = 0; t1 = time.time()
         while True:
             stop_at(A['domovethings'])
@@ -193,9 +198,39 @@ def main():
             out.write(ps + spr + sec + wal)
             if 'hittype' in A:
                 out.write(ram[A['hittype']:A['hittype'] + MAXSPRITES * 71])
+            if tic in frames:
+                # Hold the game clock at this tic's boundary, so the frame that follows is drawn with interpolation 0
+                # whatever the speed of the emulator: mask the timer interrupt, make this tic due and the next one not.
+                imr = int(re.search(r'= (0x[0-9a-f]+)', g.monitor('i /b 0x21')).group(1), 16)
+                g.monitor('o /b 0x21 %#x' % (imr | 1))
+                due = struct.unpack_from('<i', ram, A['lockclock'])[0] + 4
+                poke = lambda addr, data: g.cmd(b'M%x,%x:%s' % (addr, len(data), data.hex().encode())) == b'OK' or sys.exit('poke failed')
+                poke(A['totalclock'], struct.pack('<i', due))
+                # What a frame shows beyond the simulation state depends on the frames drawn before it. Reset that:
+                # no muzzle-flash fade in progress, clouds not moved and not due to move.
+                poke(A['lastvisinc'], bytes(4))
+                poke(A['cloudtotalclock'], struct.pack('<i', due))
+                for o in range(0, numsectors * 40, 40):
+                    if struct.unpack_from('<h', sec, o + 16)[0] == 79:   # CLOUDYSKIES ceiling
+                        poke(A['sector'] + o + 22, bytes(2))
             assert g.cmd(b'z1,' + bp_a + b',1') == b'OK' and g.cmd(b'Z1,' + bp_b + b',1') == b'OK'
             stop_at(A['domovethings'] + 1)
             assert g.cmd(b'z1,' + bp_b + b',1') == b'OK' and g.cmd(b'Z1,' + bp_a + b',1') == b'OK'
+            if tic in frames:
+                # The clock is held, so no tic runs and the game redraws the same state. Take the second frame:
+                # the first one leaves the per-frame state (visibility, dispicnum) as this state alone decides it.
+                bp_p, bp_f = b'%x' % A['preflip'], b'%x' % A['flipped']
+                assert g.cmd(b'z1,' + bp_a + b',1') == b'OK' and g.cmd(b'Z1,' + bp_f + b',1') == b'OK'
+                stop_at(A['flipped'])
+                assert g.cmd(b'z1,' + bp_f + b',1') == b'OK' and g.cmd(b'Z1,' + bp_p + b',1') == b'OK'
+                stop_at(A['preflip'])
+                assert g.cmd(b'z1,' + bp_p + b',1') == b'OK' and g.cmd(b'Z1,' + bp_f + b',1') == b'OK'
+                stop_at(A['flipped'])
+                base = '%s.%d' % (a.frames.split(':')[0], tic)
+                g.monitor('pmemsave 0xa0000 64000 "%s.vga"' % base)
+                g.monitor('screendump %s.ppm' % base)
+                g.monitor('o /b 0x21 %#x' % imr)
+                assert g.cmd(b'z1,' + bp_f + b',1') == b'OK' and g.cmd(b'Z1,' + bp_a + b',1') == b'OK'
             tic += 1
             if tic % 100 == 0:
                 out.flush()

@@ -11,12 +11,13 @@ Nothing here contains game data. The DOS side needs files you must supply yourse
 | File | Role |
 |---|---|
 | `dostrace.py` | Boots FreeDOS in QEMU (TCG), runs the original EXE, stops at every `domovethings()` entry through the gdb stub and writes the raw state. Guest RAM is a shared file read while the VM is stopped. Address table per EXE version (`VERSIONS`). |
-| `port-trace.patch` | Scratch changes to this tree (HEAD `e1143cf`): the `DN3D_TRACE` dump in the same byte layout, plus the three behaviour fixes found by the comparison. Apply with `patch -p1` to a copy, never to the repo. |
+| `port-trace.patch` | Scratch changes to this tree (HEAD `e1143cf`): the `DN3D_TRACE` dump in the same byte layout, the `DN3D_FRAME` frame dump, plus the four behaviour fixes found by the comparisons. Apply with `patch -p1` to a copy, never to the repo. |
 | `port-evalorder.patch` | Applied after `port-trace.patch`: forces right-to-left evaluation of the arguments of `EGS` and `cansee`, which makes a clang build match the DOS traces. Evidence only; the port will hoist the calls into locals instead. |
 | `build-port.sh` | Builds that copy headless with a stub `SDL_mixer.h`. Needs `-fpermissive` with GCC 14+. |
 | `raw2trace.py`, `tracelib.py`, `psfields.py` | Turn a raw stream into one text line per tic (CRC32 of players, live sprites, sectors, walls and `hittype[]`, plus the random seed). Masks the fields listed in `tracelib.py`. |
 | `tracediff.py` | Exit 0 if two traces are equal, else print the first divergent tic. |
 | `dumpdiff.py` | Field-level diff of one tic. |
+| `framediff.py` | Compares one 320x200 frame of the EXE (`dostrace.py --frames`) with the same frame of the scratch build (`DN3D_FRAME=PREFIX:TIC,...`): palette indexes pixel by pixel, then the colours in use. |
 | `demo-compare.sh`, `port-only.sh` | Glue for one 1.5 demo. |
 | `le.py`, `ledis.py`, `dospeek.py` | LE executable reader, disassembly helper, VM debug helper. |
 

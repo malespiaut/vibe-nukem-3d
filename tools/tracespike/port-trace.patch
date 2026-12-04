@@ -1,3 +1,22 @@
+diff -ruN port-orig/Engine/src/display.c port-build/Engine/src/display.c
+--- port-orig/Engine/src/display.c
++++ port-build/Engine/src/display.c
+@@ -1358,6 +1358,7 @@
+     //CODE EXPLORATION
+     //Used only to write the last palette to file.
+     memcpy(lastPalette, palettebuffer, 768);
++    { extern uint8_t dn3d_pal[1024]; memcpy(dn3d_pal, palettebuffer, 1024); } /* TRACE SPIKE: frame capture */
+     
+     for (i = 0; i < 256; i++){
+         sdlp->b = (Uint8) ((((float) *p++) / 63.0) * 255.0);
+@@ -1856,6 +1857,7 @@
+ 	int32_t n;
+ 	
+ 	if (!timerfreq) return;
++	{ extern int dn3d_timer_frozen; if (dn3d_timer_frozen) return; } /* TRACE SPIKE: frame capture */
+ 
+ 	TIMER_GetPlatformTicks(&i);
+     
 diff -ruN port-orig/Game/src/actors.c port-build/Game/src/actors.c
 --- port-orig/Game/src/actors.c
 +++ port-build/Game/src/actors.c
@@ -22,13 +41,14 @@ diff -ruN port-orig/Game/src/actors.c port-build/Game/src/actors.c
 diff -ruN port-orig/Game/src/dn3dtrace.c port-build/Game/src/dn3dtrace.c
 --- port-orig/Game/src/dn3dtrace.c
 +++ port-build/Game/src/dn3dtrace.c
-@@ -0,0 +1,66 @@
+@@ -0,0 +1,124 @@
 +/* Evidence-only instrumentation (not port code): dump simulation state at every
 + * domovethings() entry during demo playback, in the DOS EXE's byte layout. */
 +#include <stddef.h>
 +#include <stdio.h>
 +#include <stdint.h>
 +#include <stdlib.h>
++#include <string.h>
 +#include "duke3d.h"
 +
 +typedef char check_sprite[sizeof(spritetype) == 44 ? 1 : -1];
@@ -36,6 +56,62 @@ diff -ruN port-orig/Game/src/dn3dtrace.c port-build/Game/src/dn3dtrace.c
 +typedef char check_wall[sizeof(walltype) == 32 ? 1 : -1];
 +typedef char check_ps_head[offsetof(struct player_struct, interface_toggle_flag) == 796 ? 1 : -1];
 +typedef char check_hit[sizeof(struct weaponhit) == 72 && offsetof(struct weaponhit, picnum) == 2 ? 1 : -1];
++
++/* Frame capture, DN3D_FRAME=PREFIX:TIC[,TIC...]: the frame drawn right after tic TIC, with the clock held
++ * at the tic boundary so that interpolation is 0 and nothing drawn depends on how fast the machine is. */
++int dn3d_timer_frozen;
++uint8_t dn3d_pal[1024];        /* last palette given to the video layer: 256 x (b, g, r, 0), 6 bits each */
++static int frame_tic = -1;     /* tic whose frame is pending */
++static int frame_count;        /* frames drawn since the clock was held */
++extern int32_t lastvisinc;
++
++static void frame_arm(void)
++{
++    static int tic;
++    const char *list = getenv("DN3D_FRAME");
++
++    for (list = list ? strchr(list, ':') : NULL; list; list = strchr(list + 1, ',')) {
++        if (atoi(list + 1) == tic) {
++            int s;
++
++            totalclock = lockclock + TICSPERFRAME;   /* this tic is due now and the next one is not */
++            dn3d_timer_frozen = 1;
++            frame_tic = tic;
++            frame_count = 0;
++
++            /* What a frame shows beyond the simulation state depends on the frames drawn before it. Reset that:
++             * no muzzle-flash fade in progress, clouds not moved and not due to move. */
++            lastvisinc = 0;
++            cloudtotalclock = totalclock;
++            for (s = 0; s < numsectors; s++) {
++                if (sector[s].ceilingpicnum == CLOUDYSKIES) {
++                    sector[s].ceilingxpanning = sector[s].ceilingypanning = 0;
++                }
++            }
++        }
++    }
++    tic++;
++}
++
++void dn3d_frame_done(void)     /* called after nextpage() in playback() */
++{
++    char path[1024];
++    const char *spec = getenv("DN3D_FRAME");
++    FILE *o;
++    int y;
++
++    if (frame_tic < 0) return;
++    /* The clock is held, so no tic runs and the same state is drawn again. Take the second frame: the first
++     * one leaves the per-frame state (visibility, dispicnum) as this state alone decides it. */
++    if (++frame_count < 2) return;
++    snprintf(path, sizeof path, "%.*s.%d.frame", (int)(strchr(spec, ':') - spec), spec, frame_tic);
++    o = fopen(path, "wb");
++    for (y = 0; y < 200; y++) fwrite(frameplace + y * bytesperline, 1, 320, o);
++    fwrite(dn3d_pal, 1, sizeof dn3d_pal, o);
++    fclose(o);
++    frame_tic = -1;
++    dn3d_timer_frozen = 0;
++}
 +
 +void dn3d_trace_tic(void)
 +{
@@ -50,6 +126,7 @@ diff -ruN port-orig/Game/src/dn3dtrace.c port-build/Game/src/dn3dtrace.c
 +        if (path) f = fopen(path, "wb");
 +    }
 +    if (!f || ud.recstat != 2) return;
++    frame_arm();
 +    if (getenv("DN3D_SCRIPT")) {              /* once: the compiled script, to locate script[] in DOS memory */
 +        FILE *sf = fopen(getenv("DN3D_SCRIPT"), "wb");
 +        uint64_t base = (uint64_t)(uintptr_t)script;
@@ -92,7 +169,15 @@ diff -ruN port-orig/Game/src/dn3dtrace.c port-build/Game/src/dn3dtrace.c
 diff -ruN port-orig/Game/src/game.c port-build/Game/src/game.c
 --- port-orig/Game/src/game.c
 +++ port-build/Game/src/game.c
-@@ -9499,6 +9499,7 @@
+@@ -8978,6 +8978,7 @@
+ 
+ 		getpackets();
+         nextpage();
++        { extern void dn3d_frame_done(void); dn3d_frame_done(); }
+ 
+         if( ps[myconnectindex].gm==MODE_END || ps[myconnectindex].gm==MODE_GAME )
+         {
+@@ -9499,6 +9500,7 @@
      short i, j;
      uint8_t  ch;
  
@@ -114,3 +199,15 @@ diff -ruN port-orig/Game/src/global.c port-build/Game/src/global.c
    if (ix<iy)
    {
       int tmp = ix;
+diff -ruN port-orig/Game/src/player.c port-build/Game/src/player.c
+--- port-orig/Game/src/player.c
++++ port-build/Game/src/player.c
+@@ -1429,7 +1429,7 @@
+ 					else pal = sector[p->cursectnum].floorpal;
+ 
+ 					weapon_xoffset -= sintable[(768+((*kb)<<7))&2047]>>11;
+-					gun_pos += sintable[(768+(((*kb)<<7)&2047))]>>11;
++					gun_pos += sintable[(768+((*kb)<<7)&2047)]>>11; // TRACE SPIKE: as PLAYER.C:1420; the tree's parentheses read past sintable[]
+ 
+ 					if(*kb > 0)
+ 					{
