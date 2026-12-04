@@ -17,6 +17,258 @@ diff -ruN port-orig/Engine/src/display.c port-build/Engine/src/display.c
  
  	TIMER_GetPlatformTicks(&i);
      
+diff -ruN port-orig/Engine/src/draw.c port-build/Engine/src/draw.c
+--- port-orig/Engine/src/draw.c
++++ port-build/Engine/src/draw.c
+@@ -54,36 +54,82 @@
+ 
+ //FCS:   Draw ceiling/floors
+ //Draw a line from destination in the framebuffer to framebuffer-numPixels
+-void hlineasm4(int32_t numPixels, int32_t shade, uint32_t i4, uint32_t i5, uint8_t *dest){
++static uint32_t rol32(uint32_t v, uint32_t n)
++{
++    n &= 31;
++    return n ? (v << n) | (v >> (32 - n)) : v;
++}
+ 
+-    int32_t shifter = ((256-machxbits_al) & 0x1f);
+-    uint32_t source;
+-    
+-    uint8_t * texture = textureSetup;
+-    uint8_t bits = bitsSetup;
+-    
++/* TRACE SPIKE: register-exact model of hlineasm4 in A.ASM (DUKE3D.EXE 1.5, link 0xb5700). Spans of up to 8
++ * pixels and the 1 to 3 pixels that align the destination use exact coordinates. The rest keeps the integer
++ * bits of x in the low byte of the y register: y and its step lose their low 8 bits, and every borrow of that
++ * byte takes 256 from y. Alignment is on the address the pixel has in the DOS frame buffer. */
++#define DOS_FRAMEPLACE 0x18c8038u
++extern uint8_t *frameplace;
++void hlineasm4(int32_t numPixels, int32_t shade, uint32_t i4, uint32_t i5, uint8_t *dest)
++{
++    uint8_t *texture = textureSetup;
++    uint32_t xbits = machxbits_al & 31, ybits = bitsSetup & 31, nxbits = (32 - xbits) & 31;
++    uint32_t esi = i5, edx = i4, inc_esi, inc_edx, mask, cf;
++    int32_t ebp = numPixels + 1;
++    uint8_t p[4];
++    int k;
++
++#define H_TEXEL() texture[((esi >> nxbits) << ybits) | (ybits ? edx >> (32 - ybits) : 0)]
++#define H_PUT(addr, texel) do { if (pixelsAllowed-- > 0) *(addr) = globalpalwritten[shade | (texel)]; } while (0)
++#define H_DOSADDR(d) ((uint32_t)((d) - frameplace) + DOS_FRAMEPLACE)
++
++    if (!RENDER_DRAW_CEILING_AND_FLOOR)
++        return;
+     shade = shade & 0xffffff00;
+-    numPixels++;
+-    
+-	if (!RENDER_DRAW_CEILING_AND_FLOOR)
+-		return;
+ 
+-    while (numPixels) {
++    if (ebp <= 8) {
++        for (; ebp > 0; ebp--) {
++            H_PUT(dest, H_TEXEL()); dest--;
++            esi -= (uint32_t)asm1; edx -= (uint32_t)asm2;
++        }
++        return;
++    }
++    if (!(H_DOSADDR(dest) & 1)) {
++        H_PUT(dest, H_TEXEL()); dest--; ebp--;
++        esi -= (uint32_t)asm1; edx -= (uint32_t)asm2;
++    }
++    if (!(H_DOSADDR(dest) & 2)) {
++        H_PUT(dest, H_TEXEL());
++        esi -= (uint32_t)asm1; edx -= (uint32_t)asm2;
++        H_PUT(dest - 1, H_TEXEL());
++        esi -= (uint32_t)asm1; edx -= (uint32_t)asm2;
++        dest -= 2; ebp -= 2;
++    }
+ 
+-	    source = i5 >> shifter;
+-	    source = shld(source,i4,bits);
+-	    source = texture[source];
+-        
+-		if (pixelsAllowed-- > 0)
+-			*dest = globalpalwritten[shade|source];
+-        
+-	    dest--;
+-        
+-	    i5 -= asm1;
+-	    i4 -= asm2;
+-        
+-	    numPixels--;
+-		
++    edx = (edx & 0xffffff00) | ((esi >> nxbits) & 0xff);
++    esi <<= xbits;
++    dest++;
++    inc_esi = rol32((uint32_t)asm1, xbits);
++    inc_edx = ((uint32_t)asm2 & 0xffffff00) | (inc_esi & 0xff);
++    mask = 0xffffffffu >> ((0u - xbits - ybits) & 31);
++
++    for (;;) {
++        for (k = 0; k < 4; k++) {
++            p[k] = texture[rol32(edx, ybits) & mask];
++            cf = esi < inc_esi;
++            esi -= inc_esi;
++            edx -= inc_edx + cf;
++        }
++        dest -= 4;
++        if (ebp >= 4) {
++            ebp -= 4;
++            H_PUT(dest + 3, p[0]); H_PUT(dest + 2, p[1]); H_PUT(dest + 1, p[2]); H_PUT(dest, p[3]);
++            continue;
++        }
++        if (ebp & 2) {
++            H_PUT(dest + 3, p[0]); H_PUT(dest + 2, p[1]);
++            dest -= 2;
++        }
++        if (ebp & 1) {
++            H_PUT(dest + 3, (ebp & 2) ? p[2] : p[0]);
++        }
++        break;
+     }
+ }
+ 
+@@ -400,37 +446,67 @@
+ }
+ 
+ //FCS This is used to fill the inside of a wall (so it draws VERTICAL column, always).
++/* TRACE SPIKE: register-exact model of vlineasm4 in A.ASM. Four columns share three registers: columns 0
++ * and 2 lose the low 9 bits of position and step, columns 1 and 3 keep the row index and 16 fraction bits.
++ * vplce[] is written back in that reduced form, and the caller draws the rest of each column from it. */
+ void vlineasm4(int32_t columnIndex, intptr_t framebuffer)
+ {
++    uint32_t s32 = mach3_al & 31, sh = (32 - s32) & 31, mask = (1u << sh) - 1;
++    uint32_t r1, r3, ebp, esi, edx, inc1, inc2, inc5, eax, ebx, ecx, cf, t;
++    uint8_t inc3, inc4;
++    uint8_t *dest = (uint8_t *)framebuffer;
++    uint8_t *buf0 = (uint8_t *)bufplce[0], *buf1 = (uint8_t *)bufplce[1];
++    uint8_t *buf2 = (uint8_t *)bufplce[2], *buf3 = (uint8_t *)bufplce[3];
++    int32_t rows = columnIndex;
+ 
+-	if (!RENDER_DRAW_WALL_INSIDE)
+-		return ;
++    if (!RENDER_DRAW_WALL_INSIDE)
++        return;
+ 
+-    {
+-        int i;
+-        uint32_t temp;
+-        
+-        uintptr_t index = (framebuffer + ylookup[columnIndex]);
+-        uint8_t  *dest= (uint8_t *)(-ylookup[columnIndex]);
+-        //uint8_t  *dest= (uint8_t *)framebuffer;
+-        
+-        //uint32_t index = 0;
+-        do {
+-            for (i = 0; i < 4; i++)
+-            {
+-				
+-        	    temp = ((uint32_t)vplce[i]) >> mach3_al;
+-        	    temp = (((uint8_t *)(bufplce[i]))[temp]);
+-                
+-				if (pixelsAllowed-- > 0)
+-        			dest[index+i] = palookupoffse [i] [temp];
+-                
+-	            vplce[i] += vince[i];
+-            }
+-            dest += bytesperline;
+-        } while (((uint32_t)dest - bytesperline) < ((uint32_t)dest));
+-    }
+-} 
++    r3 = rol32((uint32_t)vince[3], sh); r1 = rol32((uint32_t)vince[1], sh);
++    edx = (r3 & 0xffff0000) + (r1 >> 16);
++    inc2 = ((uint32_t)vince[2] & 0xfffffe00) + (r3 & 0x1ff);
++    inc5 = ((uint32_t)vince[0] & 0xfffffe00) + (r1 & 0x1ff);
++    inc1 = edx & 0xffff0000; inc3 = (uint8_t)edx; inc4 = (uint8_t)(edx >> 8);
++
++    r3 = rol32((uint32_t)vplce[3], sh); r1 = rol32((uint32_t)vplce[1], sh);
++    edx = (r3 & 0xffff0000) + (r1 >> 16);
++    esi = ((uint32_t)vplce[2] & 0xfffffe00) + (r3 & 0x1ff);
++    ebp = ((uint32_t)vplce[0] & 0xfffffe00) + (r1 & 0x1ff);
++
++    do {
++        ecx = esi >> s32;                              /* column 2 row */
++        ebx = esi & mask;                              /* column 3 row */
++        cf = (edx + inc1) < edx; edx += inc1;          /* column 3 fraction */
++        esi += inc2 + cf;
++        ecx = (ecx & 0xffffff00) | buf2[ecx];
++        ebx = (ebx & 0xffffff00) | buf3[ebx];
++        eax = ebp >> s32;                              /* column 0 row */
++        ecx = (ecx & 0xffffff00) | palookupoffse[2][ecx];
++        ecx = (ecx & 0xffff00ff) | ((uint32_t)palookupoffse[3][ebx] << 8);
++        ebx = ebp & mask;                              /* column 1 row */
++        ecx <<= 16;
++        t = (edx & 0xff) + inc3; cf = t >> 8;          /* column 1 fraction, low then high byte */
++        edx = (edx & 0xffffff00) | (t & 0xff);
++        eax = (eax & 0xffffff00) | buf0[eax];
++        t = ((edx >> 8) & 0xff) + inc4 + cf; cf = t >> 8;
++        edx = (edx & 0xffff00ff) | ((t & 0xff) << 8);
++        ebx = (ebx & 0xffffff00) | buf1[ebx];
++        ebp += inc5 + cf;
++        ecx |= palookupoffse[0][eax];
++        ecx |= (uint32_t)palookupoffse[1][ebx] << 8;
++
++        if (pixelsAllowed-- > 0) dest[0] = (uint8_t)ecx;
++        if (pixelsAllowed-- > 0) dest[1] = (uint8_t)(ecx >> 8);
++        if (pixelsAllowed-- > 0) dest[2] = (uint8_t)(ecx >> 16);
++        if (pixelsAllowed-- > 0) dest[3] = (uint8_t)(ecx >> 24);
++        dest += bytesperline;
++    } while (--rows > 0);
++
++    vplce[2] = (int32_t)esi;
++    vplce[0] = (int32_t)ebp;
++    vplce[3] = (int32_t)((esi << s32) + (edx >> sh));
++    vplce[1] = (int32_t)((ebp << s32) + ((edx & 0xffff) << ((16 - sh) & 31)));
++}
+ 
+ 
+ void setupmvlineasm(int32_t i1)
+diff -ruN port-orig/Engine/src/fixedPoint_math.c port-build/Engine/src/fixedPoint_math.c
+--- port-orig/Engine/src/fixedPoint_math.c
++++ port-build/Engine/src/fixedPoint_math.c
+@@ -47,8 +47,38 @@
+ }
+ 
+ void qinterpolatedown16short(int32_t* bufptr, int32_t num, int32_t val, int32_t add)
+-{ // ...maybe the same person who provided this too?
+-    int32_t i; short *sptr = (short *)bufptr;
+-    for(i=0;i<num;i++) { sptr[i] = (short)(val>>16); val += add; }
++{
++    /* Model of the EXE's inline assembly (1.5: 0x6e6a8 in owallmost, same code in wallmost, dorotatesprite
++     * and drawsprite). It stores two columns per 32-bit write; the first value is sign-extended and not
++     * masked, so a negative first value takes 1 from the second. Pairs start at 4-byte aligned addresses.
++     * The four arrays filled this way (uplc, dplc, uwall, dwall) are 4-byte aligned in the EXE; they must
++     * be here too, or the pairs fall on other columns. */
++    short *sptr = (short *)bufptr;
++
++    if (num <= 0) {
++        return;
++    }
++
++    if ((uintptr_t)sptr & 2) {
++        *sptr++ = (short)(val >> 16);
++        val += add;
++        num--;
++    }
++
++    for (; num >= 2; num -= 2) {
++        uint32_t pair = (uint32_t)(val >> 16);
++
++        val += add;
++        pair += (uint32_t)val & 0xffff0000u;
++        val += add;
++
++        sptr[0] = (short)pair;
++        sptr[1] = (short)(pair >> 16);
++        sptr += 2;
++    }
++
++    if (num) {
++        *sptr = (short)(val >> 16);
++    }
+ }
+ 
 diff -ruN port-orig/Game/src/actors.c port-build/Game/src/actors.c
 --- port-orig/Game/src/actors.c
 +++ port-build/Game/src/actors.c
@@ -41,7 +293,7 @@ diff -ruN port-orig/Game/src/actors.c port-build/Game/src/actors.c
 diff -ruN port-orig/Game/src/dn3dtrace.c port-build/Game/src/dn3dtrace.c
 --- port-orig/Game/src/dn3dtrace.c
 +++ port-build/Game/src/dn3dtrace.c
-@@ -0,0 +1,124 @@
+@@ -0,0 +1,129 @@
 +/* Evidence-only instrumentation (not port code): dump simulation state at every
 + * domovethings() entry during demo playback, in the DOS EXE's byte layout. */
 +#include <stddef.h>
@@ -78,6 +330,11 @@ diff -ruN port-orig/Game/src/dn3dtrace.c port-build/Game/src/dn3dtrace.c
 +            dn3d_timer_frozen = 1;
 +            frame_tic = tic;
 +            frame_count = 0;
++
++            /* DN3D_FRAME_KEY=SCANCODE: that key goes down before the frame, e.g. 1 (Escape) opens the menu. */
++            if (getenv("DN3D_FRAME_KEY")) {
++                KB_KeyDown[atoi(getenv("DN3D_FRAME_KEY")) & 127] = 1;
++            }
 +
 +            /* What a frame shows beyond the simulation state depends on the frames drawn before it. Reset that:
 +             * no muzzle-flash fade in progress, clouds not moved and not due to move. */
@@ -185,6 +442,26 @@ diff -ruN port-orig/Game/src/game.c port-build/Game/src/game.c
  
      for(i=connecthead;i>=0;i=connectpoint2[i])
          if( sync[i].bits&(1<<17) )
+diff -ruN port-orig/Game/src/gamedef.c port-build/Game/src/gamedef.c
+--- port-orig/Game/src/gamedef.c
++++ port-build/Game/src/gamedef.c
+@@ -1368,7 +1368,7 @@
+ 		{
+ 			int32_t params[30];
+ 
+-			scriptptr--;
++			// TRACE SPIKE: the original keeps the keyword and the last parameter in script[] (GAMEDEF.C:1262, 1399)
+ 			for(j = 0; j < 30; j++)
+         	{
+ 				transnum();
+@@ -1477,6 +1477,7 @@
+ 				lasermode = 0; // default (guess) when using 1.3d CONs
+ 			}
+ 		}
++		scriptptr++;
+ 		return 0;
+ 
+ 	} // end of switch(tw)
 diff -ruN port-orig/Game/src/global.c port-build/Game/src/global.c
 --- port-orig/Game/src/global.c
 +++ port-build/Game/src/global.c

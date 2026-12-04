@@ -37,6 +37,9 @@ Full list with file:line for every marker: `1a-departures.md`.
   - Variables given an initial value the original leaves undefined: `l=0` `G/actors.c:1519`, `q=0` `G/actors.c:4930`, `j=0` `G/sector.c:551`.
   - Bounds guards where the original reads out of range: `G/sector.c:886`, `G/sector.c:2715`.
   - `FindDistance2D` lacks two early returns of the original MACT routine: `G/global.c:456` (found by trace, see 1c).
+- Departures with no marker, outside the tic path (found in 1c): the `gamestartup` compile leaves `script[]` two words shorter than
+  the EXE's; three drawing routines use exact arithmetic where the EXE's assembly does not; one `displayweapon` expression is
+  regrouped; the main menu has no PLAY ON TEN entry.
 - Format and version handling: `BYTEVERSION` 119 with a GRP CRC block in new demos (`G/game.c:8736, 8756`); input bits 6 and 7 repurposed
   (`G/player.c:2693-2728, 1905-1912`); version chosen at run time from the GRP CRC (`G/duke3d.h:117-126`); 1.3 CON constants are
   guesses (`G/gamedef.c:1380-1477`); `MAXTILES` 6144 to 9216; savegames incompatible with DOS.
@@ -170,8 +173,9 @@ Oracle checks:
   Lesson for the plan: the oracle needs its own repeatability test.
 - 1.3D EXE: the same harness works with the 1.3D address table (no CD needed). DEMO1 (E2L8, 7031 tics) was captured three times:
   seed, sprites, sectors and walls are identical on all 7031 tics. At tic 0 all 5471 walls and 739 sectors match the map file, which
-  validates the addresses. The raw player bytes differ between runs on a few hundred tics because the 1.3D `player_struct` is not
-  decoded yet, so its frame-rate dependent fields are not masked. `posx` is at offset 532 as in 1.5.
+  validates the addresses. The raw player bytes differ between runs in one field only: the long at offset 616, `visibility`, the same
+  offset as in 1.5. With it masked and `hittype[]` added, two runs of the first 3000 tics are identical, one of them with frame
+  captures. `posx` is at offset 532 as in 1.5.
 - There is no port side for 1.3D: the tree cannot play the 1.3D demo (see 1a).
 - Speed: DOS side about 24 tics per second of wall time. Port side 30 tics per second because playback is real time.
 - The 1.5 retail EXE refuses to start without the CD (`MSCDEX` plus `D:\support\DUKE3D.IDF`), so the harness mounts the CD image.
@@ -248,14 +252,24 @@ player, sprites, sectors and walls equal the no-sound run on all 9879 tics. `hit
 `T5` of `MUSICANDSFX` sprites, where `movefx()` keeps `SoundToggle`, a playing flag and a countdown. With those three masked the
 runs are identical. So on these demos sound reaches no other simulation state.
 
-`hittype[]` in the trace. 1.5 link addresses: `hittype` 0xf0888 (71 bytes per sprite, packed), `script` 0x13f0f0. Both were found
-in a guest RAM snapshot (`dostrace.py --snapshot`): `hittype` by its `picnum` field against `sprite[]`, `script` by matching the
-port's compiled script (12192 plain words equal, 4014 of 4015 pointer words equal after rebasing; word 0 is 0 on DOS at tic 600 and
-a pointer in the tree, not explained). CON actors keep pointers into `script[]` in `temp_data`; the trace turns them into word
-indexes. With `hittype[]` hashed, the scratch build still equals DOS on all three demos (9879 tics).
+Music: the same run with `MusicToggle = 1`, `MusicDevice = 3` (AdLib) and QEMU's `-device adlib` added. The traces equal the
+no-sound traces on all 9879 tics. A music-only recording has sound in 57 of 65 seconds, so the music did play.
 
-Limits of what was compared: globals other than these are not hashed, and 1.3D traces carry no `hittype[]` (its addresses are
-not derived). Only single-player demos exist, so nothing here exercises net sync.
+`hittype[]` in the trace. Link addresses: 1.5 `hittype` 0xf0888, `script` 0x13f0e8 (20460 words); 1.3D `hittype` 0xdd798, `script`
+0x106300 (20000 words). 71 bytes per sprite, packed, in both. `hittype` was found in a guest RAM snapshot (`dostrace.py
+--snapshot`) by its `picnum` field against `sprite[]`; in 1.3D `bposx` is also near `x` for 822 of 822 live sprites. `script` comes
+from the fixup table: each EXE refers to that address 20 times and to the word after it once. CON actors keep pointers into
+`script[]` in `temp_data`; the trace turns them into word indexes. With `hittype[]` hashed, the scratch build still equals DOS on
+all three 1.5 demos (9879 tics).
+
+An earlier value for the 1.5 `script` address, 0x13f0f0, came from matching the tree's compiled script and was two words too
+high, because the tree's script is two words shorter. On DOS `script[1]` is 60 (the `gamestartup` keyword) and `script[2]` its last
+parameter: the original ends that case with `scriptptr++` (2003: `GAMEDEF.C:1399`), the tree starts it with `scriptptr--` and has
+no `scriptptr++` (`G/gamedef.c`, case 60). The trace rebases pointers, so no trace sees this. The original savegame writes
+`script[]` whole (2003: `MENUES.C:599`), so it matters there. Restored in the scratch build; traces unchanged.
+
+Limits of what was compared: globals other than these are not hashed. Only single-player demos exist, so nothing here exercises
+net sync.
 
 Fallback if the emulator route ever fails (it did not): build the 1.4 and 1.5 EXEs from gamesrc-ver-recreation with Watcom C 10.0,
 add the dump there, and run them under any DOS emulator. This gives no oracle for 1.3D.
@@ -273,26 +287,60 @@ last two, then draw:
    Scratch build: dump the frame buffer and the last palette at the same point. `framediff.py` compares indexes, then colours.
 
 1.5 link addresses used: `totalclock` 0x2aa1ac, `lockclock` 0x185ce8, `lastvisinc` 0x18c200, `cloudtotalclock` 0xd8374, the call
-to `nextpage()` in `playback()` 0x239f6.
+to `nextpage()` in `playback()` 0x239f6, `KB_KeyDown` 0x327080. 1.3D: `totalclock` 0x2519a8, `lockclock` 0x14c5a4, `lastvisinc`
+0x14f700, the call 0x20ee0. No separate cloud clock was found in the 1.3D EXE, so step 2 skips it there.
 
-Results on 27 frames (9, 10 and 8 from DEMO1, DEMO2, DEMO3):
+Frames: 27 spread over the three demos (9, 10 and 8), plus 68 of DEMO1, one every 40 tics. Of those 68, 19 use the water palette
+and 11 a tinted one (`pals_time > 0`).
 
 | Check | Result |
 |---|---|
 | DOS against a second DOS run | 27 of 27 identical, indexes and displayed image |
 | Traces with capture against traces without | identical on all 9879 tics, DOS and scratch build |
-| Palette entries in use | equal in all 27 frames |
-| Scratch build against DOS, first run | 13 identical; DEMO1 tics 1800 and 2600 differ by 5905 and 5800 pixels |
-| After restoring one expression (below) | 15 identical, 11 differ by 1 to 7 pixels, 1 by 162 pixels on one row |
+| Palette entries in use | equal in all 95 frames |
+| Tree's drawing code against DOS | 13 of the first 27 identical; DEMO1 tics 1800 and 2600 differ by 5905 and 5800 pixels |
+| With the four drawing changes below | 94 of 95 identical; one frame differs by one pixel (cause 5) |
 
-Departure found: `G/player.c`, `displayweapon`, rocket launcher: the tree has `sintable[(768+(((*kb)<<7)&2047))]` where the
-original has `sintable[(768+((*kb)<<7)&2047)]` (2003: `PLAYER.C:1420`). The tree's form reads past the 2048 entries of
-`sintable[]` while the launcher fires. Drawing code only, so no trace can see it.
+Causes, each confirmed by changing the scratch build and comparing again:
 
-Not traced: the remaining differences (1 to 7 scattered pixels; one full row of the view off by one shade at DEMO1 tic 300). They
-repeat exactly from run to run. The tree draws with a C translation of Ken's assembly (`E/draw.c`), which is the first suspect.
+1. `G/player.c`, `displayweapon`, rocket launcher: the tree has `sintable[(768+(((*kb)<<7)&2047))]` where the original has
+   `sintable[(768+((*kb)<<7)&2047)]` (2003: `PLAYER.C:1420`). The tree's form reads past the 2048 entries of `sintable[]` while
+   the launcher fires. This was the two frames with thousands of differing pixels.
+2. Floor and ceiling spans, `hlineasm4` (`E/draw.c:57`; `KEN:A.ASM:169-316`; the same loop is in both EXEs). The assembly uses
+   exact texture coordinates only for spans of 8 pixels or fewer and for the 1 to 3 pixels before a 4-byte aligned address. After
+   that it keeps the x integer bits in the low byte of the y register: y and its step lose their low 8 bits, and a borrow from the
+   x fraction takes 256 from y. The tree uses exact arithmetic. Alignment is on the pixel's address in the DOS frame buffer (1.5:
+   0x18c8038, 1.3D: 0x4ac038, both 4-byte aligned).
+3. Wall columns four at a time, `vlineasm4` (`E/draw.c:403`; `KEN:A.ASM:600-745`). Four texture positions are packed in three
+   registers: columns 0 and 2 lose the low 9 bits of position and step, columns 1 and 3 keep 16 fraction bits. `vplce[]` is
+   written back in that reduced form.
+4. Edge arrays, `qinterpolatedown16short` (`E/fixedPoint_math.c:49`; `KEN:PRAGMAS.H:1539`; EXE 1.5 0x6e6a8, inline in four
+   functions). It stores two columns per 32-bit write and does not mask the first value, so a negative first value takes 1 from
+   the second. Seen as one wall pixel on the top row in 4 of the 68 DEMO1 frames. Pairs start at 4-byte aligned addresses; the
+   four arrays filled this way are aligned in the EXE (`uplc` 0x1b9e64, `dplc` 0x1b8564, `uwall` 0x1b3c64, `dwall` 0x1bf3e4).
+5. DEMO3 tic 2000, pixel (240,129): a translucent floor sprite, tile 672 (14x32, 448 bytes). The EXE calls `thline` (0xb6350)
+   with the same arguments as the scratch build. The last texel of the span is index 452, past the end of the tile. DOS reads 255
+   there (transparent), the scratch build reads 0. The value depends on what the art cache holds after the tile, not on the
+   drawing code. Left as it is.
 
-Limits: frames of `playback()` only (no menus, no 2D screens, no palette fades in these 27 frames), 320x200, 1.5 only.
+Changes 2 to 4 are register-exact C models in `port-trace.patch`. They prove the cause; the port needs its own versions.
+
+Menu. With the clock held, Escape is marked as pressed in `KB_KeyDown[]` on both sides (QEMU drops `sendkey` while the guest is
+stopped). DEMO1 tic 1000: palette equal; logo, cursor and the game behind the menu equal; 6423 pixels differ, all inside x 99..218,
+y 71..164. The EXE's main menu has seven entries (NEW GAME, PLAY ON TEN, OPTIONS, LOAD GAME, HELP, CREDITS, QUIT). The tree's has
+six, without PLAY ON TEN, on other rows.
+
+1.3D. Five frames of DEMO1 (tics 100, 400, 600, 900, 1300) captured in two runs of the 1.3D EXE are identical, indexes and
+displayed image. There is no port side (see 1a).
+
+Correction: an earlier version of this file said the palettes were equal in all 27 frames. That had not been checked for the
+frames with pixel differences. Checking it showed a channel-rotated palette in one frame, which was a bug in `framediff.py`: its
+PPM header parsing dropped leading pixel bytes with whitespace values. Fixed, and the reader now asserts the pixel data size. The
+statement holds for all 95 frames.
+
+Limits: 320x200 only. Not compared: fades between screens, the 2D screens (logos, title, help, bonus), menus other than the main
+one, and any 1.3D frame against the tree. A read past the end of a tile or table returns whatever memory holds (cause 5), so a
+frame test has to exclude such pixels or the port has to define them.
 
 ## 1d. Constraints
 
