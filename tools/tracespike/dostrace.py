@@ -111,6 +111,7 @@ def main():
     ap.add_argument('--version', default='1.5', choices=sorted(VERSIONS))
     ap.add_argument('--port', type=int, default=27015)
     ap.add_argument('--boot-timeout', type=int, default=240)
+    ap.add_argument('--qemu-args', default='', help="extra QEMU arguments, e.g. '-audiodev none,id=snd -device sb16,audiodev=snd'")
     a = ap.parse_args()
     LINK = VERSIONS[a.version]; DOMOVE_HEAD = bytes.fromhex(LINK['head']); PS_SIZE = LINK['ps_size']
 
@@ -131,7 +132,7 @@ def main():
         '-drive', 'file=%s,format=raw,if=floppy,readonly=on' % a.boot,
         '-drive', 'file=fat:rw:%s,format=raw,if=ide' % a.cdrive, '-boot', 'a',
         *(['-drive', 'file=%s,media=cdrom,if=ide,index=2,readonly=on' % os.environ['DN3D_CDROM']] if os.environ.get('DN3D_CDROM') else []),
-        '-S', '-gdb', 'tcp:127.0.0.1:%d' % a.port])
+        *a.qemu_args.split(), '-S', '-gdb', 'tcp:127.0.0.1:%d' % a.port])
     try:
         g = Rsp(a.port)
         ram = mmap.mmap(os.open(ram_path, os.O_RDONLY), 0, prot=mmap.PROT_READ)

@@ -230,6 +230,14 @@ Language standard, same patched source under gcc 16.2.1:
 | `-std=c17 -D_DEFAULT_SOURCE` | builds; identical on all three demos |
 | `-std=gnu23` (this compiler's default) | `G/config.c`, `G/game.c`, `G/scriplib.c` fail: `G/scriplib.h:193` uses `bool` as an identifier |
 
+Sound and the simulation. Simulation files read sound state: `Sound[].num` on 20 lines (`G/actors.c` 7, `G/player.c` 8,
+`G/sector.c` 2, `G/gamedef.c` 3), and `issoundplaying`, `isspritemakingsound`, `FX_VoiceAvailable` or `scream_voice` on 11 lines
+(`G/actors.c` 1, `G/player.c` 7, `G/sector.c` 3). The 1.5 `GAME.CON` uses `ifnosounds` 4 times and
+`soundonce` 52 times. Test: DEMO1 on the 1.5 EXE with `dostrace.py --qemu-args '-audiodev wav,id=snd,path=OUT.wav -device
+sb16,audiodev=snd'` and a `DUKE3D.CFG` with `FXDevice = 0`, `BlasterType = 6`, `SoundToggle = 1`, 16 bit, 22000 Hz. QEMU's recording
+has sound in 89 of 107 seconds. The trace equals the no-sound trace on all 2706 tics. Not covered: the other demos, `VoiceToggle`
+and `AmbienceToggle` (both 0), and `hittype[]`, which the trace does not hash.
+
 Limits of what was compared: `hittype[]` (actor temporaries) and other globals are not hashed. Only single-player demos exist, so
 nothing here exercises net sync.
 
