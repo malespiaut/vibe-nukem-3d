@@ -120,8 +120,11 @@ def main():
     ap.add_argument('--snapshot', default='', help='TIC:PATH, write all guest RAM to PATH at that tic')
     ap.add_argument('--frames', default='', help='PREFIX:TIC[,TIC...], save the frame drawn right after each of these tics '
                     'as PREFIX.TIC.vga (320x200 palette indexes) and PREFIX.TIC.ppm (what QEMU displays)')
-    ap.add_argument('--frame-key', type=int, help="scan code marked as pressed in the game's KB_KeyDown[] before each captured "
-                    'frame, e.g. 1 for Escape. QEMU drops sendkey while the guest is stopped, hence the direct write')
+    ap.add_argument('--menu-frame', help='PREFIX:CLOCK for a run with no demo to play (e.g. --args /dNONE.DMO): write the '
+                    'main menu over its background, drawn with totalclock held at CLOCK, to PREFIX.menu.vga and .ppm')
+    ap.add_argument('--frame-key', default='', help="scan codes marked as pressed in the game's KB_KeyDown[], one before each "
+                    'redraw, then the frame is captured: 1 opens the menu, 1,80,28 is Escape, Down, Enter. QEMU drops '
+                    'sendkey while the guest is stopped, hence the direct write')
     ap.add_argument('--qemu-args', default='', help="extra QEMU arguments, e.g. '-audiodev none,id=snd -device sb16,audiodev=snd'")
     a = ap.parse_args()
     LINK = VERSIONS[a.version]; DOMOVE_HEAD = bytes.fromhex(LINK['head']); PS_SIZE = LINK['ps_size']
@@ -186,7 +189,36 @@ def main():
                 raise SystemExit('stopped at %#x, expected %#x (tic %d)' % (eip, addr, tic))
         assert g.cmd(b'Z1,' + bp_a + b',1') == b'OK'
         frames = {int(t) for t in a.frames.split(':', 1)[1].split(',')} if a.frames else set()
-        out = open(a.out, 'wb'); tic = 0; t1 = time.time()
+        keys = [int(k) for k in a.frame_key.split(',')] if a.frame_key else []
+        tic = 0; t1 = time.time()
+        poke = lambda addr, data: g.cmd(b'M%x,%x:%s' % (addr, len(data), data.hex().encode())) == b'OK' or sys.exit('poke failed')
+        bp_p, bp_f = b'%x' % A['preflip'], b'%x' % A['flipped']
+        def redraw():   # from the end of one frame to the end of the next
+            assert g.cmd(b'z1,' + bp_f + b',1') == b'OK' and g.cmd(b'Z1,' + bp_p + b',1') == b'OK'
+            stop_at(A['preflip'])
+            assert g.cmd(b'z1,' + bp_p + b',1') == b'OK' and g.cmd(b'Z1,' + bp_f + b',1') == b'OK'
+            stop_at(A['flipped'])
+        def capture(base):
+            g.monitor('pmemsave 0xa0000 64000 "%s.vga"' % base)
+            g.monitor('screendump %s.ppm' % base)
+            # Where the game keeps the frame it copied to the screen (the span loops align on pixel addresses).
+            print('%s: frame buffer at %#x' % (os.path.basename(base), ram.find(open(base + '.vga', 'rb').read())), file=sys.stderr)
+        if a.menu_frame:
+            # No demo to play: the game sits in the main menu over its background and no tic runs. Hold the clock
+            # at the given value from the first frame on, then capture as for a tic.
+            base, clock = a.menu_frame.rsplit(':', 1)
+            assert g.cmd(b'z1,' + bp_a + b',1') == b'OK' and g.cmd(b'Z1,' + bp_f + b',1') == b'OK'
+            stop_at(A['flipped'])
+            imr = int(re.search(r'= (0x[0-9a-f]+)', g.monitor('i /b 0x21')).group(1), 16)
+            g.monitor('o /b 0x21 %#x' % (imr | 1))
+            poke(A['totalclock'], struct.pack('<i', int(clock)))
+            for k in (keys or [None]) + [None]:
+                if k is not None:
+                    poke(A['keydown'] + k, b'\1')
+                redraw()
+            capture(base + '.menu')
+            return
+        out = open(a.out, 'wb')
         while True:
             stop_at(A['domovethings'])
             seed = struct.unpack_from('<I', ram, A['randomseed'])[0]
@@ -209,10 +241,9 @@ def main():
                 imr = int(re.search(r'= (0x[0-9a-f]+)', g.monitor('i /b 0x21')).group(1), 16)
                 g.monitor('o /b 0x21 %#x' % (imr | 1))
                 due = struct.unpack_from('<i', ram, A['lockclock'])[0] + 4
-                poke = lambda addr, data: g.cmd(b'M%x,%x:%s' % (addr, len(data), data.hex().encode())) == b'OK' or sys.exit('poke failed')
                 poke(A['totalclock'], struct.pack('<i', due))
-                if a.frame_key:   # e.g. 1 (Escape): the frame then shows the menu over the demo
-                    poke(A['keydown'] + a.frame_key, b'\1')
+                if keys:   # e.g. 1 (Escape): the frame then shows the menu over the demo
+                    poke(A['keydown'] + keys[0], b'\1')
                 # What a frame shows beyond the simulation state depends on the frames drawn before it. Reset that:
                 # no muzzle-flash fade in progress, clouds not moved and not due to move.
                 poke(A['lastvisinc'], bytes(4))
@@ -227,18 +258,13 @@ def main():
             if tic in frames:
                 # The clock is held, so no tic runs and the game redraws the same state. Take the second frame:
                 # the first one leaves the per-frame state (visibility, dispicnum) as this state alone decides it.
-                bp_p, bp_f = b'%x' % A['preflip'], b'%x' % A['flipped']
                 assert g.cmd(b'z1,' + bp_a + b',1') == b'OK' and g.cmd(b'Z1,' + bp_f + b',1') == b'OK'
                 stop_at(A['flipped'])
-                assert g.cmd(b'z1,' + bp_f + b',1') == b'OK' and g.cmd(b'Z1,' + bp_p + b',1') == b'OK'
-                stop_at(A['preflip'])
-                assert g.cmd(b'z1,' + bp_p + b',1') == b'OK' and g.cmd(b'Z1,' + bp_f + b',1') == b'OK'
-                stop_at(A['flipped'])
-                base = '%s.%d' % (a.frames.split(':')[0], tic)
-                g.monitor('pmemsave 0xa0000 64000 "%s.vga"' % base)
-                g.monitor('screendump %s.ppm' % base)
-                # Where the game keeps the frame it copied to the screen (the span loops align on pixel addresses).
-                print('tic %d: frame buffer at %#x' % (tic, ram.find(open(base + '.vga', 'rb').read())), file=sys.stderr)
+                for k in keys[1:] + [None]:   # one redraw per remaining key, then the one that is captured
+                    if k is not None:
+                        poke(A['keydown'] + k, b'\1')
+                    redraw()
+                capture('%s.%d' % (a.frames.split(':')[0], tic))
                 g.monitor('o /b 0x21 %#x' % imr)
                 assert g.cmd(b'z1,' + bp_f + b',1') == b'OK' and g.cmd(b'Z1,' + bp_a + b',1') == b'OK'
             tic += 1
@@ -249,7 +275,11 @@ def main():
         out.close()
         print('%d tics in %.0fs' % (tic, time.time() - t1), file=sys.stderr)
     finally:
-        q.kill(); q.wait()
+        q.terminate()   # not kill: QEMU then writes out what is left of its -D log
+        try:
+            q.wait(10)
+        except subprocess.TimeoutExpired:
+            q.kill(); q.wait()
         if a.args:
             os.remove(a.boot)   # the private floppy copy made above
         if os.path.exists(ram_path):

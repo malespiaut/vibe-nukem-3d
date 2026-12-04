@@ -11,13 +11,16 @@ Nothing here contains game data. The DOS side needs files you must supply yourse
 | File | Role |
 |---|---|
 | `dostrace.py` | Boots FreeDOS in QEMU (TCG), runs the original EXE, stops at every `domovethings()` entry through the gdb stub and writes the raw state. Guest RAM is a shared file read while the VM is stopped. Address table per EXE version (`VERSIONS`). |
-| `port-trace.patch` | Scratch changes to this tree (HEAD `e1143cf`): the `DN3D_TRACE` dump in the same byte layout, the `DN3D_FRAME` frame dump (`DN3D_FRAME_KEY=SCANCODE` presses a key first), the behaviour fixes found by the trace comparisons, and register-exact models of three drawing routines found by the pixel comparison. Apply with `patch -p1` to a copy, never to the repo. |
+| `port-trace.patch` | Scratch changes to this tree (HEAD `e1143cf`): the `DN3D_TRACE` dump in the same byte layout, the `DN3D_FRAME` frame dump (`DN3D_FRAME_KEY=SCANCODE,...` presses one key per redraw first; a negative number releases the key), `DN3D_MENU_FRAME=PREFIX:CLOCK` for a run with no demo, `DN3D_PALLOG=FILE` (every palette given to the video layer), the behaviour fixes found by the trace and frame comparisons, and register-exact models of three drawing routines found by the pixel comparison. Apply with `patch -p1` to a copy, never to the repo. |
 | `port-evalorder.patch` | Applied after `port-trace.patch`: forces right-to-left evaluation of the arguments of `EGS` and `cansee`, which makes a clang build match the DOS traces. Evidence only; the port will hoist the calls into locals instead. |
 | `build-port.sh` | Builds that copy headless with a stub `SDL_mixer.h`. Needs `-fpermissive` with GCC 14+. |
 | `raw2trace.py`, `tracelib.py`, `psfields.py` | Turn a raw stream into one text line per tic (CRC32 of players, live sprites, sectors, walls and `hittype[]`, plus the random seed). Masks the fields listed in `tracelib.py`. |
 | `tracediff.py` | Exit 0 if two traces are equal, else print the first divergent tic. |
 | `dumpdiff.py` | Field-level diff of one tic. |
-| `framediff.py` | Compares one 320x200 frame of the EXE (`dostrace.py --frames`, with `--frame-key 1` for the menu) with the same frame of the scratch build (`DN3D_FRAME=PREFIX:TIC,...`): palette indexes pixel by pixel, then the colours in use. |
+| `framediff.py` | Compares one 320x200 frame of the EXE (`dostrace.py --frames`, with `--frame-key 1` for the menu, or `--menu-frame` with no demo) with the same frame of the scratch build (`DN3D_FRAME=PREFIX:TIC,...`): palette indexes pixel by pixel, then the colours in use. |
+| `palseq.py` | Fades: the palettes the EXE wrote to the VGA DAC against those the scratch build set, in order. |
+| `dossave.py` | Makes the EXE write a savegame through its menu, with keys sent to a free-running guest. |
+| `savdec.py` | Decodes a savegame (Ken's `dfwrite` chunks) and checks where its script block sits and what it holds against a RAM snapshot of the EXE. |
 | `demo-compare.sh`, `port-only.sh` | Glue for one 1.5 demo. |
 | `le.py`, `ledis.py`, `dospeek.py` | LE executable reader, disassembly helper, VM debug helper. |
 
@@ -62,7 +65,33 @@ python3 dostrace.py --version 1.3d --boot boot.img --cdrive c13 --map E2L8.MAP \
         --out dos13-demo1.raw --tics 7031   # 1.3D, DOS side only
 ```
 
-Requires `qemu-system-i386`, `mtools`, Python 3 with `capstone` (for `ledis.py` only), GCC, SDL 1.2 headers.
+Menu screens, the screen with no demo, fades and a savegame (paths shortened):
+
+```
+# Escape, Up, Up, Enter over DEMO1 at tic 300: the credits. The tree needs each key released before the next.
+python3 dostrace.py --boot boot.img --cdrive c15 --map E3L11.MAP --args /dDEMO1.DMO --tics 301 --out /dev/null \
+        --frames dos-credits:300 --frame-key 1,72,72,28
+DN3D_TRACE=/dev/null DN3D_FRAME=port-credits:300 DN3D_FRAME_KEY=1,72,-72,72,-72,28 duke3d /ddemo1.dmo
+python3 framediff.py dos-credits.300 port-credits.300.frame out.png
+
+# No demo: the main menu over its background, totalclock held at 1000. 1.3D needs a drive without DEMO*.DMO.
+python3 dostrace.py --boot boot.img --cdrive c15 --map E3L11.MAP --args /dNONE.DMO --tics 1 --out /dev/null \
+        --menu-frame dos-nd:1000
+DN3D_MENU_FRAME=port-nd:1000 duke3d /dnone.dmo
+python3 framediff.py dos-nd.menu port-nd.menu.frame out.png
+
+# Fades from start-up into the demo.
+python3 dostrace.py ... --tics 200 --out /dev/null --qemu-args "-trace vga_std_write_io -D dos-pal.log"
+DN3D_TRACE=/dev/null DN3D_PALLOG=port-pal.bin duke3d /ddemo1.dmo        # 1 KB per palette set, about 50 MB
+python3 palseq.py dos-pal.log port-pal.bin
+
+# Savegame: see the head of dossave.py for the disk image, then
+python3 dossave.py boot.img c15.img atomic.iso shot "/v1 /l1"
+python3 dostrace.py ... --tics 601 --out /dev/null --snapshot 600:ram.bin
+python3 savdec.py GAME0.SAV ram.bin
+```
+
+Requires `qemu-system-i386`, `mtools`, Python 3 with `capstone` (for `ledis.py` only), GCC, SDL 1.2 headers; `sfdisk` for the disk image of `dossave.py`.
 
 ## Known limits
 
@@ -70,5 +99,7 @@ Requires `qemu-system-i386`, `mtools`, Python 3 with `capstone` (for `ledis.py` 
 - A run without `--tics` does not stop at the end of the demo and writes about 0.5 MB per tic. Always pass `--tics`.
 - The 1.3D player struct (1362 bytes) is not decoded: its bytes are hashed raw, with `visibility` (offset 616) zeroed.
 - `--frame-key` exists for 1.5 only (the address of `KB_KeyDown[]`). QEMU drops `sendkey` while the guest is stopped at a breakpoint.
+- A savegame made by `dossave.py` is not reproducible byte for byte: the guest runs freely, so the tic at which it saves varies.
+- QEMU's directory-backed drive aborts when the guest creates a file. Anything that makes the game write needs a disk image.
 - Works only when the DOS extender leaves paging off (true with HIMEMX and no EMM386).
 - Raw streams are 170 to 350 KB per tic. Keep them out of the repo.

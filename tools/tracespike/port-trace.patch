@@ -1,15 +1,20 @@
 diff -ruN port-orig/Engine/src/display.c port-build/Engine/src/display.c
 --- port-orig/Engine/src/display.c
 +++ port-build/Engine/src/display.c
-@@ -1358,6 +1358,7 @@
+@@ -1358,6 +1358,12 @@
      //CODE EXPLORATION
      //Used only to write the last palette to file.
      memcpy(lastPalette, palettebuffer, 768);
 +    { extern uint8_t dn3d_pal[1024]; memcpy(dn3d_pal, palettebuffer, 1024); } /* TRACE SPIKE: frame capture */
++    { /* TRACE SPIKE, DN3D_PALLOG=FILE: append every palette given to the video layer, to compare fades */
++        const char *pal_log = getenv("DN3D_PALLOG");
++        FILE *pal_out = pal_log ? fopen(pal_log, "ab") : NULL;
++        if (pal_out) { fwrite(palettebuffer, 1, 1024, pal_out); fclose(pal_out); }
++    }
      
      for (i = 0; i < 256; i++){
          sdlp->b = (Uint8) ((((float) *p++) / 63.0) * 255.0);
-@@ -1856,6 +1857,7 @@
+@@ -1856,6 +1862,7 @@
  	int32_t n;
  	
  	if (!timerfreq) return;
@@ -293,7 +298,7 @@ diff -ruN port-orig/Game/src/actors.c port-build/Game/src/actors.c
 diff -ruN port-orig/Game/src/dn3dtrace.c port-build/Game/src/dn3dtrace.c
 --- port-orig/Game/src/dn3dtrace.c
 +++ port-build/Game/src/dn3dtrace.c
-@@ -0,0 +1,129 @@
+@@ -0,0 +1,167 @@
 +/* Evidence-only instrumentation (not port code): dump simulation state at every
 + * domovethings() entry during demo playback, in the DOS EXE's byte layout. */
 +#include <stddef.h>
@@ -313,9 +318,28 @@ diff -ruN port-orig/Game/src/dn3dtrace.c port-build/Game/src/dn3dtrace.c
 + * at the tic boundary so that interpolation is 0 and nothing drawn depends on how fast the machine is. */
 +int dn3d_timer_frozen;
 +uint8_t dn3d_pal[1024];        /* last palette given to the video layer: 256 x (b, g, r, 0), 6 bits each */
++enum { MENU_TIC = 1 << 30 };   /* frame_tic of a DN3D_MENU_FRAME capture */
 +static int frame_tic = -1;     /* tic whose frame is pending */
 +static int frame_count;        /* frames drawn since the clock was held */
 +extern int32_t lastvisinc;
++extern int32_t pixelsAllowed;
++
++/* DN3D_FRAME_KEY=SCANCODE[,SCANCODE...]: one key goes down before each redraw, in order; a negative number
++ * releases that key. 1 (Escape) opens the menu over the demo; more keys walk through it. The tree's menu cursor
++ * moves again only after a release (FIX_00060), unlike the EXE's. Returns the number of entries in the list. */
++static int frame_key_next(void)
++{
++    const char *list = getenv("DN3D_FRAME_KEY");
++    int count = 0;
++
++    for (; list && *list; list = strchr(list, ',') ? strchr(list, ',') + 1 : NULL) {
++        if (count == frame_count) {
++            KB_KeyDown[abs(atoi(list)) & 127] = atoi(list) > 0;
++        }
++        count++;
++    }
++    return count;
++}
 +
 +static void frame_arm(void)
 +{
@@ -331,10 +355,7 @@ diff -ruN port-orig/Game/src/dn3dtrace.c port-build/Game/src/dn3dtrace.c
 +            frame_tic = tic;
 +            frame_count = 0;
 +
-+            /* DN3D_FRAME_KEY=SCANCODE: that key goes down before the frame, e.g. 1 (Escape) opens the menu. */
-+            if (getenv("DN3D_FRAME_KEY")) {
-+                KB_KeyDown[atoi(getenv("DN3D_FRAME_KEY")) & 127] = 1;
-+            }
++            frame_key_next();
 +
 +            /* What a frame shows beyond the simulation state depends on the frames drawn before it. Reset that:
 +             * no muzzle-flash fade in progress, clouds not moved and not due to move. */
@@ -354,18 +375,40 @@ diff -ruN port-orig/Game/src/dn3dtrace.c port-build/Game/src/dn3dtrace.c
 +{
 +    char path[1024];
 +    const char *spec = getenv("DN3D_FRAME");
++    const char *menu = getenv("DN3D_MENU_FRAME");
 +    FILE *o;
-+    int y;
++    int y, keys;
++
++    /* DN3D_MENU_FRAME=PREFIX:CLOCK, for a run with no demo to play: the game sits in the main menu over its
++     * background and no tic runs. Hold the clock at CLOCK from the first frame on, capture as for a tic, exit. */
++    if (menu && frame_tic == -1) {
++        totalclock = atoi(strrchr(menu, ':') + 1);
++        dn3d_timer_frozen = 1;
++        /* The tree stops drawing once this counter runs out (E/draw.c:13) and only drawrooms() refills it
++         * (E/engine.c:2811), so a screen with no 3D view goes black after about 1.4e9 pixels. Refill it here. */
++        pixelsAllowed = 100000000;
++        frame_tic = MENU_TIC;
++        frame_count = 0;
++        frame_key_next();
++        return;
++    }
 +
 +    if (frame_tic < 0) return;
 +    /* The clock is held, so no tic runs and the same state is drawn again. Take the second frame: the first
 +     * one leaves the per-frame state (visibility, dispicnum) as this state alone decides it. */
-+    if (++frame_count < 2) return;
-+    snprintf(path, sizeof path, "%.*s.%d.frame", (int)(strchr(spec, ':') - spec), spec, frame_tic);
++    frame_count++;
++    keys = frame_key_next();
++    if (frame_count < (keys > 1 ? keys : 1) + 1) return;
++    if (frame_tic == MENU_TIC) {
++        snprintf(path, sizeof path, "%.*s.menu.frame", (int)(strrchr(menu, ':') - menu), menu);
++    } else {
++        snprintf(path, sizeof path, "%.*s.%d.frame", (int)(strchr(spec, ':') - spec), spec, frame_tic);
++    }
 +    o = fopen(path, "wb");
 +    for (y = 0; y < 200; y++) fwrite(frameplace + y * bytesperline, 1, 320, o);
 +    fwrite(dn3d_pal, 1, sizeof dn3d_pal, o);
 +    fclose(o);
++    if (frame_tic == MENU_TIC) exit(0);
 +    frame_tic = -1;
 +    dn3d_timer_frozen = 0;
 +}
@@ -445,7 +488,55 @@ diff -ruN port-orig/Game/src/game.c port-build/Game/src/game.c
 diff -ruN port-orig/Game/src/gamedef.c port-build/Game/src/gamedef.c
 --- port-orig/Game/src/gamedef.c
 +++ port-build/Game/src/gamedef.c
-@@ -1368,7 +1368,7 @@
+@@ -1155,11 +1155,7 @@
+                     break;
+                 }
+             }
+-#ifdef PLATFORM_UNIX
+-            volume_names[j][i] = '\0';
+-#else
+             volume_names[j][i-1] = '\0';
+-#endif
+             return 0;
+         case 108:
+             scriptptr--;
+@@ -1182,11 +1178,7 @@
+                     break;
+                 }
+             }
+-#ifdef PLATFORM_UNIX
+-            skill_names[j][i] = '\0';
+-#else
+             skill_names[j][i-1] = '\0';
+-#endif
+             return 0;
+ 
+         case 0:
+@@ -1212,11 +1204,7 @@
+                     break;
+                 }
+             }
+-#ifdef PLATFORM_UNIX
+-            level_names[j*11+k][i] = '\0';
+-#else
+             level_names[j*11+k][i-1] = '\0';
+-#endif
+ 
+             while( *textptr == ' ' ) textptr++;
+ 
+@@ -1248,11 +1236,7 @@
+                     break;
+                 }
+             }
+-#ifdef PLATFORM_UNIX
+-            level_names[j*11+k][i] = '\0';
+-#else
+             level_names[j*11+k][i-1] = '\0';
+-#endif
+             return 0;
+ 
+         case 79:
+@@ -1368,7 +1352,7 @@
  		{
  			int32_t params[30];
  
@@ -454,7 +545,7 @@ diff -ruN port-orig/Game/src/gamedef.c port-build/Game/src/gamedef.c
  			for(j = 0; j < 30; j++)
          	{
  				transnum();
-@@ -1477,6 +1477,7 @@
+@@ -1477,6 +1461,7 @@
  				lasermode = 0; // default (guess) when using 1.3d CONs
  			}
  		}
@@ -462,6 +553,18 @@ diff -ruN port-orig/Game/src/gamedef.c port-build/Game/src/gamedef.c
  		return 0;
  
  	} // end of switch(tw)
+@@ -1568,11 +1553,7 @@
+ 		ud.conCRC[0] = crc32_update((uint8_t  *)textptr, fs, ud.conCRC[0]);
+     }
+ 
+-#ifdef PLATFORM_UNIX
+-    textptr[fs - 1] = 0;
+-#else
+     textptr[fs - 2] = 0;
+-#endif
+ 
+     clearbuf(actorscrptr,MAXSPRITES,0L);
+     clearbufbyte(actortype,MAXSPRITES,0L);
 diff -ruN port-orig/Game/src/global.c port-build/Game/src/global.c
 --- port-orig/Game/src/global.c
 +++ port-build/Game/src/global.c
