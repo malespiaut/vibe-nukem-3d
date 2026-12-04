@@ -1,0 +1,19 @@
+#!/usr/bin/env python3
+"""Turn a raw per-tic state stream (port DN3D_TRACE file or dostrace.py output) into trace lines.
+Usage: raw2trace.py RAW OUT.trace [--dump-tic N ...]"""
+import struct, sys
+from tracelib import *
+raw, out = sys.argv[1], sys.argv[2]
+dumps = [int(x) for x in sys.argv[4::2]] if len(sys.argv) > 3 else []
+f = open(raw, 'rb'); o = open(out, 'w'); tic = 0
+while True:
+    h = f.read(24)
+    if len(h) < 24: break
+    magic, seed, numsectors, numwalls, nplayers, reccnt = struct.unpack('<6I', h)
+    assert magic in PS_SIZES, 'bad magic at tic %d' % tic
+    players = [canon_ps(f.read(PS_SIZES[magic])) for _ in range(nplayers)]
+    spr = f.read(MAXSPRITES * 44); sec = f.read(numsectors * 40); wal = f.read(numwalls * 32)
+    o.write(trace_line(tic, seed, players, spr, sec, wal) + '\n')
+    if tic in dumps: dump(out, tic, players, spr, sec, wal)
+    tic += 1
+print('%d tics' % tic, file=sys.stderr)
