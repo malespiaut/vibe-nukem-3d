@@ -96,3 +96,6 @@ dkms.conf
 
 # debug information files
 *.dwo
+
+# Python bytecode from tools/
+__pycache__/
