@@ -40,6 +40,17 @@ Full list with file:line for every marker: `1a-departures.md`.
 - Departures with no marker, outside the tic path (found in 1c): the `gamestartup` compile leaves `script[]` two words shorter than
   the EXE's; three drawing routines use exact arithmetic where the EXE's assembly does not; one `displayweapon` expression is
   regrouped; the main menu has no PLAY ON TEN entry.
+- Found by the menu, fade and savegame checks (1c, "Menus and 2D screens"):
+  - `G/gamedef.c:1158, 1185, 1215, 1251, 1571`: on Unix (`PLATFORM_UNIX`) the tree keeps the last character of every
+    `definevolumename`, `defineskillname` and `definelevelname` line and cuts one byte, not two, from the end of a CON file
+    (2003: `GAMEDEF.C:1135, 1158, 1184, 1216, 1503`). The shipped CON files use CR LF, so every name ends in CR.
+  - `E/draw.c:13`: every pixel drawn decrements `pixelsAllowed`, which starts at 1,410,065,408 (10000000000 stored in 32 bits)
+    and is refilled only by `drawrooms()` (`E/engine.c:2811`). A screen with no 3D view stops drawing once it runs out: about
+    22,000 full frames.
+  - Before its first frame the tree sets the palette once with entry 255 at (63,0,63). The 1.3D EXE does the same; the 1.5 EXE
+    does not.
+  - The 1.3D EXE draws the main menu logo and entries 4 rows above where 1.5 draws them. The tree uses the 1.5 rows for both.
+  - The options menu is xDuke's (game options, keyboard, mouse, sound, video); the original one is gone.
 - Format and version handling: `BYTEVERSION` 119 with a GRP CRC block in new demos (`G/game.c:8736, 8756`); input bits 6 and 7 repurposed
   (`G/player.c:2693-2728, 1905-1912`); version chosen at run time from the GRP CRC (`G/duke3d.h:117-126`); 1.3 CON constants are
   guesses (`G/gamedef.c:1380-1477`); `MAXTILES` 6144 to 9216; savegames incompatible with DOS.
@@ -161,8 +172,8 @@ on frame rate on DOS too:
 The demo camera row was found the hard way: a slower DOS run skipped one frame between two tics and the trace diverged at DEMO2
 tic 1467. Any earlier match on that field was timing luck.
 
-The `filler` byte holds leftover CON label text on DOS, because the compiler parks labels in `sprite[]` (2003: `GAME.C:7108-7109`). The tree
-zeroes the arrays at map load (`FIX_00058`, `E/engine.c:3194`).
+The `filler` byte holds leftover CON label text on DOS, because the compiler parks labels in `sprite[]` (2003: `GAME.C:7108-7109`).
+The tree zeroes the arrays at map load (`FIX_00058`, `E/engine.c:3194`).
 
 Oracle checks:
 
@@ -195,7 +206,8 @@ Coverage of the shipped demos, measured with gcov on the scratch build over all 
 | `movestandables` | 50% of 498 |
 | `processinput` | 61% of 975 |
 
-The build that matched all 9879 tics still contains four known departures in simulation code: the deleted `IFMOVING;` statements near
+The build that matched all 9879 tics still contains four known departures in simulation code: the deleted `IFMOVING;` statements
+near
 `G/actors.c:1296, 1572, 1667` and the precedence change at `G/actors.c:1474`. None of those lines is executed by any shipped demo.
 Trace equality on the shipped demos is therefore not proof that a change is safe.
 
@@ -262,11 +274,19 @@ from the fixup table: each EXE refers to that address 20 times and to the word a
 `script[]` in `temp_data`; the trace turns them into word indexes. With `hittype[]` hashed, the scratch build still equals DOS on
 all three 1.5 demos (9879 tics).
 
-An earlier value for the 1.5 `script` address, 0x13f0f0, came from matching the tree's compiled script and was two words too
-high, because the tree's script is two words shorter. On DOS `script[1]` is 60 (the `gamestartup` keyword) and `script[2]` its last
-parameter: the original ends that case with `scriptptr++` (2003: `GAMEDEF.C:1399`), the tree starts it with `scriptptr--` and has
-no `scriptptr++` (`G/gamedef.c`, case 60). The trace rebases pointers, so no trace sees this. The original savegame writes
-`script[]` whole (2003: `MENUES.C:599`), so it matters there. Restored in the scratch build; traces unchanged.
+An earlier value for the 1.5 `script` address, 0x13f0f0, came from matching the tree's compiled script and was two words too high,
+because the tree's script is two words shorter. On DOS `script[1]` is 60 (the `gamestartup` keyword) and `script[2]` its last
+parameter: the original ends that case with `scriptptr++` (2003: `GAMEDEF.C:1399`), the tree starts it with `scriptptr--` and has no
+`scriptptr++` (`G/gamedef.c`, case 60). The trace rebases pointers, so no trace sees this. Restored in the scratch build; traces
+unchanged.
+
+Savegame. The original writes `script[]` whole, pointers turned into byte offsets, after one flag byte per word (2003:
+`MENUES.C:586-599`), and reads it back on load (2003: `MENUES.C:316-317`). A save therefore carries its own script, and the
+layout decides the bytes of the file, not whether it loads. Checked on a savegame written by the 1.5 EXE in E1L1 (`dossave.py`,
+then `savdec.py`): 1,004,973 bytes decoded; the flag block sits at byte 581,163 and the script at 601,623, which is
+the sum of the writes the 2003 source makes before them, with `animwall[]` at 6 bytes per record (packed) and 64 `spriteq`
+entries; the script block equals `script[]` in the EXE's memory, and its words 0 to 2 are 64836, 60, 0. A save written with the
+tree's layout would be 8 bytes of script shorter with every later offset moved. Not tested: the tree loading this file.
 
 Limits of what was compared: globals other than these are not hashed. Only single-player demos exist, so nothing here exercises
 net sync.
@@ -300,6 +320,7 @@ and 11 a tinted one (`pals_time > 0`).
 | Palette entries in use | equal in all 95 frames |
 | Tree's drawing code against DOS | 13 of the first 27 identical; DEMO1 tics 1800 and 2600 differ by 5905 and 5800 pixels |
 | With the four drawing changes below | 94 of 95 identical; one frame differs by one pixel (cause 5) |
+| The 27 again after the menu and fade work | traces identical on 9879 tics; 26 identical, the same one pixel in the 27th |
 
 Causes, each confirmed by changing the scratch build and comparing again:
 
@@ -318,6 +339,8 @@ Causes, each confirmed by changing the scratch build and comparing again:
    functions). It stores two columns per 32-bit write and does not mask the first value, so a negative first value takes 1 from
    the second. Seen as one wall pixel on the top row in 4 of the 68 DEMO1 frames. Pairs start at 4-byte aligned addresses; the
    four arrays filled this way are aligned in the EXE (`uplc` 0x1b9e64, `dplc` 0x1b8564, `uwall` 0x1b3c64, `dwall` 0x1bf3e4).
+   The scratch model takes the alignment from its own pointer, which holds only because its arrays happen to be aligned the
+   same way; the port must take it from the DOS address (AGENTS.md, section 7).
 5. DEMO3 tic 2000, pixel (240,129): a translucent floor sprite, tile 672 (14x32, 448 bytes). The EXE calls `thline` (0xb6350)
    with the same arguments as the scratch build. The last texel of the span is index 452, past the end of the tile. DOS reads 255
    there (transparent), the scratch build reads 0. The value depends on what the art cache holds after the tile, not on the
@@ -325,21 +348,47 @@ Causes, each confirmed by changing the scratch build and comparing again:
 
 Changes 2 to 4 are register-exact C models in `port-trace.patch`. They prove the cause; the port needs its own versions.
 
-Menu. With the clock held, Escape is marked as pressed in `KB_KeyDown[]` on both sides (QEMU drops `sendkey` while the guest is
-stopped). DEMO1 tic 1000: palette equal; logo, cursor and the game behind the menu equal; 6423 pixels differ, all inside x 99..218,
-y 71..164. The EXE's main menu has seven entries (NEW GAME, PLAY ON TEN, OPTIONS, LOAD GAME, HELP, CREDITS, QUIT). The tree's has
-six, without PLAY ON TEN, on other rows.
+Menus and 2D screens. With the clock held, keys are marked as pressed in `KB_KeyDown[]`, one before each redraw (QEMU drops
+`sendkey` while the guest is stopped), then the frame is captured. The EXE's menu cursor moves at every press (2003:
+`MENUES.C:747`); the tree's moves again only after a release (`FIX_00060`, `G/menues.c:826`), so its key list has releases.
+1.5, over DEMO1 at tic 300 unless noted; palettes equal in every frame:
+
+| Screen | Pixels differing | Cause |
+|---|---|---|
+| Main menu (tic 1000) | 6423, x 99..218, y 71..164 | The EXE has seven entries (NEW GAME, PLAY ON TEN, OPTIONS, LOAD GAME, HELP, CREDITS, QUIT), the tree six on other rows |
+| PLAY ON TEN | no tree side | "YOU MUST BE IN WINDOWS 95 TO PLAY ON TEN / PRESS ANY KEY..." |
+| Episode menu | 6462, then 0 | The CR kept in each episode name moves the centred text 2 or 3 pixels; 0 once the names are cut as in the original |
+| Skill menu | 0 | Captured after that change |
+| Options | 27869 | xDuke's menu |
+| Load game | 0 | |
+| Help, both pages | 0 | |
+| Credits, three pages | 0 | |
+| Quit prompt | 0 | |
+| Main menu with no demo (`/dNONE.DMO`) | 6423 | As the main menu; the tiled background is equal |
+
+The no-demo frame of the tree came out black whenever the machine was busy: the title loop had drawn enough frames to exhaust
+`pixelsAllowed` (1a). The capture refills it.
+
+Fades. Every palette the EXE writes to the VGA DAC (QEMU trace of ports 0x3c8 and 0x3c9) against every palette the scratch build
+sets, repeats dropped (`palseq.py`). 1.5, start-up through the logos into DEMO1, 200 tics: the 42 palettes of the EXE are the first
+42 of the scratch build, in order. 1.3D, start-up to the main menu, the tree running on the 1.3D data: 59 of 59. A fade-in ends one
+step short of the full palette on both sides: its loop stops at 7 of 64 (2003: `GAME.C:6966`). Before these, DOS shows two palettes
+that are not the game's (the VGA default colours); the tree's extra first palette is in 1a. This compares colours and order, not the
+time each step is shown.
 
 1.3D. Five frames of DEMO1 (tics 100, 400, 600, 900, 1300) captured in two runs of the 1.3D EXE are identical, indexes and
-displayed image. There is no port side (see 1a).
+displayed image. The tree cannot play the demo (1a), so the one frame compared is the main menu with no demo (drive without
+`DEMO*.DMO`, `totalclock` held at 1000): palette and background equal; 11737 pixels differ, x 42..280, y 8..149, because the
+1.3D EXE draws the logo and the six entries 4 rows higher (text rows 51..145 against 55..149).
 
 Correction: an earlier version of this file said the palettes were equal in all 27 frames. That had not been checked for the
 frames with pixel differences. Checking it showed a channel-rotated palette in one frame, which was a bug in `framediff.py`: its
 PPM header parsing dropped leading pixel bytes with whitespace values. Fixed, and the reader now asserts the pixel data size. The
 statement holds for all 95 frames.
 
-Limits: 320x200 only. Not compared: fades between screens, the 2D screens (logos, title, help, bonus), menus other than the main
-one, and any 1.3D frame against the tree. A read past the end of a tile or table returns whatever memory holds (cause 5), so a
+Limits: 320x200 only. Not compared: the logo and title screens as frames (only their palettes), the bonus screens, the overhead
+map, the sound and parental lock menus, the save menu, menus on 1.3D other than the main one, and the time a fade step stays on
+screen. A read past the end of a tile or table returns whatever memory holds (cause 5), so a
 frame test has to exclude such pixels or the port has to define them.
 
 ## 1d. Constraints

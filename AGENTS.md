@@ -119,6 +119,7 @@ your issue says so.
 | No floating point in simulation code. | Results must not vary by CPU or compiler. |
 | A struct read or written as raw bytes has a compile-time size check. | Map, demo, savegame and packet formats. |
 | An original bug or undefined read is explicit code with a comment citing the EXE address. | Priority 4. |
+| Where the EXE's result depends on the alignment of an address (span loops on the frame buffer, edge arrays stored two columns at a time), compute the alignment from the DOS address and the index, never from a host pointer. | A host buffer is aligned by the compiler and the allocator. |
 | No assertion in original code states more than the EXE guarantees. | An assertion firing where DOS carried on changes behaviour. |
 | Simulation state, files and packets use fixed-width types only. | They must not vary by platform. |
 

@@ -132,6 +132,7 @@ The simulation and what it consumes stay vanilla. Everything that moves bytes is
 - Master server: registration every 30 seconds, query-back before listing, server list, NAT hole
   punching. It faces the public internet, so it has fixed-size tables, a per-address rate limit,
   and sends no reply larger than the request until the asker echoes a token. The owner runs it.
+  Release binaries default to `master.vibe-nukem-3d.org`, with a switch to name another.
 - Loss test: clients and server talk through a seeded proxy that drops, delays, reorders and
   duplicates packets. It passes when all clients' traces are equal, and equal to the DOS EXE
   playing a `.DMO` of the same inputs.
@@ -192,18 +193,21 @@ separate tool that writes the vanilla CFG format.
 | A frame of the EXE can be compared pixel by pixel with the port's | 1c, pixel comparison |
 | With three drawing routines modelled on the EXE's assembly and one expression restored, 94 of 95 frames are identical; the last differs by one pixel read past the end of a tile | 1c, pixel comparison |
 | The tree's main menu differs from the EXE's (no PLAY ON TEN entry) | 1c, pixel comparison |
+| Ten more menu and text screens of 1.5 compared: seven identical, the episode and skill menus identical once CON names are cut as in the original, the options menu is xDuke's | 1c, menus and 2D screens |
+| Fades: the start-up palettes are equal in colour and order, 42 of 42 on 1.5 and 59 of 59 on 1.3D | 1c, menus and 2D screens |
+| The tree on the 1.3D data against the 1.3D EXE, one frame: background and palette equal, the main menu 4 rows off | 1c, menus and 2D screens |
+| A savegame written by the 1.5 EXE decodes with the 2003 write order, and its script block equals the EXE's `script[]` | 1c, savegame |
 | The local runner takes a GitHub job and passes its preflight | `tools/ci-runner/` |
 
 ## Not proven, or still open
 
 | Item | Whose move |
 |---|---|
-| Default master server host name carried by release binaries | owner |
 | The oracle has not been run on the shareware 1.3D EXE; whether the shareware switch changes the simulation | first issue of the shareware work |
 | Whether the DOS EXE plays a multiplayer `.DMO` that we generate | first issue of the network milestone |
-| No proof method yet for savegames; savegame issues wait for it | an early issue |
+| Savegames: a DOS save can be made and decoded, but not at a chosen tic, so two saves cannot be compared byte for byte yet; the tree loading a DOS save is untested | an early issue |
 | No port side for 1.3D: the tree cannot play a 1.3D demo | 1.3D milestone |
-| Frames not compared: fades, 2D screens, menus other than the main one | renderer and menu issues |
+| Frames not compared: logo and title screens (only their palettes), bonus screens, overhead map, the sound, parental lock and save menus, 1.3D menus other than the main one; how long a fade step is shown | renderer and menu issues |
 | Windows toolchain. **My call:** MinGW-w64 GCC through MSYS2 | CI milestone |
 | What PLAY ON TEN does when chosen. **My call:** reproduce the EXE's screens, read from the EXE | menu issue |
 | Reads past the end of a tile or table return whatever memory holds on DOS. **My call:** the port makes each such read explicit with a fixed value, and the frame test lists the pixels that depend on one instead of counting them | renderer issues |
@@ -217,5 +221,7 @@ separate tool that writes the vanilla CFG format.
   in sync under injected loss.
 - Departures already found each need an issue: the three trace fixes, the four uncovered ones, the
   argument-order hoisting, the `gamestartup` script layout, the rocket launcher expression, the
-  three drawing routines, the main menu, the 1.3D demo reader (1a, 1c). Every other entry of
-  `1a-departures.md` is closed by convergence or by an issue of its own.
+  three drawing routines, the main menu, the 1.3D demo reader, the CR kept in CON names and the
+  CON end-of-file cut on Unix, the pixel counter that blanks 2D screens, the options menu, the
+  1.3D menu rows, the first palette write (1a, 1c). Every other entry of `1a-departures.md` is
+  closed by convergence or by an issue of its own.
