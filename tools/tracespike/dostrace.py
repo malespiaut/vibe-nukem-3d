@@ -17,7 +17,8 @@ from tracelib import MAXSPRITES
 VERSIONS = {
     '1.5': dict(krand=0x76455, domovethings=0x24d10, randomseed=0x2a8ec4, head_operand=0x2c5f10,
                 sprite=0x2258a4, wall=0x251aa4, sector=0x29d2a4, ps=0x155bd8,
-                head='53 51 52 56 57 55 66 8b 15', ps_size=911, magic=0x43525444),
+                hittype=0xf0888, script=0x13f0f0,
+                head='53 51 52 56 57 55 66 8b 15', ps_size=911, magic=0x32525444),
     '1.3d': dict(krand=0x6c241, domovethings=0x22170, randomseed=0x251998, head_operand=0x14dde0,
                  sprite=0x1cdbc0, wall=0x1fabc0, sector=0x245ec0, ps=0x11bd30,
                  head='53 51 52 56 57 55 66 c7 05', ps_size=1362, magic=0x44335444),
@@ -111,6 +112,7 @@ def main():
     ap.add_argument('--version', default='1.5', choices=sorted(VERSIONS))
     ap.add_argument('--port', type=int, default=27015)
     ap.add_argument('--boot-timeout', type=int, default=240)
+    ap.add_argument('--snapshot', default='', help='TIC:PATH, write all guest RAM to PATH at that tic')
     ap.add_argument('--qemu-args', default='', help="extra QEMU arguments, e.g. '-audiodev none,id=snd -device sb16,audiodev=snd'")
     a = ap.parse_args()
     LINK = VERSIONS[a.version]; DOMOVE_HEAD = bytes.fromhex(LINK['head']); PS_SIZE = LINK['ps_size']
@@ -182,9 +184,15 @@ def main():
             spr = ram[A['sprite']:A['sprite'] + MAXSPRITES * 44]
             sec = ram[A['sector']:A['sector'] + numsectors * 40]
             wal = ram[A['wall']:A['wall'] + numwalls * 32]
+            if a.snapshot and tic == int(a.snapshot.split(':')[0]):
+                open(a.snapshot.split(':', 1)[1], 'wb').write(ram[:])
             # Same raw record as the port's DN3D_TRACE dump; raw2trace.py turns either into a trace.
             out.write(struct.pack('<6I', LINK['magic'], seed, numsectors, numwalls, 1, a.tics - tic - 1 if a.tics else 0))
+            if 'hittype' in A:   # only where the addresses are known: the record gains script[]'s address and hittype[]
+                out.write(struct.pack('<I', A['script']))
             out.write(ps + spr + sec + wal)
+            if 'hittype' in A:
+                out.write(ram[A['hittype']:A['hittype'] + MAXSPRITES * 71])
             assert g.cmd(b'z1,' + bp_a + b',1') == b'OK' and g.cmd(b'Z1,' + bp_b + b',1') == b'OK'
             stop_at(A['domovethings'] + 1)
             assert g.cmd(b'z1,' + bp_b + b',1') == b'OK' and g.cmd(b'Z1,' + bp_a + b',1') == b'OK'
@@ -197,6 +205,8 @@ def main():
         print('%d tics in %.0fs' % (tic, time.time() - t1), file=sys.stderr)
     finally:
         q.kill(); q.wait()
+        if a.args:
+            os.remove(a.boot)   # the private floppy copy made above
         if os.path.exists(ram_path):
             os.unlink(ram_path)
 

@@ -6,7 +6,9 @@ MAXSPRITES, MAXSTATUS = 4096, 1024
 PS_SIZE = 911
 # raw-stream magic -> sizeof(player_struct) in that EXE. shortcut: only the 1.5 layout is decoded; for 1.3D
 # the player bytes are hashed raw and pos/ang print as 0, upgrade when the 1.3D struct is mapped.
-PS_SIZES = {0x43525444: 911, 0x44335444: 1362}
+PS_SIZES = {0x43525444: 911, 0x32525444: 911, 0x44335444: 1362}
+HIT_MAGIC = 0x32525444   # 'DTR2': the header also carries the address of script[], and hittype[] follows the walls
+HIT_SIZE, MAXSCRIPTSIZE = 71, 20460
 
 from psfields import PS_FIELDS
 
@@ -28,17 +30,22 @@ def canon_ps(ps):
 def live_sprites(spr):
     return [i for i in range(MAXSPRITES) if struct.unpack_from('<h', spr, i * 44 + 26)[0] != MAXSTATUS]
 
-APLAYER, CLOUDYSKIES = 1405, 79
+APLAYER, CLOUDYSKIES, SECTOREFFECTOR, MUSICANDSFX = 1405, 79, 1, 5
 
 def canon_sprite(spr, i):
     """Sprite i without the bytes that are not simulation state.
     filler (19): never written by the game; on DOS a new sprite keeps what the slot held before, which at
         level start is CON label text (GAME.C:7108 parks labels in sprite[]).
-    yoffset (23) of player sprites: written by animatesprites() once per rendered frame (GAME.C:5317)."""
+    yoffset (23) of player sprites: written by animatesprites() once per rendered frame (GAME.C:5317).
+    yvel (34) of the demo camera, sector effector 27: displayrooms() clamps it once per rendered frame
+        (GAME.C:2795), so apply the same clamp here."""
     b = bytearray(spr[i * 44:i * 44 + 44])
     b[19] = 0
-    if struct.unpack_from('<h', b, 14)[0] == APLAYER:
+    picnum, yvel, lotag = struct.unpack_from('<h', b, 14)[0], struct.unpack_from('<h', b, 34)[0], struct.unpack_from('<h', b, 38)[0]
+    if picnum == APLAYER:
         b[23] = 0
+    if picnum == SECTOREFFECTOR and lotag == 27:
+        struct.pack_into('<h', b, 34, -100 if yvel < 0 else 300 if yvel > 199 else yvel)
     return bytes(b)
 
 def canon_sectors(sec):
@@ -50,14 +57,36 @@ def canon_sectors(sec):
             b[o + 22:o + 24] = b'\0\0'
     return bytes(b)
 
-def trace_line(tic, seed, players, spr, sec, wal):
+def canon_hit(hit, spr, i, script):
+    """hittype[i] without what is not comparable.
+    dispicnum (15): written by animatesprites() once per rendered frame.
+    ang (3): only written when a weapon hits, and only read while extra >= 0; until then it holds what the
+        memory held before, which on DOS is CON label text.
+    temp_data (47..70): a CON actor keeps pointers into script[] there; turn them into word indexes.
+    T1, T2, T5 of MUSICANDSFX sprites: movefx() keeps SoundToggle, "is playing" and a real-time countdown
+        there (ACTORS.C movefx), so they follow the sound set-up, not the simulation."""
+    b = bytearray(hit[i * HIT_SIZE:(i + 1) * HIT_SIZE])
+    b[15:17] = b'\0\0'
+    if struct.unpack_from('<h', b, 5)[0] < 0:   # extra < 0: no hit pending, so ang was never written for it
+        b[3:5] = b'\0\0'
+    if struct.unpack_from('<h', spr, i * 44 + 14)[0] == MUSICANDSFX:
+        b[47:55] = bytes(8); b[63:67] = bytes(4)   # T1, T2, T5
+    for o in range(47, 71, 4):
+        v = struct.unpack_from('<I', b, o)[0]
+        if script <= v < script + MAXSCRIPTSIZE * 4:
+            struct.pack_into('<I', b, o, 0x80000000 | (v - script) >> 2)
+    return bytes(b)
+
+def trace_line(tic, seed, players, spr, sec, wal, hit=None, script=0):
     live = live_sprites(spr)
+    hitcol = ' hit=%08x' % zlib.crc32(b''.join(canon_hit(hit, spr, i, script) for i in live)) if hit else ''
     blob = b''.join(struct.pack('<H', i) + canon_sprite(spr, i) for i in live)
     px, py, pz, ang = struct.unpack_from('<3i', players[0], 532) + struct.unpack_from('<h', players[0], 644) if len(players[0]) == PS_SIZE else (0, 0, 0, 0)
     return '%d seed=%08x pos=%d,%d,%d ang=%d ps=%08x nspr=%d spr=%08x sec=%08x wal=%08x' % (
         tic, seed, px, py, pz, ang, zlib.crc32(b''.join(players)), len(live),
-        zlib.crc32(blob), zlib.crc32(canon_sectors(sec)), zlib.crc32(wal))
+        zlib.crc32(blob), zlib.crc32(canon_sectors(sec)), zlib.crc32(wal)) + hitcol
 
-def dump(prefix, tic, players, spr, sec, wal):
-    for name, blob in (('ps', b''.join(players)), ('sprite', spr), ('sector', sec), ('wall', wal)):
+def dump(prefix, tic, players, spr, sec, wal, hit=None, script=0):
+    canon = b''.join(canon_hit(hit, spr, i, script) for i in range(MAXSPRITES)) if hit else b''
+    for name, blob in (('ps', b''.join(players)), ('sprite', spr), ('sector', sec), ('wall', wal), ('hit', canon)):
         open('%s.tic%d.%s' % (prefix, tic, name), 'wb').write(blob)

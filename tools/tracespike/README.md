@@ -14,7 +14,7 @@ Nothing here contains game data. The DOS side needs files you must supply yourse
 | `port-trace.patch` | Scratch changes to this tree (HEAD `e1143cf`): the `DN3D_TRACE` dump in the same byte layout, plus the three behaviour fixes found by the comparison. Apply with `patch -p1` to a copy, never to the repo. |
 | `port-evalorder.patch` | Applied after `port-trace.patch`: forces right-to-left evaluation of the arguments of `EGS` and `cansee`, which makes a clang build match the DOS traces. Evidence only; the port will hoist the calls into locals instead. |
 | `build-port.sh` | Builds that copy headless with a stub `SDL_mixer.h`. Needs `-fpermissive` with GCC 14+. |
-| `raw2trace.py`, `tracelib.py`, `psfields.py` | Turn a raw stream into one text line per tic (CRC32 of players, live sprites, sectors, walls, plus the random seed). Masks the fields listed in `tracelib.py`. |
+| `raw2trace.py`, `tracelib.py`, `psfields.py` | Turn a raw stream into one text line per tic (CRC32 of players, live sprites, sectors, walls and `hittype[]`, plus the random seed). Masks the fields listed in `tracelib.py`. |
 | `tracediff.py` | Exit 0 if two traces are equal, else print the first divergent tic. |
 | `dumpdiff.py` | Field-level diff of one tic. |
 | `demo-compare.sh`, `port-only.sh` | Glue for one 1.5 demo. |
@@ -65,7 +65,8 @@ Requires `qemu-system-i386`, `mtools`, Python 3 with `capstone` (for `ledis.py` 
 
 ## Known limits
 
-- Hashes players, live sprites, sectors, walls and the seed. `hittype[]` and other globals are not compared.
+- Hashes players, live sprites, sectors, walls, the seed and, for 1.5, `hittype[]` of live sprites. Other globals are not compared.
+- A run without `--tics` does not stop at the end of the demo and writes about 0.5 MB per tic. Always pass `--tics`.
 - The 1.3D player struct (1362 bytes) is not decoded: its bytes are hashed raw.
 - Works only when the DOS extender leaves paging off (true with HIMEMX and no EMM386).
 - Raw streams are 170 to 350 KB per tic. Keep them out of the repo.

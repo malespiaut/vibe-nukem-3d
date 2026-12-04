@@ -141,16 +141,22 @@ Real divergences found, in the order they appeared:
    word is 0xFFFF at entry and the bit is set unless an earlier sprite in the same call assigned `l`. The tree forces `l=0`
    (`G/actors.c:1519`). Setting it to -1 makes the whole demo match.
 
-Fields that differ for a reason that is not a port bug. They are written by drawing code once per rendered frame, so they depend on
-frame rate on DOS too, and the simulation never reads them:
+Fields that differ for a reason that is not a port bug. Most are written by drawing code once per rendered frame, so they depend
+on frame rate on DOS too:
 
 | Field | Written at | Handling in the trace |
 |---|---|---|
 | `ps.visibility` | 2003: `GAME.C:2970-2973`, `GAME.C:5541` | zeroed |
 | player sprite `yoffset` | 2003: `GAME.C:5317-5318` | zeroed |
 | cloud sector ceiling panning | 2003: `GAME.C:2211-2227` (`moveclouds`) | zeroed |
-| `hittype[].dispicnum` | 2003: `GAME.C:5465, 5477, 5621`, read only at `GAME.C:5599` | not traced |
+| `hittype[].dispicnum` | 2003: `GAME.C:5465, 5477, 5621`, read only at `GAME.C:5599` | zeroed |
 | sprite `filler` byte | never written by the game | zeroed |
+| `yvel` of the demo camera (sector effector 27) | 2003: `GAME.C:2795-2796`, clamped in `displayrooms` | same clamp applied |
+| `hittype[].ang` while `extra < 0` | written only on a weapon hit; before that it is leftover memory | zeroed |
+| `T1`, `T2`, `T5` of `MUSICANDSFX` sprites | 2003: `ACTORS.C:1327-1329` (`T2 = SoundToggle`) and the lines after | zeroed |
+
+The demo camera row was found the hard way: a slower DOS run skipped one frame between two tics and the trace diverged at DEMO2
+tic 1467. Any earlier match on that field was timing luck.
 
 The `filler` byte holds leftover CON label text on DOS, because the compiler parks labels in `sprite[]` (2003: `GAME.C:7108-7109`). The tree
 zeroes the arrays at map load (`FIX_00058`, `E/engine.c:3194`).
@@ -235,11 +241,21 @@ Sound and the simulation. Simulation files read sound state: `Sound[].num` on 20
 (`G/actors.c` 1, `G/player.c` 7, `G/sector.c` 3). The 1.5 `GAME.CON` uses `ifnosounds` 4 times and
 `soundonce` 52 times. Test: DEMO1 on the 1.5 EXE with `dostrace.py --qemu-args '-audiodev wav,id=snd,path=OUT.wav -device
 sb16,audiodev=snd'` and a `DUKE3D.CFG` with `FXDevice = 0`, `BlasterType = 6`, `SoundToggle = 1`, 16 bit, 22000 Hz. QEMU's recording
-has sound in 89 of 107 seconds. The trace equals the no-sound trace on all 2706 tics. Not covered: the other demos, `VoiceToggle`
-and `AmbienceToggle` (both 0), and `hittype[]`, which the trace does not hash.
+has sound in 89 of 107 seconds. The trace equals the no-sound trace on all 2706 tics.
 
-Limits of what was compared: `hittype[]` (actor temporaries) and other globals are not hashed. Only single-player demos exist, so
-nothing here exercises net sync.
+Wider run: all three demos with `SoundToggle`, `VoiceToggle` and `AmbienceToggle` set to 1, and `hittype[]` in the trace. Seed,
+player, sprites, sectors and walls equal the no-sound run on all 9879 tics. `hittype[]` differs from tic 1, only in `T1`, `T2` and
+`T5` of `MUSICANDSFX` sprites, where `movefx()` keeps `SoundToggle`, a playing flag and a countdown. With those three masked the
+runs are identical. So on these demos sound reaches no other simulation state.
+
+`hittype[]` in the trace. 1.5 link addresses: `hittype` 0xf0888 (71 bytes per sprite, packed), `script` 0x13f0f0. Both were found
+in a guest RAM snapshot (`dostrace.py --snapshot`): `hittype` by its `picnum` field against `sprite[]`, `script` by matching the
+port's compiled script (12192 plain words equal, 4014 of 4015 pointer words equal after rebasing; word 0 is 0 on DOS at tic 600 and
+a pointer in the tree, not explained). CON actors keep pointers into `script[]` in `temp_data`; the trace turns them into word
+indexes. With `hittype[]` hashed, the scratch build still equals DOS on all three demos (9879 tics).
+
+Limits of what was compared: globals other than these are not hashed, and 1.3D traces carry no `hittype[]` (its addresses are
+not derived). Only single-player demos exist, so nothing here exercises net sync.
 
 Fallback if the emulator route ever fails (it did not): build the 1.4 and 1.5 EXEs from gamesrc-ver-recreation with Watcom C 10.0,
 add the dump there, and run them under any DOS emulator. This gives no oracle for 1.3D.

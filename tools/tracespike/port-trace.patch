@@ -1,6 +1,6 @@
-diff --color -ruN port-orig/Game/src/actors.c port-build/Game/src/actors.c
---- port-orig/Game/src/actors.c	2026-12-04 16:52:00.000000000 +0100
-+++ port-build/Game/src/actors.c	2026-12-04 18:57:27.153654492 +0100
+diff -ruN port-orig/Game/src/actors.c port-build/Game/src/actors.c
+--- port-orig/Game/src/actors.c
++++ port-build/Game/src/actors.c
 @@ -1516,7 +1516,7 @@
  void movestandables(void)
  {
@@ -19,14 +19,15 @@ diff --color -ruN port-orig/Game/src/actors.c port-build/Game/src/actors.c
                  {
                      if( t[0] < 0 )
                      {
-diff --color -ruN port-orig/Game/src/dn3dtrace.c port-build/Game/src/dn3dtrace.c
---- port-orig/Game/src/dn3dtrace.c	1970-01-01 01:00:00.000000000 +0100
-+++ port-build/Game/src/dn3dtrace.c	2026-12-04 18:31:51.681363970 +0100
-@@ -0,0 +1,53 @@
+diff -ruN port-orig/Game/src/dn3dtrace.c port-build/Game/src/dn3dtrace.c
+--- port-orig/Game/src/dn3dtrace.c
++++ port-build/Game/src/dn3dtrace.c
+@@ -0,0 +1,66 @@
 +/* Evidence-only instrumentation (not port code): dump simulation state at every
 + * domovethings() entry during demo playback, in the DOS EXE's byte layout. */
 +#include <stddef.h>
 +#include <stdio.h>
++#include <stdint.h>
 +#include <stdlib.h>
 +#include "duke3d.h"
 +
@@ -34,12 +35,13 @@ diff --color -ruN port-orig/Game/src/dn3dtrace.c port-build/Game/src/dn3dtrace.c
 +typedef char check_sector[sizeof(sectortype) == 40 ? 1 : -1];
 +typedef char check_wall[sizeof(walltype) == 32 ? 1 : -1];
 +typedef char check_ps_head[offsetof(struct player_struct, interface_toggle_flag) == 796 ? 1 : -1];
++typedef char check_hit[sizeof(struct weaponhit) == 72 && offsetof(struct weaponhit, picnum) == 2 ? 1 : -1];
 +
 +void dn3d_trace_tic(void)
 +{
 +    static FILE *f;
 +    static int init;
-+    uint32_t hdr[6];
++    uint32_t hdr[7];
 +    int i;
 +
 +    if (!init) {
@@ -48,13 +50,20 @@ diff --color -ruN port-orig/Game/src/dn3dtrace.c port-build/Game/src/dn3dtrace.c
 +        if (path) f = fopen(path, "wb");
 +    }
 +    if (!f || ud.recstat != 2) return;
++    if (getenv("DN3D_SCRIPT")) {              /* once: the compiled script, to locate script[] in DOS memory */
++        FILE *sf = fopen(getenv("DN3D_SCRIPT"), "wb");
++        uint64_t base = (uint64_t)(uintptr_t)script;
++        fwrite(&base, 8, 1, sf); fwrite(script, 4, MAXSCRIPTSIZE, sf); fclose(sf);
++        unsetenv("DN3D_SCRIPT");
++    }
 +
-+    hdr[0] = 0x43525444; /* "DTRC" */
++    hdr[0] = 0x32525444; /* "DTR2": DTRC plus the script address and hittype[] */
 +    hdr[1] = (uint32_t)randomseed;
 +    hdr[2] = (uint32_t)numsectors;
 +    hdr[3] = (uint32_t)numwalls;
 +    hdr[4] = (uint32_t)ud.multimode;
 +    hdr[5] = (uint32_t)ud.reccnt;
++    hdr[6] = (uint32_t)(uintptr_t)script;     /* temp_data holds pointers into script[] */
 +    fwrite(hdr, sizeof hdr, 1, f);
 +    for (i = 0; i < ud.multimode; i++) {
 +        struct player_struct *p = &ps[i];
@@ -71,14 +80,18 @@ diff --color -ruN port-orig/Game/src/dn3dtrace.c port-build/Game/src/dn3dtrace.c
 +    fwrite(sprite, 44, MAXSPRITES, f);
 +    fwrite(sector, 40, numsectors, f);
 +    fwrite(wall, 32, numwalls, f);
++    for (i = 0; i < MAXSPRITES; i++) {        /* the DOS struct is packed: 71 bytes, no pad after cgg */
++        fwrite(&hittype[i].cgg, 1, 1, f);
++        fwrite(&hittype[i].picnum, 70, 1, f);
++    }
 +    if (ud.reccnt == 0) {
 +        fclose(f);
 +        exit(0);
 +    }
 +}
-diff --color -ruN port-orig/Game/src/game.c port-build/Game/src/game.c
---- port-orig/Game/src/game.c	2026-12-04 16:52:00.000000000 +0100
-+++ port-build/Game/src/game.c	2026-12-04 18:31:51.691363905 +0100
+diff -ruN port-orig/Game/src/game.c port-build/Game/src/game.c
+--- port-orig/Game/src/game.c
++++ port-build/Game/src/game.c
 @@ -9499,6 +9499,7 @@
      short i, j;
      uint8_t  ch;
@@ -87,9 +100,9 @@ diff --color -ruN port-orig/Game/src/game.c port-build/Game/src/game.c
  
      for(i=connecthead;i>=0;i=connectpoint2[i])
          if( sync[i].bits&(1<<17) )
-diff --color -ruN port-orig/Game/src/global.c port-build/Game/src/global.c
---- port-orig/Game/src/global.c	2026-12-04 16:52:00.000000000 +0100
-+++ port-build/Game/src/global.c	2026-12-04 18:45:47.511302484 +0100
+diff -ruN port-orig/Game/src/global.c port-build/Game/src/global.c
+--- port-orig/Game/src/global.c
++++ port-build/Game/src/global.c
 @@ -460,6 +460,10 @@
    ix= abs(ix);        /* absolute values */
    iy= abs(iy);

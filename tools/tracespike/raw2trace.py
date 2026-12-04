@@ -11,9 +11,11 @@ while True:
     if len(h) < 24: break
     magic, seed, numsectors, numwalls, nplayers, reccnt = struct.unpack('<6I', h)
     assert magic in PS_SIZES, 'bad magic at tic %d' % tic
+    script = struct.unpack('<I', f.read(4))[0] if magic == HIT_MAGIC else 0
     players = [canon_ps(f.read(PS_SIZES[magic])) for _ in range(nplayers)]
     spr = f.read(MAXSPRITES * 44); sec = f.read(numsectors * 40); wal = f.read(numwalls * 32)
-    o.write(trace_line(tic, seed, players, spr, sec, wal) + '\n')
-    if tic in dumps: dump(out, tic, players, spr, sec, wal)
+    hit = f.read(MAXSPRITES * HIT_SIZE) if magic == HIT_MAGIC else None
+    o.write(trace_line(tic, seed, players, spr, sec, wal, hit, script) + '\n')
+    if tic in dumps: dump(out, tic, players, spr, sec, wal, hit, script)
     tic += 1
 print('%d tics' % tic, file=sys.stderr)
