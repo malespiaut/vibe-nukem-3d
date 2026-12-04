@@ -11,13 +11,13 @@ Nothing here contains game data. The DOS side needs files you must supply yourse
 | File | Role |
 |---|---|
 | `dostrace.py` | Boots FreeDOS in QEMU (TCG), runs the original EXE, stops at every `domovethings()` entry through the gdb stub and writes the raw state. Guest RAM is a shared file read while the VM is stopped. Address table per EXE version (`VERSIONS`). |
-| `port-trace.patch` | Scratch changes to this tree (HEAD `e1143cf`): the `DN3D_TRACE` dump in the same byte layout, the `DN3D_FRAME` frame dump, plus the four behaviour fixes found by the comparisons. Apply with `patch -p1` to a copy, never to the repo. |
+| `port-trace.patch` | Scratch changes to this tree (HEAD `e1143cf`): the `DN3D_TRACE` dump in the same byte layout, the `DN3D_FRAME` frame dump (`DN3D_FRAME_KEY=SCANCODE` presses a key first), the behaviour fixes found by the trace comparisons, and register-exact models of three drawing routines found by the pixel comparison. Apply with `patch -p1` to a copy, never to the repo. |
 | `port-evalorder.patch` | Applied after `port-trace.patch`: forces right-to-left evaluation of the arguments of `EGS` and `cansee`, which makes a clang build match the DOS traces. Evidence only; the port will hoist the calls into locals instead. |
 | `build-port.sh` | Builds that copy headless with a stub `SDL_mixer.h`. Needs `-fpermissive` with GCC 14+. |
 | `raw2trace.py`, `tracelib.py`, `psfields.py` | Turn a raw stream into one text line per tic (CRC32 of players, live sprites, sectors, walls and `hittype[]`, plus the random seed). Masks the fields listed in `tracelib.py`. |
 | `tracediff.py` | Exit 0 if two traces are equal, else print the first divergent tic. |
 | `dumpdiff.py` | Field-level diff of one tic. |
-| `framediff.py` | Compares one 320x200 frame of the EXE (`dostrace.py --frames`) with the same frame of the scratch build (`DN3D_FRAME=PREFIX:TIC,...`): palette indexes pixel by pixel, then the colours in use. |
+| `framediff.py` | Compares one 320x200 frame of the EXE (`dostrace.py --frames`, with `--frame-key 1` for the menu) with the same frame of the scratch build (`DN3D_FRAME=PREFIX:TIC,...`): palette indexes pixel by pixel, then the colours in use. |
 | `demo-compare.sh`, `port-only.sh` | Glue for one 1.5 demo. |
 | `le.py`, `ledis.py`, `dospeek.py` | LE executable reader, disassembly helper, VM debug helper. |
 
@@ -66,8 +66,9 @@ Requires `qemu-system-i386`, `mtools`, Python 3 with `capstone` (for `ledis.py` 
 
 ## Known limits
 
-- Hashes players, live sprites, sectors, walls, the seed and, for 1.5, `hittype[]` of live sprites. Other globals are not compared.
+- Hashes players, live sprites, sectors, walls, the seed and `hittype[]` of live sprites. Other globals are not compared.
 - A run without `--tics` does not stop at the end of the demo and writes about 0.5 MB per tic. Always pass `--tics`.
-- The 1.3D player struct (1362 bytes) is not decoded: its bytes are hashed raw.
+- The 1.3D player struct (1362 bytes) is not decoded: its bytes are hashed raw, with `visibility` (offset 616) zeroed.
+- `--frame-key` exists for 1.5 only (the address of `KB_KeyDown[]`). QEMU drops `sendkey` while the guest is stopped at a breakpoint.
 - Works only when the DOS extender leaves paging off (true with HIMEMX and no EMM386).
 - Raw streams are 170 to 350 KB per tic. Keep them out of the repo.

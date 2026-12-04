@@ -17,13 +17,16 @@ from tracelib import MAXSPRITES
 VERSIONS = {
     '1.5': dict(krand=0x76455, domovethings=0x24d10, randomseed=0x2a8ec4, head_operand=0x2c5f10,
                 sprite=0x2258a4, wall=0x251aa4, sector=0x29d2a4, ps=0x155bd8,
-                hittype=0xf0888, script=0x13f0f0,
+                hittype=0xf0888, script=0x13f0e8,
                 totalclock=0x2aa1ac, lockclock=0x185ce8, lastvisinc=0x18c200, cloudtotalclock=0xd8374,
-                preflip=0x239f6, flipped=0x239fb,   # playback()'s call to nextpage() and where it returns
+                preflip=0x239f6, flipped=0x239fb, keydown=0x327080,   # playback()'s call to nextpage() and where it returns
                 head='53 51 52 56 57 55 66 8b 15', ps_size=911, magic=0x32525444),
     '1.3d': dict(krand=0x6c241, domovethings=0x22170, randomseed=0x251998, head_operand=0x14dde0,
                  sprite=0x1cdbc0, wall=0x1fabc0, sector=0x245ec0, ps=0x11bd30,
-                 head='53 51 52 56 57 55 66 c7 05', ps_size=1362, magic=0x44335444),
+                 hittype=0xdd798, script=0x106300,
+                 totalclock=0x2519a8, lockclock=0x14c5a4, lastvisinc=0x14f700,   # no separate cloud clock found in this EXE
+                 preflip=0x20ee0, flipped=0x20ee5,
+                 head='53 51 52 56 57 55 66 c7 05', ps_size=1362, magic=0x48335444),
 }
 LINK = VERSIONS['1.5']
 DOMOVE_HEAD = bytes.fromhex(LINK['head'])
@@ -117,6 +120,8 @@ def main():
     ap.add_argument('--snapshot', default='', help='TIC:PATH, write all guest RAM to PATH at that tic')
     ap.add_argument('--frames', default='', help='PREFIX:TIC[,TIC...], save the frame drawn right after each of these tics '
                     'as PREFIX.TIC.vga (320x200 palette indexes) and PREFIX.TIC.ppm (what QEMU displays)')
+    ap.add_argument('--frame-key', type=int, help="scan code marked as pressed in the game's KB_KeyDown[] before each captured "
+                    'frame, e.g. 1 for Escape. QEMU drops sendkey while the guest is stopped, hence the direct write')
     ap.add_argument('--qemu-args', default='', help="extra QEMU arguments, e.g. '-audiodev none,id=snd -device sb16,audiodev=snd'")
     a = ap.parse_args()
     LINK = VERSIONS[a.version]; DOMOVE_HEAD = bytes.fromhex(LINK['head']); PS_SIZE = LINK['ps_size']
@@ -206,10 +211,13 @@ def main():
                 due = struct.unpack_from('<i', ram, A['lockclock'])[0] + 4
                 poke = lambda addr, data: g.cmd(b'M%x,%x:%s' % (addr, len(data), data.hex().encode())) == b'OK' or sys.exit('poke failed')
                 poke(A['totalclock'], struct.pack('<i', due))
+                if a.frame_key:   # e.g. 1 (Escape): the frame then shows the menu over the demo
+                    poke(A['keydown'] + a.frame_key, b'\1')
                 # What a frame shows beyond the simulation state depends on the frames drawn before it. Reset that:
                 # no muzzle-flash fade in progress, clouds not moved and not due to move.
                 poke(A['lastvisinc'], bytes(4))
-                poke(A['cloudtotalclock'], struct.pack('<i', due))
+                if 'cloudtotalclock' in A:
+                    poke(A['cloudtotalclock'], struct.pack('<i', due))
                 for o in range(0, numsectors * 40, 40):
                     if struct.unpack_from('<h', sec, o + 16)[0] == 79:   # CLOUDYSKIES ceiling
                         poke(A['sector'] + o + 22, bytes(2))
@@ -229,6 +237,8 @@ def main():
                 base = '%s.%d' % (a.frames.split(':')[0], tic)
                 g.monitor('pmemsave 0xa0000 64000 "%s.vga"' % base)
                 g.monitor('screendump %s.ppm' % base)
+                # Where the game keeps the frame it copied to the screen (the span loops align on pixel addresses).
+                print('tic %d: frame buffer at %#x' % (tic, ram.find(open(base + '.vga', 'rb').read())), file=sys.stderr)
                 g.monitor('o /b 0x21 %#x' % imr)
                 assert g.cmd(b'z1,' + bp_f + b',1') == b'OK' and g.cmd(b'Z1,' + bp_a + b',1') == b'OK'
             tic += 1

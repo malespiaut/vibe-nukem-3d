@@ -6,14 +6,17 @@
 DOS_PREFIX.TIC.vga and .ppm come from dostrace.py --frames, the .frame file from the port's DN3D_FRAME hook.
 Compares palette indexes pixel by pixel, then the colours of the indexes in use (6 bits per channel).
 OUT.png, if given: DOS frame, port frame, differing pixels in white, side by side. Exit status 1 if they differ."""
-import sys, struct, zlib
+import re, sys, struct, zlib
 
 W, H = 320, 200
 
 def read_ppm(path):
-    d = open(path, 'rb').read(); f = d.split(None, 4)
-    assert f[0] == b'P6' and f[3] == b'255', 'not a binary PPM'
-    return int(f[1]), int(f[2]), f[4]
+    d = open(path, 'rb').read()
+    m = re.match(rb'P6\s+(\d+)\s+(\d+)\s+255\s', d)   # exactly one whitespace byte ends the header
+    assert m, 'not a binary PPM'
+    w, h = int(m.group(1)), int(m.group(2))
+    assert len(d) - m.end() == w * h * 3, 'PPM pixel data has the wrong size'
+    return w, h, d[m.end():]
 
 def write_png(path, w, h, rgb):
     raw = b''.join(b'\0' + rgb[y * w * 3:(y + 1) * w * 3] for y in range(h))
@@ -39,8 +42,9 @@ pal_bad = [c for c in sorted(dos_pal) if dos_pal[c] != (port_pal[c * 4 + 2], por
 print('pixels differing: %d of %d' % (len(bad), W * H))
 if bad:
     xs, ys = [i % W for i in bad], [i // W for i in bad]
-    print('  inside x %d..%d, y %d..%d; first at (%d,%d): DOS index %d, port %d' % (
-        min(xs), max(xs), min(ys), max(ys), xs[0], ys[0], dos[bad[0]], port_idx[bad[0]]))
+    print('  inside x %d..%d, y %d..%d' % (min(xs), max(xs), min(ys), max(ys)))
+    for i in bad[:8]:
+        print('  (%d,%d): DOS index %d, port %d' % (i % W, i // W, dos[i], port_idx[i]))
 print('palette entries differing among the %d in use: %d' % (len(dos_pal), len(pal_bad)))
 for c in pal_bad[:4]:
     print('  index %d: DOS %s, port %s' % (c, dos_pal[c], (port_pal[c * 4 + 2], port_pal[c * 4 + 1], port_pal[c * 4])))

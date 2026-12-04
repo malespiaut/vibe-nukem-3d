@@ -6,9 +6,11 @@ MAXSPRITES, MAXSTATUS = 4096, 1024
 PS_SIZE = 911
 # raw-stream magic -> sizeof(player_struct) in that EXE. shortcut: only the 1.5 layout is decoded; for 1.3D
 # the player bytes are hashed raw and pos/ang print as 0, upgrade when the 1.3D struct is mapped.
-PS_SIZES = {0x43525444: 911, 0x32525444: 911, 0x44335444: 1362}
-HIT_MAGIC = 0x32525444   # 'DTR2': the header also carries the address of script[], and hittype[] follows the walls
-HIT_SIZE, MAXSCRIPTSIZE = 71, 20460
+PS_SIZES = {0x43525444: 911, 0x32525444: 911, 0x44335444: 1362, 0x48335444: 1362}
+# Magics whose header also carries the address of script[] and whose records end with hittype[],
+# with that EXE's MAXSCRIPTSIZE: 'DTR2' (1.5) and 'DT3H' (1.3D).
+HIT_MAGICS = {0x32525444: 20460, 0x48335444: 20000}
+HIT_SIZE = 71
 
 from psfields import PS_FIELDS
 
@@ -18,7 +20,11 @@ from psfields import PS_FIELDS
 #   visibility    changed once per rendered frame in displayrooms() (GAME.C:2970), so frame-rate dependent on DOS too
 NOT_SIM = ('scream_voice', 'palette', 'visibility')
 
+PS13_SIZE, PS13_VISIBILITY = 1362, 616   # 1.3D: the one field two runs of the EXE disagree on (a long, same offset as in 1.5)
+
 def canon_ps(ps):
+    if len(ps) == PS13_SIZE:
+        return ps[:PS13_VISIBILITY] + bytes(4) + ps[PS13_VISIBILITY + 4:]
     if len(ps) != PS_SIZE:
         return ps
     b = bytearray(ps)
@@ -57,7 +63,7 @@ def canon_sectors(sec):
             b[o + 22:o + 24] = b'\0\0'
     return bytes(b)
 
-def canon_hit(hit, spr, i, script):
+def canon_hit(hit, spr, i, script, words):
     """hittype[i] without what is not comparable.
     dispicnum (15): written by animatesprites() once per rendered frame.
     ang (3): only written when a weapon hits, and only read while extra >= 0; until then it holds what the
@@ -73,20 +79,20 @@ def canon_hit(hit, spr, i, script):
         b[47:55] = bytes(8); b[63:67] = bytes(4)   # T1, T2, T5
     for o in range(47, 71, 4):
         v = struct.unpack_from('<I', b, o)[0]
-        if script <= v < script + MAXSCRIPTSIZE * 4:
+        if script <= v < script + words * 4:
             struct.pack_into('<I', b, o, 0x80000000 | (v - script) >> 2)
     return bytes(b)
 
-def trace_line(tic, seed, players, spr, sec, wal, hit=None, script=0):
+def trace_line(tic, seed, players, spr, sec, wal, hit=None, script=0, words=0):
     live = live_sprites(spr)
-    hitcol = ' hit=%08x' % zlib.crc32(b''.join(canon_hit(hit, spr, i, script) for i in live)) if hit else ''
+    hitcol = ' hit=%08x' % zlib.crc32(b''.join(canon_hit(hit, spr, i, script, words) for i in live)) if hit else ''
     blob = b''.join(struct.pack('<H', i) + canon_sprite(spr, i) for i in live)
     px, py, pz, ang = struct.unpack_from('<3i', players[0], 532) + struct.unpack_from('<h', players[0], 644) if len(players[0]) == PS_SIZE else (0, 0, 0, 0)
     return '%d seed=%08x pos=%d,%d,%d ang=%d ps=%08x nspr=%d spr=%08x sec=%08x wal=%08x' % (
         tic, seed, px, py, pz, ang, zlib.crc32(b''.join(players)), len(live),
         zlib.crc32(blob), zlib.crc32(canon_sectors(sec)), zlib.crc32(wal)) + hitcol
 
-def dump(prefix, tic, players, spr, sec, wal, hit=None, script=0):
-    canon = b''.join(canon_hit(hit, spr, i, script) for i in range(MAXSPRITES)) if hit else b''
+def dump(prefix, tic, players, spr, sec, wal, hit=None, script=0, words=0):
+    canon = b''.join(canon_hit(hit, spr, i, script, words) for i in range(MAXSPRITES)) if hit else b''
     for name, blob in (('ps', b''.join(players)), ('sprite', spr), ('sector', sec), ('wall', wal), ('hit', canon)):
         open('%s.tic%d.%s' % (prefix, tic, name), 'wb').write(blob)
