@@ -184,6 +184,28 @@ does; clang evaluates them left to right, so `xrepeat`, `yrepeat` and `ang` of e
 stays equal. The tree has 27 lines with two or more `krand()` calls and 15 uses of `RANDOMSCRAP`, which passes four. Of the 27,
 the demos execute 12. Chocolate Doom met the same problem and wrote `P_SubRandom` (`refs/chocolate-doom/src/doom/m_random.c:68`).
 
+The first divergences of the other two demos are the same class: DEMO2 tic 196 is `guts()` (`G/actors.c:799`, picnums 1772, 1776,
+2250, 2286) and `RANDOMSCRAP` (picnums 2392-2403); DEMO3 tic 74 is `RANDOMSCRAP` (picnums 2393-2403).
+
+Causal check: `tools/tracespike/port-evalorder.patch` wraps `EGS` and `cansee` in macros that evaluate their arguments right to
+left on any compiler. Nothing else changes.
+
+| Build with the patch | DEMO1 | DEMO2 | DEMO3 |
+|---|---|---|---|
+| gcc 16.2.1 `-O0` | identical | identical | identical |
+| clang 23.1.5 `-O0` | identical | identical | identical |
+| clang 23.1.5 `-O2` | identical | identical | identical |
+
+So on the code the demos execute, the argument order of these two calls is the whole difference between the compilers.
+
+Language standard, same patched source under gcc 16.2.1:
+
+| Mode | Result |
+|---|---|
+| `-std=gnu17` | builds; identical on all three demos |
+| `-std=c17 -D_DEFAULT_SOURCE` | builds; identical on all three demos |
+| `-std=gnu23` (this compiler's default) | `G/config.c`, `G/game.c`, `G/scriplib.c` fail: `G/scriplib.h:193` uses `bool` as an identifier |
+
 Limits of what was compared: `hittype[]` (actor temporaries) and other globals are not hashed. Only single-player demos exist, so
 nothing here exercises net sync.
 

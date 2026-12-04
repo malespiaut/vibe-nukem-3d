@@ -1,0 +1,57 @@
+diff -ru port-build/Engine/src/engine.h port-build-rtl/Engine/src/engine.h
+--- port-build/Engine/src/engine.h
++++ port-build-rtl/Engine/src/engine.h
+@@ -94,7 +94,7 @@
+ void dragpoint(int16_t pointhighlight, int32_t dax, int32_t day);
+ int ksqrt(int32_t num);
+ int loopnumofsector(int16_t sectnum, int16_t wallnum);
+-int cansee(int32_t x1, int32_t y1, int32_t z1, int16_t sect1,int32_t x2, int32_t y2, int32_t z2, int16_t sect2);
++int (cansee)(int32_t x1, int32_t y1, int32_t z1, int16_t sect1,int32_t x2, int32_t y2, int32_t z2, int16_t sect2);
+ int lintersect(int32_t x1, int32_t y1, int32_t z1, int32_t x2, int32_t y2, int32_t z2, int32_t x3, int32_t y3, int32_t x4, int32_t y4, int32_t *intx,int32_t *inty, int32_t *intz);
+ int rintersect(int32_t x1, int32_t y1, int32_t z1, int32_t vx, int32_t vy, int32_t vz,
+                int32_t x3, int32_t y3, int32_t x4, int32_t y4, int32_t *intx,
+diff -ru port-build/Game/src/duke3d.h port-build-rtl/Game/src/duke3d.h
+--- port-build/Game/src/duke3d.h
++++ port-build-rtl/Game/src/duke3d.h
+@@ -609,6 +609,17 @@
+ extern volatile int32_t checksume;
+ 
+ #include "funct.h"
++
++/* Evidence spike: evaluate the arguments of EGS and cansee right to left, whatever the compiler. */
++#define EGS(a1,a2,a3,a4,a5,a6,a7,a8,a9,a10,a11,a12,a13) ({ \
++    int32_t e13=(a13); int32_t e12=(a12); int32_t e11=(a11); int32_t e10=(a10); int32_t e9=(a9); \
++    int32_t e8=(a8); int32_t e7=(a7); int32_t e6=(a6); int32_t e5=(a5); int32_t e4=(a4); \
++    int32_t e3=(a3); int32_t e2=(a2); int32_t e1=(a1); \
++    (EGS)(e1,e2,e3,e4,e5,e6,e7,e8,e9,e10,e11,e12,e13); })
++#define cansee(a1,a2,a3,a4,a5,a6,a7,a8) ({ \
++    int32_t c8=(a8); int32_t c7=(a7); int32_t c6=(a6); int32_t c5=(a5); \
++    int32_t c4=(a4); int32_t c3=(a3); int32_t c2=(a2); int32_t c1=(a1); \
++    (cansee)(c1,c2,c3,c4,c5,c6,c7,c8); })
+ //#include "engine_protos.h"
+ 
+ extern uint8_t  screencapt;
+diff -ru port-build/Game/src/funct.h port-build-rtl/Game/src/funct.h
+--- port-build/Game/src/funct.h
++++ port-build-rtl/Game/src/funct.h
+@@ -390,7 +390,7 @@
+ //#line "game.c" 2445
+ extern short LocateTheLocator(short n,short sn);
+ //#line "game.c" 2459
+-extern short EGS(short whatsect,int32_t s_x,int32_t s_y,int32_t s_z,short s_pn,int8_t s_s,int8_t s_xr,int8_t s_yr,short s_a,short s_ve,int32_t s_zv,short s_ow,int8_t s_ss);
++extern short (EGS)(short whatsect,int32_t s_x,int32_t s_y,int32_t s_z,short s_pn,int8_t s_s,int8_t s_xr,int8_t s_yr,short s_a,short s_ve,int32_t s_zv,short s_ow,int8_t s_ss);
+ //#line "game.c" 2537
+ extern uint8_t  wallswitchcheck(short i);
+ //#line "game.c" 2588
+diff -ru port-build/Game/src/game.c port-build-rtl/Game/src/game.c
+--- port-build/Game/src/game.c
++++ port-build-rtl/Game/src/game.c
+@@ -3470,7 +3470,7 @@
+     return -1;
+ }
+ 
+-short EGS(short whatsect,int32_t s_x,int32_t s_y,int32_t s_z,short s_pn,int8_t s_s,int8_t s_xr,int8_t s_yr,short s_a,short s_ve,int32_t s_zv,short s_ow,int8_t s_ss)
++short (EGS)(short whatsect,int32_t s_x,int32_t s_y,int32_t s_z,short s_pn,int8_t s_s,int8_t s_xr,int8_t s_yr,short s_a,short s_ve,int32_t s_zv,short s_ow,int8_t s_ss)
+ {
+     short i;
+     spritetype *s;
