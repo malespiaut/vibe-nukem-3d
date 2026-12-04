@@ -146,6 +146,29 @@ Oracle checks:
 - Speed: DOS side about 24 tics per second of wall time. Port side 30 tics per second because playback is real time.
 - The 1.5 retail EXE refuses to start without the CD (`MSCDEX` plus `D:\support\DUKE3D.IDF`), so the harness mounts the CD image.
 
+Coverage of the shipped demos, measured with gcov on the scratch build over all three 1.5 demos (9879 tics):
+
+| File or function | Lines executed |
+|---|---|
+| `G/actors.c` | 49% of 3904 |
+| `G/player.c` | 50% of 2511 |
+| `G/sector.c` | 37% of 1744 |
+| `G/game.c` | 34% of 5665 |
+| `G/gamedef.c` | 74% of 1866 |
+| `E/engine.c` | 73% of 5500 |
+| `moveeffectors` | 26% of 1288 |
+| `moveactors` | 47% of 703 |
+| `movestandables` | 50% of 498 |
+| `processinput` | 61% of 975 |
+
+The build that matched all 9879 tics still contains four known departures: the deleted `IFMOVING;` statements near
+`G/actors.c:1296, 1572, 1667` and the precedence change at `G/actors.c:1474`. None of those lines is executed by any shipped demo.
+Trace equality on the shipped demos is therefore not proof that a change is safe.
+
+Widening the corpus: a copy of DEMO1 with header bytes 5 and 6 set to 0 replays the same inputs on E1L1. The 1.5 EXE accepts it,
+and EXE and scratch build agree on all 2706 tics. So each shipped input stream can be replayed on every map and skill without
+writing a demo encoder.
+
 Limits of what was compared: `hittype[]` (actor temporaries) and other globals are not hashed. Only single-player demos exist, so
 nothing here exercises net sync.
 
