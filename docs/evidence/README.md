@@ -91,6 +91,30 @@ flags (4 each). DEMO1 is E2L8 with 7031 tics, DEMO2 is E3L3 with 11269 tics. The
 The frame-size row matters because of the uninitialised local found in 1c: its value comes from the stack, so it must be read from
 each binary separately.
 
+### Shareware 1.3D (fetched, not in `gamefiles/`)
+
+Source: `https://archive.org/download/3dduke13SW/Files/v1.3d%20%281998%20Repack%29/3dduke13SW.zip`, 5924374 bytes, sha1
+`72b832734d72c829cecaffd8d8ae0eb38995aeb3`. It holds `DN3DSW13.SHR`, a zip whose game files are dated 1996-04-24.
+
+| Item | Shareware 1.3D | Registered 1.3D |
+|---|---|---|
+| `DUKE3D.EXE` | "Unregistered Shareware v1.3D", 1178963 bytes, sha1 `8f3d99cfcbdef212a02c471eadfe8683f673dd15` | "Full Version v1.3D", 1179131 bytes |
+| Code object | 0x9a329 bytes | 0x9a619 bytes |
+| `domovethings` prologue | one hit, 0x22430 | one hit, 0x22170 |
+| Player struct size (`imul esi,edx,0x552`) | 1362 | 1362 |
+| `GAME.CON`, `DEFS.CON`, `USER.CON` (loose files) | byte-identical | |
+| `DUKE3D.GRP` | 11035779 bytes, sha1 `a58bdbfaf28416528a0d9a4452f896f46774a806`, 215 entries | 339 entries |
+| GRP entries shared | 200 identical; 14 differ (`TILES000`-`TILES0xx.ART`, the `USER.CON` inside the GRP) | |
+| Maps | E1L1 to E1L6, each byte-identical to the registered one | 30 maps |
+| Demos | 24-byte header, same layout: DEMO1 E1L2 2164 tics, DEMO2 E1L6 3325 tics, DEMO3 E1L1 1582 tics | DEMO1, DEMO2 |
+
+Its `LICENSE.TXT` lets free WWW and FTP sites offer the game. Not done: the oracle has not been run on this EXE (its addresses
+are not derived), and the effect of the shareware build switch on the simulation is not established.
+
+Chocolate Doom's master server is a separate 513-line Python script (`github.com/chocolate-doom/master-server`, GPL v2 or later).
+It lists a server only after querying it back from a second socket, drops servers not refreshed for 2 hours, splits list replies
+at 1400 bytes and has an address block list. It has no rate limit and no challenge.
+
 ## 1c. Trace comparison
 
 Feasible, and done. Method: QEMU (TCG) boots FreeDOS and runs the original EXE. A hardware breakpoint at `domovethings()` stops the
