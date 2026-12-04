@@ -169,6 +169,21 @@ Widening the corpus: a copy of DEMO1 with header bytes 5 and 6 set to 0 replays 
 and EXE and scratch build agree on all 2706 tics. So each shipped input stream can be replayed on every map and skill without
 writing a demo encoder.
 
+Compiler dependence: the same scratch source was built four ways and replayed against the DOS traces.
+
+| Build | DEMO1 | DEMO2 | DEMO3 |
+|---|---|---|---|
+| gcc 16.2.1 `-O0` | identical | identical | identical |
+| gcc 16.2.1 `-O2` | identical | identical | identical |
+| clang 23.1.5 `-O0` | tic 59 (sprites) | tic 196 (sprites) | tic 74 (sprites) |
+| clang 23.1.5 `-O2` | tic 59 (sprites) | tic 196 (sprites) | tic 74 (sprites) |
+
+Cause at DEMO1 tic 59: `G/player.c:129`, `EGS(sect,x1,y1,z1,WATERBUBBLE,-32,4+(TRAND&3),4+(TRAND&3),TRAND&2047,0,0,ps[0].i,5)`.
+Three `krand()` calls are arguments of one call. C leaves their order unspecified. gcc evaluates them right to left, as the EXE
+does; clang evaluates them left to right, so `xrepeat`, `yrepeat` and `ang` of eight bubbles get each other's numbers. The seed
+stays equal. The tree has 27 lines with two or more `krand()` calls and 15 uses of `RANDOMSCRAP`, which passes four. Of the 27,
+the demos execute 12. Chocolate Doom met the same problem and wrote `P_SubRandom` (`refs/chocolate-doom/src/doom/m_random.c:68`).
+
 Limits of what was compared: `hittype[]` (actor temporaries) and other globals are not hashed. Only single-player demos exist, so
 nothing here exercises net sync.
 
