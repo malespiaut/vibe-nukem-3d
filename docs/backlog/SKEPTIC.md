@@ -40,7 +40,8 @@ contradicts is row 13; the others are ignored.
    tool the change itself adds fails on `base` by construction: record it and conclude nothing.
 4. **Run on `head`:** the acceptance command twice, the same trace tests, every build directory
    the tree knows (`build`, `build-clang`, `build-uchar`, `build-mingw`), and every checker that
-   exists: `tools/backlog/check.py`, `tools/check/baseline.py --check`, `converge.py --check`,
+   exists: `tools/backlog/check.py`, `tools/check/baseline.py --check`, `converge.py --check` (after
+   `sh tools/check/fetch_refs.sh`: it reads `build/refs/`),
    `layers.py`, `licences.py`, `style.py --check`, `tools/trace/status.py --check`,
    `tools/frame/status.py --check`. Keep the port's trace files. Then the acceptance command and
    the trace tests once in `merged`: row 22.

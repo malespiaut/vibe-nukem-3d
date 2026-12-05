@@ -156,7 +156,9 @@ source. Remove it.
 - Acceptance: `sh -c 'python3 tools/check/converge.py Game/src/game.c Game/src/menues.c --zero && python3 tools/frame/status.py --check && ctest --test-dir build -L "retail|replay|own" --output-on-failure'`
 - Runs on: data
 
-The rest of `Game/src/game.c` and all of `Game/src/menues.c` against RECON built as 1.5, as M3-14.
+The rest of `Game/src/game.c` and all of `Game/src/menues.c` against RECON built as 1.5, as M3-14:
+in `tools/check/converge.txt` the `game.c` row loses its list and `Game/src/menues.c
+build/refs/recon/MENUES.C` is added.
 Two things stay out. `getpackets()` and the network menus are left as they are; M10 replaces them.
 The CD check (`RECON: GAME.C:7950-7954`, `testcd`) asks the platform layer, which answers that the
 disc is present: an allowlisted hunk with the reason "a call into the platform layer".

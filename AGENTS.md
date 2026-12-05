@@ -98,6 +98,10 @@ into the platform layer, a 1.3D or 1.4 branch. Until then it is not refactored a
 change. 1.3D and 1.4 behaviour is a run-time branch on the version inside the shared file, citing
 the EXE address of that version, added only after the file has converged.
 
+Once `tools/check/converge.py` exists, a change to a file it compares keeps `converge.py --check`
+passing: a new hunk goes on the allowlist with its reason and citation, and a count that fell is
+committed with `--count`.
+
 Every issue states an acceptance command that exits 0, and whether traces must stay unchanged or
 may change and why. Run the command. Paste its output and exit status in the pull request. If you
 could not run it, say so; do not describe what it would print.

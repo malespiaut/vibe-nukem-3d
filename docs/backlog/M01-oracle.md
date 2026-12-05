@@ -435,22 +435,121 @@ with the compiler at hand.
 - Kind: non-simulation
 - Depends: M1-05, M1-17
 - Traces: unchanged
-- Acceptance: `sh -c 'python3 tools/check/converge.py --self-test && python3 tools/check/converge.py --check'`
+- Acceptance: `sh -c 'sh tools/check/fetch_refs.sh && python3 tools/check/converge.py --self-test && python3 tools/check/converge.py --check'`
 - Runs on: any
 
 A simulation file has converged when its diff against the reconstructed 1.5 source holds only
-allowlisted hunks (AGENTS.md, section 5).
+allowlisted hunks (AGENTS.md, section 5). `tools/check/converge.py` counts the hunks that are not
+allowed. The rules below were run as a throwaway script first; the numbers under "Expected" are
+its. Python standard library only.
 
-- The reference is `build/refs/recon`, fetched by `tools/check/fetch_refs.sh` (M1-17).
-- `tools/check/converge.py FILE...`: resolve the conditionals of the reference for the 1.5 build
-  (`APPVER_DN3DREV` is `AV_DR_DN3D15`; `WW2`, `NAM`, `EDUKE` and the like undefined), normalise
-  whitespace and type spelling on both sides (`long` against `int32_t` is not a hunk), diff function
-  by function. A hunk is allowed when `tools/check/allowlist/FILE.txt` lists its hash with one of
-  the five reasons of AGENTS.md, section 5. Print the others.
-- `--count` writes `tools/check/converge.json`, the number of unlisted hunks per file. `--check`
-  exits 1 when a number rose. `--all` exits 0 only when every number is 0; that is M3's exit.
-- `--self-test`: a reference and a file made in a temporary directory; an allowlisted hunk passes,
-  an unlisted one fails, a type respelling is not a hunk.
+**Rows.** `tools/check/converge.txt` has one row per compared file: the file of the tree, its
+reference, and optionally a file that lists unit names, one per line; then only those units are
+compared. `#` starts a comment. This issue commits six rows. Later issues add the others: M3-19
+`game.c` with a list, M3-20 the engine with a list, M5-11 `menues.c`.
+
+| Tree | Reference |
+|---|---|
+| `Game/src/actors.c` | `build/refs/recon/ACTORS.C` |
+| `Game/src/gamedef.c` | `build/refs/recon/GAMEDEF.C` |
+| `Game/src/global.c` | `build/refs/recon/GLOBAL.C` |
+| `Game/src/player.c` | `build/refs/recon/PLAYER.C` |
+| `Game/src/premap.c` | `build/refs/recon/PREMAP.C` |
+| `Game/src/sector.c` | `build/refs/recon/SECTOR.C` |
+
+**Canonical lines.** Both files of a row go through the same steps. Only the last sentence of
+step 5 differs by side.
+
+1. Read as Latin-1. Delete every carriage return, then every backslash that a line feed follows,
+   with that line feed.
+2. Comments: `/* ... */` becomes one space followed by the line feeds it held; `//` runs to the end
+   of the line. Neither starts inside a string or character literal; a literal ends at its closing
+   quote or at the end of the line.
+3. A line whose first non-blank character is `#` is a directive. `#if`, `#ifdef`, `#ifndef`,
+   `#elif`, `#else` and `#endif` are resolved and removed, with the lines of the branches not taken.
+   - Defined at the start, with a value: `APPVER_DN3DREV` 199612110, `AV_DR_DN3D13` 199604190,
+     `AV_DR_DN3D14` 199610210, `AV_DR_DN3DGPLSRC` 199610320, `AV_DR_DN3D15` 199612110,
+     `AV_DR_NAM10` 199805150, `AV_DR_WW2GI10` 199902280, `AV_DR_EDK20021` 200006191,
+     `AV_DR_EDK20023` 200006200 (RECON: `GAMEVER.H:12-19`), `LIBVER_BUILDREV` 19961112. Defined
+     without a value: `VOLUMEALL`, `PLUTOPAK` (RECON: `DUKE3D.H:42-43`).
+   - `#define NAME` on a kept line defines `NAME` from there on: with a value when its body is one
+     decimal integer (suffixes as below), without a value otherwise, a macro with parameters
+     included. `#undef` on a kept line removes it. `#include` is not followed.
+   - `#ifdef`, `#ifndef` and `defined` ask whether the name is defined. An `#if` or `#elif`
+     expression holds decimal integers with optional `u`, `U`, `l`, `L` suffixes, names,
+     `defined NAME`, `defined(NAME)`, parentheses, `!`, the six comparisons, `&&` and `||`, binding
+     in that order from the tightest. A name that is not defined is 0. Anything else in it, a name
+     defined without a value included, ends the run with exit 2 and the file and line. An `#if`
+     inside a branch not taken and an `#elif` after a taken branch are not evaluated.
+4. `#include` lines are dropped. Every other kept directive is one canonical line: `#`, a space,
+   its name, a space, and the rest of the line with each run of white space made one space.
+5. The text between two directives is cut into tokens: a name (`[A-Za-z_][A-Za-z_0-9]*`); a number
+   (a digit, or a dot and a digit, then letters, digits, `_` and dots, and a sign where it follows
+   `e`, `E`, `p` or `P`); a string or character literal with its backslash escapes; one of `<<=`
+   `>>=` `...` `->` `++` `--` `<<` `>>` `<=` `>=` `==` `!=` `&&` `||` `+=` `-=` `*=` `/=` `%=` `&=`
+   `|=` `^=`; otherwise one character that is not white space. Then type spellings are made one:
+   - `int8_t`, `int8` and `i8` become `i8`; `uint8_t`, `uint8` and `u8` become `u8`; the same for
+     16 and 32 bits.
+   - A run of `unsigned`, `signed`, `long`, `short`, `int` and `char` tokens standing next to each
+     other becomes one token: with `char` in it, `i8` when `signed` is in it and `u8` otherwise
+     (Watcom's `char` is unsigned); else with `short` in it, `u16` when `unsigned` is in it and
+     `i16` otherwise; else `u32` when `unsigned` is in it and `i32` otherwise.
+   - On the tree's side a run that holds `long` is left as it is: `long` is 64 bits on Linux and
+     macOS, so it never equals the reference.
+6. A canonical line is its tokens joined by one space. It ends after each `;`, `{` and `}` that is
+   not inside parentheses.
+
+**Units.** Brace depth is counted over the canonical lines, directives left out. A line at depth 0
+that ends with `) {` opens a function when the token before the `(` matching that `)` is a name:
+that is the function's name, and the function ends with the line that brings the depth back to 0.
+Every other line belongs to the unit `(file)`. A directive inside a function belongs to it. A
+function name opened twice in one file is exit 2.
+
+**Hunks.** For every unit name of either side, limited to the row's list when it has one:
+`difflib.SequenceMatcher(None, reference_lines, tree_lines, autojunk=False).get_opcodes()`, and
+each opcode that is not `equal` is a hunk. A unit one side lacks has no lines there. The hash of a
+hunk is the first 16 hex digits of the SHA-256, over UTF-8, of: the unit name, a line feed, the
+hunk's reference lines joined by line feeds, a line feed, `--`, a line feed, its tree lines joined
+by line feeds. Equal hunks of one unit share a hash, and one allowlist line allows them all.
+
+**Allowlist.** `tools/check/allowlist/actors.c.txt` for `Game/src/actors.c`, and so on by base
+name. A missing file is empty. A line is a hash, a reason and free text, which is the citation.
+The reason is one of `type`, `pointer`, `bug`, `platform`, `version`: the five of AGENTS.md
+section 5, in its order. Blank lines and lines starting with `#` are skipped; any other line is
+exit 2. A hunk is allowed when its hash is listed. This issue commits no allowlist.
+
+**Commands.**
+
+- `converge.py FILE...`: each `FILE` is the tree file of a row, or exit 2. Print every hunk that is
+  not allowed: a line `FILE UNIT HASH`, its reference lines after `- `, its tree lines after `+ `.
+  Then `FILE: N not allowed, M allowed`. Exit 0. With `--zero`: exit 1 when an `N` is not 0.
+- `--count` writes `tools/check/converge.json`, `N` by tree file for every row:
+  `json.dumps(counts, indent=1, sort_keys=True)` and a line feed. This issue commits it.
+- `--check` exits 1, with the file and both numbers, when the `N` of a row is not the committed
+  one, higher or lower, or the row has none. A change that lowers a count commits the new one.
+- `--all` exits 0 only when every `N` is 0; that is M3's exit.
+- A reference file that is missing: exit 2 and the text `run sh tools/check/fetch_refs.sh`.
+
+**Expected.** On `master` at `2c15974` the throwaway script counted `actors.c` 27, `gamedef.c` 78,
+`global.c` 39, `player.c` 77, `premap.c` 61, `sector.c` 42. `--count` gives these six numbers as
+long as `git diff 2c15974 -- Game/src` shows none of the six files. A different number is a defect
+of the tool or of this text: do not adjust; stop and report the count per unit (section 16).
+
+**Tested by `--self-test`**, with a table, a reference, a tree file and an allowlist of its own in
+a temporary directory, without `build/refs`:
+
+- a changed statement is one hunk and `--zero` exits 1; with its hash on the allowlist `--zero`
+  exits 0;
+- an allowlist line with a sixth reason exits 2;
+- other white space, other line breaks and comments make no hunk;
+- `long` in the reference against `int32_t` in the tree is no hunk; `long` in the tree against
+  `long` in the reference is one;
+- of `#if (APPVER_DN3DREV >= AV_DR_DN3D15)` with an `#else`, the first branch is compared and the
+  second is not; a block under `#ifdef WW2` is not compared;
+- a function that stands at another place in the tree's file makes no hunk;
+- with a list in the row, a hunk in a unit the list does not name is not counted;
+- `--check` exits 0 on the committed count, 1 when the count is one higher, 1 when it is one lower;
+- `--all` exits 1 while a count is not 0.
 
 ## M1-17 Reference sources fetched by a script
 

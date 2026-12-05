@@ -242,26 +242,29 @@ As M3-14. `FIX_00080` (weapon order copied from the local config into every play
 - Kind: fix
 - Depends: M1-16, M3-11, M3-13
 - Traces: may change: only where a line the tree had altered runs; each is listed with its RECON line
-- Acceptance: `sh -c 'python3 tools/check/converge.py Game/src/game.c --zero --functions tools/check/game-sim.txt && ctest --test-dir build -L "retail|replay|own" --output-on-failure'`
+- Acceptance: `sh -c 'python3 tools/check/converge.py Game/src/game.c --zero && ctest --test-dir build -L "retail|replay|own" --output-on-failure'`
 - Runs on: data
 
 As M3-14, for the functions of `Game/src/game.c` that `domovethings()` reaches plus demo reading and
 writing: list them in `tools/check/game-sim.txt` (`spawn`, `domovethings`, `moveloop`, `playback`,
-`opendemoread`, `record` and the rest). The drawing and menu functions of the file converge in M5.
+`opendemoread`, `record` and the rest) and add the row `Game/src/game.c build/refs/recon/GAME.C
+tools/check/game-sim.txt` to `tools/check/converge.txt` (M1-16), with its count in
+`tools/check/converge.json`. The drawing and menu functions of the file converge in M5.
 
 ## M3-20 Engine simulation functions against the 1996-11-12 engine
 
 - Kind: fix
 - Depends: M1-16, M2-02, M3-02, M3-19
 - Traces: may change: only where a line the tree had altered runs; each is listed with its reference line
-- Acceptance: `sh -c 'python3 tools/check/converge.py Engine/src/engine.c --zero --functions tools/check/engine-sim.txt && ctest --test-dir build -L "retail|replay|own" --output-on-failure'`
+- Acceptance: `sh -c 'python3 tools/check/converge.py Engine/src/engine.c --zero && ctest --test-dir build -L "retail|replay|own" --output-on-failure'`
 - Runs on: data
 
 The engine reconstruction is `build/refs/recon-build` (M1-17); the 1.5 EXE
 links its build of 1996-11-12. Converge the functions the simulation calls (`clipmove`, `getzrange`,
 `hitscan`, `updatesector`, `krand`, `movesprite`'s callees, `setsprite`, `insertsprite`, `cansee` and
-the rest; list them in `tools/check/engine-sim.txt`). Evidence 1a found them token-identical to Ken's
-text apart from types, so few hunks are expected.
+the rest; list them in `tools/check/engine-sim.txt`, and add the row `Engine/src/engine.c
+build/refs/recon-build/ENGINE.C tools/check/engine-sim.txt` to `tools/check/converge.txt`). Evidence
+1a found them token-identical to Ken's text apart from types, so few hunks are expected.
 
 ## M3-21 Traces on a Windows build and with unsigned char
 
