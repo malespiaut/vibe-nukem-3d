@@ -30,9 +30,13 @@ def git(root, *args):
 
 
 def load_entries(root):
-    """Compile lines of the files under SOURCE_DIRS, keyed by path relative to root."""
+    """Compile lines of the files under SOURCE_DIRS, keyed by path relative to root.
+
+    A tree with a CMakeLists.txt is configured first, so a file added to the build since
+    build/ was configured is measured.
+    """
     db = os.path.join(root, "build", "compile_commands.json")
-    if not os.path.exists(db):
+    if os.path.exists(os.path.join(root, "CMakeLists.txt")):
         subprocess.run(["cmake", "-B", "build", "-S", ".", "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON"],
                        cwd=root, check=True, stdout=subprocess.DEVNULL)
     with open(db, encoding="utf-8") as f:
@@ -75,10 +79,8 @@ def run(cwd, args):
 
 
 def count_warnings(cwd, args):
-    """Lines with 'warning:' when -w is replaced by WARN_FLAGS."""
-    line = []
-    for a in strip_outputs(args):
-        line += WARN_FLAGS if a == "-w" else [a]
+    """Lines with 'warning:' when -w is dropped and WARN_FLAGS are added."""
+    line = [a for a in strip_outputs(args) if a != "-w"] + WARN_FLAGS
     done = run(cwd, line)
     return sum("warning:" in s for s in (done.stdout + done.stderr).splitlines())
 
