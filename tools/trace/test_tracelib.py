@@ -13,89 +13,162 @@ def changed(a, b):
     return {i for i in range(len(a)) if a[i] != b[i]}
 
 class Masks(unittest.TestCase):
+    """Every mask of the issue's table, each condition tried on both sides, bytes stated here."""
+
     def test_ps15(self):
         # all-ones record: each masked byte changes; the bytes are stated here
         ps = b'\xff' * 911
         want = set(range(616, 620)) | set(range(828, 832)) | set(range(894, 898))
         self.assertEqual(changed(ps, T.canon_ps(ps)), want)
-        self.assertEqual(T.canon_ps(ps)[616:620], bytes(4))
+        for i in want:
+            self.assertEqual(T.canon_ps(ps)[i], 0)
 
     def test_ps13(self):
         ps = b'\xff' * 1362
-        self.assertEqual(changed(ps, T.canon_ps(ps)), set(range(616, 620)))
+        c = T.canon_ps(ps)
+        self.assertEqual(changed(ps, c), set(range(616, 620)))
+        self.assertEqual(c[616:620], bytes(4))
 
     def test_ps_other_size_untouched(self):
-        ps = bytes(rec(100))
-        self.assertEqual(T.canon_ps(ps), ps)
+        for n in (910, 912, 1361, 1363):
+            ps = b'\xff' * n
+            self.assertEqual(T.canon_ps(ps), ps)
 
     def sprite(self, picnum, lotag=0, yvel=0):
-        b = rec(44)
-        struct.pack_into('<h', b, 14, picnum); struct.pack_into('<h', b, 38, lotag)
-        struct.pack_into('<h', b, 34, yvel); b[19] = b[23] = 0xaa
+        b = bytearray(b'\x55' * 44)
+        struct.pack_into('<h', b, 14, picnum)
+        struct.pack_into('<h', b, 38, lotag)
+        struct.pack_into('<h', b, 34, yvel)
+        b[19] = b[23] = 0xaa
         return bytes(b)
 
-    def test_sprite_filler_only(self):
-        s = self.sprite(100)
-        c = T.canon_sprite(s, 0)
-        self.assertEqual(changed(s, c), {19})
-        self.assertEqual(c[19], 0)
+    def test_sprite_filler_always(self):
+        for picnum in (0, 100, 1405):
+            s = self.sprite(picnum)
+            self.assertEqual(T.canon_sprite(s, 0)[19], 0)
 
-    def test_sprite_player_yoffset(self):
-        s = self.sprite(1405)
-        c = T.canon_sprite(s, 0)
-        self.assertEqual(changed(s, c), {19, 23})
-        self.assertEqual((c[19], c[23]), (0, 0))
+    def test_sprite_yoffset_only_for_aplayer(self):
+        for picnum, zeroed in ((1404, False), (1405, True), (1406, False)):
+            s = self.sprite(picnum)
+            c = T.canon_sprite(s, 0)
+            self.assertEqual(changed(s, c), {19, 23} if zeroed else {19})
+            self.assertEqual(c[23], 0 if zeroed else 0xaa)
 
-    def test_sprite_camera_clamp(self):
+    def test_sprite_camera_clamp_values(self):
         cases = ((-500, -100), (-1, -100), (0, 0), (50, 50), (199, 199), (200, 300), (250, 300))
         for yvel, out in cases:
             s = self.sprite(1, 27, yvel)
             c = T.canon_sprite(s, 0)
             self.assertEqual(struct.unpack_from('<h', c, 34)[0], out)
             self.assertTrue(changed(s, c) <= {19, 34, 35})
-        s = self.sprite(1, 26, 500)   # other lotag: no clamp
-        self.assertEqual(changed(s, T.canon_sprite(s, 0)), {19})
 
-    def test_sector_clouds(self):
-        sec = bytearray(rec(80))
-        for o in (0, 40):
-            struct.pack_into('<3h', sec, o + 12, 1, 0, 79)
-        sec[22:24] = b'\1\1'; sec[62:64] = b'\1\1'
-        sec[40 + 12:40 + 14] = struct.pack('<h', 0)   # second sector: not a cloud sky
-        out = T.canon_sectors(bytes(sec))
-        self.assertEqual(changed(sec, out), {22, 23})
+    def test_sprite_camera_clamp_conditions(self):
+        # picnum 1 and lotag 27 together; every other pair leaves yvel alone
+        for picnum, lotag, clamped in ((0, 27, False), (1, 27, True), (2, 27, False),
+                                       (1, 26, False), (1, 28, False), (1, 0, False)):
+            for yvel in (-500, 500):
+                s = self.sprite(picnum, lotag, yvel)
+                c = T.canon_sprite(s, 0)
+                got = struct.unpack_from('<h', c, 34)[0]
+                want = (-100 if yvel < 0 else 300) if clamped else yvel
+                self.assertEqual(got, want, (picnum, lotag, yvel))
 
-    def hit(self, picnum, extra):
-        spr = bytearray(rec(44)); struct.pack_into('<h', spr, 14, picnum)
-        h = rec(71); struct.pack_into('<h', h, 5, extra)
+    def test_sprite_live(self):
+        spr = bytearray(4096 * 44)
+        for i in range(4096):
+            struct.pack_into('<h', spr, i * 44 + 26, 1024)
+        for i, statnum in ((1, 1023), (2, 1025), (3, 0), (4, 1024)):
+            struct.pack_into('<h', spr, i * 44 + 26, statnum)
+        self.assertEqual(T.live_sprites(bytes(spr)), [1, 2, 3])
+
+    def sector(self, ceilingstat, picnum):
+        b = bytearray(b'\x55' * 40)
+        struct.pack_into('<h', b, 12, ceilingstat)
+        struct.pack_into('<h', b, 16, picnum)
+        return bytes(b)
+
+    def test_sector_clouds_conditions(self):
+        for stat, picnum, zeroed in ((0, 79, False), (1, 79, True), (2, 79, False),
+                                     (3, 79, True), (1, 78, False), (1, 80, False),
+                                     (0, 78, False), (0x100, 79, False), (0x101, 79, True)):
+            s = self.sector(stat, picnum)
+            c = T.canon_sectors(s)
+            self.assertEqual(changed(s, c), {22, 23} if zeroed else set(), (stat, picnum))
+            if zeroed:
+                self.assertEqual(c[22:24], bytes(2))
+
+    def test_sector_clouds_each_record(self):
+        secs = self.sector(1, 79) + self.sector(0, 79) + self.sector(1, 79)
+        c = T.canon_sectors(secs)
+        self.assertEqual(changed(secs, c), {22, 23, 102, 103})
+
+    def hit(self, picnum, extra, n=1, index=0):
+        """n sprites and n hittype records; the one at index is the one under test."""
+        spr = bytearray(b'\x55' * 44 * n)
+        struct.pack_into('<h', spr, index * 44 + 14, picnum)
+        h = bytearray(b'\x66' * 71 * n)
+        struct.pack_into('<h', h, index * 71 + 5, extra)
         for o in range(47, 71, 4):
-            struct.pack_into('<I', h, o, 0x1234567 + o)   # outside script[]
+            struct.pack_into('<I', h, index * 71 + o, 0x1234567 + o)   # outside script[]
         return bytes(spr), bytes(h)
 
-    def test_hit_dispicnum_and_ang(self):
-        spr, h = self.hit(100, 5)
-        self.assertEqual(changed(h, T.canon_hit(h, spr, 0, 0, 0)), {15, 16})
-        spr, h = self.hit(100, -1)
-        self.assertEqual(changed(h, T.canon_hit(h, spr, 0, 0, 0)), {3, 4, 15, 16})
+    def test_hit_dispicnum_always(self):
+        for extra in (-1, 0, 5):
+            spr, h = self.hit(100, extra)
+            c = T.canon_hit(h, spr, 0, 0, 0)
+            self.assertEqual(c[15:17], bytes(2))
+            self.assertTrue(15 in changed(h, c) and 16 in changed(h, c))
 
-    def test_hit_musicandsfx(self):
-        spr, h = self.hit(5, 5)
-        want = {15, 16} | set(range(47, 55)) | set(range(63, 67))
-        self.assertEqual(changed(h, T.canon_hit(h, spr, 0, 0, 0)), want)
+    def test_hit_ang_only_below_zero(self):
+        for extra, zeroed in ((-32768, True), (-2, True), (-1, True), (0, False), (1, False),
+                              (32767, False)):
+            spr, h = self.hit(100, extra)
+            c = T.canon_hit(h, spr, 0, 0, 0)
+            self.assertEqual(changed(h, c), {3, 4, 15, 16} if zeroed else {15, 16}, extra)
 
-    def test_hit_script_pointer(self):
+    def test_hit_musicandsfx_conditions(self):
+        t_bytes = set(range(47, 55)) | set(range(63, 67))
+        for picnum, zeroed in ((4, False), (5, True), (6, False)):
+            spr, h = self.hit(picnum, 5)
+            c = T.canon_hit(h, spr, 0, 0, 0)
+            self.assertEqual(changed(h, c), {15, 16} | (t_bytes if zeroed else set()), picnum)
+            for i in t_bytes if zeroed else ():
+                self.assertEqual(c[i], 0)
+
+    def test_hit_uses_its_own_sprite_and_record(self):
+        # three records; only record 1 has MUSICANDSFX and extra < 0
+        spr, h = self.hit(5, -1, n=3, index=1)
+        c0 = T.canon_hit(h, spr, 0, 0, 0)
+        c1 = T.canon_hit(h, spr, 1, 0, 0)
+        c2 = T.canon_hit(h, spr, 2, 0, 0)
+        self.assertEqual(changed(h[0:71], c0), {15, 16})
+        self.assertEqual(changed(h[71:142], c1),
+                         {3, 4, 15, 16} | set(range(47, 55)) | set(range(63, 67)))
+        self.assertEqual(changed(h[142:213], c2), {15, 16})
+
+    def test_hit_script_pointer_words(self):
+        # each of the six words, at both ends of script[] and one word outside each end
         spr, h = self.hit(100, 5)
-        h = bytearray(h); struct.pack_into('<I', h, 51, 0x5000 + 12)
-        c = T.canon_hit(bytes(h), spr, 0, 0x5000, 100)
+        edges = ((0x5000 - 4, 0x5000 - 4), (0x5000 - 1, 0x5000 - 1), 
+                 (0x5000, 0x80000000), (0x5000 + 4, 0x80000001),
+                 (0x5000 + 396, 0x80000063), (0x5000 + 400, 0x5000 + 400))
+        for off in (47, 51, 55, 59, 63, 67):
+            for v, out in edges:
+                hh = bytearray(h)
+                struct.pack_into('<I', hh, off, v)
+                c = T.canon_hit(bytes(hh), spr, 0, 0x5000, 100)
+                self.assertEqual(struct.unpack_from('<I', c, off)[0], out, (off, hex(v)))
+
+    def test_hit_script_pointer_word_index_rounds_down(self):
+        spr, h = self.hit(100, 5)
+        hh = bytearray(h)
+        struct.pack_into('<I', hh, 51, 0x5000 + 13)
+        c = T.canon_hit(bytes(hh), spr, 0, 0x5000, 100)
         self.assertEqual(struct.unpack_from('<I', c, 51)[0], 0x80000003)
-        self.assertEqual(changed(h, c), {15, 16, 51, 52, 54})   # byte 53 is 0 before and after
-        # range ends: the first and last word of script[] convert, the word after does not
-        edges = ((0x5000, 0x80000000), (0x5000 + 396, 0x80000063),
-                 (0x5000 + 400, 0x5000 + 400), (0x5000 - 4, 0x5000 - 4))
-        for v, out in edges:
-            h = bytearray(h); struct.pack_into('<I', h, 51, v)
-            c = T.canon_hit(bytes(h), spr, 0, 0x5000, 100)
-            self.assertEqual(struct.unpack_from('<I', c, 51)[0], out)
+
+    def test_hit_no_script_means_no_conversion(self):
+        spr, h = self.hit(100, 5)
+        self.assertEqual(changed(h, T.canon_hit(h, spr, 0, 0x1234567 + 47, 0)), {15, 16})
 
 class Crc(unittest.TestCase):
     def state(self):
@@ -128,6 +201,39 @@ class Crc(unittest.TestCase):
 
     def test_dead_sprite_hit_not_covered(self):
         self.assertEqual(self.columns_changed('hit', 4 * 71), [])
+
+    def test_line_without_hit(self):
+        st = self.state()
+        l = T.trace_line(5, 0xabc, [bytes(st['ps'])], bytes(st['spr']), bytes(st['sec']),
+                         bytes(st['wal']))
+        self.assertEqual([x.split('=')[0] for x in l.split()][-2:], ['sec', 'wal'])
+        self.assertNotIn('hit=', l)
+
+    def test_pos_and_ang(self):
+        st = self.state()
+        ps = bytearray(911)
+        struct.pack_into('<3i', ps, 532, 10, -20, 30)
+        struct.pack_into('<h', ps, 644, -5)
+        args = (bytes(st['spr']), bytes(st['sec']), bytes(st['wal']))
+        l = T.trace_line(7, 1, [bytes(ps)], *args)
+        self.assertIn(' seed=00000001 pos=10,-20,30 ang=-5 ', l)
+        self.assertTrue(l.startswith('7 '))
+        # a player record of another size (1.3D) prints zeros
+        l = T.trace_line(7, 1, [bytes(1362)], *args)
+        self.assertIn(' pos=0,0,0 ang=0 ', l)
+
+    def test_sprite_index_in_crc(self):
+        # the same sprite bytes at another index give another CRC
+        spr = bytearray(4096 * 44)
+        for i in range(4096):
+            struct.pack_into('<h', spr, i * 44 + 26, 1024)
+        st = self.state()
+        crcs = []
+        for idx in (3, 4):
+            sp = bytearray(spr)
+            struct.pack_into('<h', sp, idx * 44 + 26, 1)
+            crcs.append(T.trace_line(0, 0, [bytes(911)], bytes(sp), b'', b'').split()[6])
+        self.assertNotEqual(crcs[0], crcs[1])
 
     def test_line_shape(self):
         l = self.line(self.state())
@@ -167,7 +273,8 @@ class Diff(unittest.TestCase):
                 with open(p, 'w') as f:
                     f.write(''.join(l + '\n' for l in ls))
                 paths.append(p)
-            cmd = [sys.executable, os.path.join(HERE, 'tracediff.py')] + paths[:nargs]
+            paths = (paths + paths[:1])[:nargs]   # three: A, B and A again
+            cmd = [sys.executable, os.path.join(HERE, 'tracediff.py')] + paths
             r = subprocess.run(cmd, capture_output=True, text=True)
         return r.returncode, r.stdout, r.stderr
 
@@ -185,7 +292,7 @@ class Diff(unittest.TestCase):
         self.assertEqual(self.run_diff(FULL, FULL[:3])[0], 1)
 
     def test_usage(self):
-        for n in (0, 1):
+        for n in (0, 1, 3):
             rc, out, err = self.run_diff(FULL, FULL, nargs=n)
             self.assertEqual(rc, 2)
             self.assertIn('usage', err)
@@ -203,7 +310,7 @@ class Diff(unittest.TestCase):
             rc, out, _ = self.run_diff(a, b)
             self.assertEqual(rc, 1)
             self.assertIn('tic 1', out)
-            self.assertNotIn('differ:', out)
+            self.assertNotIn('differ', out)
 
     def test_short_lengths(self):
         short = [T.short_line(l) for l in FULL]

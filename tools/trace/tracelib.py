@@ -102,4 +102,5 @@ def short_line(line):
     return "%08x" % zlib.crc32(line.encode())
 
 def is_short(lines):
-    return bool(lines) and all(len(l) == 8 and all(c in "0123456789abcdef" for c in l) for l in lines)
+    hexdigits = "0123456789abcdef"
+    return bool(lines) and all(len(l) == 8 and all(c in hexdigits for c in l) for l in lines)
