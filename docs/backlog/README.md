@@ -34,9 +34,9 @@ What to do, with the citations and numbers the agent needs. What is not part of 
 One issue is one pull request, written by an agent that has read `AGENTS.md` and the issue, and
 reviewed as `SKEPTIC.md` says. Only a fix may change traces.
 
-Some issues say "filed once per function" or "per file". Their number is not known in advance:
-M8-06, M8-09, M9-03, M10-02, M11-05 to M11-08. Each instance is still one pull request with the same
-acceptance command.
+Some issues are a pattern for several pull requests, and their number is not known in advance:
+M8-06, M8-09, M9-03, M11-06, M11-07 and M11-08 say so in their title, M10-02 and M11-05 in their
+text. Each instance is still one pull request with the same acceptance command.
 
 ## Check
 
@@ -52,9 +52,27 @@ depend on the trace gate (M1-10).
 
 ## Filing
 
-GitHub issue title: the heading. Body: the fields and the text, then the text of the issues it
-depends on as links. Labels: the milestone and the kind. Only the next milestone is filed; the
-others are resized first with what the finished ones taught.
+```
+python3 tools/backlog/file.py             # print what differs between these files and GitHub
+python3 tools/backlog/file.py --apply     # create what is missing, edit what differs
+```
+
+Every issue is filed. These files stay the source: change an issue here, then run the script. An
+issue is found again by the id that starts its title, so nothing is created twice.
+
+| On GitHub | From |
+|---|---|
+| Title | the heading |
+| Body | the fields, the text, the milestone's introduction and exit test |
+| Milestone | `M1 Oracle and trace test` and so on |
+| Label `kind: ...` | the kind |
+| Label `runs on: data` or `runs on: any` | whether it needs the original game files |
+| Label `repeatable` | "filed once per function" or "per file" in the title: the issue is the pattern |
+| "Blocked by" links | the dependencies; the body names them too |
+
+An issue removed or renumbered here is not closed by the script: it prints it, and the owner closes
+it. Later milestones will be resized with what the finished ones teach; the script then edits the
+filed issues in place.
 
 ## What only the owner does
 

@@ -85,8 +85,8 @@ vanilla's list only. The headless mode the tests use stays (`SDL_VIDEODRIVER=dum
 `plat_input.c`: SDL events become DOS scan codes in `KB_KeyDown[]`, mouse and joystick deltas.
 Sampled once per tic at a fixed point of the loop; no callback writes game state.
 `tests/unit/test_input.c` feeds synthetic SDL key events and checks the scan codes for the 101-key
-set, including the extended ones. Scaling of mouse and joystick stays as the tree has it; M5 reads
-MACT's from the EXE.
+set, including the extended ones. Scaling of mouse and joystick stays as the tree has it; M6-10
+reads MACT's from the EXE.
 
 ## M2-07 Clock through the platform layer
 

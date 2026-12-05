@@ -40,7 +40,7 @@ def parse(texts):
             m = MILESTONE_RE.match(line)
             if m:
                 number = int(m.group(1))
-                milestones[number] = {'title': m.group(2), 'exit': None, 'file': name}
+                milestones[number] = {'title': m.group(2), 'exit': None, 'gate': None, 'file': name, 'text': []}
                 continue
 
             m = EXIT_RE.match(line)
@@ -49,8 +49,9 @@ def parse(texts):
                 continue
 
             m = GATE_RE.match(line)
-            if m and issue is None:
+            if m and number is not None and issue is None:
                 gate = m.group(1)
+                milestones[number]['gate'] = gate
                 continue
 
             m = ISSUE_RE.match(line)
@@ -61,17 +62,22 @@ def parse(texts):
                 if number is None or int(m.group(2)) != number:
                     errors.append('%s: not inside milestone M%s of %s' % (ident, m.group(2), name))
                 issue = {'id': ident, 'milestone': int(m.group(2)), 'seq': int(m.group(3)),
-                         'title': m.group(4), 'fields': {}, 'body': 0}
+                         'title': m.group(4), 'fields': {}, 'body': 0, 'text': []}
                 issues[ident] = issue
                 continue
 
             if issue is None:
+                if number is not None:
+                    milestones[number]['text'].append(line)
                 continue
 
             m = FIELD_RE.match(line)
             if m and m.group(1) in FIELDS:
                 issue['fields'][m.group(1)] = m.group(2).strip()
-            elif line.strip():
+                continue
+
+            issue['text'].append(line)
+            if line.strip():
                 issue['body'] += 1
 
     return milestones, issues, gate, errors
