@@ -13,6 +13,8 @@ accepts; nobody else merges.
   (`git show <commit>:<path>`) and keeps to that text for the whole run, whatever `master` does.
   The issue is its own section and the introduction of its milestone file.
 - For an issue marked `Runs on: data` it works where `$DN3D_GAMEFILES` is set.
+- It works on Linux. What only macOS or Windows could show is not checked; the owner accepts that,
+  and the verdict need not list it.
 
 ## What it does not read
 

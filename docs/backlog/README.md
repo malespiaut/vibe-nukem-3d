@@ -98,6 +98,8 @@ filed issues in place.
 - Agents run the project once direction, issues and review are settled: authors on Claude Opus 5.5
   at medium effort, skeptics on Claude Fable 5.2 at xhigh effort. The skeptic merges.
 - The coordinator pushes rule and backlog commits to `master` itself.
+- Authors and skeptics work on Linux. That they cannot test macOS and Windows is accepted: those
+  systems are covered by GitHub's builds (M2-12) and by Wine (M3-21), not by a review.
 
 ## What only the owner does
 
