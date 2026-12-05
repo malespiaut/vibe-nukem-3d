@@ -386,14 +386,14 @@ need the same copies. `tools/check/fetch_refs.sh` fetches them into `build/refs/
 | Directory | What | Pin |
 |---|---|---|
 | `2003` | 3D Realms source release, the copy at github.com/videogamepreservation/dukenukem3d | commit `ef609159bd352985a0c63734a11241d86c873fe5` |
-| `ken` | Ken Silverman's `kenbuild.zip`, from his site | sha256 `704a5eee1b722ed5f452d3fb1aff197f0d201ff9737839846268c6b1e07f8e1f` |
+| `ken` | Ken Silverman's release, `https://advsys.net/ken/buildsrc/kenbuild.zip` | sha256 `704a5eee1b722ed5f452d3fb1aff197f0d201ff9737839846268c6b1e07f8e1f` |
 | `recon` | github.com/gamesrc-ver-recreation/duke3d | commit `fdb214ceea671341aa03d54d09fb7fe47940d3b7` |
 | `recon-build` | github.com/gamesrc-ver-recreation/build | commit `88ffca1bdb8d93c731f6d02e62ae5119393bc73b` |
 | `r13` | github.com/abedegno/duke3d-1.3d, a guide and not evidence | commit `69037cb710a2017f55da983754fc72e225789cc0` |
 
 `--check` exits 1 when a directory is missing or is not at its pin. The files are read, never
-built and never run. Nothing of them is committed. Find the address of `kenbuild.zip` on Ken
-Silverman's site and name it in the pull request.
+built and never run. Nothing of them is committed. The five pins were fetched and checked on
+2026-12-05.
 
 ## M1-18 Helper that breaks code to test a test
 

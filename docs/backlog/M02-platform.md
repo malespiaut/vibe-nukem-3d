@@ -136,9 +136,13 @@ today with sound off. M6 brings the real mixer.
 Delete the autotools, Visual Studio and Xcode files. Add `BUILDLIC.TXT` (Ken Silverman's licence)
 to the engine directory, the GPL v2 text and the project's linking exception at the root, and the
 "modified" notice in every engine file that differs from his release. `tools/check/licences.py`
-exits 1 when a file under `Platform/`, `tools/` or `tests/` lacks an SPDX line, or an engine file
-lacks Ken's three-line notice. The owner gives the SPDX identifier of the linking exception in this
-issue before work starts; `licences.py` then requires it in new game and platform code.
+exits 1 when a source file (C, CMake, Python, shell) under `Platform/`, `tools/` or `tests/` lacks
+an SPDX line, or an engine file lacks Ken's three-line notice. Data files carry none.
+
+Proposed SPDX line for new code that is linked into the game:
+`GPL-2.0-or-later WITH AdditionRef-Build-linking-exception`. `AdditionRef-` is the SPDX 3.0 form
+for an exception that is not on the SPDX list. Tools and tests keep `GPL-2.0-or-later`. The owner
+confirms the identifier in this issue before work starts; `licences.py` then requires it.
 
 ## M2-11 Layer check
 

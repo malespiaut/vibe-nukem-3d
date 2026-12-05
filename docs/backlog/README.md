@@ -74,6 +74,15 @@ An issue removed or renumbered here is not closed by the script: it prints it, a
 it. Later milestones will be resized with what the finished ones teach; the script then edits the
 filed issues in place.
 
+## Decided by the owner on 2026-12-05
+
+- A damaged or hostile file is refused with a message (M6-11).
+- The CD check of 1.4 and 1.5 counts as passed.
+- The first release (M7) comes before 1.3D. Its macOS package is arm64 only and unsigned.
+- 1.3D is one pull request per function that differs (M8-06).
+- Windows is checked through MinGW-w64 under Wine (M3-21).
+- The SPDX check covers source files only: C, CMake, Python, shell.
+
 ## What only the owner does
 
 - Merges, after the skeptic's `ACCEPT`.
@@ -91,6 +100,10 @@ Three issues of M1 went through an author and a fresh skeptic per round on 2026-
 | M1-05 build | accept | reject | accept | | | |
 | M1-02 boot floppy | accept | reject | reject | accept | | |
 | M1-01 trace library | accept | reject | reject | reject | reject | accept |
+
+They are pull requests 129 (M1-01), 130 (M1-02) and 131 (M1-05). Checked afterwards with game
+data: the build of M1-05 with the spike's trace patch applied gives traces equal to the DOS EXE on
+the three 1.5 demos, 2706, 3936 and 3237 tics.
 
 Round 1 accepted three branches with defects: a build flag the measured build had was missing, a
 check passed a damaged image, tests passed on broken code, one text carried no output, new files
