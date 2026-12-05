@@ -6,15 +6,18 @@ Copies the files git tracks (never gamefiles/) to a temporary directory and runs
 with PYTHONDONTWRITEBYTECODE=1, from the copy of the current directory: once on the unchanged
 copy as a control, then after replacing the text OLD in FILE by NEW. Then deletes the copy. The
 tool writes only in the copy: FILE, with its symbolic links resolved, must be a tracked file
-below the top directory of the checkout the tool runs in, resolved the same way.
+below the top directory of the checkout the tool runs in, resolved the same way. The git
+commands and COMMAND run without the variables `git rev-parse --local-env-vars` lists, such as
+GIT_DIR, which git can export to hooks and to `rebase -x`.
 
 Exit 0 and print `killed` if COMMAND fails on the changed copy, 1 and print `survived` if it
-passes. Exit 2 with a message if OLD does not occur exactly once in FILE, if COMMAND fails on the
-unchanged copy, and on every other error.
+passes. Exit 2 with a message if OLD is empty, if NEW is equal to OLD, if OLD does not occur
+exactly once in FILE, if COMMAND fails on the unchanged copy, and on every other error.
 
 Usage: mutate.py FILE OLD NEW -- COMMAND...
        mutate.py --self-test
 """
+import functools
 import os
 import shutil
 import subprocess
@@ -30,9 +33,28 @@ def fail(message):
     sys.exit(2)
 
 
+@functools.cache
+def git_variables():
+    """The variables that point git at a repository, as git lists them."""
+    # PATH alone: the inherited variables are what this call is to find out
+    env = {'PATH': os.environ.get('PATH', os.defpath)}
+    out = subprocess.run(['git', 'rev-parse', '--local-env-vars'], capture_output=True,
+                         check=True, text=True, env=env)
+    return out.stdout.split()
+
+
+def clean_env(**extra):
+    """The environment of every child process: os.environ without git_variables(), plus extra.
+    An exported GIT_DIR would otherwise make git work on the repository it names."""
+    env = {k: v for k, v in os.environ.items() if k not in git_variables()}
+    env.update(extra)
+    return env
+
+
 def git_files(top):
     """The tracked paths of the checkout at top, as git lists them (work tree contents)."""
-    out = subprocess.run(['git', 'ls-files', '-z'], cwd=top, capture_output=True, check=True)
+    out = subprocess.run(['git', 'ls-files', '-z'], cwd=top, capture_output=True, check=True,
+                         env=clean_env())
     names = [n for n in os.fsdecode(out.stdout).split('\0') if n]
     return [n for n in names if not n.startswith(NEVER_COPIED)]
 
@@ -80,15 +102,19 @@ def run(command, cwd, env):
 
 def mutate(file, old, new, command):
     """Return 0 (killed) or 1 (survived)."""
+    if old == '':
+        fail('OLD is empty')
+    if new == old:
+        fail('NEW is equal to OLD')
     try:
         top = subprocess.run(['git', 'rev-parse', '--show-toplevel'], capture_output=True,
-                             check=True, text=True).stdout.strip()
+                             check=True, text=True, env=clean_env()).stdout.strip()
     except (OSError, subprocess.CalledProcessError):
         fail('not inside a git checkout')
     top = os.path.realpath(top)
     here = os.path.relpath(os.path.realpath(os.getcwd()), top)
     target = tracked_target(top, file)
-    env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1')
+    env = clean_env(PYTHONDONTWRITEBYTECODE='1')
     with tempfile.TemporaryDirectory(prefix='mutate-') as copy:
         copy_tracked(top, copy)
         cwd = os.path.join(copy, here)
@@ -120,7 +146,7 @@ class T(unittest.TestCase):
 def run_case(repo, tmp, file, old, new, command, extra):
     """Run this script on file from repo, extra added to its environment; return (exit status,
     last word printed)."""
-    env = dict(os.environ, TMPDIR=tmp, **extra)
+    env = clean_env(TMPDIR=tmp, **extra)
     env.pop('PYTHONDONTWRITEBYTECODE', None)
     r = subprocess.run([sys.executable, os.path.abspath(__file__), file, old, new, '--']
                        + command, cwd=repo, env=env, capture_output=True, text=True)
@@ -136,14 +162,14 @@ def make_tree(root, name, files, forced):
         with open(os.path.join(repo, path), 'w') as f:
             f.write(text)
     git = ['git', '-c', 'init.defaultBranch=master']
-    subprocess.run(git + ['init', '-q'], cwd=repo, check=True)
-    subprocess.run(git + ['add', '-f'] + forced, cwd=repo, check=True)
+    subprocess.run(git + ['init', '-q'], cwd=repo, check=True, env=clean_env())
+    subprocess.run(git + ['add', '-f'] + forced, cwd=repo, check=True, env=clean_env())
     return repo
 
 
 def git_state(repo):
     """What git status and git ls-files print in repo."""
-    return [subprocess.run(['git'] + args, cwd=repo, capture_output=True).stdout
+    return [subprocess.run(['git'] + args, cwd=repo, capture_output=True, env=clean_env()).stdout
             for args in (['status', '--short'], ['ls-files'])]
 
 
