@@ -50,7 +50,8 @@ contradicts is row 13; the others are ignored.
      first left behind (`build/`, `__pycache__`).
    - A checker or test label that `head` does not have, and a build directory other than `build`
      that no build file or script of `head` makes, are skipped and listed under "Not checked".
-     That is not row 19.
+     That is not row 19. While no trace test exists, `build` is compiled only if the acceptance
+     command or the issue needs it.
    - Where the acceptance command cannot see what the issue fixes (a compiler flag), read the
      real command lines: `cmake --build build --clean-first --verbose`.
    - For every source file the diff adds (`git diff --diff-filter=A --name-only base...head`; C,
@@ -70,7 +71,7 @@ contradicts is row 13; the others are ignored.
 9. **Merge**, only after `ACCEPT`:
    - `git fetch origin`. If `origin/master` is no longer the commit `merged` was made from, make
      `merged` again and run the acceptance command and the trace tests in it. A failure is row 22,
-     and a second review says so.
+     and a second review says so. A pass needs no second review.
    - Squash: `gh pr merge N --squash --match-head-commit <head sha>`, with the pull request's title
      and number as the subject, and as the body the issue's id and title, `Closes` and the issue
      number, and each distinct `Co-Authored-By:` line of the branch's commits

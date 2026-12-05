@@ -635,3 +635,25 @@ The review of M1-15 found two holes in `tools/check/baseline.py`. Neither was in
   line has no `-w` and which has one `-Wconversion` warning counts 1.
 - A bug fix starts with a failing test (AGENTS.md, section 13): add the two cases first, paste
   their failing lines in the pull request, then change the tool.
+
+## M1-20 baseline.py counts the same under Clang
+
+- Kind: non-simulation
+- Depends: M1-19
+- Traces: unchanged
+- Acceptance: `sh -c 'CC=gcc python3 tools/check/baseline.py --self-test && CC=clang python3 tools/check/baseline.py --self-test && python3 tools/check/baseline.py --check'`
+- Runs on: any
+
+The review of M1-19 found that `python3 tools/check/baseline.py --self-test` fails where the
+compiler is Clang: `no -w, one -Wconversion warning` counts 2, not 1. With `-fsyntax-only` on a
+line that has `-c`, Clang's driver prints `clang: warning: argument unused during compilation:
+'-c'`, and the tool counts every line with `warning:`. AGENTS.md section 6 names both compilers.
+
+- Drop `-c` from the compile line, as `-o`, `-MD`, `-MT` and `-MF` are dropped.
+- Tested by the acceptance command: `--self-test` passes with `CC=gcc` and with `CC=clang`. The
+  self-test's repository is configured by CMake, which reads `CC`.
+- M1-19 moved the self-test's only file under `Engine/src` behind a step that already fails, so
+  nothing shows any more that `Engine/src` is measured. Add the case, tested: a commit that adds
+  a warning to a file under `Engine/src`, and changes nothing else, fails `--check`.
+- A bug fix starts with a failing test (AGENTS.md, section 13): paste the failing line of the
+  Clang run before the change.
