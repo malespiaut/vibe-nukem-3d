@@ -115,7 +115,8 @@ your issue says so.
 - New files compile with `-Wall -Wextra -Wpedantic -Wconversion -Werror`. Original files have a
   recorded warning count per file that may only fall.
 - CMake. SDL3 is pinned by hash, built from source and linked statically.
-- Tools and tests outside C: Python 3, standard library only. Formatting: `clang-format`.
+- Tools and tests outside C: Python 3 with the standard library only, or POSIX `sh`. Formatting:
+  `clang-format`.
 
 ## 7. Faithfulness rules for code
 
@@ -190,9 +191,9 @@ their own.
 | SDL3 | zlib |
 
 Every new source file (C, CMake, Python, shell) starts with an SPDX line, after a `#!` line if
-there is one: `GPL-2.0-or-later WITH AdditionRef-Build-linking-exception` for new code linked into
-the game, `GPL-2.0-or-later` for tools and tests. Data files carry none. Do not move code between
-these groups.
+there is one: `GPL-2.0-or-later WITH AdditionRef-Build-linking-exception` for new C code linked
+into the game, `GPL-2.0-or-later` for everything else (build files, tools, tests). Data files
+carry none. Do not move code between these groups.
 
 ## 13. Commits and pull requests
 

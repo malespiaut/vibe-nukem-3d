@@ -83,14 +83,28 @@ Goal: the DOS boot floppy is built by a script, since nothing of it may be commi
   `144m/x86BOOT.img`) and the `himemx`, `udvd2` and `shsucdx` packages from
   `https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files`. Pin the sha256 of each archive in the
   script; refuse a mismatch. Assemble with `mtools`. Never execute a downloaded file.
-- `FDCONFIG.SYS` and `FDAUTO.BAT` as in `tools/tracespike/README.md`, with CRLF line ends and
-  `BUFFERS=40`: the 1.4 EXE dies on `BUFFERS=20` (evidence 1e).
-- `--check IMG`: the two texts match, and four files on the image have the sha256 of the image the
-  evidence runs booted from:
-  `KERNEL.SYS` `f34a7483c575fcf2709d9a7d0bc3db81c6211c279530f9e1bf78576b9233924d`,
-  `HIMEMX.EXE` `abd7a5f5cae2a3a34e577e20097076062dd9177bb754058b35d754537d32fbbd`,
-  `UDVD2.SYS` `748a22d72e4245eb176ba6f6dd264a2ba571634d320fff19297791d5d1a57b5e`,
-  `SHSUCDX.COM` `9db5ccd8cb731a731b953a5ca4b04537cbc2d772d392de4a7ea173080e6d6488`.
+- `FDCONFIG.SYS`, six lines, each ending in CRLF, 152 bytes: `LASTDRIVE=Z`, `BUFFERS=40`,
+  `FILES=40`, `DEVICE=\HIMEMX.EXE`, `DEVICE=\UDVD2.SYS /D:CDROM1`,
+  `SHELL=\FREEDOS\BIN\COMMAND.COM \FREEDOS\BIN /E:1024 /P=\FDAUTO.BAT`. The 1.4 EXE dies on
+  `BUFFERS=20` (evidence 1e).
+- `FDAUTO.BAT`, five lines, each ending in CRLF, 63 bytes: `@echo off`,
+  `\SHSUCDX.COM /D:CDROM1`, `C:`, `cd \DUKE3D`, `DUKE3D.EXE`.
+- `--check IMG`: the image is 1474560 bytes and six files on it have the sha256 below. The script
+  states the six values. It does not take the two texts' values from the code that writes them:
+  then a wrong text would pass its own check.
+
+  | File | sha256 |
+  |---|---|
+  | `KERNEL.SYS` | `f34a7483c575fcf2709d9a7d0bc3db81c6211c279530f9e1bf78576b9233924d` |
+  | `HIMEMX.EXE` | `abd7a5f5cae2a3a34e577e20097076062dd9177bb754058b35d754537d32fbbd` |
+  | `UDVD2.SYS` | `748a22d72e4245eb176ba6f6dd264a2ba571634d320fff19297791d5d1a57b5e` |
+  | `SHSUCDX.COM` | `9db5ccd8cb731a731b953a5ca4b04537cbc2d772d392de4a7ea173080e6d6488` |
+  | `FDCONFIG.SYS` | `3744aee879fa3cbe7329d287a9a43d39bccc01f6e26943735a54640501622115` |
+  | `FDAUTO.BAT` | `35f7313ce37ea62478f481046de356731629b48213599ee567a4321e3d20b679` |
+
+  They are those of the image the evidence runs booted from, which is not in the tree.
+- With any other arguments `mkboot.sh` prints a usage line and exits 2. A build that fails leaves
+  no `OUT` behind.
 - Downloads go to `build/`, never to the repository. Do not edit `.gitignore`.
 - The image is not booted here; M1-03 boots it. Its bytes differ from build to build (`mtools`
   writes file times), so nothing pins the hash of the image itself.
