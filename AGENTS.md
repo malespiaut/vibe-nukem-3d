@@ -26,7 +26,8 @@ uses SDL3 alone. Only AI agents write the code; every change is proven by a comm
 5. Never add a dependency. SDL3 is the only library the build fetches. No SDL_mixer, SDL_net or
    ENet. The source named in section 12 (Nuked OPL3, the Apogee sound code) is part of the tree.
 6. Never work outside your issue. If something else is wrong, report it; do not fix it.
-7. Never merge your own pull request, push to `master`, or rewrite pushed history.
+7. Never merge your own pull request, push to `master`, or rewrite pushed history. One exception:
+   the coordinator (`docs/backlog/README.md`) pushes commits that change only rules and backlog.
 
 ## 3. Sources of truth
 

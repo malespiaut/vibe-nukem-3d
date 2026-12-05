@@ -38,6 +38,7 @@ reviewed as `SKEPTIC.md` says. Only a fix may change traces.
 |---|---|---|
 | Author | Claude Opus 5.5, medium effort | one issue, one pull request; answers a rejection with a new commit |
 | Skeptic | Claude Fable 5.2, xhigh effort | reviews one pull request, and merges it if it accepts |
+| Coordinator | Claude Fable 5.2 | starts authors and skeptics; corrects an issue text after a rejection; pushes to `master` the commits that change only `AGENTS.md`, `docs/` and `tools/backlog/`; writes no other code |
 
 An issue is started only when every issue it depends on is closed.
 
@@ -96,12 +97,12 @@ filed issues in place.
 - New code linked into the game carries `GPL-2.0-or-later WITH AdditionRef-Build-linking-exception`.
 - Agents run the project once direction, issues and review are settled: authors on Claude Opus 5.5
   at medium effort, skeptics on Claude Fable 5.2 at xhigh effort. The skeptic merges.
+- The coordinator pushes rule and backlog commits to `master` itself.
 
 ## What only the owner does
 
 - Runs `tools/ci-runner/install.sh` again when an issue changes the runner image (M1-10, M3-01, M3-21).
 - Pushes tags (M7-04 and every release).
-- Pushes `master` when a commit changed the rules or the backlog outside a pull request.
 - Approves the URL the shareware comes from (M9-01).
 - Runs the master server.
 
@@ -174,8 +175,8 @@ A review took 11 to 23 minutes. What changed:
 - A skeptic reads the rules at one commit. Two rule changes landed under running skeptics.
 - AGENTS.md section 6 described the tree after M2 and M1-05 built it otherwise; section 6 says so.
 - Every open issue of M1 now says what its test or check covers.
-- `master` took rule and backlog commits that no pull request carried, and only the owner can push
-  those. An agent merges `origin/master` into them; it never rebases a commit a verdict names.
+- `master` takes rule and backlog commits that no pull request carries. The coordinator pushes
+  them: it merges `origin/master` into them first and never rebases a commit a verdict names.
 
 ## Sizes
 
