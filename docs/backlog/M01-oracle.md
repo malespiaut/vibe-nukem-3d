@@ -281,6 +281,9 @@ Goal: the port writes the same trace line as the oracle at every entry of `domov
 
 - `Game/src/trace.c`, `trace.h`: new files, new-code rules. One call added at the top of
   `domovethings()` in `Game/src/game.c`. Active only when the environment has `DN3D_TRACE=FILE`.
+- The project's types arrive with M2-01. Until then the new C files use the `<stdint.h>` names.
+  When `tools/check/style.py` is in the tree (M11-01), each new C file gets a row in
+  `tools/check/style-allow.txt` for the rule `type`, with its count and the reason `M2-01`.
 - Serialise into the DOS layouts of `docs/trace-format.md` field by field (`tools/trace/psfields.py`
   has every offset of the 911-byte player record), apply the masks, CRC32 with the zlib polynomial.
   Never hash a host struct.
@@ -797,3 +800,37 @@ another file's variable, which `-fcommon` then merges with it. The proof of a re
   exits 2.
 - A bug fix starts with a failing test (AGENTS.md, section 13): add the first two new cases
   alone, and paste their failing lines in the pull request.
+
+## M1-22 Three tools keep git's variables away from git
+
+- Kind: non-simulation
+- Depends: M1-17, M1-20, M1-21
+- Traces: unchanged
+- Acceptance: `sh tools/check/gitenv_test.sh`
+- Runs on: any
+
+git exports `GIT_DIR`, `GIT_INDEX_FILE` and others to hooks and to `rebase -x`, and a git command
+that inherits them works on the repository they name, wherever it runs. M1-18 closed that for
+`mutate.py`. Three older tools have it. Seen on 2026-12-05 with `GIT_DIR` naming a throwaway
+repository: `python3 tools/check/baseline.py --self-test` passed and left ten commits on that
+repository's branch; `sh tools/check/bincmp.sh --self-test` passed and left two commits, a
+detached `HEAD` and nine worktree entries there. `tools/check/fetch_refs.sh` unsets `GIT_DIR` and
+`GIT_WORK_TREE` only, and a hook also gets `GIT_INDEX_FILE`.
+
+- Each of the three tools removes from its environment, before its first other git command,
+  every variable that `git rev-parse --local-env-vars` lists.
+- `tools/check/gitenv_test.sh`, new. It makes a throwaway repository with one commit in a
+  temporary directory, runs `sh tools/check/fetch_refs.sh`, then exports `GIT_DIR`,
+  `GIT_INDEX_FILE` and `GIT_WORK_TREE` naming the throwaway repository, its `index` file and
+  its directory, and runs `python3 tools/check/baseline.py --self-test`,
+  `sh tools/check/bincmp.sh --self-test` and `sh tools/check/fetch_refs.sh --check`. Each must
+  exit 0, and after each the throwaway repository must be as before: the same output of
+  `git rev-parse HEAD`, of `git symbolic-ref HEAD` and of `git worktree list`, an empty
+  `git status --porcelain`, the same sha256 of its `index` file. One line per tool, `ok TOOL` or
+  `FAIL TOOL` and what changed; exit 1 when one failed. The temporary directory is removed
+  whatever the exit status. The script's own git commands on the throwaway repository name it
+  with `--git-dir` and `--work-tree`.
+- Tested by the acceptance command: with the removal of the variables taken out of one tool,
+  it exits 1 with the `FAIL` line of that tool. Three tools, three cases.
+- A bug fix starts with a failing test (AGENTS.md, section 13): commit `gitenv_test.sh` alone
+  first and paste its three `FAIL` lines in the pull request.

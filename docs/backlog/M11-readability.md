@@ -17,14 +17,123 @@ how much of each file that is, and with it the size of this milestone.
 - Acceptance: `sh -c 'python3 tools/check/style.py --self-test && python3 tools/check/style.py --check'`
 - Runs on: any
 
-`tools/check/style.py`: what a script can check of AGENTS.md sections 8 and 9: function length,
-name length, `{}` after every `if`, `else`, `for` and `while`, 100 columns, `goto`, direct
-recursion, type names outside the project's set, boolean parameters named in a list, `clang-format`
-clean. `tools/check/style.json` holds the count per rule per file; `--check` fails when one rose,
-`--all` when one is not 0. New files are checked at 0 from the start. Name length is counted in
-Python and shell files too: `tools/trace/test_tracelib.py` came in with 14 names of 30 characters
-or more, before the skeptic checked it. `baseline.py` gains
-`--fell COUNT BASE` (that count is lower than in commit `BASE`) and `--zero` (every count is 0).
+`tools/check/style.py` counts, per file and per rule, what a script can see of AGENTS.md sections
+8 and 9. Like `baseline.py` (M1-15) it stores no count: a commit is measured against its base, a
+count may only fall, and a new file starts at 0. It comes before the first new C file (M1-06) so
+that new code is checked from its first line. The original files reach 0 in this milestone.
+Function length is not here: `baseline.py` counts it.
+
+**Files.** The files git tracks, by name: C is `*.c` and `*.h`, Python is `*.py`, shell is
+`*.sh`, CMake is `CMakeLists.txt` and `*.cmake`. Every other file is left out. A C file is read
+as Latin-1, the others as UTF-8 with `errors='replace'`. Every carriage return is deleted.
+
+**One rule for every kind.** `column`: the lines of more than 100 characters, each tab first
+widened to the next multiple of 4 (`str.expandtabs(4)`).
+
+**One rule for Python and shell.** `name`: in Python the lines that match
+`^ *(def|class) +[A-Za-z_0-9]{30,}`, in shell the lines that match
+`^ *[A-Za-z_][A-Za-z_0-9]{29,} *\(\)`.
+
+**C text.** The six C rules read tokens, made in this order:
+
+1. A `/* */` comment becomes one space, a `//` comment ends at the end of its line. Neither
+   starts inside a string or character literal. A literal ends at its closing quote or at the
+   end of the line, and a backslash takes the next character with it. The literal is dropped
+   whole.
+2. A line whose first character that is not white space is `#` is dropped, and so is every line
+   that follows a dropped line ending with a backslash. Conditionals are not resolved: every
+   branch is read.
+3. A token is a name (`[A-Za-z_][A-Za-z_0-9]*`), a number (`[0-9][A-Za-z_0-9.]*`) or any other
+   single character that is not white space.
+
+A function opens at a `{` at brace depth 0 whose previous token is `)`, when the token before
+the `(` matching that `)` is a name. That name is the function's, the tokens between that `(`
+and `)` are its parameters, and its body runs to the `}` that brings the depth back to 0.
+
+**Six rules for C.**
+
+- `name`: the functions whose name has 30 characters or more.
+- `brace`: each `if`, `for` or `while` whose next token is not `(` or whose matching `)` is not
+  followed by `{`; each `else` followed by neither `{` nor `if`; each `do` not followed by `{`. A
+  `while` that directly follows the `}` closing a block opened by `do {` ends that statement and
+  is not counted.
+- `goto`: the tokens `goto`.
+- `recursion`: the functions whose body holds their own name directly followed by `(`.
+- `type`: the tokens `int`, `long`, `short`, `unsigned`, `signed`, `float`, `double`, `bool`,
+  `_Bool`, `int8_t`, `uint8_t`, `int16_t`, `uint16_t`, `int32_t`, `uint32_t`, `int64_t`,
+  `uint64_t`, `size_t`, `ssize_t`, `ptrdiff_t`, `intptr_t`, `uintptr_t`. The tokens of a
+  `typedef` statement that reaches its `;` before any `{` are not counted: that is how the
+  project's own types are made.
+- `boolparam`: the parameters of functions, split at the commas outside parentheses, that hold
+  `b32`, `bool` or `_Bool`.
+
+**Allowance.** Some counts cannot be 0: libc and SDL require `int` in places. Rows of
+`tools/check/style-allow.txt` are `FILE RULE COUNT REASON`, the reason being the rest of the
+line and not empty. A missing file is empty, and a line that is empty or starts with `#` is
+skipped. This issue commits no such file.
+
+**Commands.**
+
+- `--print`: one line `FILE RULE N` for each count that is not 0, sorted by file, the rules in
+  the order `column name brace goto recursion type boolparam`; then one line `total RULE N` for
+  each of the seven rules. Exit 0.
+- `--check [BASE]`: `BASE` defaults to the merge base with `origin/master`. Its files are read
+  from git (`git ls-tree -r`, `git show`), no worktree is made. The other side is the files git
+  tracks, as they are on disk. A count fails when it is higher than both its count in `BASE`
+  and its allowance; a file `BASE` does not have counts from 0 there. For each failing count
+  one line `FILE RULE N was M`, M being the larger of the two, and exit 1. Otherwise
+  `style: not worse than` and the commit of `BASE`, exit 0.
+- `--all`: one line `FILE RULE N` for each count above its allowance, exit 1 when there is one.
+- `--self-test`.
+- Exit 2 with one line on stderr: a usage error, a `BASE` that is no commit, a current directory
+  outside a git checkout, a row of the allowance file that has not its four parts, names an
+  unknown rule or has a count that is not a decimal number.
+- Before any other git command the tool removes from its environment every variable that
+  `git rev-parse --local-env-vars` lists: git exports them to hooks, and a git command that
+  inherits them works on the repository they name (M1-18).
+- Python standard library only.
+
+**Expected.** In the tree of commit `fb74e36`: 164 C files, 21 Python, 12 shell, 1 CMake, 1452
+functions, and these totals. They come from a throwaway script that follows the rules above. A
+tool that prints other numbers there has a defect, or this text has: report the first file that
+differs, do not adjust.
+
+| Rule | Total | `Game/src/actors.c` | `Game/src/game.c` | `Engine/src/engine.c` | `Game/src/scriplib.c` |
+|---|---|---|---|---|---|
+| `column` | 1227 | 91 | 217 | 286 | 3 |
+| `name` | 24 | 0 | 2 | 0 | 0 |
+| `brace` | 4616 | 609 | 842 | 1026 | 31 |
+| `goto` | 164 | 101 | 17 | 10 | 0 |
+| `recursion` | 20 | 0 | 0 | 0 | 3 |
+| `type` | 9245 | 146 | 496 | 1035 | 33 |
+| `boolparam` | 2 | 0 | 0 | 0 | 2 |
+
+`tools/trace/test_tracelib.py` has 14 of the 24 names.
+
+**Tested by `--self-test`**, on text of its own and in a temporary git repository of its own:
+
+- `column`: a line of 100 characters is not counted, one of 101 is; a line of 24 tabs and 5
+  characters is counted;
+- `name`: a Python `def` with a name of 29 characters is not counted, one of 30 is; a shell
+  function with a name of 30 is; a C function with a name of 30 is;
+- `brace`: `if (a) b;` counts 1 and `if (a) { b; }` counts 0; `else b;` counts 1 and
+  `else if (a) { b; }` counts 0; `do { b; } while (a);` counts 0; `while (a);` counts 1;
+- `goto`: one `goto` counts 1; the word in a comment and in a string counts 0;
+- `recursion`: a function that calls itself counts 1, one that calls another counts 0;
+- `type`: `int x;` counts 1, `unsigned long y;` counts 2, `i32 z;` counts 0,
+  `typedef int32_t i32;` counts 0, `typedef struct { int a; } s;` counts 1;
+- `boolparam`: `void f(b32 on) { }` counts 1, `void f(i32 n) { }` counts 0;
+- a line `#define X if (a) goto b` counts nothing;
+- `--check`: a commit that adds a counted line to a file fails; one that removes one passes; a
+  new file with a count fails; a new file with none passes; with an allowance row of that
+  count the new file passes, and with one more than the row allows it fails;
+- `--all` exits 1 while a count is above its allowance and 0 when none is;
+- an allowance row that names an unknown rule exits 2;
+- with `GIT_DIR` and `GIT_INDEX_FILE` naming a second repository, `--check` run as a child
+  process gives the same result, and `HEAD` and `git status` of that repository are as before.
+
+Not here: the `clang-format` rule (M11-04), the two new options of `baseline.py` (M11-10), names
+other than function names (M11-02).
 
 ## M11-02 Rename table
 
@@ -61,6 +170,8 @@ spelling.
 
 Add `.clang-format` (100 columns, 4 spaces, braces as section 9) and format every original file,
 one commit per directory. `converge.py` compares after formatting both sides.
+`tools/check/style.py` (M11-01) gains the rule `format`: 1 for a C file that
+`clang-format --dry-run -Werror` refuses.
 
 ## M11-05 Demos that reach the rest of the simulation code
 
@@ -80,7 +191,7 @@ this issue once per file if one pull request is too large.
 ## M11-06 Split one long function (filed once per function)
 
 - Kind: refactor
-- Depends: M11-04, M11-05
+- Depends: M11-04, M11-05, M11-10
 - Traces: unchanged
 - Acceptance: `sh -c 'python3 tools/check/baseline.py --fell long_functions origin/master && python3 tools/check/covered.py origin/master HEAD && ctest --test-dir build -L "retail|retail14|retail13|replay|own" --output-on-failure && ctest --test-dir build-clang -L "retail|retail14|retail13|replay|own" --output-on-failure'`
 - Runs on: data
@@ -126,3 +237,18 @@ Every function and variable no other file uses becomes `static`. `layers.py --st
 includes no game header, the game reaches the platform only through `plat.h`, `Net/` includes no
 game header but the input record's. Where a layer is crossed today, list the crossings in the pull
 request and move one declaration per commit.
+
+## M11-10 baseline.py: --fell and --zero
+
+- Kind: non-simulation
+- Depends: M1-20
+- Traces: unchanged
+- Acceptance: `python3 tools/check/baseline.py --self-test`
+- Runs on: any
+
+`tools/check/baseline.py` gains two options. `--fell COUNT BASE`, `COUNT` being `warnings` or
+`long_functions`: exit 0 when the total of that count is lower than in commit `BASE`, exit 1 when
+it is equal or higher. `--zero`: exit 0 when both totals are 0. M11-06 and M11-08 use the first,
+the exit test of this milestone the second. Tested by `--self-test`: a commit that removes a
+warning passes `--fell warnings`, one that leaves the count equal fails; the same for a long
+function; `--zero` fails with one warning and passes with none.
