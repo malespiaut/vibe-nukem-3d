@@ -40,6 +40,9 @@ Makefile.in
 # Game data
 /gamefiles/
 
+# Downloads and build output
+/build/
+
 # github/gitignore C.gitignore
 # Prerequisites
 *.d
