@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.16)
 project(duke3d C)
 
 find_package(PkgConfig REQUIRED)
-pkg_check_modules(SDL12 REQUIRED IMPORTED_TARGET sdl)
+pkg_check_modules(SDL12 REQUIRED sdl)
 
 # -no-pie: CON code keeps pointers in 32-bit slots. -fpermissive: HEAD has 143 errors under
 # GCC 14. M3-09 removes -no-pie, M2-02 removes -fpermissive.
@@ -11,7 +11,8 @@ add_compile_options(-std=gnu17 -O2 -w -fwrapv -fno-strict-aliasing
                     -fno-aggressive-loop-optimizations
                     -fcommon -no-pie -fpermissive)
 add_compile_definitions(PLATFORM_UNIX)
-include_directories(Engine/src Game/src tools/tracespike/mixstub)
+add_compile_options(${SDL12_CFLAGS_OTHER})
+include_directories(Engine/src Game/src tools/tracespike/mixstub ${SDL12_INCLUDE_DIRS})
 
 set(G actors animlib config console control cvar_defs cvars dummy_audiolib game gamedef global
     keyboard menues player rts scriplib sector sounds)
@@ -31,9 +32,6 @@ add_library(Game STATIC ${G_SRC} Game/src/premap.c)
 add_library(audio STATIC ${A_SRC})
 add_library(midi STATIC Game/src/midi/sdl_midi.c)
 add_library(Engine STATIC ${E_SRC})
-foreach(t Game audio midi Engine)
-    target_link_libraries(${t} PRIVATE PkgConfig::SDL12)
-endforeach()
 
 # Archives keep the link from failing on symbols defined twice (usrhooks.c and sounds.c,
 # dummy_multi.c and mmulti.c). Link line of tools/tracespike/build-port.sh.
@@ -43,4 +41,4 @@ if(NOT EXISTS ${CMAKE_BINARY_DIR}/main.c)
 endif()
 add_executable(duke3d ${CMAKE_BINARY_DIR}/main.c)
 target_link_options(duke3d PRIVATE -no-pie -Wl,-u,main)
-target_link_libraries(duke3d PRIVATE Game audio midi Engine Game PkgConfig::SDL12 m)
+target_link_libraries(duke3d PRIVATE Game audio midi Engine Game ${SDL12_LINK_LIBRARIES} m)
