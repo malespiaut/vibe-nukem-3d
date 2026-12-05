@@ -2,7 +2,9 @@
 # Decode a savegame written with Ken's dfwrite() (KEN: CACHE1D.C:504, uncompress() at 610) and check its script
 # block against script[] in a RAM snapshot of the same 1.5 EXE (dostrace.py --snapshot).
 # Usage: savdec.py GAME0.SAV RAM_SNAPSHOT
-import struct, sys
+import struct
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'trace'))
 import dostrace, tracelib
 
 # What saveplayer() writes before the script (2003: MENUES.C:544-585), in bytes. Structures are packed to 1 byte.

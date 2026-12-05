@@ -10,6 +10,7 @@ disassembly; a real tool takes them from a per-version table.
 """
 import argparse, mmap, os, re, socket, struct, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'trace'))
 from tracelib import MAXSPRITES
 
 # Link-time addresses per EXE, found by disassembly (LE object bases: code 0x10000; data 0xd0000 / 0xc0000).

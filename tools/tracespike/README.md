@@ -14,9 +14,9 @@ Nothing here contains game data. The DOS side needs files you must supply yourse
 | `port-trace.patch` | Scratch changes to this tree (HEAD `e1143cf`): the `DN3D_TRACE` dump in the same byte layout, the `DN3D_FRAME` frame dump (`DN3D_FRAME_KEY=SCANCODE,...` presses one key per redraw first; a negative number releases the key), `DN3D_MENU_FRAME=PREFIX:CLOCK` for a run with no demo, `DN3D_PALLOG=FILE` (every palette given to the video layer), the behaviour fixes found by the trace and frame comparisons, and register-exact models of three drawing routines found by the pixel comparison. Apply with `patch -p1` to a copy, never to the repo. |
 | `port-evalorder.patch` | Applied after `port-trace.patch`: forces right-to-left evaluation of the arguments of `EGS` and `cansee`, which makes a clang build match the DOS traces. Evidence only; the port will hoist the calls into locals instead. |
 | `build-port.sh` | Builds that copy headless with a stub `SDL_mixer.h`. Needs `-fpermissive` with GCC 14+. |
-| `raw2trace.py`, `tracelib.py`, `psfields.py` | Turn a raw stream into one text line per tic (CRC32 of players, live sprites, sectors, walls and `hittype[]`, plus the random seed). Masks the fields listed in `tracelib.py`. |
-| `tracediff.py` | Exit 0 if two traces are equal, else print the first divergent tic. |
-| `dumpdiff.py` | Field-level diff of one tic. |
+| `raw2trace.py` (`tracelib.py`, `psfields.py` are in `tools/trace/`) | Turn a raw stream into one text line per tic (CRC32 of players, live sprites, sectors, walls and `hittype[]`, plus the random seed). Masks the fields listed in `tracelib.py`. |
+| `tracediff.py` (now `tools/trace/`) | Exit 0 if two traces are equal, else print the first divergent tic. |
+| `dumpdiff.py` (now `tools/trace/`) | Field-level diff of one tic. |
 | `framediff.py` | Compares one 320x200 frame of the EXE (`dostrace.py --frames`, with `--frame-key 1` for the menu, or `--menu-frame` with no demo) with the same frame of the scratch build (`DN3D_FRAME=PREFIX:TIC,...`): palette indexes pixel by pixel, then the colours in use. |
 | `palseq.py` | Fades: the palettes the EXE wrote to the VGA DAC against those the scratch build set, in order. |
 | `dossave.py` | Makes the EXE write a savegame through its menu, with keys sent to a free-running guest. |
