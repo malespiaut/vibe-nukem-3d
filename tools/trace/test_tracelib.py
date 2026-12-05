@@ -149,9 +149,10 @@ class Masks(unittest.TestCase):
     def test_hit_script_pointer_words(self):
         # each of the six words, at both ends of script[] and one word outside each end
         spr, h = self.hit(100, 5)
-        edges = ((0x5000 - 4, 0x5000 - 4), (0x5000 - 1, 0x5000 - 1), 
+        edges = ((0x5000 - 4, 0x5000 - 4), (0x5000 - 1, 0x5000 - 1),
                  (0x5000, 0x80000000), (0x5000 + 4, 0x80000001),
-                 (0x5000 + 396, 0x80000063), (0x5000 + 400, 0x5000 + 400))
+                 (0x5000 + 396, 0x80000063), (0x5000 + 399, 0x80000063),
+                 (0x5000 + 400, 0x5000 + 400))
         for off in (47, 51, 55, 59, 63, 67):
             for v, out in edges:
                 hh = bytearray(h)
@@ -240,6 +241,68 @@ class Crc(unittest.TestCase):
         self.assertEqual([x.split('=')[0] for x in l.split()],
                          ['5', 'seed', 'pos', 'ang', 'ps', 'nspr', 'spr', 'sec', 'wal', 'hit'])
         self.assertEqual(T.short_line(l), '%08x' % zlib.crc32(l.encode()))
+
+def dead_sprites():
+    spr = bytearray(4096 * 44)
+    for i in range(4096):
+        struct.pack_into('<h', spr, i * 44 + 26, 1024)
+    return spr
+
+
+class FullLine(unittest.TestCase):
+    """The full line itself: tic in decimal, nspr, sprites 0 and 4095, 8-digit hex columns."""
+
+    def line(self, tic=0, live=(), hit=None, script=0, words=0):
+        spr = dead_sprites()
+        for i in live:
+            struct.pack_into('<h', spr, i * 44 + 26, 0)
+        return T.trace_line(tic, 0, [bytes(911)], bytes(spr), b'', b'', hit, script, words)
+
+    def test_tic_decimal(self):
+        for tic, head in ((10, '10 '), (15, '15 '), (2705, '2705 '), (99999, '99999 ')):
+            self.assertTrue(self.line(tic).startswith(head), tic)
+
+    def test_nspr_counts_live_sprites(self):
+        for live, want in (((), 0), ((0,), 1), ((0, 4095), 2), ((0, 7, 4095), 3)):
+            self.assertIn(' nspr=%s ' % want, self.line(live=live), live)
+
+    def test_sprite_0_and_4095_live(self):
+        spr = dead_sprites()
+        for i in (0, 4095):
+            struct.pack_into('<h', spr, i * 44 + 26, 0)
+        self.assertEqual(T.live_sprites(bytes(spr)), [0, 4095])
+        base = T.trace_line(0, 0, [bytes(911)], bytes(spr), b'', b'')
+        for i in (0, 4095):
+            sp = bytearray(spr)
+            sp[i * 44] ^= 1
+            new = T.trace_line(0, 0, [bytes(911)], bytes(sp), b'', b'')
+            self.assertNotEqual(new.split()[6], base.split()[6], i)
+
+    def test_columns_are_8_lowercase_hex(self):
+        # every CRC and the seed below 0x10000000 and holding a letter; inputs found by search
+        spr = dead_sprites()
+        spr[0:44] = struct.pack('<I', 13) + bytes(40)            # sprite 0, statnum 0: live
+        hit = bytearray(4096 * 71)
+        hit[0:4] = struct.pack('<I', 16)
+        line = T.trace_line(12, 0x0abcdef1, [struct.pack('<I', 13) + bytes(907)], bytes(spr),
+                            struct.pack('<I', 36) + bytes(36), struct.pack('<I', 9) + bytes(28),
+                            bytes(hit))
+        self.assertEqual(line, '12 seed=0abcdef1 pos=0,0,0 ang=0 ps=077153a4 nspr=1 '
+                               'spr=0bc71450 sec=0bd27fd3 wal=0bc46453 hit=03dfc665')
+
+    def test_short_line_8_digits(self):
+        self.assertEqual(T.short_line('line 1'), '0b69d6dd')
+
+    def test_script_word_edges(self):
+        # with script 0x5000 and 100 words, +399 is word 99 and +400 is outside
+        for off in (47, 51, 55, 59, 63, 67):
+            lines = {}
+            for v in (0x5000 + 399, 0x80000063, 0x5000 + 400, 0x80000064):
+                hit = bytearray(4096 * 71)
+                struct.pack_into('<I', hit, 3 * 71 + off, v)
+                lines[v] = self.line(live=(3,), hit=bytes(hit), script=0x5000, words=100)
+            self.assertEqual(lines[0x5000 + 399], lines[0x80000063], off)
+            self.assertNotEqual(lines[0x5000 + 400], lines[0x80000064], off)
 
 
 class IsShort(unittest.TestCase):
