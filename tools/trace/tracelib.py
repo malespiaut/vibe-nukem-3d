@@ -99,8 +99,8 @@ def dump(prefix, tic, players, spr, sec, wal, hit=None, script=0, words=0):
 
 def short_line(line):
     """Short form: CRC32 of the full line (no newline), 8 hex digits."""
-    return "%08x" % zlib.crc32(line.encode())
+    return '%08x' % zlib.crc32(line.encode())
 
 def is_short(lines):
-    hexdigits = "0123456789abcdef"
+    hexdigits = '0123456789abcdef'
     return bool(lines) and all(len(l) == 8 and all(c in hexdigits for c in l) for l in lines)

@@ -331,5 +331,117 @@ class Diff(unittest.TestCase):
         self.assertEqual(self.run_diff(mixed, [T.short_line(l) for l in FULL[:2]])[0], 1)
 
 
+class EveryByte(unittest.TestCase):
+    """Flip each byte of each record alone. Where the table leaves the byte alone, the CRC column of
+    its kind changes; where the table zeroes it, the whole line stays equal. Two records of each
+    kind, so that a CRC cut after the first record fails too. The masked bytes are stated here."""
+
+    PS911_MASKED = set(range(616, 620)) | set(range(828, 832)) | set(range(894, 898))
+    PS1362_MASKED = set(range(616, 620))
+
+    def base(self, ps_size=911, picnum=100, extra=5, cloud=False, hit_picnum=100):
+        rnd.seed(11)
+        spr = bytearray(4096 * 44)
+        for i in range(4096):
+            struct.pack_into('<h', spr, i * 44 + 26, 1024)
+        for i in (3, 9):
+            spr[i * 44:i * 44 + 44] = rec(44)
+            struct.pack_into('<h', spr, i * 44 + 14, picnum)
+            struct.pack_into('<h', spr, i * 44 + 26, 1)
+            struct.pack_into('<h', spr, i * 44 + 38, 0)
+        hit = bytearray(4096 * 71)
+        for i in (3, 9):
+            hit[i * 71:i * 71 + 71] = rec(71)
+            struct.pack_into('<h', hit, i * 71 + 5, extra)
+        sec = bytearray(rec(80))
+        for o in (0, 40):
+            struct.pack_into('<3h', sec, o + 12, 1 if cloud else 0, 0, 79 if cloud else 100)
+        wal = bytearray(rec(64))
+        for o in (0, 40):   # walls laid out like cloud sectors: no wall mask exists
+            struct.pack_into('<3h', wal, o + 12, 1, 0, 79)
+        players = [bytearray(rec(ps_size)), bytearray(rec(ps_size))]
+        return {'ps': players, 'spr': spr, 'sec': sec, 'wal': wal, 'hit': hit,
+                'hit_picnum': hit_picnum}
+
+    def line(self, st):
+        spr = bytearray(st['spr'])
+        if st['hit_picnum'] != 100:
+            for i in (3, 9):
+                struct.pack_into('<h', spr, i * 44 + 14, st['hit_picnum'])
+        players = [T.canon_ps(bytes(p)) for p in st['ps']]
+        return T.trace_line(5, 0xabc, players, bytes(spr), bytes(st['sec']), bytes(st['wal']),
+                            bytes(st['hit']))
+
+    def check(self, st, column, records, size, masked, key=None):
+        """records: list of (bytearray, offset of record start, label)."""
+        base = self.line(st)
+        base_cols = base.split()
+        for buf, start, label in records:
+            for off in range(size):
+                buf[start + off] ^= 1
+                new = self.line(st)
+                buf[start + off] ^= 1
+                if off in masked:
+                    self.assertEqual(new, base, (column, label, off))
+                    continue
+                cols = [a.split('=')[0] for a, b in zip(base_cols, new.split()) if a != b]
+                self.assertIn(column, cols, (column, label, off))
+
+    def test_player_911(self):
+        st = self.base()
+        recs = [(st['ps'][0], 0, 'p0'), (st['ps'][1], 0, 'p1')]
+        self.check(st, 'ps', recs, 911, self.PS911_MASKED)
+
+    def test_player_1362(self):
+        st = self.base(ps_size=1362)
+        recs = [(st['ps'][0], 0, 'p0'), (st['ps'][1], 0, 'p1')]
+        self.check(st, 'ps', recs, 1362, self.PS1362_MASKED)
+
+    def sprite_records(self, st):
+        return [(st['spr'], 3 * 44, 's3'), (st['spr'], 9 * 44, 's9')]
+
+    def test_sprite_plain(self):
+        st = self.base()
+        self.check(st, 'spr', self.sprite_records(st), 44, {19})
+
+    def test_sprite_player(self):
+        # picnum 1405: yoffset is masked too; flipping the picnum bytes themselves still shows
+        st = self.base(picnum=1405)
+        self.check(st, 'spr', self.sprite_records(st), 44, {19, 23})
+
+    def test_sector_plain(self):
+        st = self.base()
+        self.check(st, 'sec', [(st['sec'], 0, 'c0'), (st['sec'], 40, 'c1')], 40, set())
+
+    def test_sector_cloud(self):
+        st = self.base(cloud=True)
+        self.check(st, 'sec', [(st['sec'], 0, 'c0'), (st['sec'], 40, 'c1')], 40, {22, 23})
+
+    def test_wall(self):
+        st = self.base()
+        self.check(st, 'wal', [(st['wal'], 0, 'w0'), (st['wal'], 32, 'w1')], 32, set())
+
+    def hit_records(self, st):
+        return [(st['hit'], 3 * 71, 'h3'), (st['hit'], 9 * 71, 'h9')]
+
+    def test_hit_plain(self):
+        st = self.base()
+        self.check(st, 'hit', self.hit_records(st), 71, {15, 16})
+
+    def test_hit_extra_below_zero(self):
+        st = self.base(extra=-1)
+        self.check(st, 'hit', self.hit_records(st), 71, {3, 4, 15, 16})
+
+    def test_hit_musicandsfx(self):
+        st = self.base(hit_picnum=5)
+        masked = {15, 16} | set(range(47, 55)) | set(range(63, 67))
+        self.check(st, 'hit', self.hit_records(st), 71, masked)
+
+    def test_hit_musicandsfx_extra_below_zero(self):
+        st = self.base(extra=-1, hit_picnum=5)
+        masked = {3, 4, 15, 16} | set(range(47, 55)) | set(range(63, 67))
+        self.check(st, 'hit', self.hit_records(st), 71, masked)
+
+
 if __name__ == '__main__':
     unittest.main()
