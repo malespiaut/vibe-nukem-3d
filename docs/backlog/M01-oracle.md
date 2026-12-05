@@ -623,6 +623,15 @@ result: a stale `.pyc` hid one change, and a pattern that matched nothing counte
   command of the tool, the self-test's included, and `COMMAND` get an environment without the
   variables that `git rev-parse --local-env-vars` lists. A second review found the self-test
   staging its files in the repository `GIT_DIR` named.
+- `COMMAND` runs in the copy, in the directory that corresponds to the one the tool was started
+  in. That directory, resolved with `os.path.realpath`, must be the top directory of the checkout
+  or below it; otherwise exit 2 before anything is copied. git reports a top directory elsewhere
+  for a repository that has `core.worktree`, and every submodule has it. A third review started
+  the tool in a submodule's git directory: `COMMAND` ran outside the copy, the tool printed
+  `survived`, and a directory was left beside the copy.
+- One rule covers the three reviews. The file that is changed and the directory `COMMAND` runs
+  in are below the copy, or the copy itself, once resolved with `os.path.realpath`. The tool
+  checks both just before it uses them and exits 2 otherwise, whatever led there.
 - Control run: `COMMAND` runs first on the unchanged copy. When it fails there, exit 2 and say
   so: the copy lacks something the command needs (an untracked file, `build/`), and every change
   would count as `killed`.
@@ -631,7 +640,9 @@ result: a stale `.pyc` hid one change, and a pattern that matched nothing counte
   link to the checkout is changed in the copy only; a `FILE` of another checkout exits 2 and is
   left as it was; a command that fails on the unchanged copy exits 2; with `GIT_DIR` and
   `GIT_INDEX_FILE` naming another repository the result is the same and `git status` of that
-  repository is as before.
+  repository is as before; started in the git directory of a repository whose `core.worktree`
+  names its work tree, the tool exits 2, `COMMAND` does not run, and the temporary directory
+  holds nothing afterwards.
 - Python standard library only. It never copies `gamefiles/`.
 
 ## M1-19 baseline.py measures what the build compiles now
