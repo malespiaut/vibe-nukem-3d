@@ -215,12 +215,15 @@ def do_check(root, base):
 ONE_WARNING = "int f(void) { int x; return 0; }\n"
 SELF_TEST_STEPS = [
     # (what the step tests, file, its text, expected exit status of --check against the first
-    # commit, which holds Game/src/a.c as ONE_WARNING and LOUD_FILE). Steps follow each other.
+    # commit, which holds Game/src/a.c and Engine/src/e.c as ONE_WARNING, and LOUD_FILE).
+    # Steps follow each other.
     ("added warning", "Game/src/a.c", "int f(void) { int x; int y; return 0; }\n", 1),
     ("removed warning", "Game/src/a.c", "int f(void) { return 0; }\n", 0),
     ("70 lines", "Game/src/a.c", "int g(void)\n{\n" + "    ;\n" * 68 + "}\n", 0),
     ("71 lines", "Game/src/a.c", "int g(void)\n{\n" + "    ;\n" * 69 + "}\n", 1),
     ("back to base", "Game/src/a.c", ONE_WARNING, 0),
+    ("added warning, Engine/src", "Engine/src/e.c", "int f(void) { int x; int y; return 0; }\n", 1),
+    ("Engine/src back to base", "Engine/src/e.c", ONE_WARNING, 0),
     ("joins configured build", "Game/src/d.c", ONE_WARNING, 1),
     ("new file, one warning", "Engine/src/b.c", ONE_WARNING, 1),
 ]
@@ -253,8 +256,9 @@ def self_test_in(root):
     os.makedirs(os.path.join(root, "Game/src"))
     os.makedirs(os.path.join(root, "Engine/src"))
     os.makedirs(os.path.join(root, os.path.dirname(LOUD_FILE)))
-    with open(os.path.join(root, "Game/src/a.c"), "w", encoding="utf-8") as f:
-        f.write(ONE_WARNING)
+    for rel in ("Game/src/a.c", "Engine/src/e.c"):
+        with open(os.path.join(root, rel), "w", encoding="utf-8") as f:
+            f.write(ONE_WARNING)
     with open(os.path.join(root, LOUD_FILE), "w", encoding="utf-8") as f:
         f.write(LOUD_TEXT)
     with open(os.path.join(root, "CMakeLists.txt"), "w", encoding="utf-8") as f:
@@ -265,7 +269,7 @@ def self_test_in(root):
     commit = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false",
               "commit", "-q", "-m", "t"]
     git(root, "init", "-q")
-    git(root, "add", "Game", "CMakeLists.txt")
+    git(root, "add", "Game", "Engine", "CMakeLists.txt")
     git(root, *commit)
     base = git(root, "rev-parse", "HEAD")
     failed = 0
