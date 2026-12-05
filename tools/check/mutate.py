@@ -169,13 +169,13 @@ class T(unittest.TestCase):
 
 def run_case(cwd, tmp, file, old, new, command, extra):
     """Run this script on file from cwd, extra added to its environment; return (exit status,
-    last word printed)."""
+    last word printed, what it printed on stderr)."""
     env = clean_env(**dict({'TMPDIR': tmp}, **extra))
     env.pop('PYTHONDONTWRITEBYTECODE', None)
     r = subprocess.run([sys.executable, os.path.abspath(__file__), file, old, new, '--']
                        + command, cwd=cwd, env=env, capture_output=True, text=True)
     words = r.stdout.split()
-    return r.returncode, words[-1] if words else ''
+    return r.returncode, words[-1] if words else '', r.stderr
 
 
 def make_tree(root, name, files, forced, init=()):
@@ -248,11 +248,14 @@ def self_test():
             (sepgit, os.path.join(sepwt, 'lib.py'), 'VALUE = 1', 'VALUE = 9', mark,
              {'TMPDIR': empty}, 2, ''),                     # started outside the work tree
         ]
+        # the first test, not the check of the copy behind it, must be what stops these cases
+        said = {os.path.join(other, 'lib.py'): 'mutate.py: FILE is not below the top',
+                os.path.join(sepwt, 'lib.py'): 'mutate.py: started in '}
         for cwd, file, old, new, command, extra, want_status, want_word in cases:
-            status, word = run_case(cwd, tmp, file, old, new, command, extra)
+            status, word, err = run_case(cwd, tmp, file, old, new, command, extra)
             left = [n for n in os.listdir(tmp) if n.startswith('mutate-')] + os.listdir(empty)
             ok = status == want_status and word == want_word and not left
-            ok = ok and not os.path.exists(ran)
+            ok = ok and not os.path.exists(ran) and said.get(file, '') in err
             for path in (repo, other, sepwt):
                 ok = ok and unchanged(os.path.join(path, 'lib.py'))
             ok = ok and git_state(victim) == before
