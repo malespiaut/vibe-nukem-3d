@@ -42,7 +42,7 @@ for a reason that is not a port bug") and the `MUSICANDSFX` row; none is revised
 | `ps.visibility` | 616..619 (also 1.3D, same offset) | changed once per rendered frame in `displayrooms()`, 2003: `GAME.C:2970-2973`, `GAME.C:5541` |
 | sprite `filler` | 19 | never written by the game; holds leftover CON label text on DOS, 2003: `GAME.C:7108-7109` |
 | `yoffset` of `APLAYER` (1405) sprites | 23 | `animatesprites()` per rendered frame, 2003: `GAME.C:5317-5318` |
-| `yvel` of sector effector 27 (picnum 1, lotag 27) | 34..35 | not zeroed: clamped as `displayrooms()` does (below -100 to -100, above 199 to 300), 2003: `GAME.C:2795-2796` |
+| `yvel` of sector effector 27 (picnum 1, lotag 27) | 34..35 | not zeroed: clamped as `displayrooms()` does (-100 if below 0, 300 if above 199, else unchanged), 2003: `GAME.C:2795-2796` |
 | sector ceiling panning when `ceilingstat & 1` and `ceilingpicnum == 79` (`CLOUDYSKIES`) | 22..23 | `moveclouds()` per rendered frame, 2003: `GAME.C:2211-2227` |
 | `hittype.dispicnum` | 15..16 | written by `animatesprites()` per frame, read only at 2003: `GAME.C:5599` |
 | `hittype.ang` while `extra < 0` | 3..4 | written only on a weapon hit; before that, leftover memory |
