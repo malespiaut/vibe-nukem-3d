@@ -49,7 +49,7 @@ def replace_once(path, old, new):
         with open(path, 'rb') as f:
             text = f.read()
     except OSError:
-        fail('%s is not a tracked file' % path)
+        fail('FILE is not a tracked file')
     at = text.find(old)
     if at < 0:
         fail('OLD does not occur in FILE')
