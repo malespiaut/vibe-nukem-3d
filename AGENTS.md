@@ -207,6 +207,8 @@ carry none. Do not move code between these groups.
 - A bug fix starts with a failing test or a diverging trace. Show it failing, then passing.
 - Commit subject: imperative, capitalised, no period, at most 50 characters (72 is the hard limit).
   Blank line. Body wrapped at 72, saying what and why, not how.
+- The pull request title is at most 64 characters: the squash commit's subject is the title
+  followed by ` (#N)`.
 - The pull request states: the issue, the kind of change, the acceptance command with its output
   and exit status, whether traces changed and why, the changed lines no demo covers, and what was
   not checked.

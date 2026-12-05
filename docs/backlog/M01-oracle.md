@@ -794,7 +794,8 @@ another file's variable, which `-fcommon` then merges with it. The proof of a re
   also catches what no section shows: a common variable that changed size.
 - Symbols bound `LOCAL` need nothing more: their names mean nothing outside their object.
 - For symbols bound `GLOBAL` or `WEAK`, collect the pairs of names, BASE name and HEAD name, over
-  all objects of the build. They must be a one-to-one renaming: no BASE name paired with two HEAD
+  all objects of the build whose symbol tables are equal but for names; an object whose tables
+  differ is a difference already, and its names are not printed. They must be a one-to-one renaming: no BASE name paired with two HEAD
   names, no HEAD name paired with two BASE names. A name that no object of its build defines
   (its section index is `UND` in every object) must be paired with itself: only what the tree
   defines can be renamed. This rule decides only a pair of two such names. When one of the two
@@ -824,26 +825,51 @@ another file's variable, which `-fcommon` then merges with it. The proof of a re
 
 git exports `GIT_DIR`, `GIT_INDEX_FILE` and others to hooks and to `rebase -x`, and a git command
 that inherits them works on the repository they name, wherever it runs. M1-18 closed that for
-`mutate.py`. Three older tools have it. Seen on 2026-12-05 with `GIT_DIR` naming a throwaway
-repository: `python3 tools/check/baseline.py --self-test` passed and left ten commits on that
-repository's branch; `sh tools/check/bincmp.sh --self-test` passed and left two commits, a
-detached `HEAD` and nine worktree entries there. `tools/check/fetch_refs.sh` unsets `GIT_DIR` and
-`GIT_WORK_TREE` only, and a hook also gets `GIT_INDEX_FILE`.
+`mutate.py`, M11-01 for `style.py`. Three older tools have it. Seen on 2026-12-05 on `master` at
+`1ddc02e`, with `GIT_DIR` naming a throwaway repository of one commit and `GIT_INDEX_FILE` its
+`index` file, as a hook has them, one command after the other on the same throwaway:
 
-- Each of the three tools removes from its environment, before its first other git command,
-  every variable that `git rev-parse --local-env-vars` lists.
-- `tools/check/gitenv_test.sh`, new. It makes a throwaway repository with one commit in a
-  temporary directory, runs `sh tools/check/fetch_refs.sh`, then exports `GIT_DIR`,
-  `GIT_INDEX_FILE` and `GIT_WORK_TREE` naming the throwaway repository, its `index` file and
-  its directory, and runs `python3 tools/check/baseline.py --self-test`,
-  `sh tools/check/bincmp.sh --self-test` and `sh tools/check/fetch_refs.sh --check`. Each must
-  exit 0, and after each the throwaway repository must be as before: the same output of
-  `git rev-parse HEAD`, of `git symbolic-ref HEAD` and of `git worktree list`, an empty
-  `git status --porcelain`, the same sha256 of its `index` file. One line per tool, `ok TOOL` or
-  `FAIL TOOL` and what changed; exit 1 when one failed. The temporary directory is removed
-  whatever the exit status. The script's own git commands on the throwaway repository name it
-  with `--git-dir` and `--work-tree`.
-- Tested by the acceptance command: with the removal of the variables taken out of one tool,
-  it exits 1 with the `FAIL` line of that tool. Three tools, three cases.
+- `python3 tools/check/baseline.py --self-test` exits 0 and leaves ten more commits on the
+  throwaway's branch, another index and a `git status` that is not empty.
+- `sh tools/check/bincmp.sh --self-test` exits 0 after 9 seconds instead of 82: it built commits
+  of the throwaway, not the game. It leaves 15 more commits, a detached `HEAD` and 15 more
+  worktree entries there.
+- `sh tools/check/fetch_refs.sh --check` unsets `GIT_DIR` and `GIT_WORK_TREE` only. It prints
+  `fatal: unable to read` and an object name four times on stderr, takes each failed
+  `git status` for a directory without changes, prints `ok` five times and exits 0. The four git
+  directories are not checked. The throwaway stays as it was.
+
+What changes:
+
+- Each of the three tools removes from its environment, before any other git command, every
+  variable that `git rev-parse --local-env-vars` lists.
+- `fetch_refs.sh`: a directory whose `git status` fails is not ok.
+- `tools/check/gitenv_test.sh`, new. It runs `sh tools/check/fetch_refs.sh` first, which fetches
+  what `build/refs/` lacks. Then it runs four cases and prints one line for each: `ok NAME`, or
+  `FAIL NAME` followed by what it saw. Exit 1 when a case failed. Exit 2 with one line on stderr
+  when it cannot run: a first `fetch_refs.sh` that fails, no temporary directory.
+- Cases `baseline.py`, `bincmp.sh` and `fetch_refs.sh`: a throwaway repository with one commit,
+  made anew for each case in the temporary directory. `GIT_DIR` names its git directory and
+  `GIT_INDEX_FILE` its `index` file in the environment of
+  `python3 tools/check/baseline.py --self-test`, of `sh tools/check/bincmp.sh --self-test` and of
+  `sh tools/check/fetch_refs.sh --check`. A case passes when its command exits 0 and the
+  throwaway is as before: the same output of `git rev-parse HEAD`, `git symbolic-ref HEAD`,
+  `git rev-list --all --count` and `git worktree list`, an empty `git status --porcelain`, the
+  same sha256 of the `index` file.
+- Case `fetch_refs.sh status`: no variable. First in `PATH` stands a `git` that exits 1 when one
+  of its arguments is `status` and runs the real `git` otherwise. The case passes when
+  `sh tools/check/fetch_refs.sh --check` exits 1.
+- The script's own git commands on a throwaway name it with `--git-dir` and `--work-tree`, and
+  its `git status` has `--no-optional-locks`, so that the script itself does not write the
+  index. The temporary directory is removed whatever the exit status.
+- Before the fix, on `master` at `54ed6e7`, the four lines are `FAIL baseline.py`,
+  `FAIL bincmp.sh`, `ok fetch_refs.sh` and `FAIL fetch_refs.sh status`. The third is the false
+  `ok` described above; the fourth case is what shows it.
+- Tested by the acceptance command, four cases. With the removal of the variables taken out of
+  `baseline.py`, of `bincmp.sh` or of `fetch_refs.sh`, it exits 1 with the `FAIL` line of that
+  tool. With a `git status` that fails counted as clean again, it exits 1 with
+  `FAIL fetch_refs.sh status`.
 - A bug fix starts with a failing test (AGENTS.md, section 13): commit `gitenv_test.sh` alone
-  first and paste its three `FAIL` lines in the pull request.
+  first and paste its four lines in the pull request.
+- Measured: `bincmp.sh --self-test` takes 82 seconds, so the acceptance command takes about two
+  minutes after the first fetch.
