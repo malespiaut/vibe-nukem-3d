@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """What a script can see of AGENTS.md sections 8 and 9, per file and per rule.
 
-A count may only fall: a commit is measured against its base, a file the base does not have
+A count may not rise: a commit is measured against its base, a file the base does not have
 counts from 0 there, and no count is stored. Rows of tools/check/style-allow.txt,
 `FILE RULE COUNT REASON`, allow a count that cannot be 0.
 
