@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 import os, random, struct, subprocess, sys, tempfile, unittest, zlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tracelib as T
@@ -96,69 +97,125 @@ class Crc(unittest.TestCase):
             struct.pack_into('<h', spr, i * 44 + 26, T.MAXSTATUS)
         for i in (3, 9):
             struct.pack_into('<h', spr, i * 44 + 26, 1)
-        return [bytes(rec(T.PS_SIZE))], spr, bytearray(rec(80)), bytearray(rec(64)), bytearray(rec(2 * 4096 * 71))
+        return {'ps': bytearray(rec(T.PS_SIZE)), 'spr': spr, 'sec': bytearray(rec(80)),
+                'wal': bytearray(rec(64)), 'hit': bytearray(rec(2 * 4096 * 71))}
 
-    def line(self, ps, spr, sec, wal, hit):
-        return T.trace_line(5, 0xabc, ps, bytes(spr), bytes(sec), bytes(wal), bytes(hit))
+    def line(self, st):
+        return T.trace_line(5, 0xabc, [bytes(st['ps'])], bytes(st['spr']), bytes(st['sec']),
+                            bytes(st['wal']), bytes(st['hit']))
+
+    def columns_changed(self, key, index):
+        st = self.state()
+        base = self.line(st).split()
+        st[key][index] ^= 1
+        new = self.line(st).split()
+        return [a.split('=')[0] for a, b in zip(base, new) if a != b]
 
     def test_unmasked_byte_changes_crc(self):
-        ps, spr, sec, wal, hit = self.state()
-        base = self.line(ps, spr, sec, wal, hit).split()
-        def flipped(name, mutate):
-            ps2, spr2, sec2, wal2, hit2 = ([bytes(ps[0])], bytearray(spr), bytearray(sec), bytearray(wal), bytearray(hit))
-            mutate(ps2, spr2, sec2, wal2, hit2)
-            new = self.line(ps2, spr2, sec2, wal2, hit2).split()
-            return [a.split('=')[0] for a, b in zip(base, new) if a != b]
-        def psb(p, *_):
-            p[0] = bytes([p[0][0] ^ 1]) + p[0][1:]
-        self.assertEqual(flipped('ps', psb), ['ps'])
-        self.assertEqual(flipped('spr', lambda p, s, *_: s.__setitem__(3 * 44, s[3 * 44] ^ 1)), ['spr'])
-        self.assertEqual(flipped('sec', lambda p, s, c, *_: c.__setitem__(0, c[0] ^ 1)), ['sec'])
-        self.assertEqual(flipped('wal', lambda p, s, c, w, *_: w.__setitem__(0, w[0] ^ 1)), ['wal'])
-        self.assertEqual(flipped('hit', lambda p, s, c, w, h: h.__setitem__(3 * 71, h[3 * 71] ^ 1)), ['hit'])
-        # a dead sprite's hittype is not covered
-        self.assertEqual(flipped('dead', lambda p, s, c, w, h: h.__setitem__(4 * 71, h[4 * 71] ^ 1)), [])
+        self.assertEqual(self.columns_changed('ps', 0), ['ps'])
+        self.assertEqual(self.columns_changed('spr', 3 * 44), ['spr'])
+        self.assertEqual(self.columns_changed('sec', 0), ['sec'])
+        self.assertEqual(self.columns_changed('wal', 0), ['wal'])
+        self.assertEqual(self.columns_changed('hit', 3 * 71), ['hit'])
+
+    def test_dead_sprite_hit_not_covered(self):
+        self.assertEqual(self.columns_changed('hit', 4 * 71), [])
 
     def test_line_shape(self):
-        ps, spr, sec, wal, hit = self.state()
-        l = self.line(ps, spr, sec, wal, hit)
+        l = self.line(self.state())
         self.assertEqual([x.split('=')[0] for x in l.split()],
                          ['5', 'seed', 'pos', 'ang', 'ps', 'nspr', 'spr', 'sec', 'wal', 'hit'])
         self.assertEqual(T.short_line(l), '%08x' % zlib.crc32(l.encode()))
-        self.assertTrue(T.is_short([T.short_line(l)]) and not T.is_short([l]))
+
+
+class IsShort(unittest.TestCase):
+    def test_short(self):
+        self.assertTrue(T.is_short(['0123abcd', 'ffffffff']))
+
+    def test_empty_is_full(self):
+        self.assertFalse(T.is_short([]))
+
+    def test_mixed_is_full(self):
+        self.assertFalse(T.is_short(['0123abcd', '0 seed=00000000']))
+        self.assertFalse(T.is_short(['0 seed=00000000', '0123abcd']))
+
+    def test_not_lowercase_hex_or_not_8(self):
+        self.assertFalse(T.is_short(['0123ABCD']))
+        self.assertFalse(T.is_short(['0123abcg']))
+        self.assertFalse(T.is_short(['0123abc']))
+        self.assertFalse(T.is_short(['0123abcde']))
+
+
+FULL = ['%d seed=%08x pos=1,2,3 ang=4 ps=%08x nspr=1 spr=00000000 sec=00000000 wal=00000000'
+        % (i, i, i) for i in range(4)]
+
 
 class Diff(unittest.TestCase):
-    def run_diff(self, a, b):
+    def run_diff(self, a, b, nargs=2):
         with tempfile.TemporaryDirectory() as d:
-            pa, pb = os.path.join(d, 'a'), os.path.join(d, 'b')
-            for p, ls in ((pa, a), (pb, b)):
+            paths = []
+            for name, ls in (('a', a), ('b', b)):
+                p = os.path.join(d, name)
                 with open(p, 'w') as f:
                     f.write(''.join(l + '\n' for l in ls))
-            r = subprocess.run([sys.executable, os.path.join(HERE, 'tracediff.py'), pa, pb], capture_output=True, text=True)
-        return r.returncode, r.stdout
-
-    full = ['%d seed=%08x pos=1,2,3 ang=4 ps=%08x nspr=1 spr=00000000 sec=00000000 wal=00000000' % (i, i, i) for i in range(4)]
+                paths.append(p)
+            cmd = [sys.executable, os.path.join(HERE, 'tracediff.py')] + paths[:nargs]
+            r = subprocess.run(cmd, capture_output=True, text=True)
+        return r.returncode, r.stdout, r.stderr
 
     def test_equal(self):
-        self.assertEqual(self.run_diff(self.full, self.full)[0], 0)
+        self.assertEqual(self.run_diff(FULL, FULL)[0], 0)
 
     def test_first_divergence(self):
-        b = list(self.full); b[2] = b[2].replace('ps=00000002', 'ps=0000000f'); b[3] = b[3].replace('seed', 'seed=')
-        rc, out = self.run_diff(self.full, b)
-        self.assertEqual(rc, 1); self.assertIn('tic 2: ps differ', out)
+        b = list(FULL)
+        b[2] = b[2].replace('ps=00000002', 'ps=0000000f')
+        b[3] = b[3].replace('seed', 'seed=')
+        rc, out, _ = self.run_diff(FULL, b)
+        self.assertEqual(rc, 1)
+        self.assertIn('tic 2: ps differ', out)
 
     def test_lengths(self):
-        self.assertEqual(self.run_diff(self.full, self.full[:3])[0], 1)
+        self.assertEqual(self.run_diff(FULL, FULL[:3])[0], 1)
 
-    def test_full_vs_short(self):
-        short = [T.short_line(l) for l in self.full]
-        self.assertEqual(self.run_diff(self.full, short)[0], 0)
-        self.assertEqual(self.run_diff(short, self.full)[0], 0)
+    def test_usage(self):
+        for n in (0, 1):
+            rc, out, err = self.run_diff(FULL, FULL, nargs=n)
+            self.assertEqual(rc, 2)
+            self.assertIn('usage', err)
+
+    def test_full_equals_its_short_form(self):
+        short = [T.short_line(l) for l in FULL]
+        self.assertEqual(self.run_diff(FULL, short)[0], 0)
+        self.assertEqual(self.run_diff(short, FULL)[0], 0)
         self.assertEqual(self.run_diff(short, short)[0], 0)
-        bad = list(short); bad[1] = '00000000'
-        rc, out = self.run_diff(self.full, bad)
-        self.assertEqual(rc, 1); self.assertIn('tic 1', out)
-        self.assertEqual(self.run_diff(self.full, short[:2])[0], 1)
+
+    def test_short_changed_tic_named(self):
+        short = [T.short_line(l) for l in FULL]
+        short[1] = '00000000'
+        for a, b in ((FULL, short), (short, FULL)):
+            rc, out, _ = self.run_diff(a, b)
+            self.assertEqual(rc, 1)
+            self.assertIn('tic 1', out)
+            self.assertNotIn('differ:', out)
+
+    def test_short_lengths(self):
+        short = [T.short_line(l) for l in FULL]
+        self.assertEqual(self.run_diff(FULL, short[:2])[0], 1)
+
+    def test_empty_files_are_full(self):
+        self.assertEqual(self.run_diff([], [])[0], 0)
+        self.assertEqual(self.run_diff([], FULL)[0], 1)
+
+    def test_mixed_file_is_full(self):
+        mixed = [FULL[0], T.short_line(FULL[1])]
+        # compared as a full trace: line 1 is not the short form of FULL[1]
+        rc, out, _ = self.run_diff(mixed, FULL[:2])
+        self.assertEqual(rc, 1)
+        self.assertIn('tic 1: ', out)
+        self.assertEqual(self.run_diff(mixed, mixed)[0], 0)
+        # a full trace's own short form does not equal a mixed file
+        self.assertEqual(self.run_diff(mixed, [T.short_line(l) for l in FULL[:2]])[0], 1)
+
 
 if __name__ == '__main__':
     unittest.main()

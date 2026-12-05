@@ -5,7 +5,7 @@ ones. State is sampled at the entry of `domovethings()`.
 
 ## Line
 
-One text line per tic, tic counted from 0:
+One text line per tic. `TIC` is the tic number in decimal, counted from 0:
 
     TIC seed=%08x pos=X,Y,Z ang=A ps=%08x nspr=N spr=%08x sec=%08x wal=%08x hit=%08x
 
@@ -18,7 +18,7 @@ One text line per tic, tic counted from 0:
 
 | Column | Bytes |
 |---|---|
-| `ps` | Players 0 to n-1 end to end, each masked as below. 911 bytes each in 1.5 and 1.4, 1362 in 1.3D. |
+| `ps` | Players 0 to n-1 end to end. The caller applies the player masks below (`canon_ps`) before `trace_line()` hashes them. 911 bytes each in 1.5 and 1.4, 1362 in 1.3D. |
 | `nspr` | Count of live sprites: `statnum != 1024` (`MAXSTATUS`, i16 at sprite offset 26). |
 | `spr` | For each live sprite in index order: u16 LE index, then its 44 masked bytes. |
 | `sec` | `numsectors` x 40 bytes, masked. |
@@ -54,7 +54,7 @@ script base and size come from the raw header; `MAXSCRIPTSIZE` 20460 in 1.5, 200
 
 ## Short form
 
-One 8-digit CRC32 of the full line (no newline) per tic. Line N (1-based) is tic N - 1. A full trace
+One line per tic, line 1 for tic 0, holding the CRC32 of the full line's text without its newline as 8 lowercase hex digits. A file is a short trace only when it has lines and every line is that: an empty file and a file mixing both forms are full traces. A full trace
 is about 130 bytes per tic, a short one 9. `tools/trace/tracediff.py A B` compares two traces in
 either form; a full trace is reduced to its short form when the other is short. Exit 0 if equal, 1 at
-the first divergent tic, 1 if the lengths differ.
+the first divergent tic, 1 if the lengths differ, 2 with a usage line if not given two files. Against a short trace only the tic is named.
