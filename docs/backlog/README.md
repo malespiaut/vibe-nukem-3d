@@ -1,0 +1,80 @@
+# Backlog
+
+Twelve milestones, in order. Each file holds a milestone's exit test and its issues.
+
+| # | File | Ends when |
+|---|---|---|
+| M1 | `M01-oracle.md` | the port equals the 1.5 EXE on its three demos, tested by one command; the oracle regenerates the committed traces |
+| M2 | `M02-platform.md` | strict C17, SDL3 alone behind a platform layer, built on three systems by GitHub |
+| M3 | `M03-simulation.md` | every simulation file equals the 1.5 source text; traces equal on demos, replays over all maps and own demos, in four builds |
+| M4 | `M04-v14.md` | the same for the 1.4 EXE |
+| M5 | `M05-drawing.md` | every named frame and the start-up palettes equal the EXE, 1.5 and 1.4 |
+| M6 | `M06-files-sound.md` | savegames and config go both ways; sound calls and OPL writes equal; hostile files refused |
+| M7 | `M07-release.md` | a tag publishes packages for three systems; the Linux one plays the retail demos on the local runner |
+| M8 | `M08-v13d.md` | the same as M3, M5 and M6 for the registered 1.3D EXE |
+| M9 | `M09-shareware.md` | shareware 1.3D equal; GitHub's machines play its demos in the build and from each package |
+| M10 | `M10-network.md` | four clients stay in step under injected loss, equal to DOS; master server |
+| M11 | `M11-readability.md` | original files follow the style rules; every trace still equal |
+| M12 | `M12-setup.md` | a setup tool writes the original config format |
+
+## An issue
+
+```
+## M1-03 Title, at most 70 characters
+
+- Kind: refactor | fix | non-simulation | rename | drawing     (AGENTS.md, section 5)
+- Depends: none | M1-01, M1-02
+- Traces: unchanged | unchanged: why | may change: why
+- Acceptance: `one command that exits 0`
+- Runs on: any | data                                           (data: needs $DN3D_GAMEFILES)
+
+What to do, with the citations and numbers the agent needs. What is not part of it.
+```
+
+One issue is one pull request, written by an agent that has read `AGENTS.md` and the issue, and
+reviewed as `SKEPTIC.md` says. Only a fix may change traces.
+
+Some issues say "filed once per function" or "per file". Their number is not known in advance:
+M8-06, M8-09, M9-03, M10-02, M11-05 to M11-08. Each instance is still one pull request with the same
+acceptance command.
+
+## Check
+
+```
+python3 tools/backlog/check.py            # exit 0: the backlog is well formed
+python3 tools/backlog/check.py --self-test
+```
+
+It fails when a milestone has no exit test; when an issue lacks a field, has no text, or has an
+acceptance that is not one command; when a dependency is unknown, points to a later milestone or
+closes a cycle; when a kind other than fix may change traces; when a refactor or rename does not
+depend on the trace gate (M1-10).
+
+## Filing
+
+GitHub issue title: the heading. Body: the fields and the text, then the text of the issues it
+depends on as links. Labels: the milestone and the kind. Only the next milestone is filed; the
+others are resized first with what the finished ones taught.
+
+## What only the owner does
+
+- Merges, after the skeptic's `ACCEPT`.
+- Runs `tools/ci-runner/install.sh` again when an issue changes the runner image (M1-10, M3-01, M3-21).
+- Pushes tags (M7-04 and every release).
+- Approves the URL the shareware comes from (M9-01).
+- Runs the master server.
+
+## Sizes
+
+M1 is written out in full. Later milestones are compact and their sizes are estimates. Two are
+open-ended by nature: M8, one pull request per function of the 1.3D EXE that differs, and M11,
+whose size depends on how much of the code the corpus runs (M11-05).
+
+## No test covers
+
+- A real window, a real sound device, a real keyboard: every test is headless.
+- The macOS build with retail data. Windows is covered by a cross-build under Wine (M3-21), and
+  both by the shareware demos from M9 on.
+- Whether mixed sound equals a Sound Blaster's output. Calls and OPL register writes are compared.
+- How long each step of a fade is shown.
+- Play against DOS machines: out of scope.

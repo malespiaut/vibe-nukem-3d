@@ -1,0 +1,175 @@
+# M6 Files, sound and input
+
+Exit test: `sh -c 'ctest --test-dir build -L "files|sound" --output-on-failure && ctest --test-dir build-san -L hostile --output-on-failure && python3 tools/oracle/control.py 1.5'`
+
+Savegames and the config file go both ways between the port and the DOS EXE. The game plays sound
+through the original mixer and music through the original OPL driver, and the calls it makes and
+the OPL registers it writes are those of the EXE. Mouse and joystick are scaled as MACT does. A
+damaged or hostile file ends with a message, not with a fault.
+
+Not covered by this exit test and stated as not proven: that the mixed samples are bit-equal to a
+Sound Blaster's output.
+
+## M6-01 The oracle saves at a chosen tic
+
+- Kind: non-simulation
+- Depends: M5-01
+- Traces: unchanged
+- Acceptance: `sh tools/oracle/savetest.sh 1.5/demo1 600`
+- Runs on: data
+
+`tools/tracespike/dossave.py` makes the EXE save by sending keys to a free-running guest, so the
+tic varies, and the menu offers no save while a demo plays (2003: `MENUES.C:1768-1798`, the main
+menu; `MENUES.C:1946` picks the in-game menu only in `MODE_GAME`). At
+the `domovethings` breakpoint of tic N the harness calls `saveplayer` itself: find it in the EXE,
+confirm from its first instructions that the slot arrives in EAX, push the return address, set
+EIP. The guest writes to a disk image (QEMU's directory drive aborts when the guest creates a
+file). `savetest.sh` saves twice at the same tic and passes when the two files are byte-identical
+and the trace of the run equals the reference. If the EXE cannot save this way, or the files
+differ, report which decoded section differs and stop. The port saves at a tic with `DN3D_SAVE=TIC`.
+
+## M6-02 The port writes the DOS savegame format
+
+- Kind: fix
+- Depends: M6-01, M3-09
+- Traces: unchanged: file format only
+- Acceptance: `python3 tools/save/compare.py 1.5/demo1 600`
+- Runs on: data
+
+2003 `MENUES.C` `saveplayer`: Ken's `dfwrite` records, structures packed to one byte, `script[]`
+whole with pointers as byte offsets after one flag byte per word (`MENUES.C:586-599`). The tree
+writes host structures (`G/menues.c:372-378, 398-399, 636-646, 730-732`). `tools/save/compare.py`
+decodes the port's save and the EXE's save of the same tic (decoder: `tools/tracespike/savdec.py`)
+and compares section by section, with the masks of the trace format for the fields drawing writes.
+Each record has a compile-time size check.
+
+## M6-03 The port loads a DOS savegame
+
+- Kind: fix
+- Depends: M6-02
+- Traces: unchanged: file format only
+- Acceptance: `python3 tools/save/resume.py 1.5/demo1 600`
+- Runs on: data
+
+`tools/save/resume.py`: the port loads the EXE's save of tic N and writes one trace line; it equals
+line N of the reference trace. The reverse, the EXE loading the port's save, with the oracle.
+
+## M6-04 1.4 savegames
+
+- Kind: fix
+- Depends: M6-03, M4-01
+- Traces: unchanged: file format only
+- Acceptance: `sh -c 'python3 tools/save/compare.py 1.4/demo1 600 && python3 tools/save/resume.py 1.4/demo1 600'`
+- Runs on: data
+
+`RECON: MENUES.C` has 3 conditional lines in `loadplayer` and 2 in `savetemp` between 1.4 and 1.5.
+Branch on the version, citing the 1.4 EXE.
+
+## M6-05 DUKE3D.CFG both ways
+
+- Kind: fix
+- Depends: M2-08
+- Traces: unchanged: file format only
+- Acceptance: `ctest --test-dir build -L files --output-on-failure`
+- Runs on: data
+
+The port reads a `DUKE3D.CFG` written by the original `SETUP.EXE` and writes one the EXE reads with
+the same settings. Test: the oracle starts the EXE with the port's file and reads the settings back
+from its memory. Keys xDuke added are not written. CTest label `files`, which also runs M6-02 to
+M6-04.
+
+## M6-06 Sound calls of the EXE, per tic
+
+- Kind: non-simulation
+- Depends: M1-04
+- Traces: unchanged
+- Acceptance: `sh tools/oracle/regen.sh --check --sound`
+- Runs on: data
+
+With sound on (`FXDevice` Sound Blaster, QEMU `-device sb16`), break at the entry of the audio
+library calls the game makes (`FX_PlayVOC3D`, `FX_PlayWAV3D`, `FX_StopSound`, `FX_Pan3D`, `MUSIC_PlaySong`
+and the rest; find them in the EXE) and log `TIC call arguments`. `tests/sound/NAME.txt` for the
+three 1.5 demos. `rand()` picks the pitch (2003: `SOUNDS.C:360-472`): set its state at tic 0 so the
+log repeats, and prove it repeats.
+
+## M6-07 Sound state the simulation reads
+
+- Kind: fix
+- Depends: M1-10, M2-09, M6-06
+- Traces: may change: with sound on, `T1`, `T2`, `T5` of `MUSICANDSFX` sprites stop being masked and must equal DOS
+- Acceptance: `sh -c 'sh tools/oracle/regen.sh --check && ctest --test-dir build -L "retail|sound" --output-on-failure'`
+- Runs on: data
+
+Simulation code reads `Sound[].num` on 20 lines and voice state on 11 (evidence 1c, "Sound and the
+simulation"). Remove `FIX_00041` (opponents' sounds). Add sound-on reference traces
+(`1.5/demoN+sound`) with the three `MUSICANDSFX` fields unmasked, and make the port equal: it must
+keep the same per-sound counters as the EXE whether or not a device plays them. The port's log of
+sound calls equals `tests/sound/NAME.txt`. CTest label `sound`.
+
+## M6-08 The original mixer on the game thread
+
+- Kind: non-simulation
+- Depends: M2-09, M2-11, M6-07
+- Traces: unchanged
+- Acceptance: `sh -c 'ctest --test-dir build -L "unit|sound|retail" --output-on-failure && python3 tools/check/layers.py'`
+- Runs on: data
+
+The Apogee sound code of the 2003 release mixes on the game thread, advancing with game tics; SDL's
+audio thread only copies finished samples from a fixed ring (`plat_audio.c`). No allocation after
+start-up, no lock held while mixing. Unit test: a known VOC through the mixer at two pitches and
+two pans gives the checksums the test names; with `DN3D_UNTIMED` the samples produced per tic are
+the same every run.
+
+## M6-09 OPL music
+
+- Kind: non-simulation
+- Depends: M6-08
+- Traces: unchanged
+- Acceptance: `ctest --test-dir build -L sound --output-on-failure`
+- Runs on: data
+
+The original AdLib music driver of the 2003 release on Nuked OPL3 (one unmodified LGPL file). The
+oracle logs the EXE's writes to ports 0x388 and 0x389 with their tic for one song
+(`MusicDevice` AdLib, QEMU `-device adlib`); find how QEMU can log them, and if it cannot, stop and
+say so. `tests/sound/opl-NAME.txt` holds the register writes in order; the port's are equal.
+No General MIDI output.
+
+## M6-10 Mouse and joystick scaling as MACT
+
+- Kind: fix
+- Depends: M2-06, M1-03
+- Traces: unchanged: a demo holds inputs after scaling
+- Acceptance: `python3 tools/oracle/control.py 1.5`
+- Runs on: data
+
+MACT has no source. Disassemble `CONTROL_GetInput` and what it calls in the 1.5 EXE, put the
+listing in the pull request, and write the port's routine from it. `tools/oracle/control.py`: at
+the routine's entry the harness writes 20 seeded sets of mouse and joystick counters into guest
+memory and reads `ControlInfo` at its return; a small test program calls the port's routine on the
+same 20 sets; the results are equal.
+
+## M6-11 Damaged and hostile files
+
+- Kind: non-simulation
+- Depends: M2-08, M3-02
+- Traces: unchanged
+- Acceptance: `sh -c 'cmake -B build-san -S . -DDN3D_SANITIZE=ON && cmake --build build-san -j && ctest --test-dir build-san -L hostile --output-on-failure && ctest --test-dir build -L "retail|replay|own" --output-on-failure'`
+- Runs on: data
+
+Maps, demos, savegames and CON files come from the internet. The original loaders trust every
+count and index; on DOS a bad one overwrites memory. The port cannot reproduce that, so it refuses
+such a file.
+
+- `Game/src/validate.c`, new code: before an original loader runs, check the file's structure:
+  counts within the arrays, indexes within the counts, lengths within the file, compressed records
+  that expand within their buffer. A file that fails is refused with a message. The loaders
+  themselves do not change.
+- Refuse only what would make the port read or write outside an array. Every map, demo and CON
+  file of the four versions must pass: that is the `retail` and `replay` labels still equal.
+- `DN3D_SANITIZE` is a CMake option for the address and undefined-behaviour sanitizers.
+- CTest label `hostile`, sanitizer build: 100,000 seeded mutations (truncation, bit flips, counts
+  set to their limits) of a project-made map, a project-made demo and a savegame of it; each one
+  plays or is refused, none faults. `tools/trace/mkmap.py` writes the project's map: one square
+  room, format version 7 (`KEN: BUILDINF.TXT`).
+- CON files: run the same mutations on a small project-made CON. If the original compiler faults,
+  list the places in the pull request; do not change it here.

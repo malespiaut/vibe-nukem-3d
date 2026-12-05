@@ -201,8 +201,8 @@ Every new file starts with an SPDX line. Do not move code between these groups.
 ## 14. Review
 
 A second agent, the skeptic, re-runs your acceptance command and the traces itself and reads the
-diff without your reasoning. Write the pull request so it stands on its commands. The skeptic's
-protocol is defined with the backlog and will be linked here.
+diff without your reasoning. Write the pull request so it stands on its commands. Its protocol,
+with the evidence that makes it reject, is `docs/backlog/SKEPTIC.md`.
 
 ## 15. Out of scope
 
