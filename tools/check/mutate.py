@@ -98,51 +98,66 @@ class T(unittest.TestCase):
 '''
 
 
-def run_case(repo, tmp, old, new):
-    """Run this script on lib.py in repo; return (exit status, last line printed)."""
-    unit = [sys.executable, '-m', 'unittest', '-q', 'test_lib']
+def run_case(repo, tmp, file, old, new, command):
+    """Run this script on file from repo; return (exit status, last word printed)."""
     env = dict(os.environ, TMPDIR=tmp)
     env.pop('PYTHONDONTWRITEBYTECODE', None)
-    r = subprocess.run([sys.executable, os.path.abspath(__file__), 'lib.py', old, new, '--']
-                       + unit, cwd=repo, env=env, capture_output=True, text=True)
-    lines = r.stdout.split()
-    return r.returncode, lines[-1] if lines else ''
+    r = subprocess.run([sys.executable, os.path.abspath(__file__), file, old, new, '--']
+                       + command, cwd=repo, env=env, capture_output=True, text=True)
+    words = r.stdout.split()
+    return r.returncode, words[-1] if words else ''
+
+
+def make_tree(root, name, files, forced):
+    """Write files under root/name, a new git checkout with forced in its index."""
+    repo = os.path.join(root, name)
+    for path, text in files.items():
+        os.makedirs(os.path.dirname(os.path.join(repo, path)), exist_ok=True)
+        with open(os.path.join(repo, path), 'w') as f:
+            f.write(text)
+    git = ['git', '-c', 'init.defaultBranch=master']
+    subprocess.run(git + ['init', '-q'], cwd=repo, check=True)
+    subprocess.run(git + ['add', '-f'] + forced, cwd=repo, check=True)
+    return repo
+
+
+def unchanged(path):
+    with open(path) as f:
+        return f.read() == SELF_TEST_LIB
 
 
 def self_test():
-    """Build a git tree with one test and check each outcome. Return the exit status."""
-    cases = [
-        ('VALUE = 1', 'VALUE = 9', 0, 'killed'),     # the test reads VALUE
-        ('UNUSED = 2', 'UNUSED = 9', 1, 'survived'),  # no test reads UNUSED
-        ('MISSING', 'X', 2, ''),                      # occurs nowhere
-        ('TWICE = 3', 'X', 2, ''),                    # occurs twice
-    ]
+    """Build git trees with one test and check each outcome. Return the exit status."""
     errors = 0
     with tempfile.TemporaryDirectory(prefix='mutate-self-') as root:
-        repo, tmp = os.path.join(root, 'repo'), os.path.join(root, 'tmp')
-        os.makedirs(os.path.join(repo, 'gamefiles'))
-        os.makedirs(tmp)
-        files = {'lib.py': SELF_TEST_LIB, 'test_lib.py': SELF_TEST_TEST,
-                 'gamefiles/DUKE3D.GRP': '', 'untracked.py': ''}
-        for name, text in files.items():
-            with open(os.path.join(repo, name), 'w') as f:
-                f.write(text)
-        git = ['git', '-c', 'init.defaultBranch=master']
-        subprocess.run(git + ['init', '-q'], cwd=repo, check=True)
         # gamefiles/ is forced into the index so that only the tool's own rule keeps it out
-        subprocess.run(git + ['add', '-f', 'lib.py', 'test_lib.py', 'gamefiles'], cwd=repo,
-                       check=True)
-        for old, new, want_status, want_word in cases:
-            status, word = run_case(repo, tmp, old, new)
-            ok = status == want_status and word == want_word
-            left = os.listdir(tmp)
-            if left:
-                ok = False
-            with open(os.path.join(repo, 'lib.py')) as f:
-                if f.read() != SELF_TEST_LIB:
-                    ok = False
-            print('%s %r -> %r: exit %d %r, copies left %r' % (
-                'ok  ' if ok else 'FAIL', old, new, status, word, left))
+        repo = make_tree(root, 'repo', {'lib.py': SELF_TEST_LIB, 'test_lib.py': SELF_TEST_TEST,
+                                        'gamefiles/DUKE3D.GRP': '', 'untracked.py': ''},
+                         ['lib.py', 'test_lib.py', 'gamefiles'])
+        other = make_tree(root, 'other', {'lib.py': SELF_TEST_LIB}, ['lib.py'])
+        os.symlink(repo, os.path.join(root, 'link'))
+        # copies go beside the trees, where a FILE path with .. would reach them
+        tmp = root
+        unit = [sys.executable, '-m', 'unittest', '-q', 'test_lib']
+        false = [sys.executable, '-c', 'raise SystemExit(1)']
+        cases = [
+            ('lib.py', 'VALUE = 1', 'VALUE = 9', unit, 0, 'killed'),     # the test reads it
+            ('lib.py', 'UNUSED = 2', 'UNUSED = 9', unit, 1, 'survived'),  # no test reads it
+            ('lib.py', 'MISSING', 'X', unit, 2, ''),                      # occurs nowhere
+            ('lib.py', 'TWICE = 3', 'X', unit, 2, ''),                    # occurs twice
+            (os.path.join(root, 'link', 'lib.py'), 'VALUE = 1', 'VALUE = 9', unit, 0, 'killed'),
+            (os.path.join(other, 'lib.py'), 'VALUE = 1', 'VALUE = 9', unit, 2, ''),
+            ('lib.py', 'VALUE = 1', 'VALUE = 9', false, 2, ''),           # control run fails
+        ]
+        for file, old, new, command, want_status, want_word in cases:
+            status, word = run_case(repo, tmp, file, old, new, command)
+            left = [n for n in os.listdir(tmp) if n.startswith('mutate-')]
+            ok = status == want_status and word == want_word and not left
+            ok = ok and unchanged(os.path.join(repo, 'lib.py'))
+            ok = ok and unchanged(os.path.join(other, 'lib.py'))
+            print('%s %s %r -> %r: exit %d %r, copies left %r' % (
+                'ok  ' if ok else 'FAIL', os.path.relpath(file, repo) if os.path.isabs(file)
+                else file, old, new, status, word, left))
             errors += not ok
     print('self-test: %s' % ('passed' if errors == 0 else '%d failed' % errors))
     return 0 if errors == 0 else 1
