@@ -117,9 +117,10 @@ class T(unittest.TestCase):
 '''
 
 
-def run_case(repo, tmp, file, old, new, command):
-    """Run this script on file from repo; return (exit status, last word printed)."""
-    env = dict(os.environ, TMPDIR=tmp)
+def run_case(repo, tmp, file, old, new, command, extra):
+    """Run this script on file from repo, extra added to its environment; return (exit status,
+    last word printed)."""
+    env = dict(os.environ, TMPDIR=tmp, **extra)
     env.pop('PYTHONDONTWRITEBYTECODE', None)
     r = subprocess.run([sys.executable, os.path.abspath(__file__), file, old, new, '--']
                        + command, cwd=repo, env=env, capture_output=True, text=True)
@@ -140,6 +141,12 @@ def make_tree(root, name, files, forced):
     return repo
 
 
+def git_state(repo):
+    """What git status and git ls-files print in repo."""
+    return [subprocess.run(['git'] + args, cwd=repo, capture_output=True).stdout
+            for args in (['status', '--short'], ['ls-files'])]
+
+
 def unchanged(path):
     with open(path) as f:
         return f.read() == SELF_TEST_LIB
@@ -151,32 +158,44 @@ def self_test():
     with tempfile.TemporaryDirectory(prefix='mutate-self-') as root:
         # gamefiles/ is forced into the index so that only the tool's own rule keeps it out
         repo = make_tree(root, 'repo', {'lib.py': SELF_TEST_LIB, 'test_lib.py': SELF_TEST_TEST,
-                                        'gamefiles/DUKE3D.GRP': '', 'untracked.py': ''},
-                         ['lib.py', 'test_lib.py', 'gamefiles'])
+                                        'empty.py': '', 'gamefiles/DUKE3D.GRP': '',
+                                        'untracked.py': ''},
+                         ['lib.py', 'test_lib.py', 'empty.py', 'gamefiles'])
         other = make_tree(root, 'other', {'lib.py': SELF_TEST_LIB}, ['lib.py'])
         os.symlink(repo, os.path.join(root, 'link'))
+        # a repository that exported GIT_DIR and GIT_INDEX_FILE must be left as it was
+        victim = make_tree(root, 'victim', {'keep.txt': ''}, ['keep.txt'])
+        before = git_state(victim)
+        named = {'GIT_DIR': os.path.join(victim, '.git'),
+                 'GIT_INDEX_FILE': os.path.join(victim, '.git', 'index')}
         # copies go beside the trees, where a FILE path with .. would reach them
         tmp = root
         unit = [sys.executable, '-m', 'unittest', '-q', 'test_lib']
         false = [sys.executable, '-c', 'raise SystemExit(1)']
+        link = os.path.join(root, 'link', 'lib.py')
         cases = [
-            ('lib.py', 'VALUE = 1', 'VALUE = 9', unit, 0, 'killed'),     # the test reads it
-            ('lib.py', 'UNUSED = 2', 'UNUSED = 9', unit, 1, 'survived'),  # no test reads it
-            ('lib.py', 'MISSING', 'X', unit, 2, ''),                      # occurs nowhere
-            ('lib.py', 'TWICE = 3', 'X', unit, 2, ''),                    # occurs twice
-            (os.path.join(root, 'link', 'lib.py'), 'VALUE = 1', 'VALUE = 9', unit, 0, 'killed'),
-            (os.path.join(other, 'lib.py'), 'VALUE = 1', 'VALUE = 9', unit, 2, ''),
-            ('lib.py', 'VALUE = 1', 'VALUE = 9', false, 2, ''),           # control run fails
+            ('lib.py', 'VALUE = 1', 'VALUE = 9', unit, {}, 0, 'killed'),     # a test reads it
+            ('lib.py', 'UNUSED = 2', 'UNUSED = 9', unit, {}, 1, 'survived'),  # no test reads it
+            ('lib.py', 'MISSING', 'X', unit, {}, 2, ''),                      # occurs nowhere
+            ('lib.py', 'TWICE = 3', 'X', unit, {}, 2, ''),                    # occurs twice
+            ('empty.py', '', 'X', unit, {}, 2, ''),                           # empty OLD
+            ('lib.py', 'VALUE = 1', 'VALUE = 1', unit, {}, 2, ''),            # NEW equal to OLD
+            (link, 'VALUE = 1', 'VALUE = 9', unit, {}, 0, 'killed'),
+            (os.path.join(other, 'lib.py'), 'VALUE = 1', 'VALUE = 9', unit, {}, 2, ''),
+            ('lib.py', 'VALUE = 1', 'VALUE = 9', false, {}, 2, ''),           # control run fails
+            ('lib.py', 'VALUE = 1', 'VALUE = 9', unit, named, 0, 'killed'),  # as the first case
         ]
-        for file, old, new, command, want_status, want_word in cases:
-            status, word = run_case(repo, tmp, file, old, new, command)
+        for file, old, new, command, extra, want_status, want_word in cases:
+            status, word = run_case(repo, tmp, file, old, new, command, extra)
             left = [n for n in os.listdir(tmp) if n.startswith('mutate-')]
             ok = status == want_status and word == want_word and not left
             ok = ok and unchanged(os.path.join(repo, 'lib.py'))
             ok = ok and unchanged(os.path.join(other, 'lib.py'))
-            print('%s %s %r -> %r: exit %d %r, copies left %r' % (
+            ok = ok and git_state(victim) == before
+            print('%s %s %r -> %r%s: exit %d %r, copies left %r' % (
                 'ok  ' if ok else 'FAIL', os.path.relpath(file, repo) if os.path.isabs(file)
-                else file, old, new, status, word, left))
+                else file, old, new, ' with ' + ', '.join(sorted(extra)) if extra else '',
+                status, word, left))
             errors += not ok
     print('self-test: %s' % ('passed' if errors == 0 else '%d failed' % errors))
     return 0 if errors == 0 else 1
