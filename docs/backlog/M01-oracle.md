@@ -486,7 +486,8 @@ step 5 differs by side.
      in that order from the tightest. A name that is not defined is 0. Anything else in it, a name
      defined without a value included, ends the run with exit 2 and the file and line. An `#if`
      inside a branch not taken and an `#elif` after a taken branch are not evaluated. Conditionals
-     that do not balance are exit 2.
+     that do not balance are exit 2. A number with a leading zero is read as decimal. An
+     expression is evaluated whole: `&&` and `||` do not skip their right side.
 4. `#include` lines are dropped. Every other kept directive is one canonical line: `#`, a space,
    its name, a space, and the rest of the line with each run of white space made one space.
 5. The text between two directives is cut into tokens: a name (`[A-Za-z_][A-Za-z_0-9]*`); a number
@@ -503,12 +504,15 @@ step 5 differs by side.
    - On the tree's side a run that holds `long` is left as it is: `long` is 64 bits on Linux and
      macOS, so it never equals the reference.
 6. A canonical line is its tokens joined by one space. It ends after each `;`, `{` and `}` that is
-   not inside parentheses. A directive ends the line before it, and the count of open parentheses
-   starts again after it.
+   not inside parentheses. A kept directive ends the line before it, and the count of open
+   parentheses starts again after it. A removed conditional and a dropped `#include` do neither:
+   the text reads as if they were not there.
 
-**Units.** Brace depth is counted over the canonical lines, directives left out. A line at depth 0
-that ends with `) {` opens a function when the token before the `(` matching that `)` is a name:
-that is the function's name, and the function ends with the line that brings the depth back to 0.
+**Units.** Brace depth is counted over the tokens of the canonical lines, directives left out; a
+brace inside a string or character literal is part of that token and is not counted. A line at
+depth 0 that ends with `) {` opens a function when the token before the `(` matching that `)` is
+a name: that is the function's name, and the function ends with the line that brings the depth
+back to 0.
 Every other line belongs to the unit `(file)`. A directive inside a function belongs to it. A
 function name opened twice in one file is exit 2.
 
@@ -520,7 +524,8 @@ hunk's reference lines joined by line feeds, a line feed, `--`, a line feed, its
 by line feeds. Equal hunks of one unit share a hash, and one allowlist line allows them all.
 
 **Allowlist.** `tools/check/allowlist/actors.c.txt` for `Game/src/actors.c`, and so on by base
-name. A missing file is empty. A line is a hash, a reason and free text, which is the citation.
+name. A missing file is empty. A line is a hash of 16 lowercase hex digits, a reason and free
+text, which is the citation; all three are needed.
 The reason is one of `type`, `pointer`, `bug`, `platform`, `version`: the five of AGENTS.md
 section 5, in its order. Blank lines and lines starting with `#` are skipped; any other line is
 exit 2. A hunk is allowed when its hash is listed. This issue commits no allowlist.
@@ -529,13 +534,16 @@ exit 2. A hunk is allowed when its hash is listed. This issue commits no allowli
 
 - `converge.py FILE...`: each `FILE` is the tree file of a row, or exit 2. Print every hunk that is
   not allowed: a line `FILE UNIT HASH`, its reference lines after `- `, its tree lines after `+ `.
-  Then `FILE: N not allowed, M allowed`. Exit 0. With `--zero`: exit 1 when an `N` is not 0.
+  Then `FILE: N not allowed, M allowed`. Exit 0. With `--zero`, before or after the files:
+  exit 1 when an `N` is not 0.
 - `--count` writes `tools/check/converge.json`, `N` by tree file for every row:
-  `json.dumps(counts, indent=1, sort_keys=True)` and a line feed. This issue commits it.
+  `json.dumps(counts, indent=1, sort_keys=True)` and a line feed. This issue commits it. Every
+  row is counted before the file is opened: a run that ends with exit 2 leaves it as it was.
 - `--check` exits 1, with the file and both numbers, when the `N` of a row is not the committed
   one, higher or lower, or the row has none. A change that lowers a count commits the new one.
 - `--all` exits 0 only when every `N` is 0; that is M3's exit.
-- A reference file that is missing: exit 2 and the text `run sh tools/check/fetch_refs.sh`.
+- A reference file that is missing: exit 2 and the text `run sh tools/check/fetch_refs.sh`. A
+  tree file or a list file that is missing: exit 2.
 
 **Expected.** On `master` at `2c15974` the throwaway script counted `actors.c` 27, `gamedef.c` 78,
 `global.c` 39, `player.c` 77, `premap.c` 61, `sector.c` 42. `--count` gives these six numbers as
@@ -556,7 +564,10 @@ a temporary directory, without `build/refs`:
 - a function that stands at another place in the tree's file makes no hunk;
 - with a list in the row, a hunk in a unit the list does not name is not counted;
 - `--check` exits 0 on the committed count, 1 when the count is one higher, 1 when it is one lower;
-- `--all` exits 1 while a count is not 0.
+- `--all` exits 1 while a count is not 0;
+- `--zero` after the file gives the exit status it gives before it;
+- a brace inside a string literal does not move a statement into another unit;
+- a `--count` that ends with exit 2 leaves `converge.json` as it was.
 
 ## M1-17 Reference sources fetched by a script
 
