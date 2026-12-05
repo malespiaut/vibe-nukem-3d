@@ -19,13 +19,14 @@ how much of each file that is, and with it the size of this milestone.
 
 `tools/check/style.py` counts, per file and per rule, what a script can see of AGENTS.md sections
 8 and 9. Like `baseline.py` (M1-15) it stores no count: a commit is measured against its base, a
-count may only fall, and a new file starts at 0. It comes before the first new C file (M1-06) so
+count may not rise, and a new file starts at 0. It comes before the first new C file (M1-06) so
 that new code is checked from its first line. The original files reach 0 in this milestone.
 Function length is not here: `baseline.py` counts it.
 
 **Files.** The files git tracks, by name: C is `*.c` and `*.h`, Python is `*.py`, shell is
 `*.sh`, CMake is `CMakeLists.txt` and `*.cmake`. Every other file is left out. A C file is read
-as Latin-1, the others as UTF-8 with `errors='replace'`. Every carriage return is deleted.
+as Latin-1, the others as UTF-8 with `errors='replace'`. Every carriage return is deleted. A
+tracked file that is not on disk is skipped.
 
 **One rule for every kind.** `column`: the lines of more than 100 characters, each tab first
 widened to the next multiple of 4 (`str.expandtabs(4)`).
@@ -53,8 +54,8 @@ and `)` are its parameters, and its body runs to the `}` that brings the depth b
 **Six rules for C.**
 
 - `name`: the functions whose name has 30 characters or more.
-- `brace`: each `if`, `for` or `while` whose next token is not `(` or whose matching `)` is not
-  followed by `{`; each `else` followed by neither `{` nor `if`; each `do` not followed by `{`. A
+- `brace`: each `if`, `for` or `while` whose next token is not `(`, whose `(` has no matching
+  `)`, or whose matching `)` is not followed by `{`; each `else` followed by neither `{` nor `if`; each `do` not followed by `{`. A
   `while` that directly follows the `}` closing a block opened by `do {` ends that statement and
   is not counted.
 - `goto`: the tokens `goto`.
@@ -70,7 +71,8 @@ and `)` are its parameters, and its body runs to the `}` that brings the depth b
 **Allowance.** Some counts cannot be 0: libc and SDL require `int` in places. Rows of
 `tools/check/style-allow.txt` are `FILE RULE COUNT REASON`, the reason being the rest of the
 line and not empty. A missing file is empty, and a line that is empty or starts with `#` is
-skipped. This issue commits no such file.
+skipped; so is one of white space only. Of two rows for one file and rule the later counts.
+`--print` does not read the file. This issue commits no such file.
 
 **Commands.**
 
@@ -86,7 +88,7 @@ skipped. This issue commits no such file.
 - `--all`: one line `FILE RULE N` for each count above its allowance, exit 1 when there is one.
 - `--self-test`.
 - Exit 2 with one line on stderr: a usage error, a `BASE` that is no commit, a current directory
-  outside a git checkout, a row of the allowance file that has not its four parts, names an
+  outside a git checkout, any other git command that fails, a row of the allowance file that has not its four parts, names an
   unknown rule or has a count that is not a decimal number.
 - Before any other git command the tool removes from its environment every variable that
   `git rev-parse --local-env-vars` lists: git exports them to hooks, and a git command that
@@ -131,6 +133,8 @@ differs, do not adjust.
 - an allowance row that names an unknown rule exits 2;
 - with `GIT_DIR` and `GIT_INDEX_FILE` naming a second repository, `--check` run as a child
   process gives the same result, and `HEAD` and `git status` of that repository are as before.
+  The tool writes nothing through git, so only the first half of this case can be broken in
+  the tool; the second half guards the self-test's own git commands.
 
 Not here: the `clang-format` rule (M11-04), the two new options of `baseline.py` (M11-10), names
 other than function names (M11-02).
