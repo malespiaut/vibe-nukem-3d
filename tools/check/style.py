@@ -424,6 +424,7 @@ TEXT_CASES = [
     ("a.c", "void f(b32 on) { }\n", "boolparam", 1),
     ("a.c", "void f(i32 n) { }\n", "boolparam", 0),
     ("a.c", "}\n", "balance", 1),
+    ("a.c", "} {\n", "balance", 1),
     ("a.c", "void f(void) {\n", "balance", 1),
     ("a.c", "void f(void) { }\n", "balance", 0),
     ("a.c", "void f(void) { g(); } void g(void) { f(); }\n", "recursion", 2),
