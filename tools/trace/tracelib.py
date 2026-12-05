@@ -96,3 +96,10 @@ def dump(prefix, tic, players, spr, sec, wal, hit=None, script=0, words=0):
     canon = b''.join(canon_hit(hit, spr, i, script, words) for i in range(MAXSPRITES)) if hit else b''
     for name, blob in (('ps', b''.join(players)), ('sprite', spr), ('sector', sec), ('wall', wal), ('hit', canon)):
         open('%s.tic%d.%s' % (prefix, tic, name), 'wb').write(blob)
+
+def short_line(line):
+    """Short form: CRC32 of the full line (no newline), 8 hex digits."""
+    return "%08x" % zlib.crc32(line.encode())
+
+def is_short(lines):
+    return bool(lines) and all(len(l) == 8 and all(c in "0123456789abcdef" for c in l) for l in lines)

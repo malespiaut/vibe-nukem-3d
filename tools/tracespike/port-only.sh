@@ -7,4 +7,4 @@ SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy BUILD_SDLJOYSTICK=none DN3D_TRACE=$S
     timeout 300 $S/port-out/duke3d /ddemo$N.dmo > run$N.log 2>&1
 echo "port exit=$?"
 cd $HERE && python3 raw2trace.py $S/port-run/raw$N.bin $S/traces/port15-demo$N.trace
-python3 tracediff.py $S/traces/dos15-demo$N.trace $S/traces/port15-demo$N.trace
+python3 $HERE/../trace/tracediff.py $S/traces/dos15-demo$N.trace $S/traces/port15-demo$N.trace
