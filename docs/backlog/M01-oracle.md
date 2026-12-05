@@ -388,7 +388,8 @@ A refactor of simulation code must show that the corpus executes every line it c
   - the same bytes in the first three kinds (`objcopy -O binary --only-section`);
   - the same relocations: offset, type, index in the symbol table and addend (`readelf -rW`
     without its name column). Measured with GCC 16.2: a renamed function or variable keeps its
-    index, a call that goes to another function does not.
+    index. A call that goes to another function loses it only when the file names both
+    functions; M1-21 closes that gap.
 - Exit 0 when every object is equal. Otherwise print each object and what differs, then the line
   `assert and __LINE__ carry line numbers: a change that moves lines changes the code`, and exit 1.
   An object only one build has is a difference.
@@ -665,3 +666,41 @@ line that has `-c`, Clang's driver prints `clang: warning: argument unused durin
   a warning to a file under `Engine/src`, and changes nothing else, fails `--check`.
 - A bug fix starts with a failing test (AGENTS.md, section 13): paste the failing line of the
   Clang run before the change.
+
+## M1-21 bincmp.sh: a renamed symbol is one symbol in every object
+
+- Kind: non-simulation
+- Depends: M1-14
+- Traces: unchanged
+- Acceptance: `sh tools/check/bincmp.sh --self-test`
+- Runs on: any
+
+The review of M1-14 accepted the tool as its issue describes it, and showed that the issue is
+wrong. It said that a call which goes to another function does not keep its index in the symbol
+table. It does when the file names the new function nowhere else: the new name takes the old
+one's place. Seen: `int one(int x); int two(int x); int caller(int x) { return one(x) * 2; }`
+changed to call `two` compares as equal, exit 0. So does a variable renamed onto the name of
+another file's variable, which `-fcommon` then merges with it. The proof of a rename
+(`SKEPTIC.md`, row 8) rests on this tool.
+
+- In every object, pair the symbols of BASE and HEAD by their index in the symbol table
+  (`readelf -sW`, under `LC_ALL=C`). A pair must have the same value, size, type, binding,
+  visibility and section index (`UND`, `COM`, `ABS` or a number); only the name may differ. This
+  also catches what no section shows: a common variable that changed size.
+- Symbols bound `LOCAL` need nothing more: their names mean nothing outside their object.
+- For symbols bound `GLOBAL` or `WEAK`, collect the pairs of names, BASE name and HEAD name, over
+  all objects of the build. They must be a one-to-one renaming: no BASE name paired with two HEAD
+  names, no HEAD name paired with two BASE names. A name that no object of its build defines
+  (its section index is `UND` in every object) must be paired with itself: only what the tree
+  defines can be renamed.
+- Print each offending name with the objects that disagree, then the closing line, and exit 1.
+- When a tool the script runs fails (`readelf`, `objcopy`, `od`, `cmake`), exit 2. Today a
+  `readelf` that fails compares as equal.
+- Tested by `--self-test`. The cases of M1-14 stay, with the same results. New cases: a call that
+  goes to another function which its file names nowhere else fails; a variable renamed onto the
+  name of a variable of another file fails; a call to a function no object of the build defines
+  that goes to another such function fails; a variable without initialiser whose array grows
+  from 10 to 20 elements fails; renaming a function that another file calls passes; with a
+  `readelf` first in `PATH` that exits 1 the tool exits 2.
+- A bug fix starts with a failing test (AGENTS.md, section 13): add the first two new cases
+  alone, and paste their failing lines in the pull request.
