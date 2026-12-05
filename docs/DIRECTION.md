@@ -229,6 +229,7 @@ separate tool that writes the vanilla CFG format.
 | 1.4: menus, fades, savegames and 2D screens not compared; its sound, menu and start-up differences read in RECON, not run; packet 125 | 1.4 issues |
 | 1.3D: a sprite with index 2048 or more uses the memory after `hittype[]`. **My call:** read what follows the array from the EXE and reproduce it with explicit code | 1.3D milestone |
 | `R13:` was not built and no behaviour of it was compared | each 1.3D issue, by trace |
+| Whether the 1.4 and 1.5 EXEs start under the oracle depends on the DOS memory layout: the CD check writes through an address the driver was not meant to get (1e). `BUFFERS=50` starts both today; the cause is not proven | whoever changes the boot floppy: run the three EXEs first |
 | The CD check: 1.4 and 1.5 quit without their disc (1e). **My call:** the port behaves as with the disc present; a port cannot ask for a CD | start-up issue |
 | The port's `rand()`. **My call:** one copy of the EXE's generator, apart from `krand()`, called where the EXE calls it; the frame test sets its state on both sides | renderer issues |
 | Windows toolchain. **My call:** MinGW-w64 GCC through MSYS2 | CI milestone |

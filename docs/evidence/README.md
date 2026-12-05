@@ -522,6 +522,11 @@ Two things got in the way and are not about the game:
   after the 1.4 check. Without `CDROM.INI`, so without the call, the EXE starts. With `BUFFERS=40` instead of 20, or any of four
   other changes to `FDCONFIG.SYS`, it runs. The 1.5 EXE has the same call and did not fail. Not proven: that this write is what
   kills it.
+  Measured again on 2026-12-05 for issue M1-03 (pull request 138), each EXE with its disc attached and the same floppy but for
+  one line: the 1.5 EXE dies the same way with `BUFFERS=40` and 60 and runs with 20, 30 and 50; the 1.4 EXE dies with 20 and
+  30 and runs with 40, 50 and 60; 1.3D, which has no check, runs with 40 and 50. So the 1.5 EXE fails too, and whether the
+  write does harm depends on where DOS has put things. `BUFFERS=50` starts all three and is what `tools/oracle/mkboot.sh`
+  writes. The 1.5 references of section 1c were made on such a floppy.
 - The tree recognises the 1.4 GRP by checksum, guesses the CON version from the compiled size, matches neither 1.4 variant,
   asks a question on standard input and waits (`G/gamedef.c:1585-1637`). xDuke code; the runs above answer "n".
 

@@ -87,10 +87,11 @@ Goal: the DOS boot floppy is built by a script, since nothing of it may be commi
   `144m/x86BOOT.img`) and the `himemx`, `udvd2` and `shsucdx` packages from
   `https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files`. Pin the sha256 of each archive in the
   script; refuse a mismatch. Assemble with `mtools`. Never execute a downloaded file.
-- `FDCONFIG.SYS`, six lines, each ending in CRLF, 152 bytes: `LASTDRIVE=Z`, `BUFFERS=40`,
+- `FDCONFIG.SYS`, six lines, each ending in CRLF, 152 bytes: `LASTDRIVE=Z`, `BUFFERS=50`,
   `FILES=40`, `DEVICE=\HIMEMX.EXE`, `DEVICE=\UDVD2.SYS /D:CDROM1`,
-  `SHELL=\FREEDOS\BIN\COMMAND.COM \FREEDOS\BIN /E:1024 /P=\FDAUTO.BAT`. The 1.4 EXE dies on
-  `BUFFERS=20` (evidence 1e).
+  `SHELL=\FREEDOS\BIN\COMMAND.COM \FREEDOS\BIN /E:1024 /P=\FDAUTO.BAT`. With its disc attached
+  the 1.4 EXE dies on `BUFFERS=20` and 30, the 1.5 EXE on 40 and 60; 50 starts both, and 1.3D
+  (evidence 1e). This issue was merged with 40; M1-03 found that out and corrected the script.
 - `FDAUTO.BAT`, five lines, each ending in CRLF, 63 bytes: `@echo off`,
   `\SHSUCDX.COM /D:CDROM1`, `C:`, `cd \DUKE3D`, `DUKE3D.EXE`.
 - `--check IMG`: the image is 1474560 bytes and six files on it have the sha256 below. The script
@@ -103,10 +104,11 @@ Goal: the DOS boot floppy is built by a script, since nothing of it may be commi
   | `HIMEMX.EXE` | `abd7a5f5cae2a3a34e577e20097076062dd9177bb754058b35d754537d32fbbd` |
   | `UDVD2.SYS` | `748a22d72e4245eb176ba6f6dd264a2ba571634d320fff19297791d5d1a57b5e` |
   | `SHSUCDX.COM` | `9db5ccd8cb731a731b953a5ca4b04537cbc2d772d392de4a7ea173080e6d6488` |
-  | `FDCONFIG.SYS` | `3744aee879fa3cbe7329d287a9a43d39bccc01f6e26943735a54640501622115` |
+  | `FDCONFIG.SYS` | `ff8d9fcd25e6f9a188812cf67a638449a196b8e1d955ac79f86b7511b742cb10` |
   | `FDAUTO.BAT` | `35f7313ce37ea62478f481046de356731629b48213599ee567a4321e3d20b679` |
 
-  They are those of the image the evidence runs booted from, which is not in the tree.
+  The four programs are those of the image the evidence runs booted from, which is not in the
+  tree.
 - With any other arguments `mkboot.sh` prints a usage line and exits 2. A build that fails leaves
   no `OUT` behind.
 - Downloads go to `build/`, never to the repository. Do not edit `.gitignore`.
@@ -467,11 +469,13 @@ step 5 differs by side.
    quote or at the end of the line.
 3. A line whose first non-blank character is `#` is a directive. `#if`, `#ifdef`, `#ifndef`,
    `#elif`, `#else` and `#endif` are resolved and removed, with the lines of the branches not taken.
-   - Defined at the start, with a value: `APPVER_DN3DREV` 199612110, `AV_DR_DN3D13` 199604190,
-     `AV_DR_DN3D14` 199610210, `AV_DR_DN3DGPLSRC` 199610320, `AV_DR_DN3D15` 199612110,
-     `AV_DR_NAM10` 199805150, `AV_DR_WW2GI10` 199902280, `AV_DR_EDK20021` 200006191,
-     `AV_DR_EDK20023` 200006200 (RECON: `GAMEVER.H:12-19`), `LIBVER_BUILDREV` 19961112. Defined
-     without a value: `VOLUMEALL`, `PLUTOPAK` (RECON: `DUKE3D.H:42-43`).
+   - Defined at the start, with a value: `AV_DR_DN3D13` 199604190, `AV_DR_DN3D14` 199610210,
+     `AV_DR_DN3DGPLSRC` 199610320, `AV_DR_DN3D15` 199612110, `AV_DR_NAM10` 199805150,
+     `AV_DR_WW2GI10` 199902280, `AV_DR_EDK20021` 200006191, `AV_DR_EDK20023` 200006200 (RECON:
+     `GAMEVER.H:12-19`); `APPVER_DN3DREV` 199612110, which is `AV_DR_DN3D15`, the 1.5 build
+     (RECON: `GAMEVER.H:31`, `MAKEFILE:14` with `DN3D15`); `LIBVER_BUILDREV` 19961112, the engine
+     the 1.5 EXE links (`build/refs/recon-build/MAKEFILE:14`, `README.md:102`). Defined without a
+     value: `VOLUMEALL`, `PLUTOPAK` (RECON: `DUKE3D.H:42-43`).
    - `#define NAME` on a kept line defines `NAME` from there on: with a value when its body is one
      decimal integer (suffixes as below), without a value otherwise, a macro with parameters
      included. `#undef` on a kept line removes it. `#include` is not followed.
@@ -480,7 +484,8 @@ step 5 differs by side.
      `defined NAME`, `defined(NAME)`, parentheses, `!`, the six comparisons, `&&` and `||`, binding
      in that order from the tightest. A name that is not defined is 0. Anything else in it, a name
      defined without a value included, ends the run with exit 2 and the file and line. An `#if`
-     inside a branch not taken and an `#elif` after a taken branch are not evaluated.
+     inside a branch not taken and an `#elif` after a taken branch are not evaluated. Conditionals
+     that do not balance are exit 2.
 4. `#include` lines are dropped. Every other kept directive is one canonical line: `#`, a space,
    its name, a space, and the rest of the line with each run of white space made one space.
 5. The text between two directives is cut into tokens: a name (`[A-Za-z_][A-Za-z_0-9]*`); a number
@@ -497,7 +502,8 @@ step 5 differs by side.
    - On the tree's side a run that holds `long` is left as it is: `long` is 64 bits on Linux and
      macOS, so it never equals the reference.
 6. A canonical line is its tokens joined by one space. It ends after each `;`, `{` and `}` that is
-   not inside parentheses.
+   not inside parentheses. A directive ends the line before it, and the count of open parentheses
+   starts again after it.
 
 **Units.** Brace depth is counted over the canonical lines, directives left out. A line at depth 0
 that ends with `) {` opens a function when the token before the `(` matching that `)` is a name:
