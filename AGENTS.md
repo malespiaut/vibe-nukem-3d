@@ -6,7 +6,7 @@ measurements in `docs/evidence/README.md`.
 ## 1. The project
 
 A source port of Duke Nukem 3D whose behaviour is identical to the original DOS game, bugs
-included, for registered v1.3D, shareware v1.3D and Atomic v1.5. The original `DUKE3D.EXE` files
+included, for registered v1.3D, shareware v1.3D, v1.4 and Atomic v1.5. The original `DUKE3D.EXE` files
 are the specification. The port is 64-bit, C17, builds with CMake on Linux, macOS and Windows, and
 uses SDL3 alone. Only AI agents write the code; every change is proven by a command, not by argument.
 
@@ -34,14 +34,18 @@ Higher decides. Cite one of these for every claim about original behaviour.
 
 | Source | How to cite |
 |---|---|
-| The DOS EXE of that version | `EXE 1.5 0x2c598`, `EXE 1.3D 0x47770`: link-time address, LE object 1 based at 0x10000 |
+| The DOS EXE of that version | `EXE 1.5 0x2c598`, `EXE 1.4 0x248a0`, `EXE 1.3D 0x47770`: link-time address, LE object 1 based at 0x10000 |
 | 3D Realms source release, 2003 | `2003: ACTORS.C:1455` |
 | Ken Silverman's Build release | `KEN: ENGINE.C:4210` |
-| gamesrc-ver-recreation (rebuilds the 1.5 EXE) | `RECON: path:line` |
+| gamesrc-ver-recreation (rebuilds the 1.4 and 1.5 EXEs) | `RECON: path:line` |
 
 This tree is the running baseline, cited as `G/` (`Game/src/`) and `E/` (`Engine/src/`). What it
-does proves nothing. No source exists for the 1.3D game code: every 1.3D behaviour is read from the
-1.3D EXE.
+does proves nothing.
+
+Every 1.3D behaviour is read from the 1.3D EXE. A reconstruction of its game code,
+abedegno/duke3d-1.3d, is cited as `R13: path:line`. It is a guide to where the EXE differs and is
+not evidence: its rebuild cannot be repeated. A claim about 1.3D cites the EXE address; `R13:` may
+stand beside it. Its code is not copied.
 
 ## 4. Priorities
 
@@ -86,9 +90,9 @@ compiler and interpreter, and map, demo and savegame loading.
 A simulation file is first made equal to the 1.5 source text (`RECON:`). It has converged when its
 diff against that text holds only hunks on the committed allowlist, each with one of these reasons:
 fixed-width type spelling, 64-bit pointer storage, explicit reproduction of an original bug, a call
-into the platform layer, a 1.3D branch. Until then it is not refactored and its names do not
-change. 1.3D behaviour is a run-time branch on the version inside the shared file, citing the 1.3D
-EXE address, added only after the file has converged.
+into the platform layer, a 1.3D or 1.4 branch. Until then it is not refactored and its names do not
+change. 1.3D and 1.4 behaviour is a run-time branch on the version inside the shared file, citing
+the EXE address of that version, added only after the file has converged.
 
 Every issue states an acceptance command that exits 0, and whether traces must stay unchanged or
 may change and why. Run the command. Paste its output and exit status in the pull request. If you
@@ -117,6 +121,7 @@ your issue says so.
 | One simulation side effect per statement. Calls to `krand()`, and to anything else that changes simulation state, go into locals first, in the EXE's order. | C leaves argument order open; clang and gcc disagree, and the trace diverges. |
 | Plain `char` is for text only. Original `char` data is `u8`. | Watcom's `char` is unsigned. |
 | No floating point in simulation code. | Results must not vary by CPU or compiler. |
+| `rand()` is the project's copy of the EXE's C library generator (EXE 1.5 0xaa3ef), called exactly where the EXE calls it. It is never the host's, and never `krand()`. | Weapon jitter, sound pitch and a few drawing choices use it; the frame test sets its state. |
 | A struct read or written as raw bytes has a compile-time size check. | Map, demo, savegame and packet formats. |
 | An original bug or undefined read is explicit code with a comment citing the EXE address. | Priority 4. |
 | Where the EXE's result depends on the alignment of an address (span loops on the frame buffer, edge arrays stored two columns at a time), compute the alignment from the DOS address and the index, never from a host pointer. | A host buffer is aligned by the compiler and the allocator. |
@@ -204,7 +209,7 @@ protocol is defined with the backlog and will be linked here.
 Do not build, and do not leave hooks for:
 
 - Play with DOS machines; more than 8 players.
-- Version 1.4, shareware 1.1, NAM, WW2GI.
+- Shareware 1.1, NAM, WW2GI.
 - OpenGL, true colour, widescreen, video sizes outside vanilla's list.
 - Music other than OPL.
 - What xDuke added: console, cvars, built-in key and video menus.

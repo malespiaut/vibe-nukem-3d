@@ -1,7 +1,8 @@
 # Step 1 evidence
 
 Collected on 2026-12-04 against HEAD `e1143cf`. Detailed reports sit next to this file:
-`1a-departures.md`, `1a-64bit.md`, `1b-13d.md`, `chocdoom-net.md`. The trace harness is in `tools/tracespike/`.
+`1a-departures.md`, `1a-64bit.md`, `1b-13d.md`, `1f-13d-reconstruction.md`, `chocdoom-net.md`. The trace harness is in
+`tools/tracespike/`. Sections 1e and 1f were added on 2026-12-05.
 
 Notation:
 
@@ -22,8 +23,8 @@ Notation:
 Two things are not what the directory names suggest:
 
 - `1.3d-sw` holds shareware v1.1 (files dated 1996-02-20), not shareware 1.3D.
-- `1.4` holds the 1.4 EXE with a 26,524,524-byte GRP that has the 1.3D file list (339 files, 30 maps, no
-  episode 4). Its own DEMO2 and DEMO3 are on episode 4 maps, so they cannot play from this install.
+- `1.4` was replaced on 2026-12-04 and is now a complete Plutonium Pak install with its CD image; see 1e. Before
+  that it held the 1.4 EXE beside a GRP with the 1.3D file list, which is what earlier versions of this file described.
 
 ## 1a. Departures from vanilla in this tree
 
@@ -84,7 +85,8 @@ Full report: `1b-13d.md`.
 - The only reconstruction that rebuilds original EXEs is gamesrc-ver-recreation. It covers the **1.4 and 1.5 game EXEs** and the 1.3D
   **Build editor**. It does not cover the 1.3D game EXE. It needs Watcom C 10.0 exactly and is not byte-identical. MACT and the DOS
   extender are not rebuilt. Its target md5 values match our 1.4 EXE (`ed82781e…`) and 1.5 EXE (`7f92da0b…`).
-- No public source or reconstruction exists for the 1.3D game EXE (md5 `13012cc5…` is in no list).
+- gamesrc-ver-recreation has nothing for the 1.3D game EXE (md5 `13012cc5…` is in none of its lists). A separate
+  reconstruction of it was published in November 2026; 1f says what of it could be confirmed.
 
 Differences that only the 1.3D binary can settle. The first six were measured here:
 
@@ -97,6 +99,7 @@ Differences that only the 1.3D binary can settle. The first six were measured he
 | `domovethings` | 0x22170 | 0x24d10 | found through `global_random = TRAND` |
 | `krand`, `randomseed` | 0x6c241, 0x251998 | 0x76455, 0x2a8ec4 | signature search |
 | CON language | 98 keywords | 112 | `1b-13d.md` section 2 |
+| Records in `hittype[]` | 2048 | 4096 | first address referenced after the array: EXE 1.3D 0x100f98 = 0xdd798 + 2048 x 71; EXE 1.5 0x137888 = 0xf0888 + 4096 x 71 |
 | Still unknown | `BYTEVERSION`, savegame layout, net protocol, actor, weapon and sector logic deltas, engine revision and limits, CON compiler behaviour | | |
 
 The 1.3D demo header decodes as: `reccnt` (4), volume, level, skill, coop (1 each), multimode (2), monsters_off (2), three respawn
@@ -104,6 +107,10 @@ flags (4 each). DEMO1 is E2L8 with 7031 tics, DEMO2 is E3L3 with 11269 tics. The
 
 The frame-size row matters because of the uninitialised local found in 1c: its value comes from the stack, so it must be read from
 each binary separately.
+
+The `hittype[]` row: the engine of 1.3D allows 4096 sprites like 1.5 (`sprite[]` at 0x1cdbc0, 44 bytes each), so a sprite with an
+index of 2048 or more uses the memory after the array as its record. The harness reads 4096 records for that reason. No shipped
+demo was checked for reaching such an index.
 
 ### Shareware 1.3D (fetched, not in `gamefiles/`)
 
@@ -301,7 +308,8 @@ last two, then draw:
 
 1. At the entry of tic N, hold the clock at that tic's boundary (`totalclock = lockclock + 4`). On DOS the harness masks the timer
    interrupt at the interrupt controller; the scratch build skips its timer sampling. Interpolation is then 0 on both sides.
-2. Reset what earlier frames left: `lastvisinc = 0`, `cloudtotalclock = totalclock`, cloud ceiling panning 0.
+2. Reset what earlier frames left: `lastvisinc = 0`, `cloudtotalclock = totalclock`, cloud ceiling panning 0, and before each
+   redraw the state of the C library `rand()` set to 1 (cause 6).
 3. The clock is held, so the game redraws the same state. Take the second frame; the first one settles `visibility`.
 4. DOS: read the 64000 palette indexes at 0xA0000 and QEMU's screen dump after `nextpage()` returns to `playback()`.
    Scratch build: dump the frame buffer and the last palette at the same point. `framediff.py` compares indexes, then colours.
@@ -321,6 +329,7 @@ and 11 a tinted one (`pals_time > 0`).
 | Tree's drawing code against DOS | 13 of the first 27 identical; DEMO1 tics 1800 and 2600 differ by 5905 and 5800 pixels |
 | With the four drawing changes below | 94 of 95 identical; one frame differs by one pixel (cause 5) |
 | The 27 again after the menu and fade work | traces identical on 9879 tics; 26 identical, the same one pixel in the 27th |
+| The 27 again with `rand()` held (cause 6) | the same |
 
 Causes, each confirmed by changing the scratch build and comparing again:
 
@@ -346,7 +355,18 @@ Causes, each confirmed by changing the scratch build and comparing again:
    there (transparent), the scratch build reads 0. The value depends on what the art cache holds after the tile, not on the
    drawing code. Left as it is.
 
-Changes 2 to 4 are register-exact C models in `port-trace.patch`. They prove the cause; the port needs its own versions.
+6. 1.4 DEMO2, tic 2100, the chaingun firing: 2321 pixels. `displayweapon` moves the gun by `1-(rand()&3)` and its flashes by
+   `rand()&7` (2003: `PLAYER.C:1524-1547`). This is the C library's `rand()`, not `krand()`, and its state depends on how many
+   frames were drawn before. Three runs gave three pictures: the 1.4 EXE, the 1.5 EXE on the same inputs and the scratch build
+   differ pairwise, the gun body by a uniform 1 or 2 columns. The generator is `state = state * 1103515245 + 12345`, result
+   `(state >> 16) & 0x7fff`: EXE 1.5 0xaa3ef (state at 0xe25a4), EXE 1.4 0xa927f (0xe25e4), EXE 1.3D 0x9e875 (0xd1898). With
+   the state set to 1 before each redraw on DOS, and the same generator and reset in the scratch build, the three pictures are
+   identical. The other callers (2003): shrinker, expander and freezer on screen (`PLAYER.C:1691-1738`), `animatesprites`
+   (`GAME.C:5188`), the bonus screen (`GAME.C:9070`), sound pitch (`SOUNDS.C:360-472`), the choice between two knuckle sounds
+   in `doincrements` (`PLAYER.C:2192`, inside the simulation, sound only), the bot's input (`PLAYER.C:4075-4259`). The tree
+   calls the host's `rand()` at the same places.
+
+Changes 2 to 4 and the generator of cause 6 are in `port-trace.patch`. They prove the cause; the port needs its own versions.
 
 Menus and 2D screens. With the clock held, keys are marked as pressed in `KB_KeyDown[]`, one before each redraw (QEMU drops
 `sendkey` while the guest is stopped), then the frame is captured. The EXE's menu cursor moves at every press (2003:
@@ -431,3 +451,112 @@ What limits a release:
 - Trademarks: "Duke Nukem" and the 3D Realms marks are reserved (`LICENSE.DOC` [1]). The project name and release assets should not use them
   as a brand.
 - MACT: any reimplementation must come from the EXE's behaviour or from this tree's GPL rewrites, never from the non-released library source.
+
+## 1e. Version 1.4
+
+Collected on 2026-12-05. The GRP is neither the 1.3D nor the 1.5 one:
+
+| `DUKE3D.GRP` | 1.3D | 1.4 | 1.5 |
+|---|---|---|---|
+| Bytes | 26524524 | 44348015 | 44356548 |
+| sha1 | `3d508eaf3360605b0204301c259bd898717cf468` | `61e70f883df9552395406bf3d64f887f3c709438` | `4fdef8559e2d35b1727fe92f021df9c148cf696c` |
+| Files, maps | 339, 30 | 456, 41 | 456, 41 |
+
+1.4 against 1.5: the same 456 names in another order; six files differ: `DEMO1.DMO`, `DEMO2.DMO`, `DEMO3.DMO`, `DUKE3D.BIN`,
+`GAME.CON`, `USER.CON`. 1.4 against 1.3D: 118 files only in 1.4, `KICKHEAD.VOC` only in 1.3D, 37 files of the same name differ.
+
+CON files. The install has `GAME.CON`, `USER.CON` and `DEFS.CON` beside the EXE. The EXE reads those before the GRP's, and when
+they are missing it asks whether to copy the GRP's out. They are not the GRP's:
+
+| File | Inside the 1.4 GRP | Beside the 1.4 EXE | 1.5 |
+|---|---|---|---|
+| `GAME.CON` | 151133 bytes: other blimp respawn code, `ifmove 1` where 1.5 has a named move | 151192 bytes, sha1 `9321e62fcece9835f74c81322279daa225b1f175`: the 1.5 file plus one empty line | 151190 bytes |
+| `USER.CON` | 45449 bytes: `SWEARFREQUENCY` defined in another place | the 1.5 file, sha1 `0d6b7adc786709bdea6dff7d21ed2f2a49487a20` | 45482 bytes |
+| `DEFS.CON` | the same file in all three | | |
+
+So a stock 1.4 install runs the actor code of 1.5, and its GRP holds an older one.
+
+Demos: version byte 116, the header fields of 1.5 (`RECON: GAME.C`, `opendemoread`, no conditional). DEMO1 is E3L11 with 3808
+tics, DEMO2 E4L11 with 2162, DEMO3 E4L2 with 1657.
+
+Oracle. The link addresses were carried over from the 1.5 EXE: zero the fixup fields of both code images, take the bytes around
+each 1.5 instruction that refers to a known address, find them once in the 1.4 image, read its fixup target (`xferaddr.py`). The
+call to `nextpage()` in `playback()` was found by pattern. Checked in a RAM snapshot at tic 600 of DEMO1: the player's position
+equals that of sprite `ps.i`, which has the player's tile; `script[1]` is 60 as in 1.5. The player record has the 1.5 layout
+(911 bytes).
+
+| Check | Result |
+|---|---|
+| 1.4 EXE, two runs under different DOS memory layouts and discs (Plutonium Pak, Atomic) | identical: 3808, 2162 and 1657 tics |
+| Scratch build (this tree's 1.5 code with the changes of 1c) on the 1.4 GRP and the installed CON files, against the 1.4 EXE | identical on all 7627 tics |
+| The same with the GRP's own CON files on both sides | identical on all 7627 tics; these traces differ from the previous ones from tic 0 |
+| 1.5 EXE playing the inputs of the 1.4 DEMO2 (version byte changed in a scratch copy), against the 1.4 EXE | identical on 2162 tics |
+| 14 frames of the three demos (6, 4, 4), 1.4 EXE against scratch build | 13 identical; 14 once `rand()` is held (cause 6 of the pixel comparison) |
+| Tics 100, 800, 1500, 2100 of those DEMO2 inputs, 1.5 EXE against 1.4 EXE | frame buffers equal, 0 bytes differ |
+| DEMO2 inputs on E4L3, 600 tics: 1.4 EXE against 1.5 EXE and against the scratch build | the sprite checksum differs from tic 0 to the end; seed, players, sectors, walls and `hittype[]` are equal. 1.5 EXE against scratch build: identical |
+
+What differs in the source (RECON at `fdb214c`, lines conditional on `AV_DR_DN3D15` or `AV_DR_DN3DGPLSRC`): `GAME.C` 48,
+`PREMAP.C` 14, `MENUES.C` 10, `SOUNDS.C` 8, `DUKE3D.H` 2, `BUILD.H` 2. None in `ACTORS.C`, `PLAYER.C`, `SECTOR.C`, `GAMEDEF.C`.
+By function: `displayrooms` 8, `main` 7, `getnames` 6, `enterlevel` 5, the sound start-up and precaching 11, `loadplayer` 3,
+`Startup` 3, `CenterRudder` 3, `spawn` 2, `animatesprites` 2, `Logo` 2, `typemode` 2, `playanm` 2, `menus` 2, `savetemp` 2, and
+one or two each in fourteen more.
+
+- Simulation: `spawn` only. 1.5 puts sector effectors 40 to 45 on status list 15 and gives tile `FOF` (13) its own case; 1.4
+  puts every sector effector on list 3 and has no such case ("No FOF in 1.4"). One shipped map has such a sprite: E4L3, one sector
+  effector. That is the E4L3 row above.
+- `BYTEVERSION` 116; packet 125 exists only in 1.4 (`RECON: GAME.C:450`).
+- The CD check. 1.4 quits with "Please put Duke Nukem 3D Atomic Edition CD in drive." whenever the check failed, 1.5 only with
+  one player (`RECON: GAME.C:7950-7954`). Seen: without `CDROM.INI` the 1.4 EXE prints that and exits.
+- 1.4 links the engine build of 1996-08-20, 1.5 that of 1996-11-12. RECON's engine has 74 conditional lines between them, 51 in
+  `ENGINE.C`: `drawsprite` 16 (those read are voxel drawing, which the game does not use), `setgamemode` 5, `initengine` 4, `drawmasks` 3, `qloadkvx` 3, and one or
+  two each in `ceilscan`, `florscan`, `hline`, `prepwall`, `transmaskvline2`, `dosetaspect`, `lastwall`, `nextpage`,
+  `loadpalette`, `clearallviews`, `uninitengine`. The 14 frames above did not show any of them.
+
+Two things got in the way and are not about the game:
+
+- On the harness's first boot disk the 1.4 EXE died with "Invalid Opcode" before the game started, with either disc and with
+  other emulated CPUs, video cards and memory sizes. `testcd` gives the CD driver a protected-mode address for the disc's
+  copyright file name (`int 2Fh`, AX 1502h; `RECON: GAME.C:8048-8052`), and that name was found in conventional memory at 0x13e7a
+  after the 1.4 check. Without `CDROM.INI`, so without the call, the EXE starts. With `BUFFERS=40` instead of 20, or any of four
+  other changes to `FDCONFIG.SYS`, it runs. The 1.5 EXE has the same call and did not fail. Not proven: that this write is what
+  kills it.
+- The tree recognises the 1.4 GRP by checksum, guesses the CON version from the compiled size, matches neither 1.4 variant,
+  asks a question on standard input and waits (`G/gamedef.c:1585-1637`). xDuke code; the runs above answer "n".
+
+Not done for 1.4: menus, fades, savegames, frames of the 2D screens. The sound, menu and start-up differences listed above
+were read, not run.
+
+## 1f. The 1.3D reconstruction (abedegno/duke3d-1.3d)
+
+Read at commit `69037cb` (2026-11-17) on 2026-12-05. It says it is a "source-assisted reconstruction of the registered DOS v1.3D
+executable" whose rebuilt `DUKE3D.EXE` has 1,179,131 bytes and 0 differing bytes.
+
+| Claim or content | Checked how | Result |
+|---|---|---|
+| Its target is our EXE | sha256 in its README against `gamefiles/1.3d` | equal (`a197b6b4…60de0cf4`) |
+| The rebuild is byte-identical | cannot be run: no compilers, no objects, five empty submodules, a private "vendor-source overlay" of 477 files | not confirmed. Its own files disagree: the README says 0 bytes differ, `docs/recovery-progress.md` says 7, and the 0 comes from a route that copies 7 + 96 bytes out of the original image |
+| Its symbol addresses | 12 addresses found here independently (1b, 1c) against the bindings in its `evidence/*.json` | 12 of 12 equal: `domovethings`, `krand`, `randomseed`, `sprite`, `wall`, `sector`, `ps`, `hittype`, `script`, `totalclock`, `lockclock`, `lastvisinc` |
+| `sizeof(player_struct)` 1362 (`include/playdef.h:67`) | EXE 1.3D 0x47770 | equal |
+| `hittype[2048]` (`global.c:663`) | fixup targets in the EXE (1b) | equal |
+| `rnd(184)` where 1.5 has `rnd(140)` in `moveweapons` (`actors.c:2722`) | EXE 1.3D 0x29880, `moveweapons`: one compare after `krand()`, with 0x47 = 255 - 184 | equal |
+| `insertspriteq` wraps with `& 63` (`actors.c:696`) | EXE 1.3D 0x25de0: `and al, 0x3f` | equal |
+| Demo header has no version byte (`game.c:7466-7490`) | EXE 1.3D 0x206f0, `opendemoread`: ten reads, no compare of a version | equal, and it is the header decoded in 1b |
+
+What is linked is not all C. Seven game modules are linked from their C and each has a receipt for its object code: `player`,
+`sector`, `menues`, `premap`, `gamedef`, `sounds`, `config`. `actors.c` supplies 36 of 37 functions; `moveeffectors` is linked
+from assembly, its C differs in 298 bytes. `GAME` is linked from assembly; `game.c` is a reading aid for it, with 79 of 81
+bodies said to be exact (not `spawn`, not `checkcommandline`) and no per-function receipt in the tree. `global.c` has no receipt.
+The receipts are the author's; none can be re-run here.
+
+The C derives from RECON at `fdb214c`, the commit read here. Against that text (`diff -w -B`, changed lines and hunks, RECON's
+inactive NAM, WW2GI and EDuke text included): `actors.c` 954 and 225, `player.c` 975 and 117, `sector.c` 470 and 93,
+`premap.c` 1052 and 76, `game.c` 2143 and 392, `menues.c` 1498 and 257. Of the 74 hunks of `sector.c` against the 2003 text,
+about 6 are spelling; the rest change behaviour. Thirty such differences are listed with both locations in
+`1f-13d-reconstruction.md`; examples: `ldist` without the `+ 1`, `hitradius` not excluding the tank, `movesprite` with a fixed clip distance
+of 128, no coop or friendly-fire test in `ifhitbyweapon` and `shoot`, `MAX_WEAPONS` 11, `spriteq[64]`, `script[20000]`,
+`NUM_SOUNDS` 348, packet version 103, `domovethings` without the multiplayer save and load block.
+
+Verdict: a guide to the 1.3D EXE, consistent with it wherever it was checked (hash, 12 addresses, 5 facts read in the machine
+code). Not a proof: the rebuild cannot be repeated, `GAME` and `moveeffectors` are not linked from C, and no behaviour was
+compared. The behavioural check is the port's own 1.3D work: the 1.3D demos traced against the 1.3D EXE. Not done: building
+any of its C, comparing more than the five facts, reading `engine.c`.

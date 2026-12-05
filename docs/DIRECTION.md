@@ -5,10 +5,13 @@ Outcome of the planning session of 2026-12-04. The owner accepted every decision
 Measurements are in `docs/evidence/README.md`; section numbers such as (1c) refer to it. The rules
 that follow from this file are in `AGENTS.md`.
 
+Changed on 2026-12-05 at the owner's request: version 1.4 is supported, after its data was replaced
+and measured (1e), and a reconstruction of the 1.3D game code is used as a guide (1f).
+
 ## Goal
 
 A port in the spirit of Chocolate Doom: behaviour identical to the original DOS game, bugs included,
-for v1.3D and Atomic v1.5. 64-bit clean. Builds and runs on Linux, macOS and Windows with modern
+for v1.3D, v1.4 and Atomic v1.5. 64-bit clean. Builds and runs on Linux, macOS and Windows with modern
 CMake. GitHub Actions builds, packages and attaches binaries to the release page for every git tag.
 Source refactored for readability. LAN and internet multiplayer restored the way Chocolate Doom did
 it. Unit tests where they earn their place. Only AI agents write the code.
@@ -19,14 +22,15 @@ The original DOS executables are the specification.
 
 | Source | Tag in citations | Standing |
 |---|---|---|
-| `DUKE3D.EXE` registered 1.3D and Atomic 1.5 (checksums in `tools/ci-runner/preflight.sh`) | `EXE 1.5 0x...`, `EXE 1.3D 0x...` | The specification. Decides every disagreement. |
+| `DUKE3D.EXE` registered 1.3D, 1.4 and Atomic 1.5 (checksums in `tools/ci-runner/preflight.sh`) | `EXE 1.5 0x...`, `EXE 1.4 0x...`, `EXE 1.3D 0x...` | The specification. Decides every disagreement. |
 | 3D Realms source release, 2003 | `2003:` | Text of record for 1.5 game code. |
 | Ken Silverman's Build release | `KEN:` | Text of record for the engine. |
-| gamesrc-ver-recreation | `RECON:` | The only source proven to rebuild the 1.5 EXE (1b). Target text when files converge. |
+| gamesrc-ver-recreation | `RECON:` | The only source that rebuilds the 1.4 and 1.5 game EXEs (1b). Target text when files converge; its conditionals are the text of 1.4. |
+| abedegno/duke3d-1.3d | `R13:` | A guide to the 1.3D EXE. Agrees with it wherever checked; its rebuild cannot be repeated, and `GAME` and `moveeffectors` are not linked from its C (1f). Says where to read the EXE; decides nothing. |
 | This tree (`Game/`, `Engine/`) | `G/`, `E/` | Running baseline. Its reading has no authority. |
 | Any other port | none | No authority. |
 
-Nothing public covers the 1.3D game code. Every 1.3D behaviour comes from the 1.3D EXE and its data.
+Every 1.3D behaviour comes from the 1.3D EXE and its data. `R13:` says where to look.
 
 ## Decisions
 
@@ -144,13 +148,21 @@ One binary. The version comes from the checksums of the game data, with a switch
 | Version | Verdict | Why |
 |---|---|---|
 | Atomic 1.5 | in, first | oracle and baseline both proven; source exists |
+| 1.4 | in, with 1.5 | oracle proven; the 1.5 code equals the 1.4 EXE on its three demos; RECON has its text; one known simulation difference (1e) |
 | Registered 1.3D | in | oracle proven; every difference must come from the binary |
 | Shareware 1.3D | in, with registered 1.3D | same code plus a switch; the only data public CI may use |
-| 1.4 | out | no valid data locally; 1.5 was its free update |
 | Shareware 1.1 | out | older code, other demo format, nothing known |
 
-**My call**, how 1.3D code is shaped: run-time branches on the version inside the shared files,
-each citing the 1.3D EXE address, added to a file only after it has converged on 1.5.
+**My call**, how 1.3D and 1.4 code is shaped: run-time branches on the version inside the shared
+files, each citing the EXE address of that version, added to a file only after it has converged on
+1.5.
+
+**My call**, 1.4 data: the install puts CON files beside the EXE that are not the GRP's, and the EXE
+runs either set (1e). The corpus plays the 1.4 demos with both.
+
+**My call**, size of 1.3D: `R13:` differs from the 1.5 text in several hundred hunks of the
+simulation files (1f), so the 1.3D milestone is cut by function, not by file, and each issue ends
+on the 1.3D demos' traces.
 
 ### 6. Sound, video, input
 
@@ -168,7 +180,7 @@ SDL3 alone, pinned by hash, built from source by CMake and linked statically.
 ### 7. Non-goals
 
 - Play with DOS machines (IPX, serial, modem); more than 8 players.
-- Version 1.4, shareware 1.1, NAM, WW2GI. Add-ons are not blocked and not tested.
+- Shareware 1.1, NAM, WW2GI. Add-ons are not blocked and not tested.
 - MSVC, 32-bit hosts, big-endian hosts: refused at compile time.
 - Renderer changes: OpenGL, true colour, widescreen, sizes outside vanilla's list.
 - Music other than OPL.
@@ -186,7 +198,7 @@ separate tool that writes the vanilla CFG format.
 
 | Fact | Where |
 |---|---|
-| A per-tic trace of the original EXE can be taken under QEMU and repeats exactly, for 1.5 and 1.3D | 1c |
+| A per-tic trace of the original EXE can be taken under QEMU and repeats exactly, for 1.5, 1.4 and 1.3D | 1c, 1e |
 | The tree with three fixes equals the 1.5 EXE on all 9,879 tics of the shipped demos, `hittype[]` included | 1c |
 | gcc builds match; clang builds match only with the EXE's argument order forced | 1c |
 | Sound and AdLib music on do not change the trace, once three sound-only fields are masked | 1c |
@@ -197,6 +209,12 @@ separate tool that writes the vanilla CFG format.
 | Fades: the start-up palettes are equal in colour and order, 42 of 42 on 1.5 and 59 of 59 on 1.3D | 1c, menus and 2D screens |
 | The tree on the 1.3D data against the 1.3D EXE, one frame: background and palette equal, the main menu 4 rows off | 1c, menus and 2D screens |
 | A savegame written by the 1.5 EXE decodes with the 2003 write order, and its script block equals the EXE's `script[]` | 1c, savegame |
+| The 1.4 GRP differs from the 1.3D and the 1.5 one | 1e |
+| The tree's 1.5 code with those fixes equals the 1.4 EXE on all 7,627 tics of the 1.4 demos, with either set of 1.4 CON files, and on 14 of 14 frames | 1e |
+| 1.4 differs from 1.5 in the simulation in one known place, `spawn`, and one shipped map reaches it: the traces differ on E4L3 from tic 0 | 1e |
+| Drawing and sound call the C library `rand()`, the same generator in all three EXEs; with its state held, frames that use it compare exactly | 1c, cause 6 |
+| `hittype[]` has 2048 records in 1.3D against 4096 sprites | 1b |
+| `R13:` agrees with the 1.3D EXE on its hash, 12 addresses and 5 facts read in the machine code | 1f |
 | The local runner takes a GitHub job and passes its preflight | `tools/ci-runner/` |
 
 ## Not proven, or still open
@@ -208,6 +226,11 @@ separate tool that writes the vanilla CFG format.
 | Savegames: a DOS save can be made and decoded, but not at a chosen tic, so two saves cannot be compared byte for byte yet; the tree loading a DOS save is untested | an early issue |
 | No port side for 1.3D: the tree cannot play a 1.3D demo | 1.3D milestone |
 | Frames not compared: logo and title screens (only their palettes), bonus screens, overhead map, the sound, parental lock and save menus, 1.3D menus other than the main one; how long a fade step is shown | renderer and menu issues |
+| 1.4: menus, fades, savegames and 2D screens not compared; its sound, menu and start-up differences read in RECON, not run; packet 125 | 1.4 issues |
+| 1.3D: a sprite with index 2048 or more uses the memory after `hittype[]`. **My call:** read what follows the array from the EXE and reproduce it with explicit code | 1.3D milestone |
+| `R13:` was not built and no behaviour of it was compared | each 1.3D issue, by trace |
+| The CD check: 1.4 and 1.5 quit without their disc (1e). **My call:** the port behaves as with the disc present; a port cannot ask for a CD | start-up issue |
+| The port's `rand()`. **My call:** one copy of the EXE's generator, apart from `krand()`, called where the EXE calls it; the frame test sets its state on both sides | renderer issues |
 | Windows toolchain. **My call:** MinGW-w64 GCC through MSYS2 | CI milestone |
 | What PLAY ON TEN does when chosen. **My call:** reproduce the EXE's screens, read from the EXE | menu issue |
 | Reads past the end of a tile or table return whatever memory holds on DOS. **My call:** the port makes each such read explicit with a fixed value, and the frame test lists the pixels that depend on one instead of counting them | renderer issues |
@@ -223,5 +246,6 @@ separate tool that writes the vanilla CFG format.
   argument-order hoisting, the `gamestartup` script layout, the rocket launcher expression, the
   three drawing routines, the main menu, the 1.3D demo reader, the CR kept in CON names and the
   CON end-of-file cut on Unix, the pixel counter that blanks 2D screens, the options menu, the
-  1.3D menu rows, the first palette write (1a, 1c). Every other entry of `1a-departures.md` is
-  closed by convergence or by an issue of its own.
+  1.3D menu rows, the first palette write (1a, 1c), the 1.4 branch in `spawn`, the C library
+  generator, the question xDuke asks about CON versions, `hittype[2048]` in 1.3D (1b, 1e). Every
+  other entry of `1a-departures.md` is closed by convergence or by an issue of its own.
