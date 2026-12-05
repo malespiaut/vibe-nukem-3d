@@ -6,8 +6,10 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(SDL12 REQUIRED IMPORTED_TARGET sdl)
 
 # -no-pie: CON code keeps pointers in 32-bit slots. -fpermissive: HEAD has 143 errors under
-# GCC 14. M2 and M3 remove both flags.
-add_compile_options(-std=gnu17 -O2 -w -fwrapv -fno-strict-aliasing -fpermissive -fcommon)
+# GCC 14. M2 removes both flags.
+add_compile_options(-std=gnu17 -O2 -w -fwrapv -fno-strict-aliasing
+                    -fno-aggressive-loop-optimizations
+                    -fcommon -fpermissive)
 add_compile_definitions(PLATFORM_UNIX)
 include_directories(Engine/src Game/src tools/tracespike/mixstub)
 
