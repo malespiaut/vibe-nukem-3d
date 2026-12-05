@@ -41,12 +41,14 @@ fetch() {
 # extract IMG NAME: copy a file out of the image into build/dl, print its path.
 extract() {
     mkdir -p "$DL"
-    mcopy -n -i "$1" "::/$2" "$DL/chk.$2"
+    rm -f "$DL/chk.$2"
+    mcopy -n -i "$1" "::/$2" "$DL/chk.$2" || return 1
     echo "$DL/chk.$2"
 }
 
 # Hashes of the image the evidence runs booted from (docs/evidence/README.md, 1e).
 check() {
+    [ -f "$1" ] || { echo "mkboot: no image $1" >&2; exit 1; }
     for pair in \
         KERNEL.SYS=f34a7483c575fcf2709d9a7d0bc3db81c6211c279530f9e1bf78576b9233924d \
         HIMEMX.EXE=abd7a5f5cae2a3a34e577e20097076062dd9177bb754058b35d754537d32fbbd \
