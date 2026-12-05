@@ -15,7 +15,7 @@ the numbers: `docs/evidence/README.md`, 1c. `.gitignore` already ignores `/build
 ## M1-01 Trace format and library
 
 - Kind: non-simulation
-- Depends: none
+- Depends: M1-17
 - Traces: unchanged
 - Acceptance: `python3 -m unittest discover -s tools/trace -p 'test_*.py'`
 - Runs on: any
@@ -24,14 +24,19 @@ Goal: one definition of the trace, used by the DOS side and checked against by t
 
 - Move `tracelib.py`, `psfields.py`, `tracediff.py`, `dumpdiff.py` from `tools/tracespike/` to `tools/trace/`.
   Scripts left in the spike import them from the new place.
-- Write `docs/trace-format.md`: the line (`TIC seed= pos= ang= ps= nspr= spr= sec= wal= hit=`), the
+- Write `docs/trace-format.md`: the line (`TIC seed= pos= ang= ps= nspr= spr= sec= wal= hit=`,
+  `TIC` being the tic number in decimal), the
   byte layout each CRC32 covers (player 911 bytes in 1.5 and 1.4, 1362 in 1.3D; sprite 44;
   sector 40; wall 32; `hittype` 71, live sprites only, script pointers as word indexes), and the
   mask table with the reason for each field (evidence 1c, "Fields that differ for a reason that is
   not a port bug", plus `T1`, `T2`, `T5` of `MUSICANDSFX`).
 - `tools/trace/test_tracelib.py`: synthetic records only. Each mask changes the bytes it names and
   no others; a changed unmasked byte changes the CRC; `tracediff.py` exits 0 on equal files, 1 with
-  the first divergent tic otherwise, 1 on different lengths.
+  the first divergent tic otherwise, 1 on different lengths, 2 with a usage line when it is not
+  given two files.
+- Also tested: a file is a short trace only when it has lines and every line is 8 lowercase hex
+  digits, so an empty file and a file that mixes both forms are full traces; a full trace equals
+  its own short form; full against short with one changed tic names that tic.
 - Short form, for the replays: one line per tic, line 1 for tic 0, holding the CRC32 of the full
   line's text without its newline as 8 lowercase hex digits. A file is a short trace when every
   line is that. A full trace is about 130 bytes per tic, a short one 9. `tracediff.py` compares a

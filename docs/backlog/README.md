@@ -94,6 +94,8 @@ build whose flags differed from the measured ones because the issue gave them wr
 - Two issues with no dependency between them must not need the same file. The checker cannot see
   that; the skeptic refuses a branch that does not merge into `master` (row 20).
 - The skeptic's table gained rows 20 and 21 and sharper rows 10, 15, 17, 18 and 19.
+- An agent's worktree starts from `origin/master`. Push `master` before starting an author or a
+  skeptic, or it reads old rules.
 
 No size changed: each of the three took an agent about two minutes. They were the smallest kind,
 with no game data and no simulation code, so the pilot says nothing yet about the size of fixes,
