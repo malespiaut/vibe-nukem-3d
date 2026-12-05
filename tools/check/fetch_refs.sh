@@ -20,15 +20,20 @@ r13 https://github.com/abedegno/duke3d-1.3d 69037cb710a2017f55da983754fc72e22578
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 REFS=$ROOT/build/refs
 
-# Keep git on the fetched repositories, away from this checkout, and never prompting.
-unset GIT_DIR GIT_WORK_TREE
+# Keep git on the fetched repositories, away from this checkout, and never prompting: remove
+# what `git rev-parse --local-env-vars` lists, such as GIT_DIR and GIT_INDEX_FILE.
+git_vars=$(env -i PATH="$PATH" git rev-parse --local-env-vars)
+# shellcheck disable=SC2086 # one name per field
+unset $git_vars
 export GIT_TERMINAL_PROMPT=0
 
-# git_ok DIR SHA: DIR is its own repository, HEAD is SHA, and no file differs from it.
+# git_ok DIR SHA: DIR is its own repository, HEAD is SHA, and git status succeeds and finds no
+# file that differs from it.
 git_ok() {
     [ -d "$1/.git" ] || return 1
     [ "$(git -C "$1" rev-parse HEAD 2>/dev/null)" = "$2" ] || return 1
-    [ -z "$(git -C "$1" status --porcelain --untracked-files=all)" ]
+    changes=$(git -C "$1" status --porcelain --untracked-files=all) || return 1
+    [ -z "$changes" ]
 }
 
 # git_get DIR URL SHA: shallow fetch of the one pinned commit.
