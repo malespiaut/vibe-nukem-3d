@@ -137,6 +137,9 @@ on disk.
   and tic 299 is
   `299 seed=f511532d pos=3806,21327,57376 ang=37 ps=5ebffb7a nspr=488 spr=52aafd9f sec=b9f4756e wal=30cbed6b hit=7be420e6`.
 
+- Tested by `selftest.sh`: the two traces are equal; tic 0 and tic 299 are the two lines above; a
+  run leaves no file but its trace (no raw stream, no copy of the install, no ISO).
+
 If the image of `mkboot.sh` does not boot the EXE, correct `mkboot.sh` in this pull request.
 
 Not here: frame capture, menus, savegames. Those parts of the spike stay where they are until M5.
@@ -161,6 +164,8 @@ Goal: the DOS traces are in the repository, and one command proves they still co
   (evidence: seven at once missed boot timeouts). `--check` compares with the committed files and
   exits 1 at the first difference, printing the tic. `--only PREFIX` limits both to the corpus
   lines whose name starts with PREFIX.
+- Checked by `regen.sh --check`: a committed trace with one line changed makes it exit 1 and print
+  that line's tic; a corpus line whose trace file is missing makes it exit 1.
 
 ## M1-05 CMake build of the tree as it stands
 
@@ -217,8 +222,11 @@ Goal: the port writes the same trace line as the oracle at every entry of `domov
 - Serialise into the DOS layouts of `docs/trace-format.md` field by field (`tools/trace/psfields.py`
   has every offset of the 911-byte player record), apply the masks, CRC32 with the zlib polynomial.
   Never hash a host struct.
-- `tests/unit/test_trace.c`, CTest label `unit`: a player record with known values serialises to the
-  expected bytes at ten named offsets; one masked field does not change the CRC.
+- `tests/unit/test_trace.c`, CTest label `unit`. Tested: a player record with known values
+  serialises to the expected bytes at `zoom` 0, `posx` 532, `posz` 540, `horiz` 544, `ang` 644,
+  `cursectnum` 650, `ammo_amount` 658 (12 values of 2 bytes), `frag` 684, `gotweapon` 881 (12
+  bytes) and `return_to_center` 910; a change of `visibility` (616), `scream_voice` (828) or
+  `palette` (894) leaves the `ps` column equal; a change of `posx` does not.
 - `tools/trace/port.py NAME [--equal-tics N] [--seed-tics N]`: run `build/duke3d` headless
   (`SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy`) in a temporary directory holding a link to the
   GRP of that version and `tools/oracle/duke3d.cfg`; compare with `tests/traces/NAME.trace`. Without
@@ -226,6 +234,8 @@ Goal: the port writes the same trace line as the oracle at every entry of `domov
   seed column for at least the first N.
 - The numbers: the tree as it stands leaves tic 0 equal, diverges at tic 1 (demo cameras) and keeps
   the seed until tic 2232 (evidence 1c).
+- Checked on this tree: `port.py 1.5/demo1 --equal-tics 2` exits 1 and names tic 1;
+  `--seed-tics 2233` exits 1; `port.py` with no option exits 1.
 
 If tic 0 is not equal, stop and report which column differs. Do not add a mask.
 
@@ -285,6 +295,8 @@ Goal: the gate. From here on a pull request is checked by one command.
 - CMake adds one test per 1.5 line of `tests/corpus.txt`, named `trace_NAME`, label `retail`, each
   running `tools/trace/port.py NAME`.
 - With `DN3D_GAMEFILES` unset the tests fail with a message. They never skip.
+- Checked: with `DN3D_GAMEFILES` unset `ctest -L retail` fails; with one line of a committed 1.5
+  trace changed it fails and names that tic.
 - `.github/workflows/retail.yml` on `[self-hosted, dn3d-data]`: push to `master` and
   `workflow_dispatch` only, no `pull_request` trigger, actions pinned by commit as in
   `oracle-preflight.yml`. Steps: preflight, build, `ctest -L unit`, `ctest -L retail`.
@@ -307,6 +319,7 @@ Demo playback follows the wall clock: 3936 tics take 131 seconds. With `DN3D_UNT
 environment the game clock advances exactly one tic per pass of the playback loop, one frame is
 still drawn per tic, and nothing sleeps. `port.py` sets it. The change is in the timer sampling,
 not in simulation code. The traces must not move, and DEMO2 must finish inside 60 seconds.
+Checked: when `port.py` does not set the variable, the acceptance command fails on its timeout.
 
 ## M1-12 Replays of the shipped inputs on other maps
 
@@ -328,6 +341,9 @@ names another map (bytes 5 and 6: volume, level), so each input stream is a test
   `NAME equal` or `NAME TIC` for the first divergence. `tests/corpus-status.txt` holds that
   output. `--check` passes when the file is still true. `--improved BASE` passes when it is true, no
   line is worse than in commit `BASE`, and at least one is better.
+- Checked: a line of `tests/corpus-status.txt` changed from `equal` to a tic, or from a tic to
+  another, makes `--check` exit 1. `--improved BASE` exits 1 when no line is better than in
+  `BASE`, and when one is worse.
 - Do not fix a divergence here and do not mask it. Each one becomes an issue of M3; M3 ends when
   every line says `equal`.
 
@@ -347,7 +363,9 @@ A refactor of simulation code must show that the corpus executes every line it c
   corpus line that `tests/corpus-status.txt` calls equal plus the shipped demos, read gcov, take the
   lines `git diff -U0 BASE HEAD` changed in simulation files. Exit 0 when each executable one ran
   at least once; otherwise print them and exit 1.
-- `--self-test`: canned gcov text and a canned diff, one covered case and one uncovered.
+- `--self-test`: canned gcov text and a canned diff. Tested: a changed line gcov counts as run
+  passes; one it counts as 0 fails and is printed; a changed line gcov marks as not executable is
+  ignored; a changed line of a file outside `simfiles.txt` is ignored.
 - Also print the per-file percentages, to compare with evidence 1c.
 
 ## M1-14 Identical-code check for renames
@@ -379,6 +397,8 @@ AGENTS.md lets two counts only fall: warnings per original file, and functions o
   over 70 lines per file.
 - `tools/check/baseline.json` holds both. `--check` exits 1 when any count is above it. `--update`
   rewrites it and refuses to raise a count.
+- Checked: a count of `baseline.json` lowered by one makes `--check` exit 1; raised by one, it
+  makes `--update` exit 1 and leave the file as it was.
 
 ## M1-16 Convergence check against the 1.5 source text
 
@@ -421,8 +441,9 @@ need the same copies. `tools/check/fetch_refs.sh` fetches them into `build/refs/
 | `recon-build` | github.com/gamesrc-ver-recreation/build | commit `88ffca1bdb8d93c731f6d02e62ae5119393bc73b` |
 | `r13` | github.com/abedegno/duke3d-1.3d, a guide and not evidence | commit `69037cb710a2017f55da983754fc72e225789cc0` |
 
-`--check` exits 1 when a directory is missing or is not at its pin. The files are read, never
-built and never run. Nothing of them is committed. The five pins were fetched and checked on
+`--check` exits 1 when a directory is missing or is not at its pin. Checked: one directory
+removed, or one digit of a pin changed in the script, makes the acceptance command exit non-zero.
+The files are read, never built and never run. Nothing of them is committed. The five pins were fetched and checked on
 2026-12-05.
 
 ## M1-18 Helper that breaks code to test a test

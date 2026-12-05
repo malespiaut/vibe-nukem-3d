@@ -101,6 +101,7 @@ filed issues in place.
 
 - Runs `tools/ci-runner/install.sh` again when an issue changes the runner image (M1-10, M3-01, M3-21).
 - Pushes tags (M7-04 and every release).
+- Pushes `master` when a commit changed the rules or the backlog outside a pull request.
 - Approves the URL the shareware comes from (M9-01).
 - Runs the master server.
 
@@ -158,7 +159,12 @@ there.
 | 130, M1-02 | an SPDX line that names no licence of the project; `--check` compared the boot texts with the code that writes them, and did not look at the image's size |
 | 131, M1-05 | a comment that says M2 removes two flags where the issue has M2 and M3 |
 
-A review took 14 to 23 minutes. What changed:
+Each author answered once, in three to five minutes, and the second review accepted and merged
+all three: 130, then 131, then 129, each tested on the `master` the one before had left. With the
+spike's trace patch applied, the merged `master` replays the three 1.5 demos equal to the DOS
+traces, read through the merged trace tools.
+
+A review took 11 to 23 minutes. What changed:
 
 - A stronger skeptic always finds a surviving change: one of them tried 135. Row 10 now breaks only
   what the issue lists as tested, one change for each item, and the issues list more.
@@ -167,6 +173,9 @@ A review took 14 to 23 minutes. What changed:
 - The merged tree is tested before the verdict, not after it (row 22).
 - A skeptic reads the rules at one commit. Two rule changes landed under running skeptics.
 - AGENTS.md section 6 described the tree after M2 and M1-05 built it otherwise; section 6 says so.
+- Every open issue of M1 now says what its test or check covers.
+- `master` took rule and backlog commits that no pull request carried, and only the owner can push
+  those. An agent merges `origin/master` into them; it never rebases a commit a verdict names.
 
 ## Sizes
 

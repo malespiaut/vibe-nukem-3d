@@ -21,7 +21,9 @@ how much of each file that is, and with it the size of this milestone.
 name length, `{}` after every `if`, `else`, `for` and `while`, 100 columns, `goto`, direct
 recursion, type names outside the project's set, boolean parameters named in a list, `clang-format`
 clean. `tools/check/style.json` holds the count per rule per file; `--check` fails when one rose,
-`--all` when one is not 0. New files are checked at 0 from the start. `baseline.py` gains
+`--all` when one is not 0. New files are checked at 0 from the start. Name length is counted in
+Python and shell files too: `tools/trace/test_tracelib.py` came in with 14 names of 30 characters
+or more, before the skeptic checked it. `baseline.py` gains
 `--fell COUNT BASE` (that count is lower than in commit `BASE`) and `--zero` (every count is 0).
 
 ## M11-02 Rename table

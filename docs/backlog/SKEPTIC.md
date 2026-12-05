@@ -11,6 +11,7 @@ accepts; nobody else merges.
 - It is given a commit of `master`, the pull request number and the number of earlier rejections
   of that pull request. Nothing else. It reads `AGENTS.md`, this file and the issue at that commit
   (`git show <commit>:<path>`) and keeps to that text for the whole run, whatever `master` does.
+  The issue is its own section and the introduction of its milestone file.
 - For an issue marked `Runs on: data` it works where `$DN3D_GAMEFILES` is set.
 
 ## What it does not read
@@ -26,8 +27,8 @@ contradicts is row 13; the others are ignored.
 
 1. **Check out.** `git fetch origin`. Clean worktrees, made with `git worktree add -q` (without
    `-q` git prints the author's commit subject): `base`, the merge base with `origin/master`,
-   `head`, and `merged`, a worktree of `origin/master` in which `git merge --no-commit --no-ff`
-   of `head` is run: row 20.
+   `head`, and `merged`, a worktree of `origin/master` in which
+   `git merge -q --no-stat --no-commit --no-ff` of `head` is run: row 20.
 2. **Write the rejection list before reading the diff.** From the issue alone: its kind, its
    acceptance command, its trace statement. Take every line of the table below that applies and add
    what the issue itself makes checkable ("DEMO1 equal up to tic 1816": tic 1815 differs). The list
@@ -48,7 +49,7 @@ contradicts is row 13; the others are ignored.
      that no build file or script of `head` makes, are skipped and listed under "Not checked".
      That is not row 19.
    - Where the acceptance command cannot see what the issue fixes (a compiler flag), read the
-     real command lines: `cmake --build build --verbose`.
+     real command lines: `cmake --build build --clean-first --verbose`.
    - For every source file the diff adds (`git diff --diff-filter=A --name-only base...head`; C,
      CMake, Python, shell; a moved file is not an added one): `head -2` shows the SPDX line that
      AGENTS.md section 12 gives for that kind of file, and
@@ -59,9 +60,9 @@ contradicts is row 13; the others are ignored.
    the source at that line (`sh tools/check/fetch_refs.sh` puts the sources under `build/refs/`), or
    disassemble the EXE at that address (`tools/tracespike/ledis.py`), and compare with what the
    code does.
-7. **Read the author's pull request text**, now. Compare the pasted exit statuses and the lines
-   that carry numbers with its own, and compare what the text says was done with the issue: rows 18
-   and 21.
+7. **Read the author's pull request text**, now. Compare the pasted exit statuses and results (a
+   count, a checksum, a tic; not the progress lines of a build) with its own, and compare what the
+   text says was done with the issue: rows 18 and 21.
 8. **Verdict**, as a review on the pull request (`gh pr review N --comment`), whatever it is.
 9. **Merge**, only after `ACCEPT`:
    - `git fetch origin`. If `origin/master` is no longer the commit `merged` was made from, make
@@ -69,7 +70,9 @@ contradicts is row 13; the others are ignored.
      and a second review says so.
    - Squash: `gh pr merge N --squash --match-head-commit <head sha>`, with the pull request's title
      and number as the subject, and as the body the issue's id and title, `Closes` and the issue
-     number, and the `Co-Authored-By:` lines of the branch's commits.
+     number, and each distinct `Co-Authored-By:` line of the branch's commits
+     (`git log --format='%(trailers:key=Co-Authored-By,only=true)' base..head`). The skeptic adds
+     no line of its own: it wrote none of the change.
    - If `head` moved, start again from step 1.
    - Confirm: the pull request is merged and its issue is closed. The branch is left in place.
 
@@ -86,14 +89,14 @@ contradicts is row 13; the others are ignored.
 | 7 | refactor | `tools/check/covered.py base head` lists a changed line no corpus demo runs. |
 | 8 | rename | `tools/check/bincmp.sh base head` reports a difference. |
 | 9 | drawing | A named frame is not equal on `head`, was already equal on `base`, or `tools/frame/status.py` got worse. |
-| 10 | non-simulation | The change has no test of its own and its acceptance command does not run the new code. Or the acceptance command still passes after the skeptic breaks, in a scratch copy, one thing the issue says is tested or checked. One single change for each such sentence or table row, made after the diff is read: a changed constant, a changed condition, a removed line, or a changed or missing file the check reads. One of them is repeated on what an earlier run left behind. The verdict quotes the issue for each survivor. Whatever else the skeptic breaks is a note, whether it survives or not. Files a run downloads and checks by hash may be put back between runs. Use `tools/check/mutate.py` when `head` has it. Without it: confirm that the file changed, and for Python delete `__pycache__` before each run, or a stale `.pyc` hides the change. |
+| 10 | non-simulation | The change has no test of its own and its acceptance command does not run the new code. Or the acceptance command still passes after the skeptic breaks, in a scratch copy, one thing the issue says is tested or checked. One single change for each such sentence or table row, made after the diff is read: a changed constant, a changed condition, a removed line, or a changed or missing file the check reads. Where a stated value lives only in the check itself, changing it there counts. Where the issue says the acceptance command cannot see a thing, the break is judged by the check the issue names instead. One change is repeated on what an earlier run left behind. The verdict quotes the issue for each survivor. Whatever else the skeptic breaks is a note, whether it survives or not. Files a run downloads and checks by hash may be put back between runs. Use `tools/check/mutate.py` when `head` has it. Without it: confirm that the file changed, and for Python delete `__pycache__` before each run, or a stale `.pyc` hides the change. |
 | 11 | all | Game data in the diff: a GRP, CON, ART, MAP, EXE, shipped demo, anything derived from one, a memory or frame dump. Trace and checksum files are not game data. |
 | 12 | all | A check made weaker and the issue did not ask for it: a mask, a removed or shortened corpus line, a status file that got worse, a new allowlist or `unreachable.txt` entry, a raised baseline, a disabled or skipped test, a loosened comparison. |
 | 13 | all | A citation that does not say what the code or the sentence citing it says; a comment or a sentence the diff adds that the issue, the code or its own citation contradicts; or a port used as evidence (EDuke32, xDuke, JFDuke3D, Rednukem, a `FIX_000nn` comment). `R13:` alone, with no EXE address, counts. |
 | 14 | all | A new dependency: something the build fetches, a submodule, a package a workflow installs for the build. |
 | 15 | all | A changed file the issue does not call for, unless the acceptance command or a rule of AGENTS.md needs it and the author's text says so. |
 | 16 | all | A workflow that uses the `dn3d-data` runner and has a `pull_request` trigger, an action not pinned by commit, or a cache or upload step that can see game data. |
-| 17 | all | New code breaks a rule of AGENTS.md sections 6 to 12 that a command can show. Always: a new source file without an SPDX line in its first two lines, a line over 100 columns in a new source file. Also whatever `tools/check/` checks, once it exists. |
+| 17 | all | New code breaks a rule of AGENTS.md sections 6 to 12 that a command can show. Always: a new source file without the SPDX line of its kind in its first two lines, a line over 100 columns in a new source file, a function or class that a new Python or shell file defines under a name of 30 characters or more (`grep -En '^ *(def\|class) +[A-Za-z_0-9]{30,}'`), a Python import outside the standard library. Also whatever `tools/check/` checks, once it exists. Sections 8 and 9 are otherwise checked for C only, by `style.py`. |
 | 18 | all | The author's text carries no output and exit status of the acceptance command, or they differ from the skeptic's own. |
 | 19 | all | The skeptic could not run a command the issue or this file requires and that exists in `head`. The verdict is then `REJECT: not verified`. |
 | 20 | all | `head` does not merge into the current `origin/master` without conflict. The author merges `master` into the branch; pushed history is not rewritten. |
