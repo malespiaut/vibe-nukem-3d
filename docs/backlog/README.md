@@ -180,6 +180,48 @@ A review took 11 to 23 minutes. What changed:
 - `master` takes rule and backlog commits that no pull request carries. The coordinator pushes
   them: it merges `origin/master` into them first and never rebases a commit a verdict names.
 
+## What the first autonomous run showed
+
+On 2026-12-05 the coordinator ran the open issues of M1 without the owner: one author per issue,
+one fresh skeptic per round.
+
+| Issue | Pull request | Rounds | What the reviews found |
+|---|---|---|---|
+| M1-17 reference sources | 133 | accept | |
+| M1-15 warning and length counts | 134 | accept | two holes of the issue, filed as M1-19 |
+| M1-19 | 137 | accept | the self-test fails under Clang, filed as M1-20 |
+| M1-20 | 141 | accept | the tree does not compile under Clang at all; M3-01 says so now |
+| M1-14 identical-code check | 136 | accept | a sentence of the issue is false; filed as M1-21 |
+| M1-03 DOS oracle | 138 | accept | |
+| M1-16 convergence check | 139 | reject, accept | a docstring the code contradicts |
+| M1-18 mutation helper | 132 | reject three times, accept | three ways to write outside its copy |
+
+- A change can be accepted and still be wrong, when its issue is. M1-14 does what its issue says,
+  and the issue said that a call sent to another function always shows in the object file. The
+  skeptic showed a case where it does not. Such a note becomes a new issue: three of the six
+  tools got one.
+- Authors find wrong issues before any review: a sentence that contradicted the acceptance
+  command (M1-17), a boot floppy that does not start the 1.5 EXE (M1-02, found in M1-03), a
+  citation that named other lines (M1-16). The issue is corrected first, then reviewed.
+- Where an issue pins a result, the coordinator measures it first: the six counts of M1-16 came
+  from a throwaway script, and the author's tool gave them at once. M1-04 pins the hash of every
+  trace the same way.
+- A tool that writes files or runs git meets environments its issue never described: a link, an
+  exported `GIT_DIR`, a submodule's git directory. Each fresh skeptic found another one. It ended
+  when the issue stated the rule they share (nothing is written, and nothing runs, outside the
+  copy) and asked the tool to check that rule itself; and when rows 13 and 21 got a bound.
+- A check that no input can reach alone cannot be broken for row 10. The issue says so, and the
+  skeptic reads the code instead.
+- Row 10 breaks one thing for each tested case. Which change is picked still decides some
+  outcomes; what survives beyond the listed cases is a note.
+- An author can stop without handing in. One did, with three commits and no push; it was resumed.
+- A squash merge can land between a skeptic's last fetch and its merge. The commits in between
+  were rule and backlog commits only; the coordinator runs the acceptance command on the merged
+  `master` after every merge.
+
+An author round took 3 to 37 minutes, a review 10 to 34, and a review costs more than the change
+it reads. Nothing is known yet about fixes and refactors of simulation code.
+
 ## Sizes
 
 M1 is written out in full. Later milestones are compact and their sizes are estimates. Before a
