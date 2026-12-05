@@ -14,4 +14,4 @@ cd $HERE
 python3 raw2trace.py $S/dos/dos15-demo$N.raw $S/traces/dos15-demo$N.trace &
 python3 raw2trace.py $S/port-run/raw$N.bin $S/traces/port15-demo$N.trace
 wait
-python3 tracediff.py $S/traces/dos15-demo$N.trace $S/traces/port15-demo$N.trace
+python3 $HERE/../trace/tracediff.py $S/traces/dos15-demo$N.trace $S/traces/port15-demo$N.trace

@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Turn a raw per-tic state stream (port DN3D_TRACE file or dostrace.py output) into trace lines.
 Usage: raw2trace.py RAW OUT.trace [--dump-tic N ...]"""
-import struct, sys
+import struct
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'trace'))
 from tracelib import *
 raw, out = sys.argv[1], sys.argv[2]
 dumps = [int(x) for x in sys.argv[4::2]] if len(sys.argv) > 3 else []
