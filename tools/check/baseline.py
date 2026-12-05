@@ -53,7 +53,7 @@ def load_entries(root):
 
 
 def strip_outputs(args):
-    """The compile line without its -o, -MD, -MT and -MF arguments."""
+    """The compile line without its -c, -o, -MD, -MT and -MF arguments."""
     out = []
     skip = False
     for a in args:
@@ -63,7 +63,7 @@ def strip_outputs(args):
         if a in DROP_WITH_VALUE:
             skip = True
             continue
-        if a == "-MD":
+        if a in ("-c", "-MD"):
             continue
         out.append(a)
     return out
