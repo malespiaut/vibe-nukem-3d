@@ -63,9 +63,16 @@ build_commit() {
     fi
 }
 
-# describe OBJ: one line per compared property of the object file OBJ.
+# read_obj OBJ SIDE: describe OBJ into $tmp/desc.SIDE and list its globals in $tmp/glob.SIDE.
+read_obj() {
+    readelf -W -S -r -s "$1" >"$tmp/readelf" || return 2
+    describe "$1" >"$tmp/desc.$2" || return 2
+    globals >"$tmp/glob.$2"
+}
+
+# describe OBJ: one line per compared property of the object file OBJ, whose sections,
+# relocations and symbols are in $tmp/readelf.
 describe() {
-    readelf -SW "$1" >"$tmp/readelf" || return 2
     sed -n 's/^ *\[ *[0-9]*\] //p' "$tmp/readelf" |
         awk '$1 ~ /^\.(text|rodata|data|bss)/ { print $1, $5 }' >"$tmp/sections" || return 2
     while read -r sec size; do
@@ -79,7 +86,6 @@ describe() {
     done <"$tmp/sections"
 
     # Offset, type, symbol index (Info without its low 32 bits) and addend; no symbol name.
-    readelf -rW "$1" >"$tmp/readelf" || return 2
     awk '
         /^Relocation section/ { sec = $3; next }
         $1 ~ /^[0-9a-f]+$/ && $2 ~ /^[0-9a-f]+$/ && NF >= 3 {
@@ -91,13 +97,11 @@ describe() {
         }' "$tmp/readelf"
 
     # Index, value, size, type, binding, visibility and section index; no name.
-    readelf -sW "$1" >"$tmp/readelf" || return 2
     awk '$1 ~ /^[0-9]+:$/ { print "symbol", $1, $2, $3, $4, $5, $6, $7 }' "$tmp/readelf"
 }
 
-# globals OBJ: index, section index and name of each GLOBAL or WEAK symbol of OBJ.
+# globals: index, section index and name of each GLOBAL or WEAK symbol in $tmp/readelf.
 globals() {
-    readelf -sW "$1" >"$tmp/readelf" || return 2
     awk '$1 ~ /^[0-9]+:$/ && ($5 == "GLOBAL" || $5 == "WEAK") { print $1, $7, $8 }' \
         "$tmp/readelf"
 }
@@ -149,10 +153,7 @@ compare() {
             differ=1
             continue
         fi
-        if ! describe "$4/build/$obj" >"$tmp/desc.base" ||
-            ! describe "$5/build/$obj" >"$tmp/desc.head" ||
-            ! globals "$4/build/$obj" >"$tmp/glob.base" ||
-            ! globals "$5/build/$obj" >"$tmp/glob.head"; then
+        if ! read_obj "$4/build/$obj" base || ! read_obj "$5/build/$obj" head; then
             echo "bincmp: cannot read $obj" >&2
             return 2
         fi
@@ -314,6 +315,8 @@ self_test() {
         's/fixture_arr\[10\]/fixture_arr[20]/' $d || return 2
     run_case "rename a function that another file calls" 0 's/fixture_one/fixture_first/g' \
         $a $b || return 2
+    run_case "rename a function where it is defined, not where it is called" 1 \
+        's/int fixture_three(int x) {/int fixture_tri(int x) {/' $a || return 2
 
     # A readelf that fails, first in PATH, on two commits already built.
     mkdir "$tmp/bin" && printf '#!/bin/sh\nexit 1\n' >"$tmp/bin/readelf" || return 2
