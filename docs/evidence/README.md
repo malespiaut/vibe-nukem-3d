@@ -172,7 +172,7 @@ on frame rate on DOS too:
 | `ps.palette` | 2003: `PREMAP.C:468`, a pointer | zeroed |
 | player sprite `yoffset` | 2003: `GAME.C:5317-5318` | zeroed |
 | cloud sector ceiling panning | 2003: `GAME.C:2211-2227` (`moveclouds`) | zeroed |
-| `hittype[].dispicnum` | 2003: `GAME.C:5465, 5477, 5621`, read only at `GAME.C:5599` | zeroed |
+| `hittype[].dispicnum` | 2003: `GAME.C:5465, 5477, 5621`, read only in `animatesprites()` itself: `GAME.C:5464, 5475, 5599` | zeroed |
 | sprite `filler` byte | never written by the game | zeroed |
 | `yvel` of the demo camera (sector effector 27) | 2003: `GAME.C:2795-2796`, clamped in `displayrooms` | same clamp applied |
 | `hittype[].ang` while `extra < 0` | written only on a weapon hit; before that it is leftover memory | zeroed |

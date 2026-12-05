@@ -42,7 +42,7 @@ Goal: one definition of the trace, used by the DOS side and checked against by t
   given two files (none, one or three).
 - The masks, as `tracelib.py` applies them. The reasons are in evidence 1c. The tests state these
   bytes and values themselves, never take them from the tables they test, and try each condition
-  on both sides.
+  on both sides. A CRC32 written as a literal, computed once outside the test, is a stated value.
 
   | Record | Bytes | Changed when | To |
   |---|---|---|---|
@@ -177,7 +177,9 @@ Goal: one build command on Linux, with no change to any file under `Engine/` or 
   stub `SDL_mixer.h` stays in `tools/tracespike/mixstub` and is used from there; M2-09 removes it.
 - Flags, all of them: `-std=gnu17 -O2 -w -fwrapv -fno-strict-aliasing
   -fno-aggressive-loop-optimizations -fcommon -no-pie -fpermissive -DPLATFORM_UNIX`, and
-  `premap.c` at `-O0` as `Game/src/Makefile.am` has it.
+  `premap.c` at `-O0` as `Game/src/Makefile.am` has it. Not counted: what CMake adds by itself
+  (`-I`, `-MD` and its companions, `-Wl,--dependency-file`) and what `pkg-config --cflags sdl`
+  gives. `-no-pie` is a link option; on a compile line it changes nothing and may be there.
   - `-no-pie`: CON code keeps pointers in 32-bit slots. `-fpermissive`: HEAD has 143 errors under
     GCC 14 (evidence 1a, 64-bit). M3-09 removes `-no-pie`, M2-02 removes `-fpermissive`.
   - `-fno-aggressive-loop-optimizations`: the build the evidence measured had it (1c), and the tree
