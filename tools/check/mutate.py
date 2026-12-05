@@ -3,12 +3,17 @@
 """Break one piece of code in a copy of the tree and see whether a command notices.
 
 Copies the files git tracks (never gamefiles/) to a temporary directory and runs COMMAND there
-with PYTHONDONTWRITEBYTECODE=1, from the copy of the current directory: once on the unchanged
-copy as a control, then after replacing the text OLD in FILE by NEW. Then deletes the copy. The
-tool writes only in the copy: FILE, with its symbolic links resolved, must be a tracked file
-below the top directory of the checkout the tool runs in, resolved the same way. The git
-commands and COMMAND run without the variables `git rev-parse --local-env-vars` lists, such as
-GIT_DIR, which git can export to hooks and to `rebase -x`.
+with PYTHONDONTWRITEBYTECODE=1, in the copy of the directory the tool was started in: once on
+the unchanged copy as a control, then after replacing the text OLD in FILE by NEW. Then deletes
+the copy. The tool writes only in the copy:
+- FILE, with its symbolic links resolved, must be a tracked file below the top directory of the
+  checkout the tool runs in, resolved the same way.
+- The directory the tool is started in, resolved, must be that top directory or below it. It is
+  not when git reports a work tree elsewhere, as in a submodule's git directory.
+- The file changed and the directory COMMAND runs in are checked to be the copy or below it,
+  once resolved, just before they are used.
+The git commands and COMMAND run without the variables `git rev-parse --local-env-vars` lists,
+such as GIT_DIR, which git can export to hooks and to `rebase -x`.
 
 Exit 0 and print `killed` if COMMAND fails on the changed copy, 1 and print `survived` if it
 passes. Exit 2 with a message if OLD is empty, if NEW is equal to OLD, if OLD does not occur
@@ -44,8 +49,9 @@ def git_variables():
 
 
 def clean_env(**extra):
-    """The environment of every child process: os.environ without git_variables(), plus extra.
-    An exported GIT_DIR would otherwise make git work on the repository it names."""
+    """os.environ without git_variables(), plus extra: the environment of every child process
+    but the one git_variables() starts. An exported GIT_DIR would otherwise make git work on the
+    repository it names."""
     env = {k: v for k, v in os.environ.items() if k not in git_variables()}
     env.update(extra)
     return env
@@ -68,6 +74,18 @@ def copy_tracked(top, dest):
         shutil.copy2(src, os.path.join(dest, name), follow_symlinks=False)
 
 
+def inside(path, root):
+    """Whether path, its symbolic links resolved, is root or below it. root is resolved."""
+    return os.path.commonpath([os.path.realpath(path), root]) == root
+
+
+def in_copy(path, copy):
+    """path, after checking that it is the copy or below it. Exit 2 otherwise."""
+    if not inside(path, os.path.realpath(copy)):
+        fail('%s is outside the copy %s' % (os.path.realpath(path), copy))
+    return path
+
+
 def replace_once(path, old, new):
     """Replace the single occurrence of old in path. Exit 2 unless there is exactly one."""
     with open(path, 'rb') as f:
@@ -84,7 +102,7 @@ def replace_once(path, old, new):
 def tracked_target(top, file):
     """FILE as a path relative to top. Exit 2 unless it is a tracked file below top."""
     real = os.path.realpath(file)
-    if real == top or os.path.commonpath([real, top]) != top:
+    if real == top or not inside(real, top):
         fail('FILE is not below the top directory of this checkout: ' + real)
     target = os.path.relpath(real, top)
     if target.replace(os.sep, '/') not in git_files(top):
@@ -92,8 +110,9 @@ def tracked_target(top, file):
     return target
 
 
-def run(command, cwd, env):
-    """The exit status of command, run in cwd."""
+def run(command, cwd, env, copy):
+    """The exit status of command, run in cwd. Exit 2 unless cwd is in the copy."""
+    in_copy(cwd, copy)
     try:
         return subprocess.run(command, cwd=cwd, env=env).returncode
     except OSError as e:
@@ -112,17 +131,21 @@ def mutate(file, old, new, command):
     except (OSError, subprocess.CalledProcessError):
         fail('not inside a git checkout')
     top = os.path.realpath(top)
-    here = os.path.relpath(os.path.realpath(os.getcwd()), top)
+    start = os.path.realpath(os.getcwd())
+    if not inside(start, top):
+        fail('started in %s, which is not in the work tree %s' % (start, top))
+    here = os.path.relpath(start, top)
     target = tracked_target(top, file)
     env = clean_env(PYTHONDONTWRITEBYTECODE='1')
     with tempfile.TemporaryDirectory(prefix='mutate-') as copy:
         copy_tracked(top, copy)
-        cwd = os.path.join(copy, here)
+        cwd = in_copy(os.path.join(copy, here), copy)
         os.makedirs(cwd, exist_ok=True)
-        if run(command, cwd, env) != 0:
+        if run(command, cwd, env, copy) != 0:
             fail('COMMAND fails on the unchanged copy; does it need a file git does not track?')
-        replace_once(os.path.join(copy, target), os.fsencode(old), os.fsencode(new))
-        status = run(command, cwd, env)
+        path = in_copy(os.path.join(copy, target), copy)
+        replace_once(path, os.fsencode(old), os.fsencode(new))
+        status = run(command, cwd, env, copy)
     print('killed' if status != 0 else 'survived')
     return 0 if status != 0 else 1
 
