@@ -274,29 +274,42 @@ Goal: one build command on Linux, with no change to any file under `Engine/` or 
 - Kind: non-simulation
 - Depends: M1-01, M1-04, M1-05
 - Traces: unchanged
-- Acceptance: `ctest --test-dir build -L unit --output-on-failure && python3 tools/trace/port.py 1.5/demo1 --equal-tics 1 --seed-tics 2232`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L unit --output-on-failure && python3 tools/trace/port.py 1.5/demo1 --equal-tics 1 --seed-tics 2232'`
 - Runs on: data
 
 Goal: the port writes the same trace line as the oracle at every entry of `domovethings()`.
 
 - `Game/src/trace.c`, `trace.h`: new files, new-code rules. One call added at the top of
-  `domovethings()` in `Game/src/game.c`. Active only when the environment has `DN3D_TRACE=FILE`.
+  `domovethings()` in `Game/src/game.c`. With `DN3D_TRACE=FILE` in the environment, and while a
+  demo plays (`ud.recstat` is 2), each call appends one line in the full form of
+  `docs/trace-format.md` to `FILE` and flushes it. Without the variable the call does nothing.
 - The project's types arrive with M2-01. Until then the new C files use the `<stdint.h>` names.
   When `tools/check/style.py` is in the tree (M11-01), each new C file gets a row in
   `tools/check/style-allow.txt` for the rule `type`, with its count and the reason `M2-01`.
+  `baseline.py --check` measures the new files from 0: no warning, no function over 70 lines.
 - Serialise into the DOS layouts of `docs/trace-format.md` field by field (`tools/trace/psfields.py`
   has every offset of the 911-byte player record), apply the masks, CRC32 with the zlib polynomial.
   Never hash a host struct.
+- `tools/tracespike/port-trace.patch` has a hook at the same place that writes raw bytes. It
+  shows where each array lives in this tree and which fields are wider here than in DOS. Take
+  from it what the trace needs. Its frame, palette and menu parts stay in the spike, and its
+  changes to other files are the fixes of M1-07 to M1-09 and of M5: none of them is made here.
 - `tests/unit/test_trace.c`, CTest label `unit`. Tested: a player record with known values
   serialises to the expected bytes at `zoom` 0, `posx` 532, `posz` 540, `horiz` 544, `ang` 644,
   `cursectnum` 650, `ammo_amount` 658 (12 values of 2 bytes), `frag` 684, `gotweapon` 881 (12
   bytes) and `return_to_center` 910; a change of `visibility` (616), `scream_voice` (828) or
   `palette` (894) leaves the `ps` column equal; a change of `posx` does not.
-- `tools/trace/port.py NAME [--equal-tics N] [--seed-tics N]`: run `build/duke3d` headless
-  (`SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy`) in a temporary directory holding a link to the
-  GRP of that version and `tools/oracle/duke3d.cfg`; compare with `tests/traces/NAME.trace`. Without
-  options every tic must be equal. `--equal-tics N`: at least the first N. `--seed-tics N`: the
-  seed column for at least the first N.
+- `tools/trace/port.py NAME [--equal-tics N] [--seed-tics N]`, for the 1.5 lines of
+  `tests/corpus.txt`: run `build/duke3d` with `SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy` and
+  `DN3D_TRACE` in a temporary directory that holds links to the GRP and to the demo file of the
+  1.5 install under `$DN3D_GAMEFILES`, and a copy of `tools/oracle/duke3d.cfg`. Stop the port when
+  its trace has `TICS` lines, or after 600 seconds, and remove the directory. Compare the first
+  `TICS` lines with `tests/traces/NAME.trace`; a tic the port did not reach differs.
+- Without options: exit 0 when every tic is equal, else exit 1 with the line `tracediff.py`
+  prints for the first divergence. `--equal-tics N`: exit 0 when tics 0 to N-1 are equal.
+  `--seed-tics N`: exit 0 when the `seed` column of tics 0 to N-1 is equal. With both, both
+  must hold. Exit 2 with one line on stderr: a name that is no line of the corpus, a line of
+  another version (until M4 and M8), `DN3D_GAMEFILES` not set, `build/duke3d` missing.
 - The numbers: the tree as it stands leaves tic 0 equal, diverges at tic 1 (demo cameras) and keeps
   the seed until tic 2232 (evidence 1c).
 - Checked on this tree: `port.py 1.5/demo1 --equal-tics 2` exits 1 and names tic 1;
