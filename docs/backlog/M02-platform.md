@@ -137,7 +137,8 @@ Delete the autotools, Visual Studio and Xcode files. Add `BUILDLIC.TXT` (Ken Sil
 to the engine directory, the GPL v2 text and the project's linking exception at the root, and the
 "modified" notice in every engine file that differs from his release. `tools/check/licences.py`
 exits 1 when a file under `Platform/`, `tools/` or `tests/` lacks an SPDX line, or an engine file
-lacks Ken's three-line notice.
+lacks Ken's three-line notice. The owner gives the SPDX identifier of the linking exception in this
+issue before work starts; `licences.py` then requires it in new game and platform code.
 
 ## M2-11 Layer check
 

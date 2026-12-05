@@ -35,12 +35,13 @@ Comments inside the diff are claims. Each is checked like a citation or ignored.
    `layers.py`, `licences.py`, `style.py --check`, `tools/trace/status.py --check`,
    `tools/frame/status.py --check`. Keep the port's trace files.
    - Twice means the same exit status and, where the command prints a result (a trace, a checksum,
-     a count), the same result.
+     a count), the same result. The first run starts from a clean tree, the second from what the
+     first left in `build/`.
    - A checker or test label that `head` does not have, and a build directory other than `build`
      that no file of `head` names, are skipped and listed under "Not checked". That is not row 19.
    - For every source file the diff adds (`git diff --diff-filter=A --name-only base...head`; C,
-     CMake, Python, shell): `head -2` shows an SPDX line, and `awk 'length > 100'` prints nothing.
-     Row 17.
+     CMake, Python, shell; a moved file is not an added one): `head -2` shows an SPDX line, and
+     `awk 'length > 100'` prints nothing. Row 17.
 5. **Read the diff**, `git diff base...head`, only now, against the list.
 6. **Check citations.** Every `EXE`, `2003:`, `KEN:`, `RECON:` citation the diff adds on a line that
    changes behaviour, and up to ten of the other citations it adds, chosen with the pull request
@@ -66,7 +67,7 @@ Comments inside the diff are claims. Each is checked like a citation or ignored.
 | 7 | refactor | `tools/check/covered.py base head` lists a changed line no corpus demo runs. |
 | 8 | rename | `tools/check/bincmp.sh base head` reports a difference. |
 | 9 | drawing | A named frame is not equal on `head`, was already equal on `base`, or `tools/frame/status.py` got worse. |
-| 10 | non-simulation | The change has no test of its own and its acceptance command does not run the new code. Or a test, or a check the issue asks for (a `--check` mode), still passes after the skeptic breaks what it checks, in a scratch copy: at least three single changes, to the new code (a constant, a condition, a removed line) or to the input the check reads. A survivor rejects only where the issue says that behaviour is tested or checked; any other survivor is a note. For Python, delete `__pycache__` before each run: a stale `.pyc` hides the change. |
+| 10 | non-simulation | The change has no test of its own and its acceptance command does not run the new code. Or a test, or a check the issue asks for (a `--check` mode), still passes after the skeptic breaks what it checks, in a scratch copy: at least three single changes, to the new code (a constant, a condition, a removed line) or to the input the check reads (a changed file, a missing file, a table the test imports), one of them repeated on the leftovers of an earlier run. A survivor rejects only where the issue says that behaviour is tested or checked; any other survivor is a note. For Python, delete `__pycache__` before each run: a stale `.pyc` hides the change. |
 | 11 | all | Game data in the diff: a GRP, CON, ART, MAP, EXE, shipped demo, anything derived from one, a memory or frame dump. Trace and checksum files are not game data. |
 | 12 | all | A check made weaker and the issue did not ask for it: a mask, a removed or shortened corpus line, a status file that got worse, a new allowlist or `unreachable.txt` entry, a raised baseline, a disabled or skipped test, a loosened comparison. |
 | 13 | all | A citation that does not say what the code says, or a port used as evidence (EDuke32, xDuke, JFDuke3D, Rednukem, a `FIX_000nn` comment). `R13:` alone, with no EXE address, counts. |

@@ -12,6 +12,9 @@ delete from it what you moved. Where an issue and the spike disagree, the issue 
 issue is silent and you had to choose, say what you chose in the pull request. Measurements behind
 the numbers: `docs/evidence/README.md`, 1c. `.gitignore` already ignores `/build/`.
 
+A new source file (C, CMake, Python, shell) carries `SPDX-License-Identifier: GPL-2.0-or-later` in
+its first two lines and keeps to 100 columns. M2-10 names the identifier of the linking exception.
+
 ## M1-01 Trace format and library
 
 - Kind: non-simulation
@@ -34,6 +37,10 @@ Goal: one definition of the trace, used by the DOS side and checked against by t
   no others; a changed unmasked byte changes the CRC; `tracediff.py` exits 0 on equal files, 1 with
   the first divergent tic otherwise, 1 on different lengths, 2 with a usage line when it is not
   given two files.
+- The tests state the masked bytes themselves and never take them from the tables they test. In
+  the player record of 1.5 and 1.4 (911 bytes): 616..619 `visibility`, 828..831 `scream_voice`,
+  894..897 `palette`. In 1.3D (1362 bytes): 616..619. The camera clamp: a `yvel` of -1 becomes
+  -100, 0 and 199 stay, 200 becomes 300 (2003: `GAME.C:2795-2796`).
 - Also tested: a file is a short trace only when it has lines and every line is 8 lowercase hex
   digits, so an empty file and a file that mixes both forms are full traces; a full trace equals
   its own short form; full against short with one changed tic names that tic.
@@ -68,7 +75,8 @@ Goal: the DOS boot floppy is built by a script, since nothing of it may be commi
   `UDVD2.SYS` `748a22d72e4245eb176ba6f6dd264a2ba571634d320fff19297791d5d1a57b5e`,
   `SHSUCDX.COM` `9db5ccd8cb731a731b953a5ca4b04537cbc2d772d392de4a7ea173080e6d6488`.
 - Downloads go to `build/`, never to the repository. Do not edit `.gitignore`.
-- The image is not booted here; M1-03 boots it.
+- The image is not booted here; M1-03 boots it. Its bytes differ from build to build (`mtools`
+  writes file times), so nothing pins the hash of the image itself.
 
 ## M1-03 DOS oracle writes text traces
 

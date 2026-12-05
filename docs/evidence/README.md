@@ -168,6 +168,8 @@ on frame rate on DOS too:
 | Field | Written at | Handling in the trace |
 |---|---|---|
 | `ps.visibility` | 2003: `GAME.C:2970-2973`, `GAME.C:5541` | zeroed |
+| `ps.scream_voice` | 2003: `PLAYER.C:2867`, a voice handle returned by `spritesound` | zeroed |
+| `ps.palette` | 2003: `PREMAP.C:468`, a pointer | zeroed |
 | player sprite `yoffset` | 2003: `GAME.C:5317-5318` | zeroed |
 | cloud sector ceiling panning | 2003: `GAME.C:2211-2227` (`moveclouds`) | zeroed |
 | `hittype[].dispicnum` | 2003: `GAME.C:5465, 5477, 5621`, read only at `GAME.C:5599` | zeroed |
