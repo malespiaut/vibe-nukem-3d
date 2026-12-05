@@ -20,16 +20,24 @@ VERSIONS = {
                 hittype=0xf0888, script=0x13f0e8,
                 totalclock=0x2aa1ac, lockclock=0x185ce8, lastvisinc=0x18c200, cloudtotalclock=0xd8374,
                 preflip=0x239f6, flipped=0x239fb, keydown=0x327080,   # playback()'s call to nextpage() and where it returns
+                rand=0xe25a4,   # state of the C library rand(), EXE 1.5 0xaa3ef
                 head='53 51 52 56 57 55 66 8b 15', ps_size=911, magic=0x32525444),
+    '1.4': dict(krand=0x755ee, domovethings=0x248a0, randomseed=0x29c7c8, head_operand=0x2b853c,
+                sprite=0x2189e4, wall=0x2459e4, sector=0x290ce4, ps=0x158aa8,
+                hittype=0xee8c8, script=0x13d128,
+                totalclock=0x29c7d8, lockclock=0x183d24, lastvisinc=0x18a240, cloudtotalclock=0xd83c4,
+                preflip=0x23586, flipped=0x2358b, keydown=0x3196b0, rand=0xe25e4,   # rand() is EXE 1.4 0xa927f
+                head='53 51 52 56 57 55 66 8b 15', ps_size=911, magic=0x32525444),   # same record layout as 1.5
     '1.3d': dict(krand=0x6c241, domovethings=0x22170, randomseed=0x251998, head_operand=0x14dde0,
                  sprite=0x1cdbc0, wall=0x1fabc0, sector=0x245ec0, ps=0x11bd30,
                  hittype=0xdd798, script=0x106300,
                  totalclock=0x2519a8, lockclock=0x14c5a4, lastvisinc=0x14f700,   # no separate cloud clock found in this EXE
-                 preflip=0x20ee0, flipped=0x20ee5,
+                 preflip=0x20ee0, flipped=0x20ee5, rand=0xd1898,   # rand() is EXE 1.3D 0x9e875
                  head='53 51 52 56 57 55 66 c7 05', ps_size=1362, magic=0x48335444),
 }
 LINK = VERSIONS['1.5']
 DOMOVE_HEAD = bytes.fromhex(LINK['head'])
+RAND_HELD = struct.pack('<I', 1)
 KRAND_RE = re.compile(rb'\x69\x05(....)\x6d\xe8\xa4\x01\x40\xa3\1\xc1\xe8\x10\xc3', re.S)
 
 
@@ -263,6 +271,9 @@ def main():
                 for k in keys[1:] + [None]:   # one redraw per remaining key, then the one that is captured
                     if k is not None:
                         poke(A['keydown'] + k, b'\1')
+                    # Drawing calls the C library rand(), e.g. for the chaingun's jitter (2003: PLAYER.C:1524), and
+                    # its state depends on how many frames were drawn so far. Start each redraw from the same state.
+                    poke(A['rand'], RAND_HELD)
                     redraw()
                 capture('%s.%d' % (a.frames.split(':')[0], tic))
                 g.monitor('o /b 0x21 %#x' % imr)

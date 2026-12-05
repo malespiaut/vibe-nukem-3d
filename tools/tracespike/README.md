@@ -23,6 +23,7 @@ Nothing here contains game data. The DOS side needs files you must supply yourse
 | `savdec.py` | Decodes a savegame (Ken's `dfwrite` chunks) and checks where its script block sits and what it holds against a RAM snapshot of the EXE. |
 | `demo-compare.sh`, `port-only.sh` | Glue for one 1.5 demo. |
 | `le.py`, `ledis.py`, `dospeek.py` | LE executable reader, disassembly helper, VM debug helper. |
+| `xferaddr.py` | Carries the address table of the 1.5 EXE over to another EXE built from nearly the same source. Gave the 1.4 table. |
 
 ## Scratch directory layout (`$DN3D_WORK`)
 
@@ -31,6 +32,8 @@ dos/boot.img      FreeDOS 1.3 boot floppy (see below)
 dos/c15/DUKE3D/   copy of the 1.5 install + DUKE3D.CFG (sound off, 320x200)
 dos/c13/DUKE3D/   copy of the 1.3D install + the same DUKE3D.CFG
 dos/atomic.iso    the Atomic CD data track as ISO (the 1.5 EXE checks for the CD)
+dos/c14/DUKE3D/   copy of the 1.4 install, its CON files included, + the same DUKE3D.CFG
+dos/plutonium.iso the Plutonium Pak CD data track as ISO (the 1.4 EXE accepts either disc)
 port-build/       git archive of Engine/ and Game/ with port-trace.patch applied
 port-out/         build output
 port-run/         duke3d.grp, duke3d.cfg for the port run
@@ -50,6 +53,8 @@ DEVICE=\UDVD2.SYS /D:CDROM1           DUKE3D.EXE
 SHELL=\FREEDOS\BIN\COMMAND.COM \FREEDOS\BIN /E:1024 /P=\FDAUTO.BAT
 ```
 
+The 1.4 EXE dies with "Invalid Opcode" on this floppy; with `BUFFERS=40` it runs (`docs/evidence/README.md`, 1e).
+
 `DUKE3D.CFG` must set `FXDevice = 13`, `MusicDevice = 13`, `ScreenMode = 2`, 320x200, `ControllerType = 0`.
 Sound must be off on both sides: the sound state reaches the simulation (CON `ifsound`).
 
@@ -63,6 +68,11 @@ sh build-port.sh $DN3D_WORK/port-build $DN3D_WORK/port-out -fpermissive
 sh demo-compare.sh 1 E3L11.MAP 2706        # 1.5 DEMO1
 python3 dostrace.py --version 1.3d --boot boot.img --cdrive c13 --map E2L8.MAP \
         --out dos13-demo1.raw --tics 7031   # 1.3D, DOS side only
+DN3D_CDROM=plutonium.iso python3 dostrace.py --version 1.4 --boot boot-buffers40.img --cdrive c14 --map E3L11.MAP \
+        --args /dDEMO1.DMO --out dos14-demo1.raw --tics 3808
+# Scratch build on 1.4: duke3d.grp is the 1.4 GRP, the install's GAME.CON, USER.CON and DEFS.CON sit beside it,
+# and the tree's question about CON versions is answered on standard input.
+printf 'n\n' | DN3D_TRACE=port14-demo1.raw duke3d /ddemo1.dmo
 ```
 
 Menu screens, the screen with no demo, fades and a savegame (paths shortened):
@@ -98,8 +108,11 @@ Requires `qemu-system-i386`, `mtools`, Python 3 with `capstone` (for `ledis.py` 
 - Hashes players, live sprites, sectors, walls, the seed and `hittype[]` of live sprites. Other globals are not compared.
 - A run without `--tics` does not stop at the end of the demo and writes about 0.5 MB per tic. Always pass `--tics`.
 - The 1.3D player struct (1362 bytes) is not decoded: its bytes are hashed raw, with `visibility` (offset 616) zeroed.
-- `--frame-key` exists for 1.5 only (the address of `KB_KeyDown[]`). QEMU drops `sendkey` while the guest is stopped at a breakpoint.
+- `--frame-key` exists for 1.5 and 1.4 only (the address of `KB_KeyDown[]`). QEMU drops `sendkey` while the guest is stopped at a breakpoint.
 - A savegame made by `dossave.py` is not reproducible byte for byte: the guest runs freely, so the tic at which it saves varies.
 - QEMU's directory-backed drive aborts when the guest creates a file. Anything that makes the game write needs a disk image.
 - Works only when the DOS extender leaves paging off (true with HIMEMX and no EMM386).
 - Raw streams are 170 to 350 KB per tic. Keep them out of the repo.
+- A frame capture sets the EXE's C library `rand()` state to 1 before each redraw, and the scratch build replaces the host's
+  `rand()` with the EXE's generator and does the same. Outside a capture the two sequences are unrelated.
+- Several emulators at once can make a run miss its boot timeout (seen with seven). Run three or four.

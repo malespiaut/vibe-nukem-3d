@@ -1,6 +1,6 @@
 diff -ruN port-orig/Engine/src/display.c port-build/Engine/src/display.c
---- port-orig/Engine/src/display.c
-+++ port-build/Engine/src/display.c
+--- port-orig/Engine/src/display.c	2026-12-04 21:46:09.000000000 +0100
++++ port-build/Engine/src/display.c	2026-12-05 00:26:30.663535098 +0100
 @@ -1358,6 +1358,12 @@
      //CODE EXPLORATION
      //Used only to write the last palette to file.
@@ -23,8 +23,8 @@ diff -ruN port-orig/Engine/src/display.c port-build/Engine/src/display.c
  	TIMER_GetPlatformTicks(&i);
      
 diff -ruN port-orig/Engine/src/draw.c port-build/Engine/src/draw.c
---- port-orig/Engine/src/draw.c
-+++ port-build/Engine/src/draw.c
+--- port-orig/Engine/src/draw.c	2026-12-04 21:46:09.000000000 +0100
++++ port-build/Engine/src/draw.c	2026-12-04 22:11:58.164712516 +0100
 @@ -54,36 +54,82 @@
  
  //FCS:   Draw ceiling/floors
@@ -230,8 +230,8 @@ diff -ruN port-orig/Engine/src/draw.c port-build/Engine/src/draw.c
  
  void setupmvlineasm(int32_t i1)
 diff -ruN port-orig/Engine/src/fixedPoint_math.c port-build/Engine/src/fixedPoint_math.c
---- port-orig/Engine/src/fixedPoint_math.c
-+++ port-build/Engine/src/fixedPoint_math.c
+--- port-orig/Engine/src/fixedPoint_math.c	2026-12-04 21:46:09.000000000 +0100
++++ port-build/Engine/src/fixedPoint_math.c	2026-12-04 23:14:23.473309041 +0100
 @@ -47,8 +47,38 @@
  }
  
@@ -275,8 +275,8 @@ diff -ruN port-orig/Engine/src/fixedPoint_math.c port-build/Engine/src/fixedPoin
  }
  
 diff -ruN port-orig/Game/src/actors.c port-build/Game/src/actors.c
---- port-orig/Game/src/actors.c
-+++ port-build/Game/src/actors.c
+--- port-orig/Game/src/actors.c	2026-12-04 21:46:09.000000000 +0100
++++ port-build/Game/src/actors.c	2026-12-04 18:57:27.153654492 +0100
 @@ -1516,7 +1516,7 @@
  void movestandables(void)
  {
@@ -296,9 +296,9 @@ diff -ruN port-orig/Game/src/actors.c port-build/Game/src/actors.c
                      if( t[0] < 0 )
                      {
 diff -ruN port-orig/Game/src/dn3dtrace.c port-build/Game/src/dn3dtrace.c
---- port-orig/Game/src/dn3dtrace.c
-+++ port-build/Game/src/dn3dtrace.c
-@@ -0,0 +1,167 @@
+--- port-orig/Game/src/dn3dtrace.c	1970-01-01 01:00:00.000000000 +0100
++++ port-build/Game/src/dn3dtrace.c	2026-12-05 01:51:40.636044934 +0100
+@@ -0,0 +1,181 @@
 +/* Evidence-only instrumentation (not port code): dump simulation state at every
 + * domovethings() entry during demo playback, in the DOS EXE's byte layout. */
 +#include <stddef.h>
@@ -317,6 +317,17 @@ diff -ruN port-orig/Game/src/dn3dtrace.c port-build/Game/src/dn3dtrace.c
 +/* Frame capture, DN3D_FRAME=PREFIX:TIC[,TIC...]: the frame drawn right after tic TIC, with the clock held
 + * at the tic boundary so that interpolation is 0 and nothing drawn depends on how fast the machine is. */
 +int dn3d_timer_frozen;
++
++/* The EXE's C library rand() (EXE 1.5 0xaa3ef), which drawing calls, e.g. for the chaingun's jitter
++ * (2003: PLAYER.C:1524). Defined here it replaces the host's; the frame capture holds its state. */
++enum { RAND_HELD = 1 };
++static unsigned rand_state = RAND_HELD;
++
++int rand(void)
++{
++    rand_state = rand_state * 1103515245u + 12345u;
++    return (int)((rand_state >> 16) & 0x7fff);
++}
 +uint8_t dn3d_pal[1024];        /* last palette given to the video layer: 256 x (b, g, r, 0), 6 bits each */
 +enum { MENU_TIC = 1 << 30 };   /* frame_tic of a DN3D_MENU_FRAME capture */
 +static int frame_tic = -1;     /* tic whose frame is pending */
@@ -398,7 +409,10 @@ diff -ruN port-orig/Game/src/dn3dtrace.c port-build/Game/src/dn3dtrace.c
 +     * one leaves the per-frame state (visibility, dispicnum) as this state alone decides it. */
 +    frame_count++;
 +    keys = frame_key_next();
-+    if (frame_count < (keys > 1 ? keys : 1) + 1) return;
++    if (frame_count < (keys > 1 ? keys : 1) + 1) {
++        rand_state = RAND_HELD;   /* each redraw starts from the same state, as dostrace.py does on DOS */
++        return;
++    }
 +    if (frame_tic == MENU_TIC) {
 +        snprintf(path, sizeof path, "%.*s.menu.frame", (int)(strrchr(menu, ':') - menu), menu);
 +    } else {
@@ -467,8 +481,8 @@ diff -ruN port-orig/Game/src/dn3dtrace.c port-build/Game/src/dn3dtrace.c
 +    }
 +}
 diff -ruN port-orig/Game/src/game.c port-build/Game/src/game.c
---- port-orig/Game/src/game.c
-+++ port-build/Game/src/game.c
+--- port-orig/Game/src/game.c	2026-12-04 21:46:09.000000000 +0100
++++ port-build/Game/src/game.c	2026-12-04 21:32:50.861635707 +0100
 @@ -8978,6 +8978,7 @@
  
  		getpackets();
@@ -486,8 +500,8 @@ diff -ruN port-orig/Game/src/game.c port-build/Game/src/game.c
      for(i=connecthead;i>=0;i=connectpoint2[i])
          if( sync[i].bits&(1<<17) )
 diff -ruN port-orig/Game/src/gamedef.c port-build/Game/src/gamedef.c
---- port-orig/Game/src/gamedef.c
-+++ port-build/Game/src/gamedef.c
+--- port-orig/Game/src/gamedef.c	2026-12-04 21:46:09.000000000 +0100
++++ port-build/Game/src/gamedef.c	2026-12-05 00:05:24.863047018 +0100
 @@ -1155,11 +1155,7 @@
                      break;
                  }
@@ -566,8 +580,8 @@ diff -ruN port-orig/Game/src/gamedef.c port-build/Game/src/gamedef.c
      clearbuf(actorscrptr,MAXSPRITES,0L);
      clearbufbyte(actortype,MAXSPRITES,0L);
 diff -ruN port-orig/Game/src/global.c port-build/Game/src/global.c
---- port-orig/Game/src/global.c
-+++ port-build/Game/src/global.c
+--- port-orig/Game/src/global.c	2026-12-04 21:46:09.000000000 +0100
++++ port-build/Game/src/global.c	2026-12-04 18:45:47.511302484 +0100
 @@ -460,6 +460,10 @@
    ix= abs(ix);        /* absolute values */
    iy= abs(iy);
@@ -580,8 +594,8 @@ diff -ruN port-orig/Game/src/global.c port-build/Game/src/global.c
    {
       int tmp = ix;
 diff -ruN port-orig/Game/src/player.c port-build/Game/src/player.c
---- port-orig/Game/src/player.c
-+++ port-build/Game/src/player.c
+--- port-orig/Game/src/player.c	2026-12-04 21:46:09.000000000 +0100
++++ port-build/Game/src/player.c	2026-12-04 21:42:01.751431028 +0100
 @@ -1429,7 +1429,7 @@
  					else pal = sector[p->cursectnum].floorpal;
  
