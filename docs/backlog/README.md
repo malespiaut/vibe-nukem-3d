@@ -41,6 +41,10 @@ reviewed as `SKEPTIC.md` says. Only a fix may change traces.
 
 An issue is started only when every issue it depends on is closed.
 
+An issue whose change brings a test or a check says what is tested, value by value. The author
+breaks each of those once and sees the acceptance command fail; the skeptic breaks only those
+(`SKEPTIC.md`, row 10).
+
 Some issues are a pattern for several pull requests, and their number is not known in advance:
 M8-06, M8-09, M9-03, M11-06, M11-07 and M11-08 say so in their title, M10-02 and M11-05 in their
 text. Each instance is still one pull request with the same acceptance command.
@@ -127,7 +131,7 @@ one named a defect that was there.
 - A surviving broken-code change rejects only when it contradicts the issue, and only three kinds
   of change count (row 10). Every fresh skeptic had found another one; M1-01 ended when its issue
   asked for a loop over every byte and a test on both sides of every condition.
-- A pull request rejected three times goes to the owner before a fourth round.
+- A pull request rejected three times has its issue text corrected before a fourth round.
 - A skeptic can be wrong. One reason of round 4 was false; the author answers such a reason with a
   command, not a commit.
 - Every filed issue ends with a hand-in checklist. M1-17 fetches the sources the citations need;
@@ -141,6 +145,28 @@ No issue changed size: an author round took one to six minutes, a review two to 
 changed: three to six rounds per issue while its text was loose, one once it was exact. The three
 were the smallest kind, with no game data and no simulation code. Nothing is known yet about
 fixes, refactors and oracle work.
+
+## What the first reviews on Fable 5.2 showed
+
+On 2026-12-05 the three pull requests the pilot had accepted were reviewed again, each by a fresh
+skeptic on Claude Fable 5.2 at xhigh effort. All three were rejected, each on a defect that was
+there.
+
+| Pull request | Rejected on |
+|---|---|
+| 129, M1-01 | four sentences of the issue no test covered (tic in decimal, 8 digits, the last script word, sprite 0), and a sentence of the document that contradicts its own citation |
+| 130, M1-02 | an SPDX line that names no licence of the project; `--check` compared the boot texts with the code that writes them, and did not look at the image's size |
+| 131, M1-05 | a comment that says M2 removes two flags where the issue has M2 and M3 |
+
+A review took 14 to 23 minutes. What changed:
+
+- A stronger skeptic always finds a surviving change: one of them tried 135. Row 10 now breaks only
+  what the issue lists as tested, one change for each item, and the issues list more.
+- A check does not take its expected value from the code it checks. M1-02 states six hashes.
+- A false comment or sentence rejects (row 13). It is cheap to correct and misleads the next agent.
+- The merged tree is tested before the verdict, not after it (row 22).
+- A skeptic reads the rules at one commit. Two rule changes landed under running skeptics.
+- AGENTS.md section 6 described the tree after M2 and M1-05 built it otherwise; section 6 says so.
 
 ## Sizes
 

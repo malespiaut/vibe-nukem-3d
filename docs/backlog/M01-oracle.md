@@ -61,6 +61,10 @@ Goal: one definition of the trace, used by the DOS side and checked against by t
 - Also tested: a file is a short trace only when it has lines and every line is 8 lowercase hex
   digits, so an empty file and a file that mixes both forms are full traces; a full trace equals
   its own short form; full against short with one changed tic names that tic.
+- Also tested, on the full line: the tic is decimal at tic 10 and above; `nspr` is the number of
+  live sprites; sprite 0 and sprite 4095 can be live; every CRC column and the seed are 8
+  lowercase hex digits, also for a value below 0x10000000, and so is a short line; a script word is
+  converted at `script + 4 * words - 1` and not at `script + 4 * words`.
 - Short form, for the replays: one line per tic, line 1 for tic 0, holding the CRC32 of the full
   line's text without its newline as 8 lowercase hex digits. A file is a short trace when every
   line is that. A full trace is about 130 bytes per tic, a short one 9. `tracediff.py` compares a
@@ -175,13 +179,23 @@ Goal: one build command on Linux, with no change to any file under `Engine/` or 
   -fno-aggressive-loop-optimizations -fcommon -no-pie -fpermissive -DPLATFORM_UNIX`, and
   `premap.c` at `-O0` as `Game/src/Makefile.am` has it.
   - `-no-pie`: CON code keeps pointers in 32-bit slots. `-fpermissive`: HEAD has 143 errors under
-    GCC 14 (evidence 1a, 64-bit). M2 and M3 remove both.
+    GCC 14 (evidence 1a, 64-bit). M3-09 removes `-no-pie`, M2-02 removes `-fpermissive`.
   - `-fno-aggressive-loop-optimizations`: the build the evidence measured had it (1c), and the tree
     indexes past arrays.
   - `-fcommon`: the tree defines some variables in two files.
   - `-w`: the warnings of original files are counted by M1-15 with its own compile.
+- Link as the measured build did (`tools/tracespike/build-port.sh`, its last `gcc` line):
+  - Four static libraries: `Game`, `audio`, `midi`, `Engine`. `USRHOOKS_GetMem` and
+    `USRHOOKS_FreeMem` are defined in `usrhooks.c` and in `sounds.c`, `syncstate` in
+    `dummy_multi.c` and in `mmulti.c`; only archives keep the link from failing on them.
+  - Link options `-no-pie -Wl,-u,main`. Libraries in the order `Game audio midi Engine Game`, then
+    SDL and `m`. Without `-Wl,-u,main` and with `Game` once the program is the same byte for
+    byte under GCC 16.2; the issue keeps the measured line.
+  - CMake wants a source for the executable: one empty file that the build writes into the build
+    directory. It is the only file compiled beyond the list.
 - The acceptance command also starts the program in an empty directory: with no game data it names
-  the GRP file it looked for and ends.
+  the GRP file it looked for and ends. It cannot see a flag: the reviewer reads the compile and
+  link lines of `cmake --build build --verbose`.
 - System SDL 1.2 through `pkg-config sdl`. This is the tree's existing dependency, not a new one,
   and M2 replaces it with SDL3.
 - Leave the autotools, Visual Studio and Xcode files alone; M2 deletes them.

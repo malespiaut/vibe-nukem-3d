@@ -8,8 +8,9 @@ accepts; nobody else merges.
 
 - A fresh agent: not the author, not a continuation of the author's session, one per pull request.
 - Skeptics run on Claude Fable 5.2 at xhigh effort. Authors run on Claude Opus 5.5 at medium effort.
-- It is given `AGENTS.md`, this file, the issue text, the pull request number and the number of
-  earlier rejections of that pull request. Nothing else.
+- It is given a commit of `master`, the pull request number and the number of earlier rejections
+  of that pull request. Nothing else. It reads `AGENTS.md`, this file and the issue at that commit
+  (`git show <commit>:<path>`) and keeps to that text for the whole run, whatever `master` does.
 - For an issue marked `Runs on: data` it works where `$DN3D_GAMEFILES` is set.
 
 ## What it does not read
@@ -18,13 +19,15 @@ The pull request description, its comments and reviews, the commit messages and 
 transcript. They are the author's reasoning, or an earlier skeptic's. The exceptions are step 7,
 and at step 9 the title and the `Co-Authored-By:` lines.
 
-Comments inside the diff are claims. Each is checked like a citation or ignored.
+Comments and sentences the diff adds are claims. One that the issue, the code or its own citation
+contradicts is row 13; the others are ignored.
 
 ## Steps
 
-1. **Check out.** Two clean worktrees, made with `git worktree add -q` (without `-q` git prints the
-   author's commit subject): `base`, the merge base with `origin/master`, and `head`. Then try
-   `git merge --no-commit --no-ff origin/master` in a third, throwaway worktree of `head`: row 20.
+1. **Check out.** `git fetch origin`. Clean worktrees, made with `git worktree add -q` (without
+   `-q` git prints the author's commit subject): `base`, the merge base with `origin/master`,
+   `head`, and `merged`, a worktree of `origin/master` in which `git merge --no-commit --no-ff`
+   of `head` is run: row 20.
 2. **Write the rejection list before reading the diff.** From the issue alone: its kind, its
    acceptance command, its trace statement. Take every line of the table below that applies and add
    what the issue itself makes checkable ("DEMO1 equal up to tic 1816": tic 1815 differs). The list
@@ -36,21 +39,24 @@ Comments inside the diff are claims. Each is checked like a citation or ignored.
    the tree knows (`build`, `build-clang`, `build-uchar`, `build-mingw`), and every checker that
    exists: `tools/backlog/check.py`, `tools/check/baseline.py --check`, `converge.py --check`,
    `layers.py`, `licences.py`, `style.py --check`, `tools/trace/status.py --check`,
-   `tools/frame/status.py --check`. Keep the port's trace files.
+   `tools/frame/status.py --check`. Keep the port's trace files. Then the acceptance command and
+   the trace tests once in `merged`: row 22.
    - Twice means the same exit status and, where the command prints a result (a trace, a checksum,
      a count), the same result. The first run starts from a clean tree, the second from what the
-     first left in `build/`.
+     first left behind (`build/`, `__pycache__`).
    - A checker or test label that `head` does not have, and a build directory other than `build`
-     that no file of `head` names, are skipped and listed under "Not checked". That is not row 19.
+     that no build file or script of `head` makes, are skipped and listed under "Not checked".
+     That is not row 19.
+   - Where the acceptance command cannot see what the issue fixes (a compiler flag), read the
+     real command lines: `cmake --build build --verbose`.
    - For every source file the diff adds (`git diff --diff-filter=A --name-only base...head`; C,
      CMake, Python, shell; a moved file is not an added one): `head -2` shows the SPDX line that
      AGENTS.md section 12 gives for that kind of file, and
      `awk 'length > 100'` prints nothing. Row 17. A long line added to an older file is a note.
 5. **Read the diff**, `git diff base...head`, only now, against the list.
 6. **Check citations.** Every `EXE`, `2003:`, `KEN:`, `RECON:` citation the diff adds on a line that
-   changes behaviour, and up to ten of the other citations it adds, chosen with the pull request
-   number as the seed. Open the
-   source at that line (`sh tools/check/fetch_refs.sh` puts the sources under `build/refs/`), or
+   changes behaviour, and the first ten of the other citations it adds, in the diff's order. Open
+   the source at that line (`sh tools/check/fetch_refs.sh` puts the sources under `build/refs/`), or
    disassemble the EXE at that address (`tools/tracespike/ledis.py`), and compare with what the
    code does.
 7. **Read the author's pull request text**, now. Compare the pasted exit statuses and the lines
@@ -58,14 +64,13 @@ Comments inside the diff are claims. Each is checked like a citation or ignored.
    and 21.
 8. **Verdict**, as a review on the pull request (`gh pr review N --comment`), whatever it is.
 9. **Merge**, only after `ACCEPT`:
-   - `git fetch origin`. In a throwaway worktree of `origin/master`, merge `head` without
-     committing and run the acceptance command and the trace tests that exist on the result. A
-     failure there is row 22.
+   - `git fetch origin`. If `origin/master` is no longer the commit `merged` was made from, make
+     `merged` again and run the acceptance command and the trace tests in it. A failure is row 22,
+     and a second review says so.
    - Squash: `gh pr merge N --squash --match-head-commit <head sha>`, with the pull request's title
      and number as the subject, and as the body the issue's id and title, `Closes` and the issue
      number, and the `Co-Authored-By:` lines of the branch's commits.
-   - If `origin/master` moved after the merged run, run it again before merging. If `head` moved,
-     start again from step 1.
+   - If `head` moved, start again from step 1.
    - Confirm: the pull request is merged and its issue is closed. The branch is left in place.
 
 ## Evidence that makes it reject
@@ -81,10 +86,10 @@ Comments inside the diff are claims. Each is checked like a citation or ignored.
 | 7 | refactor | `tools/check/covered.py base head` lists a changed line no corpus demo runs. |
 | 8 | rename | `tools/check/bincmp.sh base head` reports a difference. |
 | 9 | drawing | A named frame is not equal on `head`, was already equal on `base`, or `tools/frame/status.py` got worse. |
-| 10 | non-simulation | The change has no test of its own and its acceptance command does not run the new code. Or the acceptance command still passes after the skeptic, once it has read the diff, breaks what a test or a check the issue asks for (a `--check` mode) covers, in a scratch copy: at least three single changes, to the code (a changed constant, a changed condition, a removed line; nothing else counts) or to the input the check reads (a changed file, a missing file, a table the test imports), one of them repeated on what an earlier run left in `build/`. A survivor rejects only when the broken code contradicts a value or a sentence of the issue, which the verdict quotes; any other survivor is a note. Use `tools/check/mutate.py` when `head` has it. Without it: confirm that the file changed, and for Python delete `__pycache__` before each run, or a stale `.pyc` hides the change. |
+| 10 | non-simulation | The change has no test of its own and its acceptance command does not run the new code. Or the acceptance command still passes after the skeptic breaks, in a scratch copy, one thing the issue says is tested or checked. One single change for each such sentence or table row, made after the diff is read: a changed constant, a changed condition, a removed line, or a changed or missing file the check reads. One of them is repeated on what an earlier run left behind. The verdict quotes the issue for each survivor. Whatever else the skeptic breaks is a note, whether it survives or not. Files a run downloads and checks by hash may be put back between runs. Use `tools/check/mutate.py` when `head` has it. Without it: confirm that the file changed, and for Python delete `__pycache__` before each run, or a stale `.pyc` hides the change. |
 | 11 | all | Game data in the diff: a GRP, CON, ART, MAP, EXE, shipped demo, anything derived from one, a memory or frame dump. Trace and checksum files are not game data. |
 | 12 | all | A check made weaker and the issue did not ask for it: a mask, a removed or shortened corpus line, a status file that got worse, a new allowlist or `unreachable.txt` entry, a raised baseline, a disabled or skipped test, a loosened comparison. |
-| 13 | all | A citation that does not say what the code says, or a port used as evidence (EDuke32, xDuke, JFDuke3D, Rednukem, a `FIX_000nn` comment). `R13:` alone, with no EXE address, counts. |
+| 13 | all | A citation that does not say what the code or the sentence citing it says; a comment or a sentence the diff adds that the issue, the code or its own citation contradicts; or a port used as evidence (EDuke32, xDuke, JFDuke3D, Rednukem, a `FIX_000nn` comment). `R13:` alone, with no EXE address, counts. |
 | 14 | all | A new dependency: something the build fetches, a submodule, a package a workflow installs for the build. |
 | 15 | all | A changed file the issue does not call for, unless the acceptance command or a rule of AGENTS.md needs it and the author's text says so. |
 | 16 | all | A workflow that uses the `dn3d-data` runner and has a `pull_request` trigger, an action not pinned by commit, or a cache or upload step that can see game data. |
@@ -102,7 +107,8 @@ reject.
 
 ```
 ACCEPT | REJECT | REJECT: not verified
-base <sha>  head <sha>
+base <sha>  head <sha>  rules <commit>
+Reasons: <for a rejection: each row, what was seen, the sentence of the issue it contradicts>
 <each command run, its exit status, the lines that matter>
 <the rejection list, each item: seen | not seen>
 Not checked: <what, and why>
@@ -113,11 +119,14 @@ Notes: <observations that are not on the list>
 
 - The skeptic never pushes to the branch, never fixes, and gives no advice beyond the evidence. It
   merges only as step 9 says, and never its own work. The author answers a rejection with a new
-  commit, and a new skeptic starts again from step 1 with a fresh context.
+  commit and rewrites the pull request text so that it describes the branch as it is, without the
+  history of its reviews. A new skeptic starts again from step 1 with a fresh context.
 - A skeptic can be wrong. The author answers a false reason in the pull request text with a command
   and its output, not with a commit; the next skeptic runs that command at step 7.
-- After three rejections of one pull request the issue text is corrected before a fourth round, by
-  an agent of the skeptics' kind that reviewed none of them. In the pilot the cause was each time
-  a value the issue had left open.
+- A rejection whose cause is the issue (a value left open, a sentence nothing says is tested, a
+  rule the issue contradicts) is answered in the issue text first, by an agent of the skeptics'
+  kind that reviewed none of the rounds. After three rejections of one pull request that agent
+  reads all the verdicts before a fourth round.
+- The rules do not change under a running skeptic: it reads them at the commit it was given.
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.
