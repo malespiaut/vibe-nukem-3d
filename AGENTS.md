@@ -189,7 +189,10 @@ their own.
 | Nuked OPL3 | LGPL 2.1 or later, one separate unmodified file |
 | SDL3 | zlib |
 
-Every new file starts with an SPDX line. Do not move code between these groups.
+Every new source file (C, CMake, Python, shell) starts with an SPDX line, after a `#!` line if
+there is one: `GPL-2.0-or-later WITH AdditionRef-Build-linking-exception` for new code linked into
+the game, `GPL-2.0-or-later` for tools and tests. Data files carry none. Do not move code between
+these groups.
 
 ## 13. Commits and pull requests
 
@@ -205,7 +208,8 @@ Every new file starts with an SPDX line. Do not move code between these groups.
 
 A second agent, the skeptic, re-runs your acceptance command and the traces itself and reads the
 diff without your reasoning. Write the pull request so it stands on its commands. Its protocol,
-with the evidence that makes it reject, is `docs/backlog/SKEPTIC.md`.
+with the evidence that makes it reject, is `docs/backlog/SKEPTIC.md`. The skeptic merges what it
+accepts; nobody else merges.
 
 ## 15. Out of scope
 

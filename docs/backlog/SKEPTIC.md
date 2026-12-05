@@ -1,11 +1,13 @@
 # The skeptic
 
 A pull request is reviewed by a second agent that trusts nothing the author wrote. It runs the
-proof itself and decides on what it saw. It rejects on evidence, never on taste.
+proof itself and decides on what it saw. It rejects on evidence, never on taste. It merges what it
+accepts; nobody else merges.
 
 ## Who
 
 - A fresh agent: not the author, not a continuation of the author's session, one per pull request.
+- Skeptics run on Claude Fable 5.2 at xhigh effort. Authors run on Claude Opus 5.5 at medium effort.
 - It is given `AGENTS.md`, this file, the issue text and the pull request number. Nothing else.
   Before a pull request exists it is given the branch name instead.
 - For an issue marked `Runs on: data` it works where `$DN3D_GAMEFILES` is set.
@@ -52,7 +54,17 @@ Comments inside the diff are claims. Each is checked like a citation or ignored.
 7. **Read the author's pull request text**, now. Compare the pasted exit statuses and the lines
    that carry numbers with its own, and compare what the text says was done with the issue: rows 18
    and 21.
-8. **Verdict**, as a review on the pull request.
+8. **Verdict**, as a review on the pull request (`gh pr review N --comment`), whatever it is.
+9. **Merge**, only after `ACCEPT`:
+   - `git fetch origin`. In a throwaway worktree of `origin/master`, merge `head` without
+     committing and run the acceptance command and the trace tests that exist on the result. A
+     failure there is row 22.
+   - Squash: `gh pr merge N --squash --match-head-commit <head sha>`, with the pull request's title
+     and number as the subject, and as the body the issue's id and title, `Closes` and the issue
+     number, and the `Co-Authored-By:` lines of the branch's commits.
+   - If `origin/master` moved after the merged run, run it again before merging. If `head` moved,
+     start again from step 1.
+   - Confirm: the pull request is merged and its issue is closed. The branch is left in place.
 
 ## Evidence that makes it reject
 
@@ -79,6 +91,7 @@ Comments inside the diff are claims. Each is checked like a citation or ignored.
 | 19 | all | The skeptic could not run a command the issue or this file requires and that exists in `head`. The verdict is then `REJECT: not verified`. |
 | 20 | all | `head` does not merge into the current `master` without conflict. The author merges `master` into the branch; pushed history is not rewritten. |
 | 21 | all | The change departs from what the issue states (a value, a flag, a file) and the author's text does not say so. A stated departure is a note, and the verdict asks for the issue text to be corrected. |
+| 22 | all | The acceptance command or a trace test fails on `head` merged into the current `origin/master`. The author merges `master` into the branch and answers. |
 
 What is not on the list and still looks wrong goes into the verdict as a note. A note does not
 reject.
@@ -96,14 +109,13 @@ Notes: <observations that are not on the list>
 
 ## Limits
 
-- The skeptic never pushes to the branch, never fixes, never merges, and gives no advice beyond the
-  evidence. The author answers a rejection with a new commit, and the skeptic starts again from
-  step 1 with a fresh context.
+- The skeptic never pushes to the branch, never fixes, and gives no advice beyond the evidence. It
+  merges only as step 9 says, and never its own work. The author answers a rejection with a new
+  commit, and a new skeptic starts again from step 1 with a fresh context.
 - A skeptic can be wrong. The author answers a false reason in the pull request text with a command
   and its output, not with a commit; the next skeptic runs that command at step 7.
-- After three rejections of one pull request the owner reads the verdicts before a fourth round.
-  In the pilot the cause was each time a value the issue had left open: the issue is corrected
-  first.
-- The owner merges, after an `ACCEPT`.
+- After three rejections of one pull request the issue text is corrected before a fourth round, by
+  an agent of the skeptics' kind that reviewed none of them. In the pilot the cause was each time
+  a value the issue had left open.
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.

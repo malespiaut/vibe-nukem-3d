@@ -139,10 +139,10 @@ to the engine directory, the GPL v2 text and the project's linking exception at 
 exits 1 when a source file (C, CMake, Python, shell) under `Platform/`, `tools/` or `tests/` lacks
 an SPDX line, or an engine file lacks Ken's three-line notice. Data files carry none.
 
-Proposed SPDX line for new code that is linked into the game:
-`GPL-2.0-or-later WITH AdditionRef-Build-linking-exception`. `AdditionRef-` is the SPDX 3.0 form
-for an exception that is not on the SPDX list. Tools and tests keep `GPL-2.0-or-later`. The owner
-confirms the identifier in this issue before work starts; `licences.py` then requires it.
+The SPDX lines are those of AGENTS.md section 12, and `licences.py` requires them:
+`GPL-2.0-or-later WITH AdditionRef-Build-linking-exception` in new code linked into the game,
+`GPL-2.0-or-later` in tools and tests. `AdditionRef-` is the SPDX 3.0 form for an exception that
+is not on the SPDX list. The exception's text goes to `LICENSES/Build-linking-exception.txt`.
 
 ## M2-11 Layer check
 

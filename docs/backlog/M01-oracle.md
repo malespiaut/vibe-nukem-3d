@@ -12,8 +12,8 @@ delete from it what you moved. Where an issue and the spike disagree, the issue 
 issue is silent and you had to choose, say what you chose in the pull request. Measurements behind
 the numbers: `docs/evidence/README.md`, 1c. `.gitignore` already ignores `/build/`.
 
-A new source file (C, CMake, Python, shell) carries `SPDX-License-Identifier: GPL-2.0-or-later` in
-its first two lines and keeps to 100 columns. M2-10 names the identifier of the linking exception.
+A new source file (C, CMake, Python, shell) carries the SPDX line of AGENTS.md section 12 in its
+first two lines and keeps to 100 columns.
 
 ## M1-01 Trace format and library
 

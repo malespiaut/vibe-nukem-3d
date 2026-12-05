@@ -34,6 +34,13 @@ What to do, with the citations and numbers the agent needs. What is not part of 
 One issue is one pull request, written by an agent that has read `AGENTS.md` and the issue, and
 reviewed as `SKEPTIC.md` says. Only a fix may change traces.
 
+| Role | Runs on | Does |
+|---|---|---|
+| Author | Claude Opus 5.5, medium effort | one issue, one pull request; answers a rejection with a new commit |
+| Skeptic | Claude Fable 5.2, xhigh effort | reviews one pull request, and merges it if it accepts |
+
+An issue is started only when every issue it depends on is closed.
+
 Some issues are a pattern for several pull requests, and their number is not known in advance:
 M8-06, M8-09, M9-03, M11-06, M11-07 and M11-08 say so in their title, M10-02 and M11-05 in their
 text. Each instance is still one pull request with the same acceptance command.
@@ -82,10 +89,12 @@ filed issues in place.
 - 1.3D is one pull request per function that differs (M8-06).
 - Windows is checked through MinGW-w64 under Wine (M3-21).
 - The SPDX check covers source files only: C, CMake, Python, shell.
+- New code linked into the game carries `GPL-2.0-or-later WITH AdditionRef-Build-linking-exception`.
+- Agents run the project once direction, issues and review are settled: authors on Claude Opus 5.5
+  at medium effort, skeptics on Claude Fable 5.2 at xhigh effort. The skeptic merges.
 
 ## What only the owner does
 
-- Merges, after the skeptic's `ACCEPT`.
 - Runs `tools/ci-runner/install.sh` again when an issue changes the runner image (M1-10, M3-01, M3-21).
 - Pushes tags (M7-04 and every release).
 - Approves the URL the shareware comes from (M9-01).
