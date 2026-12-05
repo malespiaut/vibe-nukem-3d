@@ -145,10 +145,13 @@ def long_functions(cwd, args, source):
 
 
 def measure_file(root, rel, cwd, args, src_root):
-    """(warnings, long functions) of rel in root, with src_root's paths moved to root."""
+    """(warnings, long functions) of rel in root, with src_root's paths moved to root.
+
+    None when root does not have rel.
+    """
     path = os.path.join(root, rel)
     if not os.path.exists(path):
-        return 0, []
+        return None
     moved = [a.replace(src_root + "/", root + "/") for a in args]
     return count_warnings(cwd, moved), long_functions(cwd, moved, path)
 
@@ -164,6 +167,7 @@ def measure(root, lines, src_root):
 def do_print(root):
     """Per file its warnings and long functions, then both totals."""
     counts = measure(root, load_entries(root), root)
+    counts = {rel: c or (0, []) for rel, c in counts.items()}
     for rel, (warnings, longs) in counts.items():
         print(f"{rel} warnings {warnings}")
         for line, length in longs:
@@ -190,8 +194,12 @@ def do_check(root, base):
         subprocess.run(["rm", "-rf", tmp])
     new = measure(root, lines, root)
     status = 0
-    for rel, (warnings, longs) in new.items():
-        was_warnings, was_longs = old[rel]
+    for rel, now in new.items():
+        if now is None:
+            continue
+        warnings, longs = now
+        # A file the base does not have counts from 0.
+        was_warnings, was_longs = old[rel] or (0, [])
         if warnings > was_warnings:
             print(f"{rel}: warnings {was_warnings} -> {warnings}")
             status = 1
