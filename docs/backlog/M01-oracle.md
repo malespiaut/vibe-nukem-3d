@@ -633,7 +633,10 @@ result: a stale `.pyc` hid one change, and a pattern that matched nothing counte
   `survived`, and a directory was left beside the copy.
 - One rule covers the three reviews. The file that is changed and the directory `COMMAND` runs
   in are below the copy, or the copy itself, once resolved with `os.path.realpath`. The tool
-  checks both just before it uses them and exits 2 otherwise, whatever led there.
+  checks both just before it uses them and exits 2 otherwise, whatever led there. Both checks
+  stand behind the tests on `FILE` and on the start directory, which stop every known input
+  first. The acceptance command therefore cannot see either check removed alone; they are read
+  in the code, not broken (`SKEPTIC.md`, row 10).
 - Control run: `COMMAND` runs first on the unchanged copy. When it fails there, exit 2 and say
   so: the copy lacks something the command needs (an untracked file, `build/`), and every change
   would count as `killed`.
