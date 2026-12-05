@@ -110,6 +110,13 @@ contradicts is row 13; the others are ignored.
 What is not on the list and still looks wrong goes into the verdict as a note. A note does not
 reject.
 
+Rows 13 and 21 have a bound, as row 10 has. A sentence that holds for every input and environment
+the issue describes, and fails only on ground it does not describe (an exported variable, a
+read-only file, a path through a link), rejects when the change then writes outside what it says
+it writes, or loses data. Otherwise it is a note, and the coordinator decides whether the issue
+gets a sentence. A false sentence of the author's text about something other than the acceptance
+command is a note too.
+
 ## Verdict
 
 ```

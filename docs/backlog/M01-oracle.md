@@ -599,18 +599,26 @@ result: a stale `.pyc` hid one change, and a pattern that matched nothing counte
   directory, replace the text `OLD` in `FILE` by `NEW`, run `COMMAND` there with
   `PYTHONDONTWRITEBYTECODE=1`, delete the copy.
 - Exit 0 and print `killed` when the command fails. Exit 1 and print `survived` when it passes.
-  Exit 2 when `OLD` does not occur exactly once in `FILE`, and on every other error.
+  Exit 2 when `OLD` does not occur exactly once in `FILE`, and on every other error. An empty
+  `OLD`, and a `NEW` equal to `OLD`, are exit 2: nothing would change.
 - Only the copy is ever written. `FILE` is resolved with its symbolic links (`os.path.realpath`)
   and must be a tracked file below the top directory of the checkout the tool runs in, resolved
   the same way; anything else exits 2. A first review found the checkout's own file changed when
   `FILE` was named through a symbolic link or lay in another checkout.
+- git exports `GIT_DIR`, `GIT_INDEX_FILE` and others to hooks and to `rebase -x`, and a git
+  command that inherits them works on the repository they name, wherever it runs. Every git
+  command of the tool, the self-test's included, and `COMMAND` get an environment without the
+  variables that `git rev-parse --local-env-vars` lists. A second review found the self-test
+  staging its files in the repository `GIT_DIR` named.
 - Control run: `COMMAND` runs first on the unchanged copy. When it fails there, exit 2 and say
   so: the copy lacks something the command needs (an untracked file, `build/`), and every change
   would count as `killed`.
 - `--self-test`, in a temporary tree of its own: a change a test reads is `killed`; a change no
   test reads is `survived`; a text that does not occur exits 2; a `FILE` named through a symbolic
   link to the checkout is changed in the copy only; a `FILE` of another checkout exits 2 and is
-  left as it was; a command that fails on the unchanged copy exits 2.
+  left as it was; a command that fails on the unchanged copy exits 2; with `GIT_DIR` and
+  `GIT_INDEX_FILE` naming another repository the result is the same and `git status` of that
+  repository is as before.
 - Python standard library only. It never copies `gamefiles/`.
 
 ## M1-19 baseline.py measures what the build compiles now
