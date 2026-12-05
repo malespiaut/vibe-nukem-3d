@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-Project-linking-exception
 # Build the FreeDOS boot floppy the oracle boots. Nothing of it is committed.
 #   mkboot.sh OUT           download (pinned by sha256) and assemble OUT
-#   mkboot.sh --check IMG   IMG lists the four files and both texts match
+#   mkboot.sh --check IMG   four files have the pinned sha256 and both texts match
 set -eu
 
 BASE=https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files
@@ -45,14 +45,21 @@ extract() {
     echo "$DL/chk.$2"
 }
 
+# Hashes of the image the evidence runs booted from (docs/evidence/README.md, 1e).
 check() {
-    list=$(mdir -b -i "$1" ::/ | tr a-z A-Z)
-    for f in ::/HIMEMX.EXE ::/UDVD2.SYS ::/SHSUCDX.COM ::/FDCONFIG.SYS ::/FDAUTO.BAT; do
-        echo "$list" | grep -qx "$f" || { echo "mkboot: $f missing" >&2; exit 1; }
+    for pair in \
+        KERNEL.SYS=f34a7483c575fcf2709d9a7d0bc3db81c6211c279530f9e1bf78576b9233924d \
+        HIMEMX.EXE=abd7a5f5cae2a3a34e577e20097076062dd9177bb754058b35d754537d32fbbd \
+        UDVD2.SYS=748a22d72e4245eb176ba6f6dd264a2ba571634d320fff19297791d5d1a57b5e \
+        SHSUCDX.COM=9db5ccd8cb731a731b953a5ca4b04537cbc2d772d392de4a7ea173080e6d6488; do
+        name=${pair%%=*}
+        got=$(extract "$1" "$name") || { echo "mkboot: $name missing" >&2; exit 1; }
+        sha=$(sha256sum "$got" | cut -d' ' -f1)
+        [ "$sha" = "${pair#*=}" ] || { echo "mkboot: $name sha256 differs" >&2; exit 1; }
     done
-    got=$(extract "$1" FDCONFIG.SYS)
+    got=$(extract "$1" FDCONFIG.SYS) || { echo "mkboot: FDCONFIG.SYS missing" >&2; exit 1; }
     config_sys | cmp -s - "$got" || { echo "mkboot: FDCONFIG.SYS differs" >&2; exit 1; }
-    got=$(extract "$1" FDAUTO.BAT)
+    got=$(extract "$1" FDAUTO.BAT) || { echo "mkboot: FDAUTO.BAT missing" >&2; exit 1; }
     auto_bat | cmp -s - "$got" || { echo "mkboot: FDAUTO.BAT differs" >&2; exit 1; }
     echo "mkboot: $1 ok"
 }
