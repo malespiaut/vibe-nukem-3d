@@ -2,12 +2,15 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Break one piece of code in a copy of the tree and see whether a command notices.
 
-Copies the files git tracks (never gamefiles/) to a temporary directory, replaces the text OLD
-in FILE by NEW there, runs COMMAND in the copy with PYTHONDONTWRITEBYTECODE=1, from the copy of
-the current directory, then deletes the copy. The checkout itself is never written.
+Copies the files git tracks (never gamefiles/) to a temporary directory and runs COMMAND there
+with PYTHONDONTWRITEBYTECODE=1, from the copy of the current directory: once on the unchanged
+copy as a control, then after replacing the text OLD in FILE by NEW. Then deletes the copy. The
+tool writes only in the copy: FILE, with its symbolic links resolved, must be a tracked file
+below the top directory of the checkout the tool runs in, resolved the same way.
 
-Exit 0 and print `killed` if COMMAND fails, 1 and print `survived` if it passes, 2 if OLD does
-not occur exactly once in FILE or on any other error.
+Exit 0 and print `killed` if COMMAND fails on the changed copy, 1 and print `survived` if it
+passes. Exit 2 with a message if OLD does not occur exactly once in FILE, if COMMAND fails on the
+unchanged copy, and on every other error.
 
 Usage: mutate.py FILE OLD NEW -- COMMAND...
        mutate.py --self-test
@@ -45,11 +48,8 @@ def copy_tracked(top, dest):
 
 def replace_once(path, old, new):
     """Replace the single occurrence of old in path. Exit 2 unless there is exactly one."""
-    try:
-        with open(path, 'rb') as f:
-            text = f.read()
-    except OSError:
-        fail('FILE is not a tracked file')
+    with open(path, 'rb') as f:
+        text = f.read()
     at = text.find(old)
     if at < 0:
         fail('OLD does not occur in FILE')
@@ -59,6 +59,25 @@ def replace_once(path, old, new):
         f.write(text[:at] + new + text[at + len(old):])
 
 
+def tracked_target(top, file):
+    """FILE as a path relative to top. Exit 2 unless it is a tracked file below top."""
+    real = os.path.realpath(file)
+    if real == top or os.path.commonpath([real, top]) != top:
+        fail('FILE is not below the top directory of this checkout: ' + real)
+    target = os.path.relpath(real, top)
+    if target.replace(os.sep, '/') not in git_files(top):
+        fail('FILE is not a tracked file: ' + target)
+    return target
+
+
+def run(command, cwd, env):
+    """The exit status of command, run in cwd."""
+    try:
+        return subprocess.run(command, cwd=cwd, env=env).returncode
+    except OSError as e:
+        fail('cannot run %s: %s' % (command[0], e))
+
+
 def mutate(file, old, new, command):
     """Return 0 (killed) or 1 (survived)."""
     try:
@@ -66,18 +85,18 @@ def mutate(file, old, new, command):
                              check=True, text=True).stdout.strip()
     except (OSError, subprocess.CalledProcessError):
         fail('not inside a git checkout')
-    here = os.path.relpath(os.getcwd(), top)
-    target = os.path.relpath(os.path.abspath(file), top)
+    top = os.path.realpath(top)
+    here = os.path.relpath(os.path.realpath(os.getcwd()), top)
+    target = tracked_target(top, file)
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1')
     with tempfile.TemporaryDirectory(prefix='mutate-') as copy:
         copy_tracked(top, copy)
-        replace_once(os.path.join(copy, target), os.fsencode(old), os.fsencode(new))
         cwd = os.path.join(copy, here)
         os.makedirs(cwd, exist_ok=True)
-        try:
-            status = subprocess.run(command, cwd=cwd, env=env).returncode
-        except OSError as e:
-            fail('cannot run %s: %s' % (command[0], e))
+        if run(command, cwd, env) != 0:
+            fail('COMMAND fails on the unchanged copy; does it need a file git does not track?')
+        replace_once(os.path.join(copy, target), os.fsencode(old), os.fsencode(new))
+        status = run(command, cwd, env)
     print('killed' if status != 0 else 'survived')
     return 0 if status != 0 else 1
 
@@ -172,4 +191,7 @@ def main(argv):
 
 
 if __name__ == '__main__':
-    sys.exit(main(sys.argv[1:]))
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except (Exception, KeyboardInterrupt) as e:  # every other error exits 2, without a traceback
+        fail('%s: %s' % (type(e).__name__, e))
