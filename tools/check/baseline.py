@@ -213,18 +213,32 @@ def do_check(root, base):
 ONE_WARNING = "int f(void) { int x; return 0; }\n"
 SELF_TEST_STEPS = [
     # (what the step tests, file, its text, expected exit status of --check against the first
-    # commit, which holds Game/src/a.c as ONE_WARNING). Steps follow each other.
+    # commit, which holds Game/src/a.c as ONE_WARNING and LOUD_FILE). Steps follow each other.
     ("added warning", "Game/src/a.c", "int f(void) { int x; int y; return 0; }\n", 1),
     ("removed warning", "Game/src/a.c", "int f(void) { return 0; }\n", 0),
     ("70 lines", "Game/src/a.c", "int g(void)\n{\n" + "    ;\n" * 68 + "}\n", 0),
     ("71 lines", "Game/src/a.c", "int g(void)\n{\n" + "    ;\n" * 69 + "}\n", 1),
     ("back to base", "Game/src/a.c", ONE_WARNING, 0),
+    ("joins configured build", "Game/src/d.c", ONE_WARNING, 1),
     ("new file, one warning", "Engine/src/b.c", ONE_WARNING, 1),
 ]
+# Compiled without -w; its one warning comes from -Wconversion. --print must count 1.
+# It is in build/ from the start, so the count does not depend on configuring again.
+LOUD_FILE = "Game/src/loud/c.c"
+LOUD_TEXT = "char f(int x) { return x; }\n"
+# Globbed, so a file written after configuring joins the build only when cmake runs again.
+SELF_TEST_CMAKE = """cmake_minimum_required(VERSION 3.16)
+project(t C)
+file(GLOB quiet Engine/src/*.c Game/src/*.c)
+file(GLOB loud Game/src/loud/*.c)
+set_source_files_properties(${quiet} PROPERTIES COMPILE_OPTIONS -w)
+add_compile_options(-std=c17)
+add_library(t STATIC ${quiet} ${loud})
+"""
 
 
 def self_test():
-    """Run --check on commits of a temporary repository; exit status 1 on a wrong result."""
+    """Run --check and --print in a temporary repository; exit status 1 on a wrong result."""
     tmp = tempfile.mkdtemp(prefix="baseline-test-")
     try:
         return self_test_in(os.path.realpath(tmp))
@@ -233,23 +247,23 @@ def self_test():
 
 
 def self_test_in(root):
-    """The steps of SELF_TEST_STEPS in a repository made in root."""
+    """The steps of SELF_TEST_STEPS, then the count of LOUD_FILE, in a repository in root."""
     os.makedirs(os.path.join(root, "Game/src"))
     os.makedirs(os.path.join(root, "Engine/src"))
-    os.makedirs(os.path.join(root, "build"))
+    os.makedirs(os.path.join(root, os.path.dirname(LOUD_FILE)))
     with open(os.path.join(root, "Game/src/a.c"), "w", encoding="utf-8") as f:
         f.write(ONE_WARNING)
-    entries = []
-    for rel in ("Game/src/a.c", "Engine/src/b.c"):
-        cmd = ["cc", "-std=c17", "-w", "-o", rel + ".o", "-c", os.path.join(root, rel)]
-        entries.append({"directory": os.path.join(root, "build"), "file": os.path.join(root, rel),
-                        "command": shlex.join(cmd)})
-    with open(os.path.join(root, "build/compile_commands.json"), "w", encoding="utf-8") as f:
-        json.dump(entries, f)
+    with open(os.path.join(root, LOUD_FILE), "w", encoding="utf-8") as f:
+        f.write(LOUD_TEXT)
+    with open(os.path.join(root, "CMakeLists.txt"), "w", encoding="utf-8") as f:
+        f.write(SELF_TEST_CMAKE)
+    # build/ is configured before the steps add files to the build.
+    subprocess.run(["cmake", "-B", "build", "-S", ".", "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON"],
+                   cwd=root, check=True, stdout=subprocess.DEVNULL)
     commit = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false",
               "commit", "-q", "-m", "t"]
     git(root, "init", "-q")
-    git(root, "add", "Game")
+    git(root, "add", "Game", "CMakeLists.txt")
     git(root, *commit)
     base = git(root, "rev-parse", "HEAD")
     failed = 0
@@ -262,6 +276,11 @@ def self_test_in(root):
                              cwd=root, capture_output=True, text=True).returncode
         print(f"self-test {name}: exit {got}, want {want}")
         failed |= got != want
+    out = subprocess.run([sys.executable, os.path.abspath(__file__), "--print"],
+                         cwd=root, capture_output=True, text=True).stdout.splitlines()
+    got = [s for s in out if s.startswith(LOUD_FILE + " ")]
+    print(f"self-test no -w, one -Wconversion warning: {got}, want {LOUD_FILE} warnings 1")
+    failed |= got != [f"{LOUD_FILE} warnings 1"]
     print("self-test " + ("FAILED" if failed else "passed"))
     return 1 if failed else 0
 
