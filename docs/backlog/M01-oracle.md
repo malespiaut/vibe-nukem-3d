@@ -494,7 +494,39 @@ result: a stale `.pyc` hid one change, and a pattern that matched nothing counte
   directory, replace the text `OLD` in `FILE` by `NEW`, run `COMMAND` there with
   `PYTHONDONTWRITEBYTECODE=1`, delete the copy.
 - Exit 0 and print `killed` when the command fails. Exit 1 and print `survived` when it passes.
-  Exit 2 when `OLD` does not occur exactly once in `FILE`.
-- `--self-test`, in a temporary tree of its own: a change a test reads is `killed`, a change no
-  test reads is `survived`, a text that does not occur exits 2.
+  Exit 2 when `OLD` does not occur exactly once in `FILE`, and on every other error.
+- Only the copy is ever written. `FILE` is resolved with its symbolic links (`os.path.realpath`)
+  and must be a tracked file below the top directory of the checkout the tool runs in, resolved
+  the same way; anything else exits 2. A first review found the checkout's own file changed when
+  `FILE` was named through a symbolic link or lay in another checkout.
+- Control run: `COMMAND` runs first on the unchanged copy. When it fails there, exit 2 and say
+  so: the copy lacks something the command needs (an untracked file, `build/`), and every change
+  would count as `killed`.
+- `--self-test`, in a temporary tree of its own: a change a test reads is `killed`; a change no
+  test reads is `survived`; a text that does not occur exits 2; a `FILE` named through a symbolic
+  link to the checkout is changed in the copy only; a `FILE` of another checkout exits 2 and is
+  left as it was; a command that fails on the unchanged copy exits 2.
 - Python standard library only. It never copies `gamefiles/`.
+
+## M1-19 baseline.py measures what the build compiles now
+
+- Kind: non-simulation
+- Depends: M1-15
+- Traces: unchanged
+- Acceptance: `sh -c 'python3 tools/check/baseline.py --self-test && python3 tools/check/baseline.py --check'`
+- Runs on: any
+
+The review of M1-15 found two holes in `tools/check/baseline.py`. Neither was in its issue.
+
+- It configures only when `build/compile_commands.json` is missing, so a file added to the build
+  after that is not measured: with an older `build/` in place, a new file with a warning passed
+  `--check`. Configure on every run (`cmake -B build -S . -DCMAKE_EXPORT_COMPILE_COMMANDS=ON`)
+  when the tree has a `CMakeLists.txt`.
+- It puts the warning flags in place of `-w`, so a compile line without `-w` is counted with the
+  build's own flags, and M2-02 removes `-w`. Add the four warning flags and `-fsyntax-only` to
+  every line, and drop `-w` where it is.
+- Tested by `--self-test`, in a repository that has a `CMakeLists.txt` of its own: a file with one
+  warning that joins the build after `build/` was configured fails `--check`; a file whose compile
+  line has no `-w` and which has one `-Wconversion` warning counts 1.
+- A bug fix starts with a failing test (AGENTS.md, section 13): add the two cases first, paste
+  their failing lines in the pull request, then change the tool.
