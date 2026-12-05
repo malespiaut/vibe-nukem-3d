@@ -35,7 +35,10 @@ ID_RE = re.compile(r'\bM\d+-\d+\b')
 CODE_RE = re.compile(r'(`[^`\n]*`)')
 STARTER_RE = re.compile(r'\s*(- |\d+\. |\||#)')
 FOOTER = ('Read `AGENTS.md` before anything else. One issue, one pull request, reviewed as '
-          '`docs/backlog/SKEPTIC.md` says. '
+          '`docs/backlog/SKEPTIC.md` says.\n\n'
+          'Before you hand in: read this issue again; run the acceptance command on the committed '
+          'state and paste its output and exit status; break each thing the issue says is tested, '
+          'once, in a scratch copy, and see a test fail; say where you departed from the issue.\n\n'
           'This text is generated from `docs/backlog/%s`: change it there.')
 
 

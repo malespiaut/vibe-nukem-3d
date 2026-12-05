@@ -36,11 +36,25 @@ Goal: one definition of the trace, used by the DOS side and checked against by t
 - `tools/trace/test_tracelib.py`: synthetic records only. Each mask changes the bytes it names and
   no others; a changed unmasked byte changes the CRC; `tracediff.py` exits 0 on equal files, 1 with
   the first divergent tic otherwise, 1 on different lengths, 2 with a usage line when it is not
-  given two files.
-- The tests state the masked bytes themselves and never take them from the tables they test. In
-  the player record of 1.5 and 1.4 (911 bytes): 616..619 `visibility`, 828..831 `scream_voice`,
-  894..897 `palette`. In 1.3D (1362 bytes): 616..619. The camera clamp: a `yvel` of -1 becomes
-  -100, 0 and 199 stay, 200 becomes 300 (2003: `GAME.C:2795-2796`).
+  given two files (none, one or three).
+- The masks, as `tracelib.py` applies them. The reasons are in evidence 1c. The tests state these
+  bytes and values themselves, never take them from the tables they test, and try each condition
+  on both sides.
+
+  | Record | Bytes | Changed when | To |
+  |---|---|---|---|
+  | player, 911 bytes (1.5, 1.4) | 616..619 `visibility`, 828..831 `scream_voice`, 894..897 `palette` | always | zero |
+  | player, 1362 bytes (1.3D) | 616..619 `visibility` | always | zero |
+  | sprite, 44 bytes | 19 `filler` | always | zero |
+  | sprite | 23 `yoffset` | picnum (14..15) is 1405, `APLAYER` | zero |
+  | sprite | 34..35 `yvel` | picnum is 1, `SECTOREFFECTOR`, and lotag (38..39) is 27 | -100 if below 0, 300 if above 199, else unchanged: -1 gives -100, 0 and 199 stay, 200 gives 300 |
+  | sector, 40 bytes | 22..23, ceiling panning | bit 0 of ceilingstat (12..13) is set and ceilingpicnum (16..17) is 79, `CLOUDYSKIES` | zero |
+  | `hittype`, 71 bytes | 15..16 `dispicnum` | always | zero |
+  | `hittype` | 3..4 `ang` | `extra` (5..6) is below 0; not when it is 0 | zero |
+  | `hittype` | 47..54 `T1`, `T2` and 63..66 `T5` | the sprite's picnum is 5, `MUSICANDSFX` | zero |
+  | `hittype` | each 32-bit word at 47, 51, 55, 59, 63, 67 | its value v has `script <= v < script + 4 * words` | `0x80000000 \| (v - script) / 4` |
+
+  A sprite is live when its statnum (26..27) is not 1024.
 - Also tested: a file is a short trace only when it has lines and every line is 8 lowercase hex
   digits, so an empty file and a file that mixes both forms are full traces; a full trace equals
   its own short form; full against short with one changed tic names that tic.
@@ -377,3 +391,24 @@ need the same copies. `tools/check/fetch_refs.sh` fetches them into `build/refs/
 `--check` exits 1 when a directory is missing or is not at its pin. The files are read, never
 built and never run. Nothing of them is committed. Find the address of `kenbuild.zip` on Ken
 Silverman's site and name it in the pull request.
+
+## M1-18 Helper that breaks code to test a test
+
+- Kind: non-simulation
+- Depends: none
+- Traces: unchanged
+- Acceptance: `python3 tools/check/mutate.py --self-test`
+- Runs on: any
+
+The skeptic breaks new code to see a test fail (`docs/backlog/SKEPTIC.md`, row 10), and an author
+does the same before handing in. In the pilot two of six hand-written attempts gave a false
+result: a stale `.pyc` hid one change, and a pattern that matched nothing counted as a survivor.
+
+- `tools/check/mutate.py FILE OLD NEW -- COMMAND...`: copy the files git tracks to a temporary
+  directory, replace the text `OLD` in `FILE` by `NEW`, run `COMMAND` there with
+  `PYTHONDONTWRITEBYTECODE=1`, delete the copy.
+- Exit 0 and print `killed` when the command fails. Exit 1 and print `survived` when it passes.
+  Exit 2 when `OLD` does not occur exactly once in `FILE`.
+- `--self-test`, in a temporary tree of its own: a change a test reads is `killed`, a change no
+  test reads is `survived`, a text that does not occur exits 2.
+- Python standard library only. It never copies `gamefiles/`.
