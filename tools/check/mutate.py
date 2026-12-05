@@ -140,29 +140,31 @@ class T(unittest.TestCase):
         self.assertEqual(os.environ.get('PYTHONDONTWRITEBYTECODE'), '1')
         self.assertFalse(os.path.exists('gamefiles'))
         self.assertFalse(os.path.exists('untracked.py'))
+        self.assertNotIn('GIT_DIR', os.environ)
 '''
 
 
-def run_case(repo, tmp, file, old, new, command, extra):
-    """Run this script on file from repo, extra added to its environment; return (exit status,
+def run_case(cwd, tmp, file, old, new, command, extra):
+    """Run this script on file from cwd, extra added to its environment; return (exit status,
     last word printed)."""
-    env = clean_env(TMPDIR=tmp, **extra)
+    env = clean_env(**dict({'TMPDIR': tmp}, **extra))
     env.pop('PYTHONDONTWRITEBYTECODE', None)
     r = subprocess.run([sys.executable, os.path.abspath(__file__), file, old, new, '--']
-                       + command, cwd=repo, env=env, capture_output=True, text=True)
+                       + command, cwd=cwd, env=env, capture_output=True, text=True)
     words = r.stdout.split()
     return r.returncode, words[-1] if words else ''
 
 
-def make_tree(root, name, files, forced):
-    """Write files under root/name, a new git checkout with forced in its index."""
+def make_tree(root, name, files, forced, init=()):
+    """Write files under root/name, a new git checkout with forced in its index, made by git
+    init with the arguments init."""
     repo = os.path.join(root, name)
     for path, text in files.items():
         os.makedirs(os.path.dirname(os.path.join(repo, path)), exist_ok=True)
         with open(os.path.join(repo, path), 'w') as f:
             f.write(text)
     git = ['git', '-c', 'init.defaultBranch=master']
-    subprocess.run(git + ['init', '-q'], cwd=repo, check=True, env=clean_env())
+    subprocess.run(git + ['init', '-q'] + list(init), cwd=repo, check=True, env=clean_env())
     subprocess.run(git + ['add', '-f'] + forced, cwd=repo, check=True, env=clean_env())
     return repo
 
@@ -194,33 +196,47 @@ def self_test():
         before = git_state(victim)
         named = {'GIT_DIR': os.path.join(victim, '.git'),
                  'GIT_INDEX_FILE': os.path.join(victim, '.git', 'index')}
+        # a git directory whose core.worktree names its work tree, as a submodule's does
+        sepgit = os.path.join(root, 'sepgit')
+        sepwt = make_tree(root, 'sepwt', {'lib.py': SELF_TEST_LIB, 'test_lib.py': SELF_TEST_TEST},
+                          ['lib.py', 'test_lib.py'], ['--separate-git-dir', sepgit])
+        subprocess.run(['git', 'config', 'core.worktree', sepwt], cwd=sepgit, check=True,
+                       env=clean_env())
+        empty = os.path.join(root, 'empty')
+        os.makedirs(empty)
+        ran = os.path.join(root, 'ran')
+        mark = [sys.executable, '-c', 'open(%r, "w").close()' % ran]
         # copies go beside the trees, where a FILE path with .. would reach them
         tmp = root
         unit = [sys.executable, '-m', 'unittest', '-q', 'test_lib']
         false = [sys.executable, '-c', 'raise SystemExit(1)']
         link = os.path.join(root, 'link', 'lib.py')
         cases = [
-            ('lib.py', 'VALUE = 1', 'VALUE = 9', unit, {}, 0, 'killed'),     # a test reads it
-            ('lib.py', 'UNUSED = 2', 'UNUSED = 9', unit, {}, 1, 'survived'),  # no test reads it
-            ('lib.py', 'MISSING', 'X', unit, {}, 2, ''),                      # occurs nowhere
-            ('lib.py', 'TWICE = 3', 'X', unit, {}, 2, ''),                    # occurs twice
-            ('empty.py', '', 'X', unit, {}, 2, ''),                           # empty OLD
-            ('lib.py', 'VALUE = 1', 'VALUE = 1', unit, {}, 2, ''),            # NEW equal to OLD
-            (link, 'VALUE = 1', 'VALUE = 9', unit, {}, 0, 'killed'),
-            (os.path.join(other, 'lib.py'), 'VALUE = 1', 'VALUE = 9', unit, {}, 2, ''),
-            ('lib.py', 'VALUE = 1', 'VALUE = 9', false, {}, 2, ''),           # control run fails
-            ('lib.py', 'VALUE = 1', 'VALUE = 9', unit, named, 0, 'killed'),  # as the first case
+            (repo, 'lib.py', 'VALUE = 1', 'VALUE = 9', unit, {}, 0, 'killed'),  # a test reads it
+            (repo, 'lib.py', 'UNUSED = 2', 'UNUSED = 9', unit, {}, 1, 'survived'),  # no test
+            (repo, 'lib.py', 'MISSING', 'X', unit, {}, 2, ''),                  # occurs nowhere
+            (repo, 'lib.py', 'TWICE = 3', 'X', unit, {}, 2, ''),                # occurs twice
+            (repo, 'empty.py', '', 'X', unit, {}, 2, ''),                       # empty OLD
+            (repo, 'lib.py', 'VALUE = 1', 'VALUE = 1', unit, {}, 2, ''),        # NEW is OLD
+            (repo, link, 'VALUE = 1', 'VALUE = 9', unit, {}, 0, 'killed'),
+            (repo, os.path.join(other, 'lib.py'), 'VALUE = 1', 'VALUE = 9', unit, {}, 2, ''),
+            (repo, 'lib.py', 'VALUE = 1', 'VALUE = 9', false, {}, 2, ''),       # control fails
+            (repo, 'lib.py', 'VALUE = 1', 'VALUE = 9', unit, named, 0, 'killed'),  # as first
+            (sepgit, os.path.join(sepwt, 'lib.py'), 'VALUE = 1', 'VALUE = 9', mark,
+             {'TMPDIR': empty}, 2, ''),                     # started outside the work tree
         ]
-        for file, old, new, command, extra, want_status, want_word in cases:
-            status, word = run_case(repo, tmp, file, old, new, command, extra)
-            left = [n for n in os.listdir(tmp) if n.startswith('mutate-')]
+        for cwd, file, old, new, command, extra, want_status, want_word in cases:
+            status, word = run_case(cwd, tmp, file, old, new, command, extra)
+            left = [n for n in os.listdir(tmp) if n.startswith('mutate-')] + os.listdir(empty)
             ok = status == want_status and word == want_word and not left
-            ok = ok and unchanged(os.path.join(repo, 'lib.py'))
-            ok = ok and unchanged(os.path.join(other, 'lib.py'))
+            ok = ok and not os.path.exists(ran)
+            for path in (repo, other, sepwt):
+                ok = ok and unchanged(os.path.join(path, 'lib.py'))
             ok = ok and git_state(victim) == before
-            print('%s %s %r -> %r%s: exit %d %r, copies left %r' % (
-                'ok  ' if ok else 'FAIL', os.path.relpath(file, repo) if os.path.isabs(file)
-                else file, old, new, ' with ' + ', '.join(sorted(extra)) if extra else '',
+            print('%s %s%s %r -> %r%s: exit %d %r, copies left %r' % (
+                'ok  ' if ok else 'FAIL', '' if cwd == repo else 'from %s, ' % os.path.relpath(
+                    cwd, repo), os.path.relpath(file, repo) if os.path.isabs(file) else file,
+                old, new, ' with ' + ', '.join(sorted(extra)) if extra else '',
                 status, word, left))
             errors += not ok
     print('self-test: %s' % ('passed' if errors == 0 else '%d failed' % errors))
