@@ -8,8 +8,8 @@
 # have the same sizes, the first three the same bytes, their relocations the same offset, type,
 # symbol index and addend, and their symbols, paired by index, the same value, size, type,
 # binding, visibility and section index. Names of GLOBAL and WEAK symbols, paired over all
-# objects, must be a one-to-one renaming, and a name no object of its build defines keeps its
-# name. LOCAL names are not compared.
+# objects whose symbol tables match, must be a one-to-one renaming, and a name no object of its
+# build defines keeps its name. LOCAL names are not compared.
 #
 # Exit status: 0 equal, 1 different, 2 usage, build or tool error.
 
@@ -193,9 +193,9 @@ compare() {
 
 # Self-test fixture: its own files and library, appended to the build, so that the test does not
 # depend on names of the game that renames will change. noinline keeps the static function a
-# symbol of its own; the call in b.c names one of two functions that b.c both calls; d.c names
-# only one of the functions it could call, no variable of another file, and two functions that
-# no object of the build defines.
+# symbol of its own; the call in b.c names one of two functions that b.c both calls. d.c calls
+# fixture_three and only declares fixture_four, so its object holds no symbol of the second; it
+# names no variable of another file; it declares two functions that no object defines.
 write_fixture() {
     mkdir -p "$1/bincmp-fixture" || return 1
     cat >"$1/bincmp-fixture/a.c" <<'EOF'
