@@ -40,20 +40,8 @@ port-run/         duke3d.grp, duke3d.cfg for the port run
 traces/
 ```
 
-Boot floppy: FreeDOS 1.3 Floppy Edition boot image plus `HIMEMX.EXE`, `UDVD2.SYS` and `SHSUCDX.COM`
-from the FreeDOS package repository on ibiblio.
-
-```
-FDCONFIG.SYS                          FDAUTO.BAT
-LASTDRIVE=Z                           @echo off
-BUFFERS=20                            \SHSUCDX.COM /D:CDROM1
-FILES=40                              C:
-DEVICE=\HIMEMX.EXE                    cd \DUKE3D
-DEVICE=\UDVD2.SYS /D:CDROM1           DUKE3D.EXE
-SHELL=\FREEDOS\BIN\COMMAND.COM \FREEDOS\BIN /E:1024 /P=\FDAUTO.BAT
-```
-
-The 1.4 EXE dies with "Invalid Opcode" on this floppy; with `BUFFERS=40` it runs (`docs/evidence/README.md`, 1e).
+Boot floppy: `sh tools/oracle/mkboot.sh boot.img` builds it (FreeDOS 1.3 Floppy Edition, `HIMEMX.EXE`, `UDVD2.SYS`,
+`SHSUCDX.COM`, `FDCONFIG.SYS` with `BUFFERS=40`, `FDAUTO.BAT`; `docs/evidence/README.md`, 1e).
 
 `DUKE3D.CFG` must set `FXDevice = 13`, `MusicDevice = 13`, `ScreenMode = 2`, 320x200, `ControllerType = 0`.
 Sound must be off on both sides: the sound state reaches the simulation (CON `ifsound`).
