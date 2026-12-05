@@ -8,7 +8,9 @@ DOS EXE, and the oracle regenerates those committed traces from the EXE. Runs on
 After this milestone every later change can be proven; before it, nothing is refactored.
 
 `tools/tracespike/` is the working prototype of everything below. Read it, move what is named, and
-delete from it what you moved. Measurements behind the numbers: `docs/evidence/README.md`, 1c.
+delete from it what you moved. Where an issue and the spike disagree, the issue decides. Where the
+issue is silent and you had to choose, say what you chose in the pull request. Measurements behind
+the numbers: `docs/evidence/README.md`, 1c. `.gitignore` already ignores `/build/`.
 
 ## M1-01 Trace format and library
 
@@ -30,9 +32,11 @@ Goal: one definition of the trace, used by the DOS side and checked against by t
 - `tools/trace/test_tracelib.py`: synthetic records only. Each mask changes the bytes it names and
   no others; a changed unmasked byte changes the CRC; `tracediff.py` exits 0 on equal files, 1 with
   the first divergent tic otherwise, 1 on different lengths.
-- Short form, for the replays: one 8-digit CRC32 of the full line per tic, line N for tic N - 1. A
-  full trace is about 130 bytes per tic, a short one 9. `tracediff.py` compares a full trace with a
-  short one.
+- Short form, for the replays: one line per tic, line 1 for tic 0, holding the CRC32 of the full
+  line's text without its newline as 8 lowercase hex digits. A file is a short trace when every
+  line is that. A full trace is about 130 bytes per tic, a short one 9. `tracediff.py` compares a
+  full trace with a short one and then names the tic only.
+- `T1`, `T2`, `T5` are the CON names of `temp_data[0]`, `[1]`, `[4]`; write both.
 
 Not here: any change to what is masked. The table is copied, not revised.
 
@@ -46,13 +50,20 @@ Not here: any change to what is masked. The table is copied, not revised.
 
 Goal: the DOS boot floppy is built by a script, since nothing of it may be committed.
 
-- `tools/oracle/mkboot.sh OUT`: download the FreeDOS 1.3 Floppy Edition boot image and `HIMEMX.EXE`,
-  `UDVD2.SYS`, `SHSUCDX.COM` from the FreeDOS repository on ibiblio. Pin each download by sha256
-  in the script; refuse a mismatch. Assemble with `mtools`.
-- `FDCONFIG.SYS` and `FDAUTO.BAT` as in `tools/tracespike/README.md`, with `BUFFERS=40`: the 1.4 EXE
-  dies on `BUFFERS=20` (evidence 1e).
-- `--check IMG`: the image lists the four files and the two texts match.
-- Downloads go to `build/`, never to the repository.
+- `tools/oracle/mkboot.sh OUT`: download the FreeDOS 1.3 Floppy Edition (its 1.44 MB image,
+  `144m/x86BOOT.img`) and the `himemx`, `udvd2` and `shsucdx` packages from
+  `https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files`. Pin the sha256 of each archive in the
+  script; refuse a mismatch. Assemble with `mtools`. Never execute a downloaded file.
+- `FDCONFIG.SYS` and `FDAUTO.BAT` as in `tools/tracespike/README.md`, with CRLF line ends and
+  `BUFFERS=40`: the 1.4 EXE dies on `BUFFERS=20` (evidence 1e).
+- `--check IMG`: the two texts match, and four files on the image have the sha256 of the image the
+  evidence runs booted from:
+  `KERNEL.SYS` `f34a7483c575fcf2709d9a7d0bc3db81c6211c279530f9e1bf78576b9233924d`,
+  `HIMEMX.EXE` `abd7a5f5cae2a3a34e577e20097076062dd9177bb754058b35d754537d32fbbd`,
+  `UDVD2.SYS` `748a22d72e4245eb176ba6f6dd264a2ba571634d320fff19297791d5d1a57b5e`,
+  `SHSUCDX.COM` `9db5ccd8cb731a731b953a5ca4b04537cbc2d772d392de4a7ea173080e6d6488`.
+- Downloads go to `build/`, never to the repository. Do not edit `.gitignore`.
+- The image is not booted here; M1-03 boots it.
 
 ## M1-03 DOS oracle writes text traces
 
@@ -77,6 +88,8 @@ on disk.
   `0 seed=c35b31c2 pos=-52885,25963,-24896 ang=1768 ps=6ad59aa9 nspr=499 spr=2920a75a sec=beba61e5 wal=78bccc45 hit=82199477`
   and tic 299 is
   `299 seed=f511532d pos=3806,21327,57376 ang=37 ps=5ebffb7a nspr=488 spr=52aafd9f sec=b9f4756e wal=30cbed6b hit=7be420e6`.
+
+If the image of `mkboot.sh` does not boot the EXE, correct `mkboot.sh` in this pull request.
 
 Not here: frame capture, menus, savegames. Those parts of the spike stay where they are until M5.
 
@@ -106,16 +119,25 @@ Goal: the DOS traces are in the repository, and one command proves they still co
 - Kind: non-simulation
 - Depends: none
 - Traces: unchanged
-- Acceptance: `cmake -B build -S . && cmake --build build -j && test -x build/duke3d`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j && exe=$PWD/build/duke3d && cd "$(mktemp -d)" && SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 20 "$exe" </dev/null 2>&1 | grep -q "GRP file"'`
 - Runs on: any
 
 Goal: one build command on Linux, with no change to any file under `Engine/` or `Game/`.
 
-- Root `CMakeLists.txt`, target `duke3d`. Start from `tools/tracespike/build-port.sh`: the same file
-  list, the stub `SDL_mixer.h`, sound off.
-- Flags: `-std=gnu17 -O2 -fwrapv -fno-strict-aliasing -no-pie -fpermissive`. `-no-pie` because CON
-  code keeps pointers in 32-bit slots; `-fpermissive` because HEAD has 143 errors under GCC 14
-  (evidence 1a, 64-bit). M2 and M3 remove both flags.
+- Root `CMakeLists.txt`, target `duke3d`. The file list is that of
+  `tools/tracespike/build-port.sh` without `dn3dtrace.c`, which only the spike's patch adds. The
+  stub `SDL_mixer.h` stays in `tools/tracespike/mixstub` and is used from there; M2-09 removes it.
+- Flags, all of them: `-std=gnu17 -O2 -w -fwrapv -fno-strict-aliasing
+  -fno-aggressive-loop-optimizations -fcommon -no-pie -fpermissive -DPLATFORM_UNIX`, and
+  `premap.c` at `-O0` as `Game/src/Makefile.am` has it.
+  - `-no-pie`: CON code keeps pointers in 32-bit slots. `-fpermissive`: HEAD has 143 errors under
+    GCC 14 (evidence 1a, 64-bit). M2 and M3 remove both.
+  - `-fno-aggressive-loop-optimizations`: the build the evidence measured had it (1c), and the tree
+    indexes past arrays.
+  - `-fcommon`: the tree defines some variables in two files.
+  - `-w`: the warnings of original files are counted by M1-15 with its own compile.
+- The acceptance command also starts the program in an empty directory: with no game data it names
+  the GRP file it looked for and ends.
 - System SDL 1.2 through `pkg-config sdl`. This is the tree's existing dependency, not a new one,
   and M2 replaces it with SDL3.
 - Leave the autotools, Visual Studio and Xcode files alone; M2 deletes them.
@@ -150,7 +172,7 @@ If tic 0 is not equal, stop and report which column differs. Do not add a mask.
 ## M1-07 Restore the demo cameras
 
 - Kind: fix
-- Depends: M1-06
+- Depends: M1-06, M1-17
 - Traces: may change: sector effector 27 turns again, so sprite fields differ from tic 1
 - Acceptance: `python3 tools/trace/port.py 1.5/demo1 --equal-tics 1816`
 - Runs on: data
@@ -301,7 +323,7 @@ AGENTS.md lets two counts only fall: warnings per original file, and functions o
 ## M1-16 Convergence check against the 1.5 source text
 
 - Kind: non-simulation
-- Depends: M1-05
+- Depends: M1-05, M1-17
 - Traces: unchanged
 - Acceptance: `sh -c 'python3 tools/check/converge.py --self-test && python3 tools/check/converge.py --check'`
 - Runs on: any
@@ -309,8 +331,7 @@ AGENTS.md lets two counts only fall: warnings per original file, and functions o
 A simulation file has converged when its diff against the reconstructed 1.5 source holds only
 allowlisted hunks (AGENTS.md, section 5).
 
-- `tools/check/fetch_refs.sh`: clone gamesrc-ver-recreation/duke3d at commit `fdb214c` into
-  `build/refs/recon`. Not committed.
+- The reference is `build/refs/recon`, fetched by `tools/check/fetch_refs.sh` (M1-17).
 - `tools/check/converge.py FILE...`: resolve the conditionals of the reference for the 1.5 build
   (`APPVER_DN3DREV` is `AV_DR_DN3D15`; `WW2`, `NAM`, `EDUKE` and the like undefined), normalise
   whitespace and type spelling on both sides (`long` against `int32_t` is not a hunk), diff function
@@ -320,3 +341,26 @@ allowlisted hunks (AGENTS.md, section 5).
   exits 1 when a number rose. `--all` exits 0 only when every number is 0; that is M3's exit.
 - `--self-test`: a reference and a file made in a temporary directory; an allowlisted hunk passes,
   an unlisted one fails, a type respelling is not a hunk.
+
+## M1-17 Reference sources fetched by a script
+
+- Kind: non-simulation
+- Depends: none
+- Traces: unchanged
+- Acceptance: `sh -c 'sh tools/check/fetch_refs.sh && sh tools/check/fetch_refs.sh --check'`
+- Runs on: any
+
+Every claim about the original cites a source (AGENTS.md, section 3), so authors and the skeptic
+need the same copies. `tools/check/fetch_refs.sh` fetches them into `build/refs/`, each pinned:
+
+| Directory | What | Pin |
+|---|---|---|
+| `2003` | 3D Realms source release, the copy at github.com/videogamepreservation/dukenukem3d | commit `ef609159bd352985a0c63734a11241d86c873fe5` |
+| `ken` | Ken Silverman's `kenbuild.zip`, from his site | sha256 `704a5eee1b722ed5f452d3fb1aff197f0d201ff9737839846268c6b1e07f8e1f` |
+| `recon` | github.com/gamesrc-ver-recreation/duke3d | commit `fdb214ceea671341aa03d54d09fb7fe47940d3b7` |
+| `recon-build` | github.com/gamesrc-ver-recreation/build | commit `88ffca1bdb8d93c731f6d02e62ae5119393bc73b` |
+| `r13` | github.com/abedegno/duke3d-1.3d, a guide and not evidence | commit `69037cb710a2017f55da983754fc72e225789cc0` |
+
+`--check` exits 1 when a directory is missing or is not at its pin. The files are read, never
+built and never run. Nothing of them is committed. Find the address of `kenbuild.zip` on Ken
+Silverman's site and name it in the pull request.

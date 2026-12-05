@@ -23,9 +23,10 @@ REPO = 'repos/{owner}/{repo}'  # gh fills both in from the checkout
 PAUSE_S = 1.0                  # GitHub allows 80 content-creating requests per minute
 RETRIES = 5
 RETRY_WAIT_S = 60
+JSON_LINES = '.[] | @json'    # one JSON object per line, whatever the number of pages
 
-KIND_COLOUR = {'refactor': '5319e7', 'fix': 'd73a4a', 'non-simulation': '0e8a16', 'rename': 'fbca04',
-               'drawing': '1d76db'}
+KIND_COLOUR = {'refactor': '5319e7', 'fix': 'd73a4a', 'non-simulation': '0e8a16',
+               'rename': 'fbca04', 'drawing': '1d76db'}
 RUNS_COLOUR = {'data': 'b60205', 'any': 'c5def5'}
 REPEATABLE = 'repeatable'
 REPEATABLE_RE = re.compile(r'\(filed once per \w+')
@@ -34,7 +35,8 @@ ID_RE = re.compile(r'\bM\d+-\d+\b')
 CODE_RE = re.compile(r'(`[^`\n]*`)')
 STARTER_RE = re.compile(r'\s*(- |\d+\. |\||#)')
 FOOTER = ('Read `AGENTS.md` before anything else. One issue, one pull request, reviewed as '
-          '`docs/backlog/SKEPTIC.md` says. This text is generated from `docs/backlog/%s`: change it there.')
+          '`docs/backlog/SKEPTIC.md` says. '
+          'This text is generated from `docs/backlog/%s`: change it there.')
 
 
 def gh(args, payload=None):
@@ -87,7 +89,8 @@ def link_ids(text, numbers, own):
 def render(issue, milestone, numbers):
     """The GitHub body of one issue. numbers: id -> issue number, for the ids filed so far."""
     fields = issue['fields']
-    depends = ', '.join('#%d (%s)' % (numbers[d], d) if d in numbers else d for d in check.depends_of(issue))
+    depends = ', '.join('#%d (%s)' % (numbers[d], d) if d in numbers else d
+                        for d in check.depends_of(issue))
 
     head = ['- Kind: ' + fields['Kind'],
             '- Depends: ' + (depends or 'none'),
@@ -126,9 +129,9 @@ def load(directory):
 
 
 def fetch():
-    """What GitHub holds now: issues by backlog id, milestone numbers by title, stray issue titles."""
+    """What GitHub holds: issues by backlog id, milestone numbers by title, stray titles."""
     filed, strays = {}, []
-    lines = gh(['api', '--paginate', REPO + '/issues?state=all&per_page=100', '--jq', '.[] | @json'])
+    lines = gh(['api', '--paginate', REPO + '/issues?state=all&per_page=100', '--jq', JSON_LINES])
     for line in lines.splitlines():
         item = json.loads(line)
         if 'pull_request' in item:
@@ -138,22 +141,27 @@ def fetch():
             strays.append('#%d %s' % (item['number'], item['title']))
             continue
         filed[match.group(0)] = {
-            'number': item['number'], 'id': item['id'], 'title': item['title'], 'body': item['body'] or '',
+            'number': item['number'], 'id': item['id'], 'title': item['title'],
+            'body': item['body'] or '',
             'labels': sorted(label['name'] for label in item['labels']),
             'milestone': item['milestone']['number'] if item['milestone'] else None}
 
-    lines = gh(['api', '--paginate', REPO + '/milestones?state=all&per_page=100', '--jq', '.[] | @json'])
+    path = REPO + '/milestones?state=all&per_page=100'
+    lines = gh(['api', '--paginate', path, '--jq', JSON_LINES])
     by_title = {}
     for line in lines.splitlines():
         item = json.loads(line)
-        by_title[item['title']] = {'number': item['number'], 'description': item['description'] or ''}
+        by_title[item['title']] = {'number': item['number'],
+                                   'description': item['description'] or ''}
     return filed, by_title, strays
 
 
 def sync_labels(apply):
-    wanted = [('kind: ' + k, c, 'Kind of change, AGENTS.md section 5') for k, c in KIND_COLOUR.items()]
-    wanted += [('runs on: ' + r, c, 'data: needs the original game files') for r, c in RUNS_COLOUR.items()]
-    wanted.append((REPEATABLE, 'bfd4f2', 'Filed once per function or file; this one is the pattern'))
+    wanted = [('kind: ' + k, c, 'Kind of change, AGENTS.md section 5')
+              for k, c in KIND_COLOUR.items()]
+    wanted += [('runs on: ' + r, c, 'data: needs the original game files')
+               for r, c in RUNS_COLOUR.items()]
+    wanted.append((REPEATABLE, 'bfd4f2', 'Filed once per function or file; this is the pattern'))
     if not apply:
         return
     for name, colour, description in wanted:
@@ -184,7 +192,7 @@ def sync_milestones(milestones, by_title, apply):
 
 
 def sync_issues(milestones, issues, filed, milestone_numbers, apply):
-    """Create what is missing, then edit what differs. Two passes: a body links issues filed after it."""
+    """Create what is missing, then edit what differs: a body may link issues filed after it."""
     order = sorted(issues, key=lambda ident: (issues[ident]['milestone'], issues[ident]['seq']))
     numbers = {ident: item['number'] for ident, item in filed.items()}
     changes = 0
@@ -206,7 +214,8 @@ def sync_issues(milestones, issues, filed, milestone_numbers, apply):
                         'milestone': fields['milestone']}
         numbers[ident] = made['number']
 
-    ours = {'kind: ' + k for k in KIND_COLOUR} | {'runs on: ' + r for r in RUNS_COLOUR} | {REPEATABLE}
+    ours = {'kind: ' + k for k in KIND_COLOUR} | {'runs on: ' + r for r in RUNS_COLOUR}
+    ours.add(REPEATABLE)
     for ident in order:
         if ident not in filed:
             continue
@@ -233,7 +242,7 @@ def sync_blocks(issues, filed, apply):
             continue
         path = '/issues/%d/dependencies/blocked_by' % filed[ident]['number']
         try:
-            lines = gh(['api', '--paginate', REPO + path + '?per_page=100', '--jq', '.[] | @json'])
+            lines = gh(['api', '--paginate', REPO + path + '?per_page=100', '--jq', JSON_LINES])
         except RuntimeError as error:
             print('no "blocked by" links, the body still names them: %s' % error)
             return changes
@@ -259,7 +268,8 @@ def self_test():
         'One two.\n\n- item more\n- next\n1. first rest'
     assert outside_code('a `b@c` d') == 'a  d'
 
-    issue = {'id': 'M1-02', 'milestone': 1, 'seq': 2, 'title': 'Tidy (filed once per file)', 'text': ['Do', 'it.'],
+    issue = {'id': 'M1-02', 'milestone': 1, 'seq': 2, 'title': 'Tidy (filed once per file)',
+             'text': ['Do', 'it.'],
              'fields': {'Kind': 'refactor', 'Depends': 'M1-01, M1-03', 'Traces': 'unchanged',
                         'Acceptance': '`true`', 'Runs on': 'data'}}
     milestone = {'title': 'First', 'exit': 'true', 'file': 'M01.md', 'text': ['About', 'it.']}
@@ -295,7 +305,9 @@ def main():
     changes += sync_blocks(issues, filed, apply)
 
     for ident in sorted(set(filed) - set(issues)):
-        print('filed but no longer in the backlog, close it by hand: #%d %s' % (filed[ident]['number'], filed[ident]['title']))
+        gone = filed[ident]
+        print('filed but no longer in the backlog, close it by hand: #%d %s'
+              % (gone['number'], gone['title']))
     for stray in strays:
         print('not from the backlog: ' + stray)
     print('%d issues in the backlog, %d filed, %d changes %s' % (

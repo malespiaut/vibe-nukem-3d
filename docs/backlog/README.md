@@ -82,6 +82,23 @@ filed issues in place.
 - Approves the URL the shareware comes from (M9-01).
 - Runs the master server.
 
+## What the pilot changed
+
+Three issues of M1 went through an agent and a skeptic on 2026-12-05. All three were accepted, and
+three defects passed: a pull request text with no pasted output, new files with no SPDX line, a
+build whose flags differed from the measured ones because the issue gave them wrong.
+
+- An issue states exact values. It does not say "as in" another file that may disagree with it.
+- An acceptance command runs the thing it accepts: the build starts the program, the floppy check
+  compares file checksums.
+- Two issues with no dependency between them must not need the same file. The checker cannot see
+  that; the skeptic refuses a branch that does not merge into `master` (row 20).
+- The skeptic's table gained rows 20 and 21 and sharper rows 10, 15, 17, 18 and 19.
+
+No size changed: each of the three took an agent about two minutes. They were the smallest kind,
+with no game data and no simulation code, so the pilot says nothing yet about the size of fixes,
+refactors and oracle work.
+
 ## Sizes
 
 M1 is written out in full. Later milestones are compact and their sizes are estimates. Two are

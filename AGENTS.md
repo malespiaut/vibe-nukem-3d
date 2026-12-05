@@ -39,6 +39,9 @@ Higher decides. Cite one of these for every claim about original behaviour.
 | Ken Silverman's Build release | `KEN: ENGINE.C:4210` |
 | gamesrc-ver-recreation (rebuilds the 1.4 and 1.5 EXEs) | `RECON: path:line` |
 
+`sh tools/check/fetch_refs.sh` puts the three source releases under `build/refs/`. The EXEs are in
+`$DN3D_GAMEFILES`.
+
 This tree is the running baseline, cited as `G/` (`Game/src/`) and `E/` (`Engine/src/`). What it
 does proves nothing.
 

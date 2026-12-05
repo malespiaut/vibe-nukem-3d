@@ -15,7 +15,7 @@ import re
 import sys
 
 KINDS = {'refactor', 'fix', 'non-simulation', 'rename', 'drawing'}
-MAY_CHANGE_TRACES = {'fix'}          # every other kind must leave traces unchanged (AGENTS.md, section 5)
+MAY_CHANGE_TRACES = {'fix'}          # every other kind leaves traces unchanged (AGENTS.md, 5)
 NEEDS_GATE = {'refactor', 'rename'}  # nothing is refactored before trace comparison exists
 RUNS_ON = {'any', 'data'}            # data: needs $DN3D_GAMEFILES
 FIELDS = ('Kind', 'Depends', 'Traces', 'Acceptance', 'Runs on')
@@ -40,7 +40,8 @@ def parse(texts):
             m = MILESTONE_RE.match(line)
             if m:
                 number = int(m.group(1))
-                milestones[number] = {'title': m.group(2), 'exit': None, 'gate': None, 'file': name, 'text': []}
+                milestones[number] = {'title': m.group(2), 'exit': None, 'gate': None,
+                                      'file': name, 'text': []}
                 continue
 
             m = EXIT_RE.match(line)
@@ -112,7 +113,8 @@ def check_issue(issue, issues, errors):
     traces = fields.get('Traces')
     if traces is not None:
         may_change = traces.startswith('may change: ') and len(traces) > len('may change: ')
-        unchanged = traces == 'unchanged' or (traces.startswith('unchanged: ') and len(traces) > len('unchanged: '))
+        explained = traces.startswith('unchanged: ') and len(traces) > len('unchanged: ')
+        unchanged = traces == 'unchanged' or explained
         if not may_change and not unchanged:
             errors.append('%s: traces must be "unchanged" or "may change: <why>"' % ident)
         if may_change and kind in KINDS and kind not in MAY_CHANGE_TRACES:
@@ -161,30 +163,34 @@ def check(texts):
         before = closure(ident, issues, set())
         if ident in before:
             errors.append('%s: dependency cycle' % ident)
-        if issues[ident]['fields'].get('Kind') in NEEDS_GATE and gate not in before:
-            errors.append('%s: a %s that does not depend on the trace gate %s' % (ident, issues[ident]['fields']['Kind'], gate))
+        kind = issues[ident]['fields'].get('Kind')
+        if kind in NEEDS_GATE and gate not in before:
+            errors.append('%s: a %s that does not depend on the trace gate %s'
+                          % (ident, kind, gate))
 
     return milestones, issues, errors
 
 
 def self_test():
-    good = ('# M1 First\nExit test: `true`\nTrace gate: M1-01\n'
-            '## M1-01 Gate\n- Kind: non-simulation\n- Depends: none\n- Traces: unchanged\n- Acceptance: `true`\n- Runs on: any\nText.\n'
-            '## M1-02 Tidy\n- Kind: refactor\n- Depends: M1-01\n- Traces: unchanged\n- Acceptance: `true`\n- Runs on: data\nText.\n')
+    fields = ('- Kind: %s\n- Depends: %s\n- Traces: unchanged\n'
+              '- Acceptance: `true`\n- Runs on: any\nText.\n')
+    gate = '## M1-01 Gate\n' + fields % ('non-simulation', 'none')
+    tidy = '## M1-02 Tidy\n' + fields % ('refactor', 'M1-01')
+    head = '# M1 First\nExit test: `true`\nTrace gate: M1-01\n'
+    good = head + gate + tidy
+    late = '# M2 Second\nExit test: `true`\n## M2-01 Late\n' + fields % ('non-simulation', 'none')
     assert check([('good', good)])[2] == [], check([('good', good)])[2]
 
     broken = {
-        'no acceptance': good.replace('- Acceptance: `true`\n- Runs on: any', '- Runs on: any'),
-        'acceptance without a command': good.replace('- Acceptance: `true`\n- Runs on: any', '- Acceptance: run the tests\n- Runs on: any'),
+        'no acceptance': good.replace('- Acceptance: `true`\n', '', 1),
+        'acceptance without a command': good.replace('`true`\n- Runs', 'run the tests\n- Runs', 1),
         'cycle': good.replace('- Depends: none', '- Depends: M1-02'),
         'refactor before the gate': good.replace('- Depends: M1-01', '- Depends: none'),
-        'refactor that changes traces': good.replace('- Depends: M1-01\n- Traces: unchanged', '- Depends: M1-01\n- Traces: may change: it does'),
+        'refactor that changes traces': head + gate + tidy.replace('unchanged', 'may change: so'),
         'unknown dependency': good.replace('- Depends: M1-01', '- Depends: M1-01, M1-09'),
         'no exit test': good.replace('Exit test: `true`\n', ''),
-        'no text': good.replace('Text.\n## M1-02', '## M1-02'),
-        'later milestone': good.replace('- Depends: none', '- Depends: M2-01') +
-                           '# M2 Second\nExit test: `true`\n## M2-01 Late\n- Kind: non-simulation\n- Depends: none\n'
-                           '- Traces: unchanged\n- Acceptance: `true`\n- Runs on: any\nText.\n',
+        'no text': head + gate.replace('Text.\n', '') + tidy,
+        'later milestone': good.replace('- Depends: none', '- Depends: M2-01') + late,
     }
     for name, text in broken.items():
         assert check([(name, text)])[2], 'not rejected: ' + name

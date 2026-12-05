@@ -99,3 +99,8 @@ dkms.conf
 
 # Python bytecode from tools/
 __pycache__/
+
+# Build output, downloads, and the worktrees of agents
+/build/
+/build-*/
+/.claude/worktrees/

@@ -257,7 +257,7 @@ writing: list them in `tools/check/game-sim.txt` (`spawn`, `domovethings`, `move
 - Acceptance: `sh -c 'python3 tools/check/converge.py Engine/src/engine.c --zero --functions tools/check/engine-sim.txt && ctest --test-dir build -L "retail|replay|own" --output-on-failure'`
 - Runs on: data
 
-`fetch_refs.sh` also clones gamesrc-ver-recreation's Build engine at commit `88ffca1`; the 1.5 EXE
+The engine reconstruction is `build/refs/recon-build` (M1-17); the 1.5 EXE
 links its build of 1996-11-12. Converge the functions the simulation calls (`clipmove`, `getzrange`,
 `hitscan`, `updatesector`, `krand`, `movesprite`'s callees, `setsprite`, `insertsprite`, `cansee` and
 the rest; list them in `tools/check/engine-sim.txt`). Evidence 1a found them token-identical to Ken's
