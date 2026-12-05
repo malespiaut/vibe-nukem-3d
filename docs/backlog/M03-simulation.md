@@ -255,6 +255,10 @@ writing: list them in `tools/check/game-sim.txt` (`spawn`, `domovethings`, `move
 tools/check/game-sim.txt` to `tools/check/converge.txt` (M1-16), with its count in
 `tools/check/converge.json`. The drawing and menu functions of the file converge in M5.
 
+`converge.py --check` learns one thing first, tested by its `--self-test`: a file with a count in
+`converge.json` that is no row of `converge.txt` is exit 1. The review of M1-16 removed a row and
+the check still passed.
+
 ## M3-20 Engine simulation functions against the 1996-11-12 engine
 
 - Kind: fix

@@ -156,18 +156,78 @@ Not here: frame capture, menus, savegames. Those parts of the spike stay where t
 
 Goal: the DOS traces are in the repository, and one command proves they still come out of the EXE.
 
-- `tests/corpus.txt`, one line per trace: `NAME VERSION DEMO MAP TICS`, `MAP` is `-` for the demo's own
-  map. First lines: `1.5/demo1 1.5 DEMO1.DMO - 2706`, `1.5/demo2 … 3936`, `1.5/demo3 … 3237`,
-  `1.4/demo1 … 3808`, `1.4/demo2 … 2162`, `1.4/demo3 … 1657`, `1.3d/demo1 … 7031`, `1.3d/demo2 … 11269`.
-- For 1.4 add three more lines named `1.4/demoN+grpcon`: the same demos with the GRP's own
-  `GAME.CON` and `USER.CON` beside the EXE instead of the installed ones (evidence 1e).
-- `tests/traces/NAME.trace` for each line. Trace files are not game data.
-- `tools/oracle/regen.sh`: regenerate every trace, several emulators in parallel but at most four
-  (evidence: seven at once missed boot timeouts). `--check` compares with the committed files and
-  exits 1 at the first difference, printing the tic. `--only PREFIX` limits both to the corpus
-  lines whose name starts with PREFIX.
-- Checked by `regen.sh --check`: a committed trace with one line changed makes it exit 1 and print
-  that line's tic; a corpus line whose trace file is missing makes it exit 1.
+**Corpus.** `tests/corpus.txt` has one line per trace, five fields separated by one space:
+`NAME VERSION DEMO MAP TICS`. `DEMO` is a file of the install, `MAP` the map it plays, `TICS` the
+number of lines of the trace. Empty lines and lines that start with `#` are skipped. The file
+holds the eleven lines of this table, in this order. The trace of a line is
+`tests/traces/NAME.trace`, in the full form of `docs/trace-format.md`. Trace files are not game
+data.
+
+| Line of `tests/corpus.txt` | sha256 of its trace |
+|---|---|
+| `1.5/demo1 1.5 DEMO1.DMO E3L11 2706` | `3c0c455de2c12ad196d25e8ce80dcc9a55a5534304b074cb9ab7fb2532f8b738` |
+| `1.5/demo2 1.5 DEMO2.DMO E4L11 3936` | `1ee26efbf1c887f99bc345b9d64f584728c844b8252f80a72ab039d5eac2bcd1` |
+| `1.5/demo3 1.5 DEMO3.DMO E4L2 3237` | `cbcde47d8f921eea95aa0e12b4eae3b0b8f2a46a96cfde98782d92c9684682b3` |
+| `1.4/demo1 1.4 DEMO1.DMO E3L11 3808` | `7988f3b5b078e795b680518901ac219eff2ef1189d79fa0fccccfaffb2570307` |
+| `1.4/demo2 1.4 DEMO2.DMO E4L11 2162` | `24f3e53e3ba42203402a683dfa814fb1f9a43b2f62829a3a72e1f42f181aab83` |
+| `1.4/demo3 1.4 DEMO3.DMO E4L2 1657` | `9021f20fd8210614324b01b1b8d61526ed970ea84753ec557b11099b28003558` |
+| `1.4/demo1+grpcon 1.4 DEMO1.DMO E3L11 3808` | `77f02f784894385a279da1f0821b32cddfcb2048ba7f33a1bf5551c2a7932c6c` |
+| `1.4/demo2+grpcon 1.4 DEMO2.DMO E4L11 2162` | `7fd0a97924f7897c5af78fb3f1852c3ab240b63df33baa55a0dfa915b58c8ec4` |
+| `1.4/demo3+grpcon 1.4 DEMO3.DMO E4L2 1657` | `e695fd7f1b62712dfacb269146d433e20f82068e834b8bd0ff5fcf26ed48e53e` |
+| `1.3d/demo1 1.3d DEMO1.DMO E2L8 7031` | `97d5a22d5e669ba191912e52512e1649a506552e1de1579f978cacfdbfdd000b` |
+| `1.3d/demo2 1.3d DEMO2.DMO E3L3 11269` | `37c3f6eef79401fa4ad9410a6ac64d5464f00c5809098b6b5403f3e494039f51` |
+
+The coordinator made these traces with the oracle of M1-03 on 2026-12-05; `1.4/demo3` and the two
+1.3D lines were made twice, with equal results. A trace of yours with another hash is not
+committed: stop and report the line and the hash you get in two runs.
+
+**The GRP's own CON files.** The 1.4 install has the 1.5 `GAME.CON` and `USER.CON` beside the
+EXE, the EXE reads those before the GRP's, and the GRP holds older ones (evidence 1e). A line
+whose name ends with `+grpcon` plays with the GRP's own. `tools/oracle/dostrace.py` gains the
+option `--grpcon`: in its copy of the install, `GAME.CON` and `USER.CON` are replaced by the
+files of those names inside the copy's `DUKE3D.GRP`, which `grp_file()` reads. In the 1.4 GRP
+they are 151133 and 45449 bytes, sha1 `a19ce539c9db82f5a9107a6a5a204f5fc8629789` and
+`b0c41c202ac86c5a418feb318471a4c900727a7e`. `DEFS.CON` is the same file in both places and
+stays. Each `+grpcon` trace differs from the trace without it at tic 0, in the `hit` column.
+
+**`tools/oracle/regen.sh [--check] [--only PREFIX]`.**
+
+- For each line of the corpus it runs `python3 tools/oracle/dostrace.py --version VERSION --map
+  MAP.MAP --demo DEMO --tics TICS --timeout 1800`, with `--grpcon` for a `+grpcon` name, at most
+  four at a time: seven at once missed boot timeouts.
+- The boot floppy is `build/boot.img`, made with `mkboot.sh` when it is missing and checked with
+  `mkboot.sh --check` in every run, as `selftest.sh` does.
+- Without `--check` each trace is written to `tests/traces/NAME.trace` and `NAME: written` is
+  printed.
+- With `--check` nothing under `tests/` is written. Each new trace goes to a temporary directory
+  and is compared by `python3 tools/trace/tracediff.py COMMITTED NEW`. For each line of the
+  corpus, in the corpus's order, the script prints `NAME: ` and the first line `tracediff.py`
+  printed (`identical: 2706 tics`, `first divergence at tic 5: seed differ`), or
+  `NAME: no committed trace`. Exit 1 when a line is not `identical`.
+- `--only PREFIX` keeps the lines of the corpus whose name starts with `PREFIX`. When none is
+  left, exit 2.
+- Exit 2 with one line on stderr: an unknown option, `DN3D_GAMEFILES` not set, a line of the
+  corpus that has not five fields, a `dostrace.py` that fails (the last line of its stderr is
+  the message).
+- The temporary directory is removed when the script ends, whatever its exit status.
+- Measured: one emulator does about 20 tics a second, 90 seconds for the 1657 tics of
+  `1.4/demo3` and 180 for the 3237 of `1.5/demo3`. The corpus has 43433 tics.
+
+**Checked.** A break is judged with `sh tools/oracle/regen.sh --check --only 1.4/demo3`, which
+runs two lines of the corpus in about two minutes, instead of the whole acceptance command
+(`SKEPTIC.md`, row 10):
+
+- one line changed in `tests/traces/1.4/demo3.trace` makes it exit 1 and print
+  `1.4/demo3: first divergence at tic N` with that line's tic;
+- `tests/traces/1.4/demo3+grpcon.trace` removed makes it exit 1 and print
+  `1.4/demo3+grpcon: no committed trace`;
+- a `dostrace.py` that ignores `--grpcon` makes it exit 1 and print
+  `1.4/demo3+grpcon: first divergence at tic 0: hit differ`.
+
+Checked once, by hand: `sha256sum` of the eleven committed traces gives the values of the table,
+and `tests/corpus.txt` holds its eleven lines.
+
+Not here: replays on other maps (M1-12), the port's trace (M1-06), shareware 1.3D (M9).
 
 ## M1-05 CMake build of the tree as it stands
 
@@ -337,8 +397,9 @@ The shipped demos execute about half of the simulation code. The EXE accepts a d
 names another map (bytes 5 and 6: volume, level), so each input stream is a test on every map.
 
 - `tests/corpus.txt` gains `1.5/demoN@ExLy` for the three 1.5 demos on each of the 41 maps of the
-  1.5 GRP, except each demo's own map: 120 lines. `regen.sh` and `port.py` make the derived demo in
-  a temporary directory and delete it. It is never stored.
+  1.5 GRP, except each demo's own map: 120 lines. `MAP` is the `ExLy` of the name (M1-04); a
+  name with `@` plays a copy of `DEMO` whose header names that map. `regen.sh` and `port.py`
+  make the derived demo in a temporary directory and delete it. It is never stored.
 - Commit the 120 DOS traces in short form.
 - CTest label `replay` for them.
 - `tools/trace/status.py`: run the port on every corpus line that is not a shipped demo and print
