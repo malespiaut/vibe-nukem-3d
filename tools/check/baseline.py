@@ -1,0 +1,281 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Warnings and long functions of the original files, measured against a base commit.
+
+Usage: baseline.py --print | --check [BASE] | --self-test
+"""
+import concurrent.futures
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+import tempfile
+
+SOURCE_DIRS = ("Engine/src/", "Game/src/")
+WARN_FLAGS = ["-Wall", "-Wextra", "-Wpedantic", "-Wconversion", "-fsyntax-only"]
+DROP_WITH_VALUE = {"-o", "-MT", "-MF"}
+LONG_LINES = 70
+JOBS = 8
+MARKER = re.compile(r'#\s*(\d+)\s+"((?:[^"\\]|\\.)*)"')
+
+
+def git(root, *args):
+    """Run git in root and return its stripped output; a failure ends the program."""
+    done = subprocess.run(["git", "-C", root, *args], capture_output=True, text=True)
+    if done.returncode != 0:
+        sys.exit(f"git {' '.join(args)}: {done.stderr.strip()}")
+    return done.stdout.strip()
+
+
+def load_entries(root):
+    """Compile lines of the files under SOURCE_DIRS, keyed by path relative to root."""
+    db = os.path.join(root, "build", "compile_commands.json")
+    if not os.path.exists(db):
+        subprocess.run(["cmake", "-B", "build", "-S", ".", "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON"],
+                       cwd=root, check=True, stdout=subprocess.DEVNULL)
+    with open(db, encoding="utf-8") as f:
+        entries = json.load(f)
+    lines = {}
+    for e in entries:
+        path = os.path.join(e["directory"], e["file"])
+        rel = os.path.relpath(path, root).replace(os.sep, "/")
+        if not rel.startswith(SOURCE_DIRS):
+            continue
+        args = e["arguments"] if "arguments" in e else shlex.split(e["command"])
+        lines[rel] = (e["directory"], args)
+    return lines
+
+
+def strip_outputs(args):
+    """The compile line without its -o, -MD, -MT and -MF arguments."""
+    out = []
+    skip = False
+    for a in args:
+        if skip:
+            skip = False
+            continue
+        if a in DROP_WITH_VALUE:
+            skip = True
+            continue
+        if a == "-MD":
+            continue
+        out.append(a)
+    return out
+
+
+def run(cwd, args):
+    """Run a compiler line under LC_ALL=C; a failed compile ends the program."""
+    env = dict(os.environ, LC_ALL="C")
+    done = subprocess.run(args, cwd=cwd, env=env, capture_output=True, text=True)
+    if done.returncode != 0:
+        sys.exit(f"compile failed: {shlex.join(args)}\n{done.stderr}")
+    return done
+
+
+def count_warnings(cwd, args):
+    """Lines with 'warning:' when -w is replaced by WARN_FLAGS."""
+    line = []
+    for a in strip_outputs(args):
+        line += WARN_FLAGS if a == "-w" else [a]
+    done = run(cwd, line)
+    return sum("warning:" in s for s in (done.stdout + done.stderr).splitlines())
+
+
+def skip_literal(text, i):
+    """Index just past the string or character literal that starts at text[i]."""
+    quote = text[i]
+    i += 1
+    while i < len(text) and text[i] != quote and text[i] != "\n":
+        i += 2 if text[i] == "\\" else 1
+    return i + 1
+
+
+def find_functions(text, source):
+    """(line, length) of each function of source in the preprocessed text.
+
+    A '{' at brace depth 0 whose previous token is ')' opens a function and the matching '}'
+    closes it. Lines come from the line markers.
+    """
+    want = os.path.realpath(source)
+    found = []
+    depth = 0
+    prev = ""
+    opened = None
+    cur_file, cur_line = "", 0
+    for raw in text.split("\n"):
+        # A line marker sets file and line of the next line; other directives are skipped.
+        if raw.startswith("#"):
+            m = MARKER.match(raw)
+            if m:
+                cur_file, cur_line = m.group(2), int(m.group(1))
+            else:
+                cur_line += 1
+            continue
+        i = 0
+        while i < len(raw):
+            c = raw[i]
+            if c in "\"'":
+                i = skip_literal(raw, i)
+                prev = c
+                continue
+            i += 1
+            if c.isspace():
+                continue
+            if c == "{":
+                if depth == 0 and prev == ")":
+                    opened = (cur_file, cur_line)
+                depth += 1
+            elif c == "}":
+                depth -= 1
+                if depth == 0 and opened is not None:
+                    if opened[0] == cur_file and os.path.realpath(cur_file) == want:
+                        found.append((opened[1], cur_line - opened[1] + 1))
+                    opened = None
+            prev = c
+        cur_line += 1
+    return found
+
+
+def long_functions(cwd, args, source):
+    """(line, length) of each function of source over LONG_LINES lines."""
+    done = run(cwd, strip_outputs(args) + ["-E"])
+    return [f for f in find_functions(done.stdout, source) if f[1] > LONG_LINES]
+
+
+def measure_file(root, rel, cwd, args, src_root):
+    """(warnings, long functions) of rel in root, with src_root's paths moved to root.
+
+    None when root does not have rel.
+    """
+    path = os.path.join(root, rel)
+    if not os.path.exists(path):
+        return None
+    moved = [a.replace(src_root + "/", root + "/") for a in args]
+    return count_warnings(cwd, moved), long_functions(cwd, moved, path)
+
+
+def measure(root, lines, src_root):
+    """{rel: (warnings, long functions)} for every compile line, JOBS files at a time."""
+    with concurrent.futures.ThreadPoolExecutor(max_workers=JOBS) as pool:
+        jobs = {rel: pool.submit(measure_file, root, rel, cwd, args, src_root)
+                for rel, (cwd, args) in lines.items()}
+        return {rel: job.result() for rel, job in sorted(jobs.items())}
+
+
+def do_print(root):
+    """Per file its warnings and long functions, then both totals."""
+    counts = measure(root, load_entries(root), root)
+    counts = {rel: c or (0, []) for rel, c in counts.items()}
+    for rel, (warnings, longs) in counts.items():
+        print(f"{rel} warnings {warnings}")
+        for line, length in longs:
+            print(f"{rel}:{line} {length}")
+    print(f"total warnings {sum(c[0] for c in counts.values())}")
+    print(f"total long functions {sum(len(c[1]) for c in counts.values())}")
+    return 0
+
+
+def do_check(root, base):
+    """Exit status 1 when a file has more warnings or long functions than in base."""
+    lines = load_entries(root)
+    if base is None:
+        base = git(root, "merge-base", "HEAD", "origin/master")
+    tmp = tempfile.mkdtemp(prefix="baseline-")
+    tree = os.path.join(tmp, "base")
+    try:
+        git(root, "worktree", "add", "-q", "--detach", tree, base)
+        old = measure(tree, lines, root)
+    finally:
+        subprocess.run(["git", "-C", root, "worktree", "remove", "--force", tree],
+                       capture_output=True)
+        subprocess.run(["git", "-C", root, "worktree", "prune"], capture_output=True)
+        subprocess.run(["rm", "-rf", tmp])
+    new = measure(root, lines, root)
+    status = 0
+    for rel, now in new.items():
+        if now is None:
+            continue
+        warnings, longs = now
+        # A file the base does not have counts from 0.
+        was_warnings, was_longs = old[rel] or (0, [])
+        if warnings > was_warnings:
+            print(f"{rel}: warnings {was_warnings} -> {warnings}")
+            status = 1
+        if len(longs) > len(was_longs):
+            print(f"{rel}: long functions {len(was_longs)} -> {len(longs)}")
+            status = 1
+    print("baseline: " + ("worse than " if status else "not worse than ") + base)
+    return status
+
+
+ONE_WARNING = "int f(void) { int x; return 0; }\n"
+SELF_TEST_STEPS = [
+    # (what the step tests, file, its text, expected exit status of --check against the first
+    # commit, which holds Game/src/a.c as ONE_WARNING). Steps follow each other.
+    ("added warning", "Game/src/a.c", "int f(void) { int x; int y; return 0; }\n", 1),
+    ("removed warning", "Game/src/a.c", "int f(void) { return 0; }\n", 0),
+    ("70 lines", "Game/src/a.c", "int g(void)\n{\n" + "    ;\n" * 68 + "}\n", 0),
+    ("71 lines", "Game/src/a.c", "int g(void)\n{\n" + "    ;\n" * 69 + "}\n", 1),
+    ("back to base", "Game/src/a.c", ONE_WARNING, 0),
+    ("new file, one warning", "Engine/src/b.c", ONE_WARNING, 1),
+]
+
+
+def self_test():
+    """Run --check on commits of a temporary repository; exit status 1 on a wrong result."""
+    tmp = tempfile.mkdtemp(prefix="baseline-test-")
+    try:
+        return self_test_in(os.path.realpath(tmp))
+    finally:
+        subprocess.run(["rm", "-rf", tmp])
+
+
+def self_test_in(root):
+    """The steps of SELF_TEST_STEPS in a repository made in root."""
+    os.makedirs(os.path.join(root, "Game/src"))
+    os.makedirs(os.path.join(root, "Engine/src"))
+    os.makedirs(os.path.join(root, "build"))
+    with open(os.path.join(root, "Game/src/a.c"), "w", encoding="utf-8") as f:
+        f.write(ONE_WARNING)
+    entries = []
+    for rel in ("Game/src/a.c", "Engine/src/b.c"):
+        cmd = ["cc", "-std=c17", "-w", "-o", rel + ".o", "-c", os.path.join(root, rel)]
+        entries.append({"directory": os.path.join(root, "build"), "file": os.path.join(root, rel),
+                        "command": shlex.join(cmd)})
+    with open(os.path.join(root, "build/compile_commands.json"), "w", encoding="utf-8") as f:
+        json.dump(entries, f)
+    commit = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false",
+              "commit", "-q", "-m", "t"]
+    git(root, "init", "-q")
+    git(root, "add", "Game")
+    git(root, *commit)
+    base = git(root, "rev-parse", "HEAD")
+    failed = 0
+    for name, rel, text, want in SELF_TEST_STEPS:
+        with open(os.path.join(root, rel), "w", encoding="utf-8") as f:
+            f.write(text)
+        git(root, "add", rel)
+        git(root, *commit)
+        got = subprocess.run([sys.executable, os.path.abspath(__file__), "--check", base],
+                             cwd=root, capture_output=True, text=True).returncode
+        print(f"self-test {name}: exit {got}, want {want}")
+        failed |= got != want
+    print("self-test " + ("FAILED" if failed else "passed"))
+    return 1 if failed else 0
+
+
+def main(argv):
+    if argv == ["--self-test"]:
+        return self_test()
+    root = git(os.getcwd(), "rev-parse", "--show-toplevel")
+    if argv == ["--print"]:
+        return do_print(root)
+    if argv[:1] == ["--check"] and len(argv) <= 2:
+        return do_check(root, argv[1] if len(argv) == 2 else None)
+    sys.exit(__doc__.strip())
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
