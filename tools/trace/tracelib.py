@@ -69,7 +69,7 @@ def canon_hit(hit, spr, i, script, words):
     ang (3): only written when a weapon hits, and only read while extra >= 0; until then it holds what the
         memory held before, which on DOS is CON label text.
     temp_data (47..70): a CON actor keeps pointers into script[] there; turn them into word indexes.
-    T1, T2, T5 of MUSICANDSFX sprites: movefx() keeps SoundToggle, "is playing" and a real-time countdown
+    T1, T2, T5 of MUSICANDSFX sprites: movefx() keeps SoundToggle, "is playing" and a countdown
         there (ACTORS.C movefx), so they follow the sound set-up, not the simulation."""
     b = bytearray(hit[i * HIT_SIZE:(i + 1) * HIT_SIZE])
     b[15:17] = b'\0\0'

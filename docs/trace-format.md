@@ -39,14 +39,14 @@ for a reason that is not a port bug") and the `MUSICANDSFX` row; none is revised
 |---|---|---|
 | `ps.scream_voice` | 828..831 | a voice handle returned by `spritesound`, 2003: `PLAYER.C:2867` |
 | `ps.palette` | 894..897 | a pointer, 2003: `PREMAP.C:468` |
-| `ps.visibility` | 616..619 (also 1.3D, same offset) | changed once per rendered frame in `displayrooms()`, 2003: `GAME.C:2970-2973`, `GAME.C:5541` |
+| `ps.visibility` | 616..619 (also 1.3D, same offset) | changed once per rendered frame in `displayrooms()`, 2003: `GAME.C:2970-2973`, and set to -127 by `animatesprites()` for an `EXPLOSION2`, `GAME.C:5541` |
 | sprite `filler` | 19 | never written by the game; holds leftover CON label text on DOS, 2003: `GAME.C:7108-7109` |
 | `yoffset` of `APLAYER` (1405) sprites | 23 | `animatesprites()` per rendered frame, 2003: `GAME.C:5317-5318` |
 | `yvel` of sector effector 27 (picnum 1, lotag 27) | 34..35 | not zeroed: clamped as `displayrooms()` does (-100 if below 0, 300 if above 199, else unchanged), 2003: `GAME.C:2795-2796` |
 | sector ceiling panning when `ceilingstat & 1` and `ceilingpicnum == 79` (`CLOUDYSKIES`) | 22..23 | `moveclouds()` per rendered frame, 2003: `GAME.C:2211-2227` |
-| `hittype.dispicnum` | 15..16 | written by `animatesprites()` per frame, read only at 2003: `GAME.C:5599` |
+| `hittype.dispicnum` | 15..16 | written by `animatesprites()` per frame, 2003: `GAME.C:5465`, `5477`, `5621`; read only in `animatesprites()` itself, at `GAME.C:5464`, `5475`, `5599` |
 | `hittype.ang` while `extra < 0` | 3..4 | written only on a weapon hit; before that, leftover memory |
-| `hittype.temp_data[0]`, `[1]`, `[4]` (`T1`, `T2`, `T5` in the CON source's numbering) of `MUSICANDSFX` (5) sprites | 47..54, 63..66 | `movefx()` keeps `SoundToggle`, "is playing" and a real-time countdown there, so they follow the sound set-up, 2003: `ACTORS.C:1327-1329` |
+| `hittype.temp_data[0]`, `[1]`, `[4]` (`T1`, `T2`, `T5` in the CON source's numbering) of `MUSICANDSFX` (5) sprites | 47..54, 63..66 | `movefx()` keeps `SoundToggle` (`T2`), "is playing" (`T1`) and a countdown to the next random sound (`T5`) there, so they follow the sound set-up, 2003: `ACTORS.C:1327-1331`, `1370`, `1380-1386` |
 
 Not a mask but a re-encoding: a `temp_data` word `v` with `script <= v < script + 4 * words` (the
 script base and size come from the raw header; `MAXSCRIPTSIZE` 20460 in 1.5, 20000 in 1.3D) becomes
