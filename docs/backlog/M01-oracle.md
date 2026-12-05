@@ -198,7 +198,7 @@ stays. Each `+grpcon` trace differs from the trace without it at tic 0, in the `
 - The boot floppy is `build/boot.img`, made with `mkboot.sh` when it is missing and checked with
   `mkboot.sh --check` in every run, as `selftest.sh` does.
 - Without `--check` each trace is written to `tests/traces/NAME.trace` and `NAME: written` is
-  printed.
+  printed, once every run has succeeded: a run that fails leaves `tests/` as it was.
 - With `--check` nothing under `tests/` is written. Each new trace goes to a temporary directory
   and is compared by `python3 tools/trace/tracediff.py COMMITTED NEW`. For each line of the
   corpus, in the corpus's order, the script prints `NAME: ` and the first line `tracediff.py`
@@ -206,15 +206,19 @@ stays. Each `+grpcon` trace differs from the trace without it at tic 0, in the `
   `NAME: no committed trace`. Exit 1 when a line is not `identical`.
 - `--only PREFIX` keeps the lines of the corpus whose name starts with `PREFIX`. When none is
   left, exit 2.
-- Exit 2 with one line on stderr: an unknown option, `DN3D_GAMEFILES` not set, a line of the
-  corpus that has not five fields, a `dostrace.py` that fails (the last line of its stderr is
-  the message).
-- The temporary directory is removed when the script ends, whatever its exit status.
+- Exit 2 with one line on stderr: an unknown option, `--only` without its `PREFIX`,
+  `DN3D_GAMEFILES` not set, a line of the corpus that has not five fields (whether `--only`
+  keeps it or not), a `dostrace.py` that fails (the last line of its stderr is the message).
+  After a `dostrace.py` that fails no run is started, the others are stopped, and no `NAME:`
+  line is printed.
+- The temporary directory is removed when the script ends, whatever its exit status, and no
+  emulator is left running. A signal ends it the same way, with exit 1.
+- Measured: the whole corpus takes 14 minutes with four emulators.
 - Measured: one emulator does about 20 tics a second, 90 seconds for the 1657 tics of
   `1.4/demo3` and 180 for the 3237 of `1.5/demo3`. The corpus has 43433 tics.
 
 **Checked.** A break is judged with `sh tools/oracle/regen.sh --check --only 1.4/demo3`, which
-runs two lines of the corpus in about two minutes, instead of the whole acceptance command
+runs two lines of the corpus in about 90 seconds, instead of the whole acceptance command
 (`SKEPTIC.md`, row 10):
 
 - one line changed in `tests/traces/1.4/demo3.trace` makes it exit 1 and print

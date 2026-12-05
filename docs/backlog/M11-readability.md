@@ -307,3 +307,7 @@ defect, or this text has: report the first file that differs, do not adjust.
 Not here: a tracked symbolic link (the tree has none), `async def` and a `def` indented with a
 tab in Python, a file that cannot be read.
 
+Not tested, as its review showed: `intmax_t`, two functions of one name, the place of `balance`
+in the order of the rules, and a cycle of more than two functions. `a-- > f()` reads as a member
+call.
+

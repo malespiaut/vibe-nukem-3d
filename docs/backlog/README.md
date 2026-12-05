@@ -197,6 +197,7 @@ one fresh skeptic per round.
 | M1-18 mutation helper | 132 | reject three times, accept | three ways to write outside its copy |
 | M1-21 | 143 | accept | thread-local data, and a name that a library defines, still compare as equal; filed as M1-23 |
 | M11-01 style checker | 146 | accept | a C file with unbalanced braces is counted short; filed as M11-11 |
+| M11-11 | 149 | accept | four things its self-test does not guard, listed in the issue |
 
 - A change can be accepted and still be wrong, when its issue is. M1-14 does what its issue says,
   and the issue said that a call sent to another function always shows in the object file. The
