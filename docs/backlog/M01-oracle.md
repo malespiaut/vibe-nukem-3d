@@ -376,29 +376,59 @@ A refactor of simulation code must show that the corpus executes every line it c
 - Acceptance: `sh tools/check/bincmp.sh --self-test`
 - Runs on: any
 
-`tools/check/bincmp.sh BASE HEAD`: build both commits in temporary worktrees with the same flags,
-`-g0` and `-ffile-prefix-map`, then compare the code and data sections of every object. Exit 0 when
-all are equal. `--self-test` makes two throwaway commits in a temporary clone: renaming a static
-function passes, changing a constant fails. `assert` prints file and line, so a rename that moves
-lines changes the data: say so in the output when only line numbers differ.
+`tools/check/bincmp.sh BASE HEAD` proves that two commits compile to the same code.
+
+- Build both commits in temporary worktrees: `cmake -B build -S .` with
+  `-DCMAKE_C_FLAGS='-g0 -ffile-prefix-map=WORKTREE=.'`, then `cmake --build`. The tools run under
+  `LC_ALL=C`: `readelf` prints in the user's language otherwise.
+- Compare every object file of the two builds, by path. Two objects are equal when they have
+  - the same sections named `.text*`, `.rodata*`, `.data*` and `.bss*`, with the same sizes;
+  - the same bytes in the first three kinds (`objcopy -O binary --only-section`);
+  - the same relocations: offset, type, index in the symbol table and addend (`readelf -rW`
+    without its name column). Measured with GCC 16.2: a renamed function or variable keeps its
+    index, a call that goes to another function does not.
+- Exit 0 when every object is equal. Otherwise print each object and what differs, then the line
+  `assert and __LINE__ carry line numbers: a change that moves lines changes the code`, and exit 1.
+  An object only one build has is a difference.
+- The linked program is not compared: under `-fcommon` the linker places common symbols by name,
+  so a rename moves them.
+- `--self-test` makes throwaway commits in a temporary clone of the repository and compares each
+  with its parent. Tested: renaming a static function passes; renaming a global variable that two
+  files use passes; changing a constant fails; making a call go to another function fails; adding
+  a source file to the build fails.
 
 ## M1-15 Baselines for warnings and long functions
 
 - Kind: non-simulation
 - Depends: M1-05
 - Traces: unchanged
-- Acceptance: `python3 tools/check/baseline.py --check`
+- Acceptance: `sh -c 'python3 tools/check/baseline.py --self-test && python3 tools/check/baseline.py --check'`
 - Runs on: any
 
-AGENTS.md lets two counts only fall: warnings per original file, and functions over 70 lines.
+AGENTS.md lets two counts only fall: warnings per original file, and functions over 70 lines. A
+warning count depends on the compiler, so none is stored: a commit is measured against its base
+with the compiler at hand.
 
-- `tools/check/baseline.py`: compile each file under `Engine/src` and `Game/src` with
-  `-Wall -Wextra -Wpedantic -Wconversion -fsyntax-only` and count warnings per file; count functions
-  over 70 lines per file.
-- `tools/check/baseline.json` holds both. `--check` exits 1 when any count is above it. `--update`
-  rewrites it and refuses to raise a count.
-- Checked: a count of `baseline.json` lowered by one makes `--check` exit 1; raised by one, it
-  makes `--update` exit 1 and leave the file as it was.
+- Files and flags come from `build/compile_commands.json`: the files under `Engine/src` and
+  `Game/src` that the build compiles, 40 today. When it is missing, `tools/check/baseline.py` runs
+  `cmake -B build -S . -DCMAKE_EXPORT_COMPILE_COMMANDS=ON` first.
+- Warnings of a file: its compile line with `-w` replaced by
+  `-Wall -Wextra -Wpedantic -Wconversion -fsyntax-only`, without its `-o`, `-MD`, `-MT` and `-MF`
+  arguments, run under `LC_ALL=C`. The count is the number of lines with `warning:`.
+- Long functions of a file: in the compiler's `-E` output for the same line, a `{` at brace depth
+  0 whose previous token is `)` opens a function and the matching `}` closes it; string and
+  character literals are skipped. The length is the closing line minus the opening line plus one,
+  read from the line markers. Only functions of the file itself count. Over 70 is long.
+- `--print`: per file the warning count and each long function as `FILE:LINE LENGTH`, then both
+  totals. Put the totals in the pull request.
+- `--check [BASE]`: measure `BASE` in a temporary worktree and the working tree, both with the
+  flags of the working tree's `compile_commands.json`. `BASE` defaults to the merge base with
+  `origin/master`. Exit 1 and print the file when one has more warnings or more long functions
+  than in `BASE`. A file `BASE` does not have counts from 0.
+- `--self-test`, in a temporary git repository with a `compile_commands.json` of its own. Tested:
+  a commit that adds a warning to a file fails; one that removes a warning passes; a function of
+  exactly 70 lines is not long; growing it to 71 fails; a new file with one warning fails.
+- Python standard library only.
 
 ## M1-16 Convergence check against the 1.5 source text
 

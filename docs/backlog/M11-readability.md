@@ -85,7 +85,7 @@ this issue once per file if one pull request is too large.
 - Acceptance: `sh -c 'python3 tools/check/baseline.py --fell long_functions origin/master && python3 tools/check/covered.py origin/master HEAD && ctest --test-dir build -L "retail|retail14|retail13|replay|own" --output-on-failure && ctest --test-dir build-clang -L "retail|retail14|retail13|replay|own" --output-on-failure'`
 - Runs on: data
 
-One function of `tools/check/baseline.json` per pull request, largest first (`moveeffectors`,
+One function of the list `baseline.py --print` gives per pull request, largest first (`moveeffectors`,
 `processinput`, `spawn`, `parsecommand`, `drawrooms`). Cut it along its own `case` labels and
 blocks into `static` functions of at most 70 lines; statements keep their order; a `goto` goes when
 its function is split. Citations of the 2003 source stay findable: each new function names the
