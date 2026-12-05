@@ -86,11 +86,11 @@ filed issues in place.
 
 Three issues of M1 went through an author and a fresh skeptic per round on 2026-12-05.
 
-| Issue | Round 1 | Round 2 | Round 3 | Round 4 | Round 5 |
-|---|---|---|---|---|---|
-| M1-05 build | accept | reject | accept | | |
-| M1-02 boot floppy | accept | reject | reject | accept | |
-| M1-01 trace library | accept | reject | reject | reject | PENDING |
+| Issue | Round 1 | Round 2 | Round 3 | Round 4 | Round 5 | Round 6 |
+|---|---|---|---|---|---|---|
+| M1-05 build | accept | reject | accept | | | |
+| M1-02 boot floppy | accept | reject | reject | accept | | |
+| M1-01 trace library | accept | reject | reject | reject | reject | accept |
 
 Round 1 accepted three branches with defects: a build flag the measured build had was missing, a
 check passed a damaged image, tests passed on broken code, one text carried no output, new files
@@ -102,8 +102,10 @@ one named a defect that was there.
 - An acceptance command runs the thing it accepts.
 - The skeptic rejects a text with no output, a new file with no SPDX line, an untold departure
   from the issue and a branch that does not merge (rows 17, 18, 20, 21).
-- A surviving broken-code change rejects only when it contradicts the issue (row 10). Without that
-  bound every fresh skeptic found another one, and M1-01 did not end.
+- A surviving broken-code change rejects only when it contradicts the issue, and only three kinds
+  of change count (row 10). Every fresh skeptic had found another one; M1-01 ended when its issue
+  asked for a loop over every byte and a test on both sides of every condition.
+- A pull request rejected three times goes to the owner before a fourth round.
 - A skeptic can be wrong. One reason of round 4 was false; the author answers such a reason with a
   command, not a commit.
 - Every filed issue ends with a hand-in checklist. M1-17 fetches the sources the citations need;
@@ -113,8 +115,8 @@ one named a defect that was there.
 - Two issues with no dependency between them must not need the same file. The checker cannot see
   that; row 20 catches it at review.
 
-No issue changed size: an author round took one to five minutes, a review two to three. The count
-changed: three to five rounds per issue while its text was loose, one once it was exact. The three
+No issue changed size: an author round took one to six minutes, a review two to four. The count
+changed: three to six rounds per issue while its text was loose, one once it was exact. The three
 were the smallest kind, with no game data and no simulation code. Nothing is known yet about
 fixes, refactors and oracle work.
 
