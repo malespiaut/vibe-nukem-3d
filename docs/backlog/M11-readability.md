@@ -279,7 +279,7 @@ one. The text of M11-01 holds for everything else.
   function calls another one when its body holds the other's name, directly followed by `(` and
   not directly preceded by `.` or by `->` (the tokens `-` and `>`): `p->f()` calls a member. A
   function that calls itself is a cycle of one. A cycle that passes through another file is not
-  seen.
+  seen. Where two functions of a file have one name, a call to that name reaches both.
 - `boolparam`: a parameter that also holds `*` is not counted. A pointer to a flag is no flag.
 - `type`: `intmax_t` and `uintmax_t` join the list.
 - `--check` counts both sides with the tool of the working tree, so this change passes its own
@@ -296,8 +296,8 @@ defect, or this text has: report the first file that differs, do not adjust.
 
 **Tested by `--self-test`.** The cases of M11-01 stay, with the same results. New cases:
 
-- `balance`: a file that is one `}` counts 1; `void f(void) {` counts 1; `void f(void) { }`
-  counts 0;
+- `balance`: a file that is one `}` counts 1; `} {` counts 1, the only case where the depth
+  falls below 0 and still ends at 0; `void f(void) {` counts 1; `void f(void) { }` counts 0;
 - `recursion`: `void f(void) { g(); } void g(void) { f(); }` counts 2;
   `void f(void) { g(); } void g(void) { }` counts 0; `void f(void) { p->f(); }` counts 0;
   `void f(void) { s.f(); }` counts 0;
