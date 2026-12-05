@@ -123,7 +123,8 @@ compare() {
 
 # Self-test fixture: its own files and library, appended to the build, so that the test does not
 # depend on names of the game that renames will change. noinline keeps the static function a
-# symbol of its own; the call in b.c names one of two functions that b.c both calls.
+# symbol of its own; the call in b.c names one of two functions that b.c both calls; d.c names
+# only one of the functions it could call, and no variable of another file.
 write_fixture() {
     mkdir -p "$1/bincmp-fixture" || return 1
     cat >"$1/bincmp-fixture/a.c" <<'EOF'
@@ -134,6 +135,8 @@ static char fixture_buf[64];
 static __attribute__((noinline)) int fixture_helper(int x) { return x * 3 + fixture_buf[x]; }
 int fixture_one(int x) { return fixture_helper(x) + fixture_table[x & 3] + fixture_count; }
 int fixture_two(int x) { fixture_buf[x] = 1; return fixture_helper(x + 1) + fixture_data; }
+int fixture_three(int x) { return x - 3; }
+int fixture_four(int x) { return x - 4; }
 EOF
     cat >"$1/bincmp-fixture/b.c" <<'EOF'
 extern int fixture_count;
@@ -142,9 +145,15 @@ int fixture_two(int x);
 int fixture_f(int x) { fixture_count++; return fixture_one(x); }
 int fixture_g(int x) { return fixture_two(x); }
 EOF
+    cat >"$1/bincmp-fixture/d.c" <<'EOF'
+int fixture_mine;
+int fixture_three(int x);
+int fixture_four(int x);
+int fixture_h(int x) { return fixture_three(x) * 2 + fixture_mine; }
+EOF
     echo 'int fixture_c(int x) { return x; }' >"$1/bincmp-fixture/c.c"
-    printf '%s\n' 'add_library(bincmp_fixture STATIC bincmp-fixture/a.c bincmp-fixture/b.c)' \
-        >>"$1/CMakeLists.txt"
+    printf '%s %s\n' 'add_library(bincmp_fixture STATIC bincmp-fixture/a.c' \
+        'bincmp-fixture/d.c bincmp-fixture/b.c)' >>"$1/CMakeLists.txt"
 }
 
 # commit_case NAME SED_SCRIPT FILE...: from the fixture commit, edit FILEs and commit. Prints the
@@ -201,6 +210,7 @@ self_test() {
 
     a=bincmp-fixture/a.c
     b=bincmp-fixture/b.c
+    d=bincmp-fixture/d.c
     run_case "rename a static function" 0 's/fixture_helper/fixture_aide/g' $a || return 2
     run_case "rename a global variable two files use" 0 's/fixture_count/fixture_total/g' \
         $a $b || return 2
@@ -213,6 +223,10 @@ self_test() {
         's/return fixture_one(x)/return fixture_two(x)/' $b || return 2
     run_case "add a source file to the build" 1 \
         's|bincmp-fixture/b.c)|bincmp-fixture/b.c bincmp-fixture/c.c)|' CMakeLists.txt || return 2
+    run_case "make a call go to a function its file names nowhere else" 1 \
+        's/return fixture_three(x)/return fixture_four(x)/' $d || return 2
+    run_case "rename a variable onto a variable of another file" 1 \
+        's/fixture_mine/fixture_count/g' $d || return 2
     if [ "$failed" -ne 0 ]; then
         echo "self-test: FAILED"
         return 1
