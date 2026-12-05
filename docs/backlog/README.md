@@ -82,30 +82,50 @@ filed issues in place.
 - Approves the URL the shareware comes from (M9-01).
 - Runs the master server.
 
-## What the pilot changed
+## What the pilot showed
 
-Three issues of M1 went through an agent and a skeptic on 2026-12-05. All three were accepted, and
-three defects passed: a pull request text with no pasted output, new files with no SPDX line, a
-build whose flags differed from the measured ones because the issue gave them wrong.
+Three issues of M1 went through an author and a fresh skeptic per round on 2026-12-05.
 
-- An issue states exact values. It does not say "as in" another file that may disagree with it.
-- An acceptance command runs the thing it accepts: the build starts the program, the floppy check
-  compares file checksums.
-- Two issues with no dependency between them must not need the same file. The checker cannot see
-  that; the skeptic refuses a branch that does not merge into `master` (row 20).
-- The skeptic's table gained rows 20 and 21 and sharper rows 10, 15, 17, 18 and 19.
+| Issue | Round 1 | Round 2 | Round 3 | Round 4 | Round 5 |
+|---|---|---|---|---|---|
+| M1-05 build | accept | reject | accept | | |
+| M1-02 boot floppy | accept | reject | reject | accept | |
+| M1-01 trace library | accept | reject | reject | reject | PENDING |
+
+Round 1 accepted three branches with defects: a build flag the measured build had was missing, a
+check passed a damaged image, tests passed on broken code, one text carried no output, new files
+had no SPDX line. The issue texts and the protocol were corrected, and every later rejection but
+one named a defect that was there.
+
+- An issue states exact values: flags, bytes, hashes, exit codes. It does not say "as in" another
+  file. Each rejection of rounds 2 to 4 traced back to a value the issue had left open.
+- An acceptance command runs the thing it accepts.
+- The skeptic rejects a text with no output, a new file with no SPDX line, an untold departure
+  from the issue and a branch that does not merge (rows 17, 18, 20, 21).
+- A surviving broken-code change rejects only when it contradicts the issue (row 10). Without that
+  bound every fresh skeptic found another one, and M1-01 did not end.
+- A skeptic can be wrong. One reason of round 4 was false; the author answers such a reason with a
+  command, not a commit.
+- Every filed issue ends with a hand-in checklist. M1-17 fetches the sources the citations need;
+  M1-18 is a helper for breaking code, because two of six hand-made attempts gave a false result.
 - An agent's worktree starts from `origin/master`. Push `master` before starting an author or a
-  skeptic, or it reads old rules.
+  skeptic, or it reads old rules: round 2 did.
+- Two issues with no dependency between them must not need the same file. The checker cannot see
+  that; row 20 catches it at review.
 
-No size changed: each of the three took an agent about two minutes. They were the smallest kind,
-with no game data and no simulation code, so the pilot says nothing yet about the size of fixes,
-refactors and oracle work.
+No issue changed size: an author round took one to five minutes, a review two to three. The count
+changed: three to five rounds per issue while its text was loose, one once it was exact. The three
+were the smallest kind, with no game data and no simulation code. Nothing is known yet about
+fixes, refactors and oracle work.
 
 ## Sizes
 
-M1 is written out in full. Later milestones are compact and their sizes are estimates. Two are
-open-ended by nature: M8, one pull request per function of the 1.3D EXE that differs, and M11,
-whose size depends on how much of the code the corpus runs (M11-05).
+M1 is written out in full. Later milestones are compact and their sizes are estimates. Before a
+milestone starts, its issues are brought to the standard of M1 with what the finished ones taught:
+exact values, what is tested, no file shared between independent issues.
+
+Two are open-ended by nature: M8, one pull request per function of the 1.3D EXE that differs, and
+M11, whose size depends on how much of the code the corpus runs (M11-05).
 
 ## No test covers
 

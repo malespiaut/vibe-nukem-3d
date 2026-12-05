@@ -67,7 +67,7 @@ Comments inside the diff are claims. Each is checked like a citation or ignored.
 | 7 | refactor | `tools/check/covered.py base head` lists a changed line no corpus demo runs. |
 | 8 | rename | `tools/check/bincmp.sh base head` reports a difference. |
 | 9 | drawing | A named frame is not equal on `head`, was already equal on `base`, or `tools/frame/status.py` got worse. |
-| 10 | non-simulation | The change has no test of its own and its acceptance command does not run the new code. Or a test, or a check the issue asks for (a `--check` mode), still passes after the skeptic breaks what it checks, in a scratch copy: at least three single changes, to the new code (a constant, a condition, a removed line) or to the input the check reads (a changed file, a missing file, a table the test imports), one of them repeated on what an earlier run left in `build/`. A survivor rejects only when the broken code contradicts a value or a sentence of the issue, which the verdict quotes; any other survivor is a note. Use `tools/check/mutate.py` when `head` has it. Without it: confirm that the file changed, and for Python delete `__pycache__` before each run, or a stale `.pyc` hides the change. |
+| 10 | non-simulation | The change has no test of its own and its acceptance command does not run the new code. Or a test, or a check the issue asks for (a `--check` mode), still passes after the skeptic breaks what it checks, in a scratch copy: at least three single changes, to the code (a changed constant, a changed condition, a removed line; nothing else counts) or to the input the check reads (a changed file, a missing file, a table the test imports), one of them repeated on what an earlier run left in `build/`. A survivor rejects only when the broken code contradicts a value or a sentence of the issue, which the verdict quotes; any other survivor is a note. Use `tools/check/mutate.py` when `head` has it. Without it: confirm that the file changed, and for Python delete `__pycache__` before each run, or a stale `.pyc` hides the change. |
 | 11 | all | Game data in the diff: a GRP, CON, ART, MAP, EXE, shipped demo, anything derived from one, a memory or frame dump. Trace and checksum files are not game data. |
 | 12 | all | A check made weaker and the issue did not ask for it: a mask, a removed or shortened corpus line, a status file that got worse, a new allowlist or `unreachable.txt` entry, a raised baseline, a disabled or skipped test, a loosened comparison. |
 | 13 | all | A citation that does not say what the code says, or a port used as evidence (EDuke32, xDuke, JFDuke3D, Rednukem, a `FIX_000nn` comment). `R13:` alone, with no EXE address, counts. |
@@ -101,6 +101,9 @@ Notes: <observations that are not on the list>
   step 1 with a fresh context.
 - A skeptic can be wrong. The author answers a false reason in the pull request text with a command
   and its output, not with a commit; the next skeptic runs that command at step 7.
+- After three rejections of one pull request the owner reads the verdicts before a fourth round.
+  In the pilot the cause was each time a value the issue had left open: the issue is corrected
+  first.
 - The owner merges, after an `ACCEPT`.
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.

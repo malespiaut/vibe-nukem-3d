@@ -33,8 +33,11 @@ Goal: one definition of the trace, used by the DOS side and checked against by t
   sector 40; wall 32; `hittype` 71, live sprites only, script pointers as word indexes), and the
   mask table with the reason for each field (evidence 1c, "Fields that differ for a reason that is
   not a port bug", plus `T1`, `T2`, `T5` of `MUSICANDSFX`).
-- `tools/trace/test_tracelib.py`: synthetic records only. Each mask changes the bytes it names and
-  no others; a changed unmasked byte changes the CRC; `tracediff.py` exits 0 on equal files, 1 with
+- `tools/trace/test_tracelib.py`: synthetic records only. In a loop over every byte offset of every
+  record kind (player 911 and 1362, sprite 44, sector 40, wall 32, `hittype` 71): changing that
+  byte alone changes the CRC column of its kind where the table below leaves the byte alone, and
+  leaves the whole line equal where the table zeroes it. A wall has no mask. The clamped `yvel`
+  and the script words are tested by their values instead. `tracediff.py` exits 0 on equal files, 1 with
   the first divergent tic otherwise, 1 on different lengths, 2 with a usage line when it is not
   given two files (none, one or three).
 - The masks, as `tracelib.py` applies them. The reasons are in evidence 1c. The tests state these
