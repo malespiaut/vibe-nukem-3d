@@ -843,11 +843,12 @@ that inherits them works on the repository they name, wherever it runs. M1-18 cl
 What changes:
 
 - Each of the three tools removes from its environment, before any other git command, every
-  variable that `git rev-parse --local-env-vars` lists.
+  variable that `git rev-parse --local-env-vars` lists. A tool in which that command fails stops
+  with a status that is not 0.
 - `fetch_refs.sh`: a directory whose `git status` fails is not ok.
 - `tools/check/gitenv_test.sh`, new. It runs `sh tools/check/fetch_refs.sh` first, which fetches
   what `build/refs/` lacks. Then it runs four cases and prints one line for each: `ok NAME`, or
-  `FAIL NAME` followed by what it saw. Exit 1 when a case failed. Exit 2 with one line on stderr
+  `FAIL NAME: ` and what it saw, on that line. Exit 1 when a case failed. Exit 2 with one line on stderr
   when it cannot run: a first `fetch_refs.sh` that fails, no temporary directory.
 - Cases `baseline.py`, `bincmp.sh` and `fetch_refs.sh`: a throwaway repository with one commit,
   made anew for each case in the temporary directory. `GIT_DIR` names its git directory and
