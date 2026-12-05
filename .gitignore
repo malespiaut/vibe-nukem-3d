@@ -37,6 +37,9 @@ Makefile.in
 /configure
 /stamp-h1
 
+# CMake
+/build/
+
 # Game data
 /gamefiles/
 
