@@ -471,9 +471,11 @@ need the same copies. `tools/check/fetch_refs.sh` fetches them into `build/refs/
 | `recon-build` | github.com/gamesrc-ver-recreation/build | commit `88ffca1bdb8d93c731f6d02e62ae5119393bc73b` |
 | `r13` | github.com/abedegno/duke3d-1.3d, a guide and not evidence | commit `69037cb710a2017f55da983754fc72e225789cc0` |
 
-`--check` exits 1 when a directory is missing or is not at its pin. Checked: one directory
-removed, or one digit of a pin changed in the script, makes the acceptance command exit non-zero.
-The files are read, never built and never run. Nothing of them is committed. The five pins were fetched and checked on
+`--check` exits 1 when a directory is missing or is not at its pin. Checked: one digit of a pin
+changed in the script makes the acceptance command exit non-zero; one directory removed makes
+`--check` alone exit 1 (the acceptance command fetches first, which puts it back). `kenbuild.zip`
+holds its sources in a nested `SRC.ZIP`: unpack that into `ken/SRC/`, so that `KEN: ENGINE.C:4210`
+opens as a file. The files are read, never built and never run. Nothing of them is committed. The five pins were fetched and checked on
 2026-12-05.
 
 ## M1-18 Helper that breaks code to test a test
