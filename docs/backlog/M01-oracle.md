@@ -489,7 +489,8 @@ step 5 differs by side.
      that do not balance are exit 2. A number with a leading zero is read as decimal. An
      expression is evaluated whole: `&&` and `||` do not skip their right side.
 4. `#include` lines are dropped. Every other kept directive is one canonical line: `#`, a space,
-   its name, a space, and the rest of the line with each run of white space made one space.
+   its name and, when something follows the name, a space and the rest of the line with each run
+   of white space made one space.
 5. The text between two directives is cut into tokens: a name (`[A-Za-z_][A-Za-z_0-9]*`); a number
    (a digit, or a dot and a digit, then letters, digits, `_` and dots, and a sign where it follows
    `e`, `E`, `p` or `P`); a string or character literal with its backslash escapes; one of `<<=`
