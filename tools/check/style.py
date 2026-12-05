@@ -3,8 +3,14 @@
 """What a script can see of AGENTS.md sections 8 and 9, per file and per rule.
 
 A count may not rise: a commit is measured against its base, a file the base does not have
-counts from 0 there, and no count is stored. Rows of tools/check/style-allow.txt,
-`FILE RULE COUNT REASON`, allow a count that cannot be 0.
+counts from 0 there, and no count is stored; the base is counted by this tool, not by its own.
+Rows of tools/check/style-allow.txt, `FILE RULE COUNT REASON`, allow a count that cannot be 0.
+
+Rules: `column`, lines over 100 columns, every kind; `name`, Python or shell definitions and C
+functions with a name of 30 characters or more; and for C only `brace`, `goto`, `recursion`
+(functions on a cycle of calls within their file), `type`, `boolparam` (parameters that hold a
+flag type and no `*`) and `balance` (1 for a file whose brace depth falls below 0 or does not
+end at 0).
 
 Usage: style.py --print | --check [BASE] | --all | --self-test
 """
@@ -16,7 +22,7 @@ import sys
 import tempfile
 
 USAGE = "usage: style.py --print | --check [BASE] | --all | --self-test"
-RULES = ("column", "name", "brace", "goto", "recursion", "type", "boolparam")
+RULES = ("column", "name", "brace", "goto", "recursion", "type", "boolparam", "balance")
 ALLOW_FILE = "tools/check/style-allow.txt"
 COLUMNS = 100
 TAB = 4
@@ -32,7 +38,7 @@ NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9]*")
 TYPES = frozenset((
     "int", "long", "short", "unsigned", "signed", "float", "double", "bool", "_Bool",
     "int8_t", "uint8_t", "int16_t", "uint16_t", "int32_t", "uint32_t", "int64_t", "uint64_t",
-    "size_t", "ssize_t", "ptrdiff_t", "intptr_t", "uintptr_t"))
+    "size_t", "ssize_t", "ptrdiff_t", "intptr_t", "uintptr_t", "intmax_t", "uintmax_t"))
 BOOLS = frozenset(("b32", "bool", "_Bool"))
 
 
@@ -189,14 +195,14 @@ def count_types(tokens):
 
 def count_boolparams(functions):
     """The number of parameters, split at the commas outside parentheses, that hold one of
-    BOOLS."""
+    BOOLS and no '*'."""
     n = 0
     for _, params, _ in functions:
         depth = 0
         part = []
         for t in params + [","]:
             if t == "," and depth == 0:
-                n += any(p in BOOLS for p in part)
+                n += any(p in BOOLS for p in part) and "*" not in part
                 part = []
                 continue
             depth += (t == "(") - (t == ")")
@@ -204,13 +210,54 @@ def count_boolparams(functions):
     return n
 
 
-def calls_itself(name, body):
-    """Whether body holds name directly followed by '('."""
-    return any(body[k] == name and body[k + 1] == "(" for k in range(len(body) - 1))
+def calls_of(body, names):
+    """The names of names that body calls: a name directly followed by '(' and not directly
+    preceded by '.' or by '-' '>'."""
+    called = set()
+    for k in range(len(body) - 1):
+        if body[k] not in names or body[k + 1] != "(":
+            continue
+        if k > 0 and body[k - 1] == ".":
+            continue
+        if k > 1 and body[k - 2] == "-" and body[k - 1] == ">":
+            continue
+        called.add(body[k])
+    return called
+
+
+def count_cycles(functions):
+    """The number of functions that lie on a cycle of calls among functions, a function that
+    calls itself included. A call to a name reaches every function of that name."""
+    by_name = {}
+    for i, f in enumerate(functions):
+        by_name.setdefault(f[0], []).append(i)
+    calls = [[j for name in calls_of(f[2], by_name) for j in by_name[name]]
+             for f in functions]
+    n = 0
+    for i in range(len(functions)):
+        seen = set(calls[i])
+        todo = list(seen)
+        while todo and i not in seen:
+            for j in calls[todo.pop()]:
+                if j not in seen:
+                    seen.add(j)
+                    todo.append(j)
+        n += i in seen
+    return n
+
+
+def count_balance(tokens):
+    """1 when the brace depth of tokens falls below 0 or does not end at 0, else 0."""
+    depth = 0
+    for t in tokens:
+        depth += (t == "{") - (t == "}")
+        if depth < 0:
+            return 1
+    return int(depth != 0)
 
 
 def c_counts(text):
-    """{rule: count} of the six C rules, and the number of functions."""
+    """{rule: count} of the seven C rules, and the number of functions."""
     tokens = c_tokens(text)
     partner = match_parens(tokens)
     functions = find_functions(tokens, partner)
@@ -218,9 +265,10 @@ def c_counts(text):
         "name": sum(len(f[0]) >= LONG_NAME for f in functions),
         "brace": count_brace(tokens, partner),
         "goto": tokens.count("goto"),
-        "recursion": sum(calls_itself(f[0], f[2]) for f in functions),
+        "recursion": count_cycles(functions),
         "type": count_types(tokens),
         "boolparam": count_boolparams(functions),
+        "balance": count_balance(tokens),
     }
     return counts, len(functions)
 
@@ -295,7 +343,7 @@ def read_allowance(root):
 
 
 def do_print(root):
-    """Print each count that is not 0, then the seven totals. Return 0."""
+    """Print each count that is not 0, then the eight totals. Return 0."""
     counts = measure(disk_files(root))
     for name, by_rule in counts.items():
         for rule in RULES:
@@ -375,6 +423,16 @@ TEXT_CASES = [
     ("a.c", "typedef struct { int a; } s;\n", "type", 1),
     ("a.c", "void f(b32 on) { }\n", "boolparam", 1),
     ("a.c", "void f(i32 n) { }\n", "boolparam", 0),
+    ("a.c", "}\n", "balance", 1),
+    ("a.c", "} {\n", "balance", 1),
+    ("a.c", "void f(void) {\n", "balance", 1),
+    ("a.c", "void f(void) { }\n", "balance", 0),
+    ("a.c", "void f(void) { g(); } void g(void) { f(); }\n", "recursion", 2),
+    ("a.c", "void f(void) { g(); } void g(void) { }\n", "recursion", 0),
+    ("a.c", "void f(void) { p->f(); }\n", "recursion", 0),
+    ("a.c", "void f(void) { s.f(); }\n", "recursion", 0),
+    ("a.c", "void f(b32 *ok) { }\n", "boolparam", 0),
+    ("a.c", "uintmax_t x;\n", "type", 1),
 ]
 DEFINE_LINE = "#define X if (a) goto b\n"
 ONE_GOTO = "void f(void) { goto x; x: ; }\n"
