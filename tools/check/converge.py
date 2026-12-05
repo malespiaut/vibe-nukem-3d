@@ -556,6 +556,7 @@ def self_test_in(root):
     expect("changed statement", [(h[0], h[2], h[3]) for h in found],
            [("f", ["x = 1 ;"], ["x = 2 + 1 ;"])])
     expect("--zero on a hunk", run(root, "--zero", "t.c"), 1)
+    expect("--zero after the file", run(root, "t.c", "--zero"), 1)
     write(root, allow, f"# comment\n\n{found[0][1]} bug EXE 1.5 0x10000\n")
     expect("--zero on an allowed hunk", run(root, "--zero", "t.c"), 0)
     expect("count of an allowed hunk", counts(root), {"t.c": 0})
@@ -591,10 +592,28 @@ def self_test_in(root):
     expect("--all on 0", run(root, "--all"), 0)
 
 
+def self_test_late(root):
+    """Cases after self_test_in: braces in literals and a --count that ends with exit 2."""
+    # A brace inside a string literal does not move a statement into another unit.
+    write(root, TABLE, "t.c ref/T.C\n")
+    function = 'void f(void) {\n    s = " { ";\n}\n'
+    write(root, "ref/T.C", function + "int z;\n")
+    write(root, "t.c", "int z;\n" + function)
+    expect("brace in a literal", counts(root), {"t.c": 0})
+
+    # A --count that ends with exit 2 leaves converge.json as it was.
+    write(root, COUNTS, "kept\n")
+    os.remove(os.path.join(root, "ref/T.C"))
+    expect("--count without its reference", run(root, "--count"), 2)
+    with open(os.path.join(root, COUNTS), encoding="utf-8") as f:
+        expect("converge.json after exit 2", f.read(), "kept\n")
+
+
 def self_test():
     tmp = tempfile.mkdtemp(prefix="converge-test-")
     try:
         self_test_in(tmp)
+        self_test_late(tmp)
     finally:
         shutil.rmtree(tmp)
     print("converge.py: self-test passed")
