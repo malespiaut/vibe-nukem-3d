@@ -40,7 +40,7 @@ def fail(message):
 
 @functools.cache
 def git_variables():
-    """The variables that point git at a repository, as git lists them."""
+    """What `git rev-parse --local-env-vars` lists: GIT_DIR, GIT_INDEX_FILE and others."""
     # PATH alone: the inherited variables are what this call is to find out
     env = {'PATH': os.environ.get('PATH', os.defpath)}
     out = subprocess.run(['git', 'rev-parse', '--local-env-vars'], capture_output=True,
@@ -69,7 +69,7 @@ def copy_tracked(top, dest):
     for name in git_files(top):
         src = os.path.join(top, name)
         if not os.path.islink(src) and not os.path.isfile(src):
-            continue  # deleted in the work tree, or a submodule
+            continue  # neither file nor link: a submodule, a file deleted from the work tree
         os.makedirs(os.path.dirname(os.path.join(dest, name)), exist_ok=True)
         shutil.copy2(src, os.path.join(dest, name), follow_symlinks=False)
 
@@ -214,7 +214,7 @@ def self_test():
                          ['lib.py', 'test_lib.py', 'empty.py', 'gamefiles'])
         other = make_tree(root, 'other', {'lib.py': SELF_TEST_LIB}, ['lib.py'])
         os.symlink(repo, os.path.join(root, 'link'))
-        # a repository that exported GIT_DIR and GIT_INDEX_FILE must be left as it was
+        # the repository that GIT_DIR and GIT_INDEX_FILE name must be left as it was
         victim = make_tree(root, 'victim', {'keep.txt': ''}, ['keep.txt'])
         before = git_state(victim)
         named = {'GIT_DIR': os.path.join(victim, '.git'),
