@@ -304,7 +304,9 @@ Goal: the gate. From here on a pull request is checked by one command.
   `oracle-preflight.yml`. Steps: preflight, build, `ctest -L unit`, `ctest -L retail`.
 - `.github/workflows/oracle.yml`, same runner: weekly and `workflow_dispatch`. Steps: preflight,
   `mkboot.sh`, `regen.sh --check`.
-- No log or artefact of either workflow may hold a raw dump or a frame.
+- No log or artefact of either workflow may hold a raw dump or a frame. Neither workflow has a
+  cache or an upload step: `build/refs/` (M1-17) holds CON, MAP and EXE files of the reference
+  repositories, and `build/` holds whatever a test leaves.
 - The runner image (`tools/ci-runner/Containerfile`) has no SDL 1.2 development package; add it.
   The owner must run `tools/ci-runner/install.sh` again before `retail.yml` can pass: ask in the
   pull request.

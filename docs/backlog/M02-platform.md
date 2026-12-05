@@ -169,4 +169,6 @@ Clang, Windows with MinGW-w64 GCC through MSYS2. Each builds and runs `ctest -L 
 `tools/backlog/check.py`, `tools/check/layers.py`, `tools/check/licences.py`. Actions pinned by commit.
 Trigger: pull requests and pushes to `master`. `tools/check/ci_green.sh WORKFLOW` uses `gh` and
 exits 0 when the last run of that workflow for the checked-out commit succeeded in every job; it
-exits 1 when there is no run.
+exits 1 when there is no run. No step caches or uploads `build/`: once a job runs
+`tools/check/fetch_refs.sh`, `build/refs/` holds CON, MAP and EXE files of the reference
+repositories (`SKEPTIC.md`, row 16).
