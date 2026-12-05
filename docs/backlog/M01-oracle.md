@@ -814,6 +814,7 @@ another file's variable, which `-fcommon` then merges with it. The proof of a re
   exits 2.
 - A bug fix starts with a failing test (AGENTS.md, section 13): add the first two new cases
   alone, and paste their failing lines in the pull request.
+- Its review found more that compares as equal: M1-23.
 
 ## M1-22 Three tools keep git's variables away from git
 
@@ -873,3 +874,52 @@ What changes:
   first and paste its four lines in the pull request.
 - Measured: `bincmp.sh --self-test` takes 82 seconds, so the acceptance command takes about two
   minutes after the first fetch.
+
+## M1-23 bincmp.sh: thread-local data, relocation targets, library names
+
+- Kind: non-simulation
+- Depends: M1-22
+- Traces: unchanged
+- Acceptance: `sh tools/check/bincmp.sh --self-test`
+- Runs on: any
+
+The review of M1-21 accepted the tool and showed two kinds of change that it still compares as
+equal, and one comparison that its self-test no longer guards. The proof of a rename
+(`SKEPTIC.md`, row 8) rests on this tool.
+
+- Thread-local data. `_Thread_local int v = 1;` changed to `= 2` compares as equal: `.tdata` is
+  not among the compared sections. `.tdata*` joins `.text*`, `.rodata*` and `.data*` (sizes and
+  bytes), `.tbss*` joins `.bss*` (sizes).
+- Names that a library defines. The objects cannot show that a renamed variable or function now
+  has the name of one that a shared library of the link defines; the linker then binds the two
+  together. Seen with the build's flags on the self-test's own files: `fixture_count` renamed to
+  `optind` gives the linked program the dynamic symbol `optind@GLIBC_2.2.5`, and a function
+  renamed to `malloc` gives it `malloc`. Before, the program has neither. So the linked programs
+  are compared too.
+- A program is a file of the build directory, outside directories named `CMakeFiles`, that
+  `find -type f -perm -u+x` lists and that starts with the four bytes of an ELF file
+  (`7f 45 4c 46`). A program that only one build has is a difference, as an object is.
+- The dynamic symbols of a program of both builds (`readelf --dyn-syms -W`) must be equal: for
+  each symbol its type, binding, visibility, its name with the version, and whether its section
+  index is `UND`. Their order does not count. A difference prints the program's path and the
+  lines that differ, as for an object. A `readelf` that fails on a program is exit 2.
+- The self-test's fixture gains a program of its own that calls into its library, so that the
+  library's objects are linked without naming a target of the game.
+- Tested by `--self-test`. The fifteen cases of today stay, with the same results. New cases:
+  - changing the initial value of a thread-local variable fails;
+  - in a file that calls one function twice and another once, making the second of the two
+    calls go to the other function fails. The symbol table of the file stays as it is; only
+    the symbol index of one relocation differs. Since M1-21 the case "make a call go to another
+    function" is caught by the symbol table first, and nothing guarded that index;
+  - making a function weak fails (`__attribute__((weak))`: the binding alone differs);
+  - hiding a function fails (`__attribute__((visibility("hidden")))`: the visibility alone);
+  - renaming a variable of the fixture to `optind`, in every file that names it, fails. The
+    objects are a one-to-one renaming, so only the comparison of programs can refuse it.
+- Not tested: `.tbss*`, and the value, type and section index of a symbol. A thread-local array
+  that grows changes the size of its symbol, which is compared. The review showed the other
+  three with file-scope assembly. Read them in the code.
+- `sh tools/check/bincmp.sh BASE HEAD` on two commits of the game that differ by a comment
+  prints `bincmp: N objects equal` as before, exit 0.
+- Not compared, still: the order of the objects in a link, sections other than those named, the
+  bytes of a program.
+

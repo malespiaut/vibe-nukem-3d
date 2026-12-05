@@ -139,6 +139,8 @@ differs, do not adjust.
 Not here: the `clang-format` rule (M11-04), the two new options of `baseline.py` (M11-10), names
 other than function names (M11-02).
 
+Its review found rules that miss a violation or count what is none: M11-11.
+
 ## M11-02 Rename table
 
 - Kind: non-simulation
@@ -256,3 +258,52 @@ it is equal or higher. `--zero`: exit 0 when both totals are 0. M11-06 and M11-0
 the exit test of this milestone the second. Tested by `--self-test`: a commit that removes a
 warning passes `--fell warnings`, one that leaves the count equal fails; the same for a long
 function; `--zero` fails with one warning and passes with none.
+
+## M11-11 style.py: cycles of calls, unbalanced braces
+
+- Kind: non-simulation
+- Depends: M11-01
+- Traces: unchanged
+- Acceptance: `sh -c 'python3 tools/check/style.py --self-test && python3 tools/check/style.py --check'`
+- Runs on: any
+
+The review of M11-01 accepted the tool as its issue describes it, and showed where the rules of
+that issue miss a plain violation or count what is none. This issue changes four rules and adds
+one. The text of M11-01 holds for everything else.
+
+- `balance`, a new C rule, last in the order of the rules: 1 for a file whose brace depth falls
+  below 0 or does not end at 0. After such a place the tool finds no function, and `name`,
+  `recursion` and `boolparam` count short without a sign. Two `#if` branches that each open the
+  same function are enough.
+- `recursion`: the functions that lie on a cycle of calls among the functions of their file. A
+  function calls another one when its body holds the other's name, directly followed by `(` and
+  not directly preceded by `.` or by `->` (the tokens `-` and `>`): `p->f()` calls a member. A
+  function that calls itself is a cycle of one. A cycle that passes through another file is not
+  seen.
+- `boolparam`: a parameter that also holds `*` is not counted. A pointer to a flag is no flag.
+- `type`: `intmax_t` and `uintmax_t` join the list.
+- `--check` counts both sides with the tool of the working tree, so this change passes its own
+  `--check`.
+
+**Expected.** In the tree of commit `e762deb`: 164 C files, 22 Python, 12 shell, 1 CMake, 1452
+functions. Totals: `column` 1227, `name` 24, `brace` 4616, `goto` 164, `recursion` 25, `type`
+9249, `boolparam` 1, `balance` 0. `recursion` is 4 in `Game/src/game.c`
+(`allowtimetocorrecterrorswhenquitting`, `dobonus`, `gameexit`, `getpackets`), 4 in
+`Game/src/gamedef.c` (`loadefs`, `parse`, `parsecommand`, `parseifelse`) and 3 in
+`Game/src/scriplib.c`; `boolparam` is 1 in `Game/src/scriplib.c`. The numbers come from a
+throwaway script that follows the rules above. A tool that prints other numbers there has a
+defect, or this text has: report the first file that differs, do not adjust.
+
+**Tested by `--self-test`.** The cases of M11-01 stay, with the same results. New cases:
+
+- `balance`: a file that is one `}` counts 1; `void f(void) {` counts 1; `void f(void) { }`
+  counts 0;
+- `recursion`: `void f(void) { g(); } void g(void) { f(); }` counts 2;
+  `void f(void) { g(); } void g(void) { }` counts 0; `void f(void) { p->f(); }` counts 0;
+  `void f(void) { s.f(); }` counts 0;
+- `boolparam`: `void f(b32 *ok) { }` counts 0;
+- `type`: `uintmax_t x;` counts 1.
+
+Not here: a tracked symbolic link (the tree has none), `async def` and a `def` indented with a
+tab in Python, a file that cannot be read.
+

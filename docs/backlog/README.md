@@ -195,8 +195,8 @@ one fresh skeptic per round.
 | M1-03 DOS oracle | 138 | accept | |
 | M1-16 convergence check | 139 | reject, accept | a docstring the code contradicts |
 | M1-18 mutation helper | 132 | reject three times, accept | three ways to write outside its copy |
-| M1-21 | 143 | accept | thread-local data, and a name that a library defines, still compare as equal |
-| M11-01 style checker | 146 | accept | a C file with unbalanced braces is counted short |
+| M1-21 | 143 | accept | thread-local data, and a name that a library defines, still compare as equal; filed as M1-23 |
+| M11-01 style checker | 146 | accept | a C file with unbalanced braces is counted short; filed as M11-11 |
 
 - A change can be accepted and still be wrong, when its issue is. M1-14 does what its issue says,
   and the issue said that a call sent to another function always shows in the object file. The
