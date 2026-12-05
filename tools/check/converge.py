@@ -22,8 +22,10 @@ ALLOW_DIR = "tools/check/allowlist"
 REASONS = ("type", "pointer", "bug", "platform", "version")
 FILE_UNIT = "(file)"
 
-# Defined before each file is read (M1-16, step 3): the AV_DR_ values RECON: GAMEVER.H:12-19,
-# VOLUMEALL and PLUTOPAK RECON: DUKE3D.H:42-43. None is defined without a value.
+# Names defined before each file is read (M1-16, step 3). The AV_DR_ values: RECON: GAMEVER.H:12-19.
+# APPVER_DN3DREV is AV_DR_DN3D15, the 1.5 build: RECON: GAMEVER.H:31, MAKEFILE:14.
+# LIBVER_BUILDREV: build/refs/recon-build/MAKEFILE:14, README.md:102.
+# VOLUMEALL and PLUTOPAK (RECON: DUKE3D.H:42-43) are defined without a value: their entry is None.
 PREDEFINED = {
     "APPVER_DN3DREV": 199612110, "AV_DR_DN3D13": 199604190, "AV_DR_DN3D14": 199610210,
     "AV_DR_DN3DGPLSRC": 199610320, "AV_DR_DN3D15": 199612110, "AV_DR_NAM10": 199805150,
@@ -260,7 +262,7 @@ def preprocess(path):
 # Step 5 and 6: tokens and canonical lines.
 
 def type_token(run, side):
-    """One token for a run of basic type words; the tree's runs with long stay."""
+    """A run of basic type words as a list of one token; a tree run holding long as it is."""
     if side == "tree" and "long" in run:
         return run
     if "char" in run:
@@ -288,11 +290,11 @@ def tokens(chunk, side):
 
 
 def canonical(path, side):
-    """Step 6: the canonical lines of path, each with True when it is a directive."""
+    """Step 6: (directive line, None) or (canonical line, its tokens) for each line of path."""
     lines = []
     for kind, value in preprocess(path):
         if kind == "dir":
-            lines.append((True, value))
+            lines.append((value, None))
             continue
         cur = []
         depth = 0
@@ -300,18 +302,17 @@ def canonical(path, side):
             cur.append(tok)
             depth += (tok == "(") - (tok == ")")
             if tok in (";", "{", "}") and depth <= 0:
-                lines.append((False, " ".join(cur)))
+                lines.append((" ".join(cur), cur))
                 cur = []
         if cur:
-            lines.append((False, " ".join(cur)))
+            lines.append((" ".join(cur), cur))
     return lines
 
 
 # Units.
 
-def function_name(line):
-    """The name of the function a depth-0 line ending in ') {' opens, or None."""
-    toks = line.split(" ")
+def function_name(toks):
+    """The name of the function a depth-0 line of these tokens opens, or None."""
     if toks[-2:] != [")", "{"]:
         return None
     depth = 0
@@ -325,23 +326,22 @@ def function_name(line):
 
 
 def units(path, side):
-    """Canonical lines of path by unit name."""
+    """The canonical lines of path in a dict by unit name, (file) included."""
     out = {FILE_UNIT: []}
     depth = 0
     current = None
-    for is_dir, line in canonical(path, side):
-        if is_dir:
+    for line, toks in canonical(path, side):
+        if toks is None:
             out[current or FILE_UNIT].append(line)
             continue
         if current is None and depth == 0:
-            name = function_name(line)
+            name = function_name(toks)
             if name is not None:
                 if name in out:
                     raise Stop(f"{path}: function {name} opened twice")
                 out[name] = []
                 current = name
         out[current or FILE_UNIT].append(line)
-        toks = line.split(" ")
         depth += toks.count("{") - toks.count("}")
         if current is not None and depth == 0:
             current = None
@@ -351,6 +351,7 @@ def units(path, side):
 # Hunks and the allowlist.
 
 def hunk_hash(unit, ref, tree):
+    """The first 16 hex digits of the SHA-256 of a hunk."""
     text = unit + "\n" + "\n".join(ref) + "\n--\n" + "\n".join(tree)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
@@ -371,7 +372,7 @@ def hunks(ref_units, tree_units, names):
 
 
 def read_allowlist(root, tree):
-    """Allowed hashes of the tree file; a missing file is empty."""
+    """The set of hashes the tree file's allowlist allows; empty when the file is missing."""
     path = os.path.join(root, ALLOW_DIR, os.path.basename(tree) + ".txt")
     if not os.path.exists(path):
         return set()
@@ -391,7 +392,7 @@ def read_allowlist(root, tree):
 # Rows and commands.
 
 def read_table(root):
-    """Rows of the table: tree file, reference file, set of unit names or None."""
+    """A dict from each row's tree file to the list of its other fields: reference, list."""
     rows = {}
     with open(os.path.join(root, TABLE), encoding="utf-8") as f:
         for n, line in enumerate(f, 1):
@@ -405,6 +406,7 @@ def read_table(root):
 
 
 def read_names(root, rel):
+    """The set of unit names a list file holds, one per line."""
     with open(os.path.join(root, rel), encoding="utf-8") as f:
         return {line.strip() for line in f if line.strip()}
 
@@ -424,6 +426,7 @@ def compare(root, tree, row):
 
 
 def show(root, files, zero):
+    """Print the hunks of each file that are not allowed; 1 with zero and one of them, else 0."""
     rows = read_table(root)
     rels = [f if f in rows else os.path.relpath(os.path.abspath(f), root).replace(os.sep, "/")
             for f in files]
@@ -446,17 +449,21 @@ def show(root, files, zero):
 
 
 def counts(root):
+    """A dict from each row's tree file to its count of hunks not allowed."""
     rows = read_table(root)
     return {tree: len(compare(root, tree, row)[1]) for tree, row in rows.items()}
 
 
 def do_count(root):
+    """--count: count every row, then write the counts."""
+    text = json.dumps(counts(root), indent=1, sort_keys=True) + "\n"
     with open(os.path.join(root, COUNTS), "w", encoding="utf-8") as f:
-        f.write(json.dumps(counts(root), indent=1, sort_keys=True) + "\n")
+        f.write(text)
     return 0
 
 
 def do_check(root):
+    """--check: 1 when a row's count is not the committed one, else 0."""
     path = os.path.join(root, COUNTS)
     committed = {}
     if os.path.exists(path):
@@ -473,6 +480,7 @@ def do_check(root):
 
 
 def do_all(root):
+    """--all: 0 only when every row's count is 0."""
     status = 0
     for tree, n in counts(root).items():
         print(f"{tree}: {n} not allowed")
@@ -523,6 +531,7 @@ void f(int32_t x) {
 
 
 def write(root, rel, text):
+    """Write text to the file rel under root, making its directories."""
     path = os.path.join(root, rel)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="latin-1") as f:
@@ -536,11 +545,13 @@ def run(root, *args):
 
 
 def expect(what, got, want):
+    """Raise AssertionError, which fails the self-test, unless got equals want."""
     if got != want:
         raise AssertionError(f"self-test: {what}: got {got}, want {want}")
 
 
 def self_test_in(root):
+    """The cases of the issue on a table, reference and tree file of its own under root."""
     write(root, TABLE, "t.c ref/T.C  # row\n")
     write(root, "ref/T.C", REF_TEXT)
     write(root, "t.c", TREE_TEXT)
@@ -610,6 +621,7 @@ def self_test_late(root):
 
 
 def self_test():
+    """Run the cases in a temporary directory; 0, or an AssertionError."""
     tmp = tempfile.mkdtemp(prefix="converge-test-")
     try:
         self_test_in(tmp)
@@ -621,13 +633,14 @@ def self_test():
 
 
 def main(argv, root=ROOT):
+    """The exit status of the command argv on the tree at root."""
     try:
         if argv == ["--self-test"]:
             return self_test()
         if argv in (["--count"], ["--check"], ["--all"]):
             return {"--count": do_count, "--check": do_check, "--all": do_all}[argv[0]](root)
-        zero = argv[:1] == ["--zero"]
-        files = argv[1:] if zero else argv
+        zero = "--zero" in argv
+        files = [a for a in argv if a != "--zero"]
         if not files or any(f.startswith("--") for f in files):
             print(__doc__.strip().splitlines()[-1], file=sys.stderr)
             return 2
