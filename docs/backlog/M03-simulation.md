@@ -22,6 +22,10 @@ order from the disassembly. `tools/tracespike/port-evalorder.patch` is the proof
 fix. `retail.yml` gains the Clang build; the runner image gains `clang`, and the owner runs
 `tools/ci-runner/install.sh` again.
 
+`CMakeLists.txt` passes `-fno-aggressive-loop-optimizations` to every compiler, and Clang stops
+on it (`unknown argument`, seen in the review of M1-20). Pass it to GCC only. Then
+`CC=clang python3 tools/check/baseline.py --print` runs on the tree; say what it counts.
+
 ## M3-02 Demo maker
 
 - Kind: non-simulation
