@@ -37,8 +37,8 @@ for a reason that is not a port bug") and the `MUSICANDSFX` row; none is revised
 
 | Field | Bytes | Reason |
 |---|---|---|
-| `ps.scream_voice` | 828..831 | audio voice handle |
-| `ps.palette` | 894..897 | pointer |
+| `ps.scream_voice` | 828..831 | a voice handle returned by `spritesound`, 2003: `PLAYER.C:2867` |
+| `ps.palette` | 894..897 | a pointer, 2003: `PREMAP.C:468` |
 | `ps.visibility` | 616..619 (also 1.3D, same offset) | changed once per rendered frame in `displayrooms()`, 2003: `GAME.C:2970-2973`, `GAME.C:5541` |
 | sprite `filler` | 19 | never written by the game; holds leftover CON label text on DOS, 2003: `GAME.C:7108-7109` |
 | `yoffset` of `APLAYER` (1405) sprites | 23 | `animatesprites()` per rendered frame, 2003: `GAME.C:5317-5318` |
