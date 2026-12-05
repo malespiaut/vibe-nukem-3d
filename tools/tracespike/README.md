@@ -10,7 +10,7 @@ Nothing here contains game data. The DOS side needs files you must supply yourse
 
 | File | Role |
 |---|---|
-| `dostrace.py` | Boots FreeDOS in QEMU (TCG), runs the original EXE, stops at every `domovethings()` entry through the gdb stub and writes the raw state. Guest RAM is a shared file read while the VM is stopped. Address table per EXE version (`VERSIONS`). |
+| `dostrace.py` | Boots FreeDOS in QEMU (TCG), runs the original EXE, stops at every `domovethings()` entry through the gdb stub and writes the raw state. Guest RAM is a shared file read while the VM is stopped. Address tables in `tools/oracle/addr/`. Traces come from `tools/oracle/dostrace.py`; this one stays for frames, menus and snapshots. |
 | `port-trace.patch` | Scratch changes to this tree (HEAD `e1143cf`): the `DN3D_TRACE` dump in the same byte layout, the `DN3D_FRAME` frame dump (`DN3D_FRAME_KEY=SCANCODE,...` presses one key per redraw first; a negative number releases the key), `DN3D_MENU_FRAME=PREFIX:CLOCK` for a run with no demo, `DN3D_PALLOG=FILE` (every palette given to the video layer), the behaviour fixes found by the trace and frame comparisons, and register-exact models of three drawing routines found by the pixel comparison. Apply with `patch -p1` to a copy, never to the repo. |
 | `port-evalorder.patch` | Applied after `port-trace.patch`: forces right-to-left evaluation of the arguments of `EGS` and `cansee`, which makes a clang build match the DOS traces. Evidence only; the port will hoist the calls into locals instead. |
 | `build-port.sh` | Builds that copy headless with a stub `SDL_mixer.h`. Needs `-fpermissive` with GCC 14+. |
@@ -41,7 +41,7 @@ traces/
 ```
 
 Boot floppy: `sh tools/oracle/mkboot.sh boot.img` builds it (FreeDOS 1.3 Floppy Edition, `HIMEMX.EXE`, `UDVD2.SYS`,
-`SHSUCDX.COM`, `FDCONFIG.SYS` with `BUFFERS=40`, `FDAUTO.BAT`; `docs/evidence/README.md`, 1e).
+`SHSUCDX.COM`, `FDCONFIG.SYS` with `BUFFERS=50`, `FDAUTO.BAT`; `docs/evidence/README.md`, 1e).
 
 `DUKE3D.CFG` must set `FXDevice = 13`, `MusicDevice = 13`, `ScreenMode = 2`, 320x200, `ControllerType = 0`.
 Sound must be off on both sides: the sound state reaches the simulation (CON `ifsound`).

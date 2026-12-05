@@ -15,9 +15,10 @@ SHSUCDX_SHA=9e88aeafeb6ff008f3fb5f793c74197143ec0b1c48e772a631a744c51408b930
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 DL=$ROOT/build/dl
 
-# BUFFERS=40: the 1.4 EXE dies on BUFFERS=20 (docs/evidence/README.md, 1e).
+# BUFFERS=50: with its CD attached the 1.4 EXE dies at 20 (docs/evidence/README.md, 1e) and
+# 30, the 1.5 EXE at 40 and 60. Both run at 50. 1.3D, which needs no CD, runs at 40 and 50.
 config_sys() {
-    printf '%s\r\n' 'LASTDRIVE=Z' 'BUFFERS=40' 'FILES=40' 'DEVICE=\HIMEMX.EXE' \
+    printf '%s\r\n' 'LASTDRIVE=Z' 'BUFFERS=50' 'FILES=40' 'DEVICE=\HIMEMX.EXE' \
         'DEVICE=\UDVD2.SYS /D:CDROM1' \
         'SHELL=\FREEDOS\BIN\COMMAND.COM \FREEDOS\BIN /E:1024 /P=\FDAUTO.BAT'
 }
@@ -46,8 +47,9 @@ extract() {
     echo "$DL/chk.$2"
 }
 
-# The issue's values: those of the image the evidence runs booted from. The two texts are
-# pinned here too, not taken from config_sys and auto_bat, so a wrong text fails its check.
+# The issue's values: those of the image the evidence runs booted from, except FDCONFIG.SYS,
+# changed to BUFFERS=50 by M1-03. The two texts are pinned here too, not taken from config_sys
+# and auto_bat, so a wrong text fails its check.
 check() {
     [ -f "$1" ] || { echo "mkboot: no image $1" >&2; exit 1; }
     bytes=$(wc -c < "$1")
@@ -57,7 +59,7 @@ check() {
         HIMEMX.EXE=abd7a5f5cae2a3a34e577e20097076062dd9177bb754058b35d754537d32fbbd \
         UDVD2.SYS=748a22d72e4245eb176ba6f6dd264a2ba571634d320fff19297791d5d1a57b5e \
         SHSUCDX.COM=9db5ccd8cb731a731b953a5ca4b04537cbc2d772d392de4a7ea173080e6d6488 \
-        FDCONFIG.SYS=3744aee879fa3cbe7329d287a9a43d39bccc01f6e26943735a54640501622115 \
+        FDCONFIG.SYS=ff8d9fcd25e6f9a188812cf67a638449a196b8e1d955ac79f86b7511b742cb10 \
         FDAUTO.BAT=35f7313ce37ea62478f481046de356731629b48213599ee567a4321e3d20b679; do
         name=${pair%%=*}
         got=$(extract "$1" "$name") || { echo "mkboot: $name missing" >&2; exit 1; }

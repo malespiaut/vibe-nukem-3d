@@ -5,37 +5,20 @@ stop at every domovethings() entry and write the raw simulation state per tic.
 Guest RAM is a shared file, so state is read straight out of it while the VM
 is stopped at the breakpoint; gdb remote protocol is used only for run control.
 
-shortcut: addresses below are for the 1.5 EXE (sha1 f0dc7f1c...) only, found by
-disassembly; a real tool takes them from a per-version table.
+Frame capture, menu frames and RAM snapshots; tools/oracle/dostrace.py writes traces.
 """
-import argparse, mmap, os, re, socket, struct, subprocess, sys, time
+import argparse, json, mmap, os, re, socket, struct, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'trace'))
 from tracelib import MAXSPRITES
 
-# Link-time addresses per EXE, found by disassembly (LE object bases: code 0x10000; data 0xd0000 / 0xc0000).
-# head = first bytes of domovethings(); head_operand = the data address that follows them (connecthead in 1.5).
-VERSIONS = {
-    '1.5': dict(krand=0x76455, domovethings=0x24d10, randomseed=0x2a8ec4, head_operand=0x2c5f10,
-                sprite=0x2258a4, wall=0x251aa4, sector=0x29d2a4, ps=0x155bd8,
-                hittype=0xf0888, script=0x13f0e8,
-                totalclock=0x2aa1ac, lockclock=0x185ce8, lastvisinc=0x18c200, cloudtotalclock=0xd8374,
-                preflip=0x239f6, flipped=0x239fb, keydown=0x327080,   # playback()'s call to nextpage() and where it returns
-                rand=0xe25a4,   # state of the C library rand(), EXE 1.5 0xaa3ef
-                head='53 51 52 56 57 55 66 8b 15', ps_size=911, magic=0x32525444),
-    '1.4': dict(krand=0x755ee, domovethings=0x248a0, randomseed=0x29c7c8, head_operand=0x2b853c,
-                sprite=0x2189e4, wall=0x2459e4, sector=0x290ce4, ps=0x158aa8,
-                hittype=0xee8c8, script=0x13d128,
-                totalclock=0x29c7d8, lockclock=0x183d24, lastvisinc=0x18a240, cloudtotalclock=0xd83c4,
-                preflip=0x23586, flipped=0x2358b, keydown=0x3196b0, rand=0xe25e4,   # rand() is EXE 1.4 0xa927f
-                head='53 51 52 56 57 55 66 8b 15', ps_size=911, magic=0x32525444),   # same record layout as 1.5
-    '1.3d': dict(krand=0x6c241, domovethings=0x22170, randomseed=0x251998, head_operand=0x14dde0,
-                 sprite=0x1cdbc0, wall=0x1fabc0, sector=0x245ec0, ps=0x11bd30,
-                 hittype=0xdd798, script=0x106300,
-                 totalclock=0x2519a8, lockclock=0x14c5a4, lastvisinc=0x14f700,   # no separate cloud clock found in this EXE
-                 preflip=0x20ee0, flipped=0x20ee5, rand=0xd1898,   # rand() is EXE 1.3D 0x9e875
-                 head='53 51 52 56 57 55 66 c7 05', ps_size=1362, magic=0x48335444),
-}
+# Link-time addresses per EXE, found by disassembly: tools/oracle/addr/VERSION.json.
+ADDR_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'oracle', 'addr')
+VERSIONS = {}
+for _v in ('1.5', '1.4', '1.3d'):
+    with open(os.path.join(ADDR_DIR, _v + '.json')) as _f:
+        VERSIONS[_v] = {k: int(v, 0) if k != 'head' and isinstance(v, str) else v
+                        for k, v in json.load(_f).items()}
 LINK = VERSIONS['1.5']
 DOMOVE_HEAD = bytes.fromhex(LINK['head'])
 RAND_HELD = struct.pack('<I', 1)

@@ -1,0 +1,323 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""DOS oracle: run an original DUKE3D.EXE under QEMU, stop at every domovethings() entry and
+write one trace line per tic (tools/trace/tracelib.py). Guest RAM is a shared file read while the
+VM is stopped; the gdb remote protocol is used only for run control.
+
+  dostrace.py --version 1.5 --map E3L11.MAP --demo DEMO1.DMO --tics 300 --out T.trace
+
+Inputs are read from $DN3D_GAMEFILES/VERSION/c-drive/DUKE3D and, for 1.5 and 1.4, the MODE1/2352
+data track named by the .cue in $DN3D_GAMEFILES/VERSION/cd. The install is copied, with
+duke3d.cfg beside this file as DUKE3D.CFG, the CD image and the boot floppy into one temporary
+directory, which is deleted at exit. QEMU's own temporary files go there too (TMPDIR).
+
+addr/VERSION.json holds the link-time addresses of each EXE, found by disassembly (LE object
+bases: code 0x10000; data 0xd0000 / 0xc0000). head is the first bytes of domovethings(),
+head_operand the data address that follows them. preflip and flipped are playback()'s call to
+nextpage() and where it returns; rand is the state of the C library rand() (EXE 1.5 0xaa3ef,
+EXE 1.4 0xa927f, EXE 1.3D 0x9e875); keydown is KB_KeyDown[]. Those four, the clocks and
+lastvisinc serve the frame capture of tools/tracespike/dostrace.py only. 1.3D has no separate
+cloud clock and no KB_KeyDown[] entry.
+"""
+import argparse, json, mmap, os, re, shutil, signal, socket, struct, subprocess, sys, tempfile, time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..', 'trace'))
+from tracelib import MAXSPRITES, HIT_MAGICS, HIT_SIZE, canon_ps, trace_line
+
+VERSIONS = ('1.5', '1.4', '1.3d')
+CD_VERSIONS = ('1.5', '1.4')   # 1.5 checks for the Atomic CD, 1.4 for either disc
+KRAND_RE = re.compile(rb'\x69\x05(....)\x6d\xe8\xa4\x01\x40\xa3\1\xc1\xe8\x10\xc3', re.S)
+SECTOR_SIZE, RAW_SECTOR, RAW_DATA = 40, 2352, 16   # ISO: bytes 16..2063 of each 2352-byte sector
+CODE_KEYS = ('krand', 'domovethings', 'preflip', 'flipped')
+
+
+def load_addr(version):
+    with open(os.path.join(HERE, 'addr', version + '.json')) as f:
+        t = json.load(f)
+    return {k: int(v, 0) if k != 'head' and isinstance(v, str) else v for k, v in t.items()}
+
+
+class Rsp:
+    """gdb remote serial protocol client, no-ack mode."""
+
+    def __init__(self, port):
+        for _ in range(100):
+            try:
+                self.s = socket.create_connection(('127.0.0.1', port))
+                break
+            except OSError:
+                time.sleep(0.1)
+        else:
+            raise SystemExit('cannot connect to qemu gdbstub')
+        self.buf = b''
+        self.cmd(b'QStartNoAckMode')
+        self.s.sendall(b'+')
+
+    def send(self, data):
+        self.s.sendall(b'$' + data + b'#' + (b'%02x' % (sum(data) & 255)))
+
+    def recv(self, timeout=None):
+        self.s.settimeout(timeout)
+        while True:
+            m = re.search(rb'\$([^#]*)#..', self.buf, re.S)
+            if m:
+                self.buf = self.buf[m.end():]
+                return m.group(1)
+            chunk = self.s.recv(65536)
+            if not chunk:
+                raise SystemExit('gdbstub closed')
+            self.buf += chunk
+
+    def cmd(self, data, timeout=30):
+        self.send(data)
+        return self.recv(timeout)
+
+    def ok(self, data):
+        if self.cmd(data) != b'OK':
+            raise SystemExit('gdbstub refused %r' % data)
+
+    def monitor(self, text):
+        self.send(b'qRcmd,' + text.encode().hex().encode())
+        out = b''
+        while True:
+            r = self.recv(30)
+            if r.startswith(b'O') and r != b'OK':
+                out += bytes.fromhex(r[1:].decode())
+            else:
+                return out.decode(errors='replace')
+
+    def interrupt(self):
+        self.s.sendall(b'\x03')
+        return self.recv(30)
+
+
+def grp_file(grp_path, name):
+    with open(grp_path, 'rb') as f:
+        d = f.read()
+    if d[:12] != b'KenSilverman':
+        raise SystemExit('%s: not a GRP' % grp_path)
+    n = struct.unpack_from('<I', d, 12)[0]
+    off = 16 + 16 * n
+    for i in range(n):
+        nm = d[16 + 16 * i: 28 + 16 * i].rstrip(b'\0').decode()
+        size = struct.unpack_from('<I', d, 28 + 16 * i)[0]
+        if nm.upper() == name.upper():
+            return d[off:off + size]
+        off += size
+    raise SystemExit('%s not in GRP' % name)
+
+
+def map_counts(m):
+    numsectors = struct.unpack_from('<H', m, 20)[0]
+    numwalls = struct.unpack_from('<H', m, 22 + numsectors * SECTOR_SIZE)[0]
+    return numsectors, numwalls
+
+
+def data_track(cd_dir):
+    """The .bin file of the MODE1/2352 track in the one .cue of cd_dir."""
+    cues = [n for n in os.listdir(cd_dir) if n.lower().endswith('.cue')]
+    if len(cues) != 1:
+        raise SystemExit('%s: expected one .cue, found %d' % (cd_dir, len(cues)))
+    current = None
+    with open(os.path.join(cd_dir, cues[0]), errors='replace') as f:
+        for line in f:
+            m = re.match(r'\s*FILE\s+"(.+)"', line)
+            if m:
+                current = m.group(1)
+            if re.match(r'\s*TRACK\s+\d+\s+MODE1/2352', line) and current:
+                return os.path.join(cd_dir, current)
+    raise SystemExit('%s: no MODE1/2352 track' % cues[0])
+
+
+def make_iso(bin_path, iso_path):
+    with open(bin_path, 'rb') as src, open(iso_path, 'wb') as dst:
+        while True:
+            block = src.read(RAW_SECTOR * 512)
+            if not block:
+                break
+            if len(block) % RAW_SECTOR:
+                raise SystemExit('%s: not whole 2352-byte sectors' % bin_path)
+            dst.write(b''.join(block[o + RAW_DATA:o + RAW_DATA + 2048]
+                               for o in range(0, len(block), RAW_SECTOR)))
+
+
+def make_boot(boot, dst, demo):
+    """Private copy of the floppy whose FDAUTO.BAT passes /dDEMO to DUKE3D.EXE."""
+    shutil.copyfile(boot, dst)
+    bat = subprocess.run(['mtype', '-i', dst, '::FDAUTO.BAT'], capture_output=True,
+                         check=True).stdout
+    if bat.count(b'DUKE3D.EXE') != 1:
+        raise SystemExit('%s: FDAUTO.BAT does not start DUKE3D.EXE once' % boot)
+    bat = bat.replace(b'DUKE3D.EXE', b'DUKE3D.EXE /d' + demo.encode())
+    subprocess.run(['mcopy', '-o', '-i', dst, '-', '::FDAUTO.BAT'], input=bat, check=True)
+
+
+def free_port():
+    with socket.socket() as s:
+        s.bind(('127.0.0.1', 0))
+        return s.getsockname()[1]
+
+
+def find_game(g, ram, link, deadline):
+    """Run until the EXE is loaded and relocated; return (code delta, data delta)."""
+    head = bytes.fromhex(link['head'])
+    g.send(b'c')
+    while time.time() < deadline:
+        time.sleep(2)
+        g.interrupt()
+        m = KRAND_RE.search(ram)
+        if m:
+            code_delta = m.start() - link['krand']
+            data_delta = struct.unpack('<I', m.group(1))[0] - link['randomseed']
+            dm = link['domovethings'] + code_delta
+            # Loaded but not yet fixed up looks the same except for operands: require that
+            # domovethings' first operand agrees with krand's data delta.
+            operand = struct.unpack_from('<I', ram, dm + len(head))[0]
+            if (ram[dm:dm + len(head)] == head and data_delta > 0
+                    and operand == link['head_operand'] + data_delta):
+                return code_delta, data_delta
+        g.send(b'c')
+    raise SystemExit('game code not found in guest RAM before the timeout')
+
+
+def trace_run(g, ram, a, link, deltas, counts, raw):
+    """Stop at domovethings() a.tics times; return the trace lines."""
+    A = {k: v + (deltas[0] if k in CODE_KEYS else deltas[1])
+         for k, v in link.items() if k not in ('head', 'ps_size', 'magic')}
+    numsectors, numwalls = counts
+    words = HIT_MAGICS[link['magic']]
+    entry = A['domovethings']
+    if ram[entry] != 0x53:   # push ebx
+        raise SystemExit('domovethings() does not start with push ebx')
+    # Two alternating hardware breakpoints: A at the entry, B one instruction later (the entry is a
+    # 1-byte push). Resuming on A by single-stepping is wrong: when an interrupt is pending the
+    # step lands in its handler, the handler returns to A and the same tic is recorded twice.
+    bp_a, bp_b = b'%x' % entry, b'%x' % (entry + 1)
+
+    def stop_at(addr, tic):
+        if time.time() > a.deadline:
+            raise SystemExit('timeout at tic %d' % tic)
+        g.send(b'c')
+        g.recv(120)
+        eip = struct.unpack_from('<I', bytes.fromhex(g.cmd(b'g')[64:72].decode()))[0]
+        if eip != addr:
+            raise SystemExit('stopped at %#x, expected %#x (tic %d)' % (eip, addr, tic))
+
+    lines = []
+    g.ok(b'Z1,' + bp_a + b',1')
+    for tic in range(a.tics):
+        stop_at(entry, tic)
+        seed = struct.unpack_from('<I', ram, A['randomseed'])[0]
+        ps = ram[A['ps']:A['ps'] + link['ps_size']]
+        spr = ram[A['sprite']:A['sprite'] + MAXSPRITES * 44]
+        sec = ram[A['sector']:A['sector'] + numsectors * SECTOR_SIZE]
+        wal = ram[A['wall']:A['wall'] + numwalls * 32]
+        hit = ram[A['hittype']:A['hittype'] + MAXSPRITES * HIT_SIZE]
+        lines.append(trace_line(tic, seed, [canon_ps(ps)], spr, sec, wal, hit, A['script'], words))
+        if raw:   # the record of tools/tracespike/raw2trace.py
+            raw.write(struct.pack('<7I', link['magic'], seed, numsectors, numwalls, 1,
+                                  a.tics - tic - 1, A['script']))
+            raw.write(ps + spr + sec + wal + hit)
+        g.ok(b'z1,' + bp_a + b',1')
+        g.ok(b'Z1,' + bp_b + b',1')
+        stop_at(entry + 1, tic)
+        g.ok(b'z1,' + bp_b + b',1')
+        g.ok(b'Z1,' + bp_a + b',1')
+        if tic % 100 == 99:
+            print('tic %d' % (tic + 1), file=sys.stderr)
+    return lines
+
+
+def qemu_cmd(tmp, boot, cdrive, iso, port):
+    cmd = ['qemu-system-i386', '-accel', 'tcg', '-m', '32',
+           '-object', 'memory-backend-file,id=ram,size=32M,mem-path=%s,share=on'
+           % os.path.join(tmp, 'ram'),
+           '-machine', 'pc,memory-backend=ram', '-display', 'none', '-serial', 'none',
+           '-parallel', 'none', '-monitor', 'none', '-net', 'none',
+           '-rtc', 'base=1996-12-11T12:00:00,clock=vm',
+           '-drive', 'file=%s,format=raw,if=floppy,readonly=on' % boot,
+           '-drive', 'file=fat:rw:%s,format=raw,if=ide' % cdrive, '-boot', 'a']
+    if iso:
+        cmd += ['-drive', 'file=%s,media=cdrom,if=ide,index=2,readonly=on' % iso]
+    return cmd + ['-S', '-gdb', 'tcp:127.0.0.1:%d' % port]
+
+
+def prepare(a, tmp):
+    """Copy the inputs into tmp; return (boot, cdrive, iso, sector and wall counts)."""
+    src = os.path.join(a.gamefiles, a.version, 'c-drive', 'DUKE3D')
+    cdrive = os.path.join(tmp, 'c')
+    shutil.copytree(src, os.path.join(cdrive, 'DUKE3D'))
+    shutil.copyfile(os.path.join(HERE, 'duke3d.cfg'), os.path.join(cdrive, 'DUKE3D', 'DUKE3D.CFG'))
+    counts = map_counts(grp_file(os.path.join(src, 'DUKE3D.GRP'), a.map))
+    boot = os.path.join(tmp, 'boot.img')
+    make_boot(a.boot, boot, a.demo)
+    iso = None
+    if a.version in CD_VERSIONS:
+        iso = os.path.join(tmp, 'cd.iso')
+        make_iso(data_track(os.path.join(a.gamefiles, a.version, 'cd')), iso)
+    return boot, cdrive, iso, counts
+
+
+def run(a, tmp, raw):
+    link = load_addr(a.version)
+    boot, cdrive, iso, counts = prepare(a, tmp)
+    port = free_port()
+    env = dict(os.environ, TMPDIR=tmp)
+    q = subprocess.Popen(qemu_cmd(tmp, boot, cdrive, iso, port), env=env)
+    try:
+        g = Rsp(port)
+        fd = os.open(os.path.join(tmp, 'ram'), os.O_RDONLY)
+        ram = mmap.mmap(fd, 0, prot=mmap.PROT_READ)
+        os.close(fd)
+        t0 = time.time()
+        deltas = find_game(g, ram, link, min(a.deadline, t0 + a.boot_timeout))
+        cr0 = re.search(r'CR0=([0-9a-f]+)', g.monitor('info registers'))
+        if not cr0 or int(cr0.group(1), 16) & 0x80000000:
+            raise SystemExit('paging is on or CR0 unreadable: linear != physical')
+        print('found after %.0fs: code delta %#x data delta %#x sectors=%d walls=%d' % (
+            time.time() - t0, deltas[0], deltas[1], counts[0], counts[1]), file=sys.stderr)
+        t1 = time.time()
+        lines = trace_run(g, ram, a, link, deltas, counts, raw)
+        print('%d tics in %.0fs' % (len(lines), time.time() - t1), file=sys.stderr)
+        ram.close()
+        return lines
+    finally:
+        q.kill()
+        q.wait()
+
+
+def main():
+    ap = argparse.ArgumentParser(description='Trace an original DUKE3D.EXE playing a demo.')
+    ap.add_argument('--version', default='1.5', choices=VERSIONS)
+    ap.add_argument('--map', required=True, help='map the demo plays, e.g. E3L11.MAP')
+    ap.add_argument('--demo', required=True, help='demo file in the install, e.g. DEMO1.DMO')
+    ap.add_argument('--tics', type=int, required=True, help='number of tics to trace')
+    ap.add_argument('--out', required=True, help='trace file to write')
+    ap.add_argument('--raw', help='also write the raw state stream here (large; for debugging)')
+    ap.add_argument('--boot', default=os.path.join(HERE, '..', '..', 'build', 'boot.img'),
+                    help='boot floppy of tools/oracle/mkboot.sh (default build/boot.img)')
+    ap.add_argument('--gamefiles', default=os.environ.get('DN3D_GAMEFILES'),
+                    help='default $DN3D_GAMEFILES')
+    ap.add_argument('--boot-timeout', type=int, default=240, help='seconds until the game runs')
+    ap.add_argument('--timeout', type=int, default=3600, help='seconds for the whole run')
+    a = ap.parse_args()
+    if not a.gamefiles:
+        ap.error('DN3D_GAMEFILES is not set and --gamefiles is not given')
+    if a.tics < 1:
+        ap.error('--tics must be at least 1')
+    a.deadline = time.time() + a.timeout
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit('dostrace: terminated'))   # still clean up
+    with tempfile.TemporaryDirectory(prefix='dn3d-oracle-') as tmp:
+        raw = open(a.raw, 'wb') if a.raw else None
+        try:
+            lines = run(a, tmp, raw)
+        finally:
+            if raw:
+                raw.close()
+    with open(a.out, 'w') as f:
+        f.write(''.join(line + '\n' for line in lines))
+
+
+if __name__ == '__main__':
+    main()

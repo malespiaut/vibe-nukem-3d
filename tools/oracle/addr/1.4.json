@@ -1,0 +1,23 @@
+{
+  "krand": "0x755ee",
+  "domovethings": "0x248a0",
+  "randomseed": "0x29c7c8",
+  "head_operand": "0x2b853c",
+  "sprite": "0x2189e4",
+  "wall": "0x2459e4",
+  "sector": "0x290ce4",
+  "ps": "0x158aa8",
+  "hittype": "0xee8c8",
+  "script": "0x13d128",
+  "totalclock": "0x29c7d8",
+  "lockclock": "0x183d24",
+  "lastvisinc": "0x18a240",
+  "cloudtotalclock": "0xd83c4",
+  "preflip": "0x23586",
+  "flipped": "0x2358b",
+  "keydown": "0x3196b0",
+  "rand": "0xe25e4",
+  "head": "53 51 52 56 57 55 66 8b 15",
+  "ps_size": 911,
+  "magic": "0x32525444"
+}
