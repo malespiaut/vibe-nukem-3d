@@ -1,0 +1,8 @@
+# Files compared with the 1.5 source text (AGENTS.md section 5), one per row:
+# tree file, reference, optional file of unit names to compare.
+Game/src/actors.c   build/refs/recon/ACTORS.C
+Game/src/gamedef.c  build/refs/recon/GAMEDEF.C
+Game/src/global.c   build/refs/recon/GLOBAL.C
+Game/src/player.c   build/refs/recon/PLAYER.C
+Game/src/premap.c   build/refs/recon/PREMAP.C
+Game/src/sector.c   build/refs/recon/SECTOR.C
