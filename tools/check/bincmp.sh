@@ -123,8 +123,8 @@ bad_names() {
                 why = ""
                 if (nb[n[1]] > 1) { why = why "; BASE " n[1] " has more than one HEAD name" }
                 if (nh[n[2]] > 1) { why = why "; HEAD " n[2] " has more than one BASE name" }
-                if (n[1] != n[2] && !(n[1] in defb)) { why = why "; no BASE object defines " n[1] }
-                if (n[1] != n[2] && !(n[2] in defh)) { why = why "; no HEAD object defines " n[2] }
+                undef = !(n[1] in defb) || !(n[2] in defh)
+                if (n[1] != n[2] && undef) { why = why "; a name no object defines changes" }
                 if (why != "") { print "symbol " n[1] " -> " n[2] " in" objs[pair] why }
             }
         }' "$tmp/defs.base" "$tmp/defs.head" "$tmp/pairs" >"$tmp/names.raw" || return 2
