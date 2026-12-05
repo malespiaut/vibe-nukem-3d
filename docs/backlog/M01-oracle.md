@@ -720,7 +720,9 @@ another file's variable, which `-fcommon` then merges with it. The proof of a re
   all objects of the build. They must be a one-to-one renaming: no BASE name paired with two HEAD
   names, no HEAD name paired with two BASE names. A name that no object of its build defines
   (its section index is `UND` in every object) must be paired with itself: only what the tree
-  defines can be renamed.
+  defines can be renamed. This rule decides only a pair of two such names. When one of the two
+  is defined in some object, the name at its index there is defined on both sides, so the
+  one-to-one rule already refuses the pair.
 - Print each offending name with the objects that disagree, then the closing line, and exit 1.
 - When a tool the script runs fails (`readelf`, `objcopy`, `od`, `cmake`), exit 2. Today a
   `readelf` that fails compares as equal.
@@ -728,7 +730,9 @@ another file's variable, which `-fcommon` then merges with it. The proof of a re
   goes to another function which its file names nowhere else fails; a variable renamed onto the
   name of a variable of another file fails; a call to a function no object of the build defines
   that goes to another such function fails; a variable without initialiser whose array grows
-  from 10 to 20 elements fails; renaming a function that another file calls passes; with a
-  `readelf` first in `PATH` that exits 1 the tool exits 2.
+  from 10 to 20 elements fails; renaming a function that another file calls passes; renaming
+  it where it is defined and not where it is called fails (the only case that needs "no BASE
+  name paired with two HEAD names"); with a `readelf` first in `PATH` that exits 1 the tool
+  exits 2.
 - A bug fix starts with a failing test (AGENTS.md, section 13): add the first two new cases
   alone, and paste their failing lines in the pull request.
