@@ -322,7 +322,7 @@ If tic 0 is not equal, stop and report which column differs. Do not add a mask.
 - Kind: fix
 - Depends: M1-06, M1-17
 - Traces: may change: sector effector 27 turns again, so sprite fields differ from tic 1
-- Acceptance: `python3 tools/trace/port.py 1.5/demo1 --equal-tics 1816`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && python3 tools/trace/port.py 1.5/demo1 --equal-tics 1816'`
 - Runs on: data
 
 `G/actors.c:6728-6730` has the condition of the camera code replaced by `0` (`FIX_00013`). Restore
@@ -334,7 +334,7 @@ DEMO1 is equal up to tic 1816, where the next issue starts.
 - Kind: fix
 - Depends: M1-07
 - Traces: may change: a sprite's `xvel` at DEMO1 tic 1816 becomes 273 as on DOS
-- Acceptance: `python3 tools/trace/port.py 1.5/demo1 && python3 tools/trace/port.py 1.5/demo2 --equal-tics 1075`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && python3 tools/trace/port.py 1.5/demo1 && python3 tools/trace/port.py 1.5/demo2 --equal-tics 1075'`
 - Runs on: data
 
 `G/global.c:456`: the original MACT routine returns early when a component is zero, EXE 1.5 0xa41c9
@@ -347,7 +347,7 @@ it only if the disassembly differs from the tree.
 - Kind: fix
 - Depends: M1-08
 - Traces: may change: a SIDEBOLT sprite's translucency bit at DEMO2 tic 1075
-- Acceptance: `sh -c 'for d in demo1 demo2 demo3; do python3 tools/trace/port.py 1.5/$d || exit 1; done'`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && for d in demo1 demo2 demo3; do python3 tools/trace/port.py 1.5/$d || exit 1; done'`
 - Runs on: data
 
 The original reads the local `l` before writing it (2003: `ACTORS.C`, SIDEBOLT1 case,
@@ -365,7 +365,7 @@ frame (`sub esp,0x34`) and is not part of this issue.
 - Kind: non-simulation
 - Depends: M1-09
 - Traces: unchanged
-- Acceptance: `ctest --test-dir build -L retail --output-on-failure`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L retail --output-on-failure'`
 - Runs on: data
 
 Goal: the gate. From here on a pull request is checked by one command.
@@ -392,7 +392,7 @@ Goal: the gate. From here on a pull request is checked by one command.
 - Kind: non-simulation
 - Depends: M1-10
 - Traces: unchanged
-- Acceptance: `sh -c 'ctest --test-dir build -L retail --output-on-failure && timeout 60 python3 tools/trace/port.py 1.5/demo2'`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L retail --output-on-failure && timeout 60 python3 tools/trace/port.py 1.5/demo2'`
 - Runs on: data
 
 Demo playback follows the wall clock: 3936 tics take 131 seconds. With `DN3D_UNTIMED=1` in the
