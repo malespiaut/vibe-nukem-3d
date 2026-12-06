@@ -181,3 +181,19 @@ such a file.
   room, format version 7 (`KEN: BUILDINF.TXT`).
 - CON files: run the same mutations on a small project-made CON. If the original compiler faults,
   list the places in the pull request; do not change it here.
+
+## M6-12 Screen capture as the original writes it
+
+- Kind: fix
+- Depends: M2-15, M5-02
+- Traces: unchanged: a capture writes a file and no simulation state
+- Acceptance: `ctest --test-dir build -L capture --no-tests=error --output-on-failure`
+- Runs on: data
+
+Found by M2-15. F12 in the original writes a PCX file, `duke0000.pcx` and up
+(`RECON: GAME.C:6654-6666`; `KEN: ENGINE.C:2607-2731` is a later engine's `screencapture`). The
+tree writes a BMP, under a name `takescreenshot` (`G/game.c:10590`) takes from `tempbuf` and not
+from the string it builds (10645, 10651). Whether the 1.5 EXE's routine is the one of `KEN:` is
+read from the EXE. CTest label `capture`: the port and the EXE under the oracle capture the same
+frame at a tic boundary, as the frame test holds it, and the two files have the same sha256. A
+capture is game data: only its checksum is committed.

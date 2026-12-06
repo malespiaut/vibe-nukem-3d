@@ -1735,63 +1735,327 @@ Seen by its review, left as it is (pull request 173):
 ## M2-15 Video through the platform layer
 
 - Kind: non-simulation
-- Depends: M2-05, M2-07
+- Depends: M2-05, M2-07, M2-06
 - Traces: unchanged
-- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L "unit|retail|selfframes" --no-tests=error --output-on-failure'`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -R "^plat_video" --no-tests=error --output-on-failure && ctest --test-dir build -L "unit|retail|selfframes" --no-tests=error --output-on-failure && ! nm -A -u build/libGame.a build/libEngine.a build/libtrace.a build/libsound_off.a | grep -E " U SDL_(Create|Destroy|Render|UpdateTexture|SetPaletteColors|SetRenderLogicalPresentation|SetSurfaceColorKey|SetTexture|SetWindow|GetWindowRelativeMouseMode|LoadBMP_IO|IOFromConstMem|SaveBMP|GetCurrentVideoDriver|ClearError|FillSurfaceRect|LockSurface|UnlockSurface|Quit$)" && ! nm -u build/libplat.a | grep -q SDL_ && python3 tools/check/baseline.py --check "$(git merge-base origin/master HEAD)" && python3 tools/check/style.py --check "$(git merge-base origin/master HEAD)"'`
 - Runs on: data
 
-Its calls of SDL go into the library `plat_sdl` that M2-07 makes.
+Goal: the window, the renderer, the 8-bit frame, the palette, the picture's shape, the list of
+sizes, the screen capture, the icon, the name of the video driver and the mouse's hold on the
+window move out of `Engine/src/display.c` into `Platform/src/plat_video.c` and the library
+`plat_sdl` that M2-07 made, with tests. `display.c` then calls no SDL function that draws, shows
+or sets the window. The engine hands over an 8-bit frame and a palette of 6-bit values, as it
+did; what SDL does with them is the platform's. This issue is a move and a test. Where the player
+sees something else afterwards, the text says what, on which side of the hand-over to
+`plat_frame_show` and `plat_frame_palette` it falls (M2-04), and why no trace and no frame moves.
 
-`Platform/src/plat_video.c` and `plat.h`: the window, the renderer, the 8-bit surface and its
-texture, the palette, the icon, full screen and the screen capture move out of
-`Engine/src/display.c`, which keeps no SDL video call. The engine hands over an 8-bit frame
-and a palette of 6-bit values.
+All numbers in this text are those of `d189218`, measured on 2026-12-06 with GCC 16.2.1, SDL
+3.4.22, under `SDL_VIDEODRIVER=dummy` where a window opens. M2-06 and M2-07 move lines of
+`display.c`: functions are named, and the line of `d189218` stands beside the name.
 
-- The conversion to 8 bits is `v * 255 / 63` in integers. Measured: it gives, for each of
-  the 64 values, what the tree's floating point gives.
-- The picture fills a 4:3 area whatever the frame's size, as a DOS screen did: the logical
-  presentation is `w` by `w * 3 / 4`.
-- Video sizes: vanilla's list only, read from the sources. `BUILD_USERSCREENRES` goes.
-- `tests/unit/test_video.c` runs under `SDL_VIDEODRIVER=dummy`: it sets a mode and a
-  palette, shows a frame and reads pixels back with `SDL_RenderReadPixels`. Measured in a
-  trial program: with the software renderer that gives the palette's colours, and with a
-  logical presentation it gives the letterboxed area alone.
+Known before it starts: this issue comes after M2-06, since both rewrite the same lines of
+`display.c`. The text is counted again once M2-06 has landed, before this issue's author
+starts. Then the rows on `sdl_mouse_motion_filter` and `setupmouse` name what M2-06 left in
+their place (`mouse_mode` and `plat_input_drain`), the list of what `display.c.o` still
+imports is the one of that tree, and `#include <SDL3/SDL.h>` leaves `display.c` with this
+issue if no SDL name is left in it.
 
-From an inventory read on 2026-12-06 on the branch of M2-05 before it merged (`316a3f4`),
-each to be checked when this issue is brought to standard:
+**Measured before the change** (`d189218`, a clean `build/`):
 
+- The acceptance command exits 8 at its first `ctest`: no test is named `plat_video`. Its `nm`
+  part, run alone, exits 1 and lists 29 imports: 28 in `display.c.o` and `SDL_Quit` in
+  `global.c.o`. `libplat.a` imports no SDL name.
+- `ctest -L "unit|retail|selfframes"` runs 20 tests and they pass. `baseline.py --print` counts
+  42 warnings in `display.c` and 43 in `global.c`.
+- `display.c.o` imports 48 SDL names. After the change it imports 20: `SDL_CloseJoystick`,
+  `SDL_Delay`, `SDL_free`, `SDL_GetError`, `SDL_GetJoystickAxis`, `SDL_GetJoystickButton`,
+  `SDL_GetJoystickHat`, `SDL_GetJoystickNameForID`, `SDL_GetJoysticks`,
+  `SDL_GetNumJoystickAxes`, `SDL_GetNumJoystickBalls`, `SDL_GetNumJoystickButtons`,
+  `SDL_GetNumJoystickHats`, `SDL_GetTicks`, `SDL_Init`, `SDL_OpenJoystick`, `SDL_PollEvent`,
+  `SDL_QuitSubSystem`, `SDL_SetModState` and `SDL_UpdateJoysticks`. Those are M2-06's (events,
+  joysticks; `SDL_Init`, `SDL_QuitSubSystem` and `SDL_GetError` serve its joystick code) and
+  M2-07's (`SDL_Delay`, `SDL_GetTicks`).
+
+**New files.** `Platform/src/plat_video.h` and `plat_video.c`, in the library `plat`: new code,
+first line `// SPDX-License-Identifier: GPL-2.0-or-later WITH AdditionRef-Build-linking-exception`.
+`plat` names no SDL. The header defines `struct plat_ok { b32 ok; }`, the enums
+`PLAT_WINDOWED` and `PLAT_FULLSCREEN` (`enum plat_screen`), `PLAT_GRAB_OFF` and `PLAT_GRAB_ON`
+(`enum plat_grab`) and `PLAT_PALETTE_ENTRIES` 256 and `PLAT_PALETTE_BYTES` 1024.
+
+| Function | What it does |
+|---|---|
+| `struct plat_ok plat_video_init(const char *title, enum plat_screen screen)` | Keeps the title (cut to 63 bytes) and the screen kind for the next window, then calls the host's init. `ATTR_MUST_USE` |
+| `void plat_video_quit(void)` | `plat_video_close()`, then the host's quit |
+| `void plat_video_exit(void)` | The host's exit |
+| `struct plat_ok plat_video_open(i32 w, i32 h)` | `plat_video_close()`, then the host opens a window `w` by `plat_video_screen_h(w)` with the kept title and kind and a frame `w` by `h`. On success keeps the frame, `w` and `h`; on failure nothing is open. `ATTR_MUST_USE` |
+| `void plat_video_close(void)` | The host's close; the frame becomes `NULL` and the sizes 0 |
+| `u8 *plat_video_pixels(void)`, `i32 plat_video_width(void)`, `i32 plat_video_height(void)` | The frame and its size; `NULL` and 0 when nothing is open |
+| `struct plat_ok plat_video_palette(const u8 *bgr0)` | Entry `i` of the 1024 bytes is blue, green, red and a fourth byte. The host gets red, green, blue and 255, each colour as `(v & 63) * 255 / 63` in integers. Returns the host's answer |
+| `void plat_video_show(void)` | The host shows the frame |
+| `struct plat_ok plat_video_capture(const char *path)` | The host writes the frame and its palette as a BMP |
+| `struct plat_ok plat_video_icon(const u8 *bmp, usize size)` | The host takes the bytes of a BMP as the icon |
+| `b32 plat_video_grabbed(void)`, `void plat_video_grab(enum plat_grab mode)` | Whether the window holds the mouse; hold it or free it |
+| `const char *plat_video_driver(void)`, `const char *plat_video_error(void)` | The host's video driver name and last error |
+| `b32 plat_video_mode(i32 index, i32 *w, i32 *h)` | Sets `w` and `h` to size `index` of the list and returns 1; past the last, returns 0 and leaves them |
+| `i32 plat_video_screen_h(i32 w)` | `w * 3 / 4` |
+
+The list is `320x200 640x350 640x480 800x600 1024x768`, in that order: `stdres` of
+`getvalidvesamodes` (`E/display.c:1125`), which the tree's sort and culls leave as it is
+(measured: the port prints `Final sorted modelist: (320x200) (640x350) (640x480) (800x600)
+(1024x768)` before and after). No other function of `plat_video.c` has a side effect beyond the
+kept state (`title`, the screen kind, the frame pointer and the two sizes, all `static`).
+
+The host side is declared in `plat_video.h` and defined in `Platform/src/plat_host_sdl.c`, the
+file M2-07 made, by adding the functions below to it (M2-07's two clock functions stay). The
+file is compiled with the options of new code, as M2-07 made it, and is the only file that
+names an SDL video call. Each call is the one the tree makes at the base line given.
+
+| Host function | The SDL calls, as the tree makes them |
+|---|---|
+| `struct plat_ok plat_host_video_init(void)` | `SDL_Init(SDL_INIT_VIDEO)` (712) |
+| `void plat_host_video_quit(void)` | `SDL_QuitSubSystem(SDL_INIT_VIDEO)` (423, 870, 1307) |
+| `void plat_host_video_exit(void)` | `SDL_Quit()` (`G/global.c:519`) |
+| `u8 *plat_host_video_open(const char *title, enum plat_screen screen, i32 w, i32 h, i32 screen_w, i32 screen_h)` | `SDL_ClearError`, then `create_video` (240-260) with its window `screen_w` by `screen_h` in place of `w` by `h`, `SDL_WINDOW_FULLSCREEN` or 0 as flags, and `SDL_SetRenderLogicalPresentation(renderer, screen_w, screen_h, SDL_LOGICAL_PRESENTATION_LETTERBOX)`. The frame is `surface->pixels`; `NULL` when a call fails, what was made stays until the next close |
+| `void plat_host_video_close(void)` | the five destroy calls and the five `NULL`s of `destroy_video` (225-236) |
+| `struct plat_ok plat_host_video_palette(const u8 *rgba)` | `SDL_SetPaletteColors(palette, colours, 0, 256)` from 256 entries of red, green, blue, alpha (1281); false when no window is open |
+| `void plat_host_video_show(void)` | `SDL_UpdateTexture`, `SDL_RenderClear`, `SDL_RenderTexture`, `SDL_RenderPresent` (265-268) |
+| `struct plat_ok plat_host_video_capture(const char *path)` | `SDL_SaveBMP(surface, path)` (859) |
+| `struct plat_ok plat_host_video_icon(const u8 *bmp, usize size)` | `SDL_LoadBMP_IO(SDL_IOFromConstMem(bmp, size), true)`, `SDL_SetSurfaceColorKey(image, true, 0)`, `SDL_SetWindowIcon`, `SDL_DestroySurface` (909-913). `ok` is false when the bytes load as no image; whether the window takes the icon is not told: the dummy driver refuses it, and the tree dropped the answer |
+| `b32 plat_host_video_grabbed(void)`, `void plat_host_video_grab(enum plat_grab mode)` | `SDL_GetWindowRelativeMouseMode(window)`, `SDL_SetWindowRelativeMouseMode(window, mode == PLAT_GRAB_ON)` (1368, 1376, 1378) |
+| `const char *plat_host_video_driver(void)`, `const char *plat_host_video_error(void)` | `SDL_GetCurrentVideoDriver()` (848), `SDL_GetError()` |
+
+**`Engine/src/display.c`**, by function, with the base line.
+
+| Function | Becomes |
+|---|---|
+| `get_framebuffer` (130), `_getVideoBase` (1697), `drawpixel16` (1439) | `plat_video_pixels()` where each had `surface->pixels` |
+| `init_new_res_vars` (145) | `plat_video_width()` and `plat_video_height()` where it had `surface->w` and `surface->h` (152, 153, 157, 161), `plat_video_pixels()` for 165 |
+| `go_to_new_vid_mode` (271) | `if (!plat_video_open(w, h).ok)`, with `plat_video_error()` in the message, in place of `destroy_video`, `SDL_ClearError` and `create_video` (273-281) |
+| `fullscreen_toggle_and_change_driver` (409) | `plat_video_width()` and `plat_video_height()` for 418 and 419; `plat_video_quit()` for 422 and 423 |
+| `_platform_init` (697) | `if (title == NULL) title = "BUILD";` stays; `plat_video_init(title, BFullScreen ? PLAT_FULLSCREEN : PLAT_WINDOWED)` in place of `SDL_Init`, `string_dupe` and the flags (712, 729-738), the failure message names `plat_video_error()`; `(void)iconName;` joins `(void)argc` and `(void)argv`; the print of the driver (848) uses `plat_video_driver()` |
+| `screencapture` (853) | `plat_video_capture(filename);` for 859; it returns 0 as it did |
+| `setvmode` (864), `_uninitengine` (1304) | `plat_video_quit()` for the two calls |
+| `_setgamemode` (877) | `plat_video_icon(iconBMP, sizeof(iconBMP));` for 909-913, inside the `#ifndef PLATFORM_MACOSX`; its two locals go (880, 881) |
+| `getvalidvesamodes` (1121) | fills the list with `for (i = 0; plat_video_mode(i, &w, &h); i++) add_vesa_mode("standard", w, h);` in place of `stdres`, `add_user_defined_resolution` and `cleanup_vesa_modelist`; the print stays |
+| `VBE_setPalette` (1238) | `return(plat_video_palette(palettebuffer).ok);` in place of the conversion and `SDL_SetPaletteColors` (1272-1281); `memcpy` to `lastPalette` and `plat_frame_palette` stay, before it; the comment above it names `plat_video_palette` for the conversion |
+| `setupmouse` (1313) | `plat_video_pixels() == NULL` for `surface == NULL` (1318), `plat_video_grab(PLAT_GRAB_ON)` for 1321; the loop that drains events (1332) stays |
+| `sdl_mouse_motion_filter` (338) | `plat_video_pixels() == NULL` for 340, `mouse_grabbed()` for 350 |
+| `mouse_grabbed` (1366), `mouse_grab_toggle` (1373) | `plat_video_grabbed()`, `plat_video_grab(PLAT_GRAB_OFF)` and `plat_video_grab(PLAT_GRAB_ON)`; same names and results |
+| `_updateScreenRect` (1383), `_nextpage` (1394) | `plat_video_show()` for `present_frame()`; `_nextpage` keeps its order: `_handle_events`, `plat_frame_show`, show |
+| `fillscreen16` (1445), `DrawHorizontalRun` (1482), `DrawVerticalRun` (1496), `drawline16` (1510) | `plat_video_width()` and `plat_video_height()` for `surface->w` and `surface->h`, `get_framebuffer()` where it was; the `SDL_MUSTLOCK`, `SDL_LockSurface` and `SDL_UnlockSurface` lines go (no lock is needed: the frame is memory the host does not take back) and `UNLOCK_SURFACE_AND_RETURN` becomes `return;` |
+| `clear2dscreen` (1669) | `int32_t rows = 0;` set to 350, 336 or 480 under the three conditions it had for `rect.h`, cut to `plat_video_height()`, then `memset(plat_video_pixels(), 0, width * rows)`. Where `qsetmode` is neither 350 nor 480, nothing is cleared: the tree's `rect.h` was never set there and `KEN: ENGINE.C:5817-5826` clears nothing |
+| `_idle` (1690) | `plat_video_pixels() != NULL` for `surface != NULL`; `SDL_Delay(1)` stays (M2-07) |
+
+- `#include "plat_video.h"` is the line after the last of the `plat_` includes (`"plat_file.h"`,
+  74), which stand after `<assert.h>`: the file's assertions stay the project's.
+- Deleted, by name: `surface` (100), `window`, `renderer`, `texture`, `sdl_palette`,
+  `sdl_flags` (101-106), `titleNameLong` and `titleNameShort` (120, 121), `destroy_video`
+  (225), `create_video` (240), `present_frame` (263), `string_dupe` (683),
+  `get_dimensions_from_str` (923), `get_max_screen_res` (959),
+  `add_user_defined_resolution` (994), `remove_vesa_mode` (1010), `cull_large_vesa_modes`
+  (1028), `cull_duplicate_vesa_modes` (1048), `swap_macro` (1064), `sort_vesa_modelist`
+  (1067), `cleanup_vesa_modelist` (1091), `VBE_getPalette` (1285; nothing calls it) with its
+  declaration in `E/display.h:67`, and the macros `BUILD_USERSCREENRES`, `BUILD_MAXSCREENRES`
+  (33, 34), `DEFAULT_MAXRESWIDTH`, `DEFAULT_MAXRESHEIGHT` (83, 84) and
+  `UNLOCK_SURFACE_AND_RETURN` (87). Measured with `grep`: nothing outside `display.c` names them.
+- Stays as it is, by name: `#include <SDL3/SDL.h>` (39), which the event and joystick code
+  needs until M2-06; the event, key, mouse-button, wheel and joystick code and `scancodes`;
+  `SDL_SetModState` in `sdl_key_filter`; the loop that drains events in `setupmouse`; the
+  timer, `getticks` and the render counters (M2-07); `_setgamemode`'s clamp to `MAXXDIM` and
+  `MAXYDIM`, its check against the list and its 640 by 480 fallback; `init_new_res_vars`'
+  other lines; `getvalidvesamodes`' `vidoption = 1` and its once-only flag; the other
+  `BUILD_` names that are defined and never read (28-32, 35-37); `WriteTranslucToFile`,
+  `WritePaletteToFile` and their floating point; `icon.h` and `iconBMP`.
+- Counts: no function of `display.c` of 70 lines or fewer passes 70. Measured:
+  `baseline.py --print` gives 36 warnings in `display.c` where `d189218` has 42, and the same
+  three functions over 70 lines (`init_new_res_vars` 75, `_platform_init` 153 to 146,
+  `drawline16` 156 to 153).
+
+**`Game/src/global.c`.** `SDL_Quit()` in `Error` (519) becomes `plat_video_exit()`. `#include
+<SDL3/SDL.h>` (514) goes and `#include "plat_video.h"` takes the line after `#include
+"plat_file.h"` (27). Measured: `tools/check/converge.py --check` still passes, with no change
+of `converge.json` or the allowlist. `SDL_Quit` ends the library, not video alone; nobody else
+owns it and M2-11 needs `global.c` free of SDL headers, so it is this issue's.
+
+**`E/display.h`** loses the declaration of `VBE_getPalette`. Nothing else of it changes.
+
+**CMake.** `plat` gains `Platform/src/plat_video.c`. `plat_sdl` and the link line of `duke3d`
+are M2-07's and stay. Two programs, built with `NEW_C_OPTIONS`, label `unit`:
+
+| Test | Program, links | Runs |
+|---|---|---|
+| `plat_video` | `tests/unit/test_plat_video.c`, `plat` alone | no argument; defines the thirteen host functions itself |
+| `plat_video_sdl` | `tests/unit/test_plat_video_sdl.c`, `plat` and `plat_sdl` | the argument `${CMAKE_BINARY_DIR}/plat_video_sdl.bmp`; `ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"` |
+
+Both set no variable themselves (M2-07: `setenv` is not C17). `main` is `i32 main(void)` in the
+first and `i32 main(i32 argc, char **argv)` in the second. The second includes `<SDL3/SDL.h>`,
+which is allowed in a test of `plat_sdl`; `plat` and every other test stay free of it. The second
+test takes SDL's `int` out-parameters in `i32` locals: `style.py` counts a plain `int` in a new
+file as a `type` and the acceptance command fails on it. Measured: `plat_sdl` and both tests
+compile under `-Wall -Wextra -Wpedantic -Wconversion -Werror` with SDL's directory as a plain
+include directory.
+
+**Cases of `plat_video`.** The host is a log of calls, one line each, and an answer the test sets.
+
+- `plat_video_screen_h`: 320 gives 240, 640 gives 480, 800 gives 600, 1024 gives 768, 322
+  gives 241, 1 gives 0.
+- `plat_video_mode`: index 0 to 4 give 320x200, 640x350, 640x480, 800x600, 1024x768; index 5
+  and index -1 return 0 and leave `w` and `h` as they were.
+- Palette: entry `i` of 256 has blue `i & 63`, green `(i + 21) & 63`, red `(i + 42) & 63`
+  and fourth byte `i`. The host gets, for each entry, red, green and blue from this table
+  by value, and alpha 255, and one `palette` call. The table, for 0 to 63: 0 4 8 12 16 20 24 28
+  32 36 40 44 48 52 56 60 64 68 72 76 80 85 89 93 97 101 105 109 113 117 121 125 129 133 137
+  141 145 149 153 157 161 165 170 174 178 182 186 190 194 198 202 206 210 214 218 222 226 230
+  234 238 242 246 250 255. The integer formula gives the table (measured, in C at `-O0` and
+  `-O2`: `(uint8_t)((((float)v)/63.0)*255.0)` of `E/display.c:1273` gives the same 64 values).
+- Blue 0xff, green 0x40, red 0x7f give red 255, green 0, blue 255: the low 6 bits. A host that
+  answers false makes `plat_video_palette` return false.
+- Start-up and open: before any call the frame is `NULL` and the sizes 0.
+  `plat_video_init("Duke Nukem 3D", PLAT_FULLSCREEN)` logs `init`; `plat_video_open(320, 200)`
+  logs `close` then `open Duke Nukem 3D 1 320x200 320x240`, and the frame is the host's, the
+  sizes 320 and 200. A second open of 640 by 350 logs `close` and `open ... 640x350 640x480`.
+  `plat_video_close` logs `close` and the frame is `NULL` and the sizes 0.
+- An open the host fails (it answers `NULL`) of 800 by 600 returns false after `close` and
+  `open ... 800x600 800x600`, with the frame `NULL` and the sizes 0.
+- A title of 79 bytes reaches the host as its first 63; `PLAT_WINDOWED` reaches it as 0; a
+  host that fails `init` makes `plat_video_init` return false.
+- `plat_video_quit` logs `close` then `quit`; `plat_video_exit` logs `exit`; `show`,
+  `capture shot.bmp`, `icon` with its first byte and size, `grab 1`, `grab 0`, `grabbed`,
+  `driver` and `error` reach the host with their arguments, and the answers come back (true and
+  false for the three that return one).
+
+**Cases of `plat_video_sdl`.** Under the dummy driver the renderer is the software one; the
+test reads the screen back with `SDL_RenderReadPixels` of the window's renderer
+(`SDL_GetWindows`, `SDL_GetRenderer`) as red, green, blue, alpha.
+
+- Start: `plat_video_init("plat_video_sdl", PLAT_WINDOWED)` is ok. A frame of 320 by 2^30 is
+  refused: not ok, the frame `NULL`, the width 0, `plat_video_error()` not empty (measured: SDL
+  answers `Out of memory`). `plat_video_driver()` is `dummy`. Opening 320 by 200 gives a
+  window titled `plat_video_sdl` without `SDL_WINDOW_FULLSCREEN`.
+- For each size of the list: the window is `w` by `w * 3 / 4`; the frame is `w` by `h`; the
+  screen read back is `w` by `w * 3 / 4`. Row `r` of the frame holds the index `r % 256` and
+  the palette gives entry `i` blue `i & 63` and green `i >> 6`. Screen row `y` shows, in every
+  column, the colour of entry `(2y + 1) * h / (2 * screen_h) % 256` with the table above for
+  its blue and green, red 0 and alpha 255. Measured: that holds for every pixel of the five
+  sizes: SDL's nearest scaling picks the row that holds the centre of the screen row.
+- 320 by 200, column `x` holding index `x % 200`: screen column `x` shows entry `x % 200`.
+- A palette set after a shown frame shows with the next frame: a frame of index 5, entry 5
+  blue 63, gives 0, 0, 255, 255; entry 5 set to green 21 and red 42 gives 170, 85, 0, 255.
+- The capture of a 320 by 200 frame with the ramp palette and index `i * 7 / 3` at pixel `i`
+  loads with `SDL_LoadBMP` as `SDL_PIXELFORMAT_INDEX8`, 320 by 200, each row equal to the
+  frame's, and each palette entry red 0, green and blue from the table. A path in a directory
+  that does not exist gives not ok. The test removes its file.
+- Icon: the 66 bytes of a 1 by 1, 1-bit BMP are ok; the same less one byte, and 12 bytes of
+  text, are not.
+- Grab: on gives `plat_video_grabbed()` true, off gives false, on gives true.
+- Closed: the frame is `NULL`, the width 0, `plat_video_grabbed()` false and
+  `plat_video_palette` not ok. After `plat_video_quit`, `plat_video_init("again",
+  PLAT_FULLSCREEN)` and an open of 640 by 480 give a window titled `again` with
+  `SDL_WINDOW_FULLSCREEN` set. `plat_video_quit` and `plat_video_exit` end the program.
+
+**What changes for the player, and why no trace and no frame moves.**
+
+- The window is `w` by `w * 3 / 4` and the picture fills it: 4:3 whatever the frame. The tree
+  made the window and its logical size `w` by `h`, so 320 by 200 showed as 16:10. This is a
+  change of what is seen (AGENTS.md, section 4, row 3) and its source is DIRECTION.md, section
+  6 (`docs/DIRECTION.md:174`: "SDL converts the palette and scales to 4:3"). The engine gives
+  every size the shape of 320 by 200: `setaspect(65536L,(long)divscale16(ydim*320L,xdim*200L))`
+  (`KEN: ENGINE.C:6407`) makes 65536 for 320 by 200, 78643 for 640 by 480 (1.2) and 57344 for
+  640 by 350 (0.875), the three pictures of one screen. No source says "4:3" in words.
+- It falls after the hand-over: the frame tests hash 200 rows of `frameplace` and the 6-bit
+  palette in `plat_frame_show` and `plat_frame_palette`, both before `plat_video_show` and
+  before the conversion. `xdim` and `ydim` are the frame's size (`plat_video_width()` and
+  `plat_video_height()`), not the window's, and `bytesperline` is the width: SDL's pitch for
+  the five sizes is the width (measured: 320, 640, 640, 800, 1024), so the frame's rows lie as
+  they did.
+- The conversion is integer: equal for 0 to 63 (above). A value above 63 was a float to
+  `Uint8` conversion out of range, which C leaves undefined; it is its low 6 bits now, which
+  is what a VGA DAC keeps. No source line says so. Measured with a debugger on the first 1200,
+  1300 and 1070 frames of the three 1.5 demos, 194, 367 and 171 palettes: none holds a
+  colour byte above 63, none is set while no window is open.
+- `BUILD_USERSCREENRES` and `BUILD_MAXSCREENRES` go: they add sizes outside the list and cull
+  it, which the original has no counterpart for (AGENTS.md, section 15; DIRECTION.md, section
+  7). Measured with `grep`: only `display.c` reads them and no tool or test sets them. The
+  list itself is not changed (below).
+- The title is kept in a buffer of 64 bytes, where `string_dupe` took a copy at each
+  `_platform_init` (735) and never freed the copy before.
+- Measured with a debugger under the dummy driver, in `1.5/demo1`, on the base and on the spike
+  alike: when `SDL_RenderPresent` is hit the 1000th time, `_nextpage` has been hit 1000 times,
+  `SDL_SetPaletteColors` 145 times, `SDL_SetWindowIcon` and `SDL_CreateWindowAndRenderer` once;
+  `clear2dscreen`, `drawline16`, `fillscreen16` and `SDL_SaveBMP` have not been hit. On the
+  spike, `clear2dscreen` and `SDL_SaveBMP` have not been hit up to the 1200th, 1300th and
+  1070th frame of the three 1.5 demos either.
+- After the change the three `trace_` tests and the three `frames_` tests pass: 22 tests of
+  `unit`, `retail` and `selfframes` where there were 20. `baseline.py --check` and
+  `style.py --check` exit 0 with the base `d189218`; `converge.py --check` exits 0.
+
+**Tested by the acceptance command.** One break each:
+
+- `plat_video_screen_h` other than `w * 3 / 4`; the list changed in a size, shortened, or its
+  bound off by one.
+- The palette: a colour not `(v & 63) * 255 / 63`, red and blue swapped, alpha not 255, a value
+  not masked to 6 bits, an entry left out, the host's answer dropped.
+- `plat_video_open`: another size passed for the window's height, no close before it, a frame
+  or size kept after a failure, the width and height swapped, `plat_video_init`'s kind not
+  kept, a title not cut at 63 bytes, its result dropped.
+- `plat_video_quit` without the host's quit, `plat_video_exit` without the host's exit,
+  `plat_video_close` that leaves the frame set, any pass-through (`show`, `capture`, `icon`,
+  `grab`, `grabbed`, `driver`, `error`) that changes an argument or an answer.
+- In the host: nearest scaling changed, the logical size or the window's height other than the
+  picture's, red and blue of the palette changed, no `SDL_UpdateTexture`, a capture that
+  writes nothing or another surface, an icon that is never ok, a grab inverted, the fullscreen
+  flag not set from the kind, the title not given, the driver name, the error text, a window
+  that `close` does not destroy, a palette of 255 entries, a frame pointer moved.
+- An object of `libGame.a`, `libEngine.a`, `libtrace.a` or `libsound_off.a` that imports one of
+  the SDL names of the `nm` part; an SDL name in `libplat.a`; a warning or a long function more
+  in an original file; a trace that differs from DOS; a frame that differs from the port's own.
+
+**Not tested by it.** What the dummy driver and a test cannot read, judged by the diff and the
+measurements above:
+
+- A real window, a real screen, the full-screen mode of a real display, whether a window takes
+  the icon (the dummy driver refuses) or shows its colour key, the letterbox bars, a window
+  resized by the player, the mouse held on a real window.
+- That `display.c` calls the new functions where the table says and keeps `xdim`, `ydim`,
+  `bytesperline` and `frameplace` as they were: the three traces and the three frame tests see
+  it, the unit tests do not. `getvalidvesamodes` and the removal of the two `BUILD_` options: the
+  port's printed list is equal before and after (measured), no test reads it.
+- `clear2dscreen`, `fillscreen16`, `drawline16` and `SDL_SaveBMP` through the game: no demo
+  reaches them (measured above); `screencapture` is covered by `plat_video_capture` alone.
+- The `SDL_Quit` of `Error`, and the start of the video subsystem by `_platform_init`, which no
+  test reaches; the include of `plat_video.h` in `global.c`.
+- That `plat_host_video_init` reports a failure of `SDL_Init`, which the dummy driver does not
+  give, and that the host copies alpha (it is 255 always).
+- The speed of a shown frame, and Clang, MinGW-w64 and macOS: the tree does not build under
+  Clang until M3-01, and M2-12 builds the other two.
+
+Not here, each seen by the inventory of this issue and left to the owner named:
+
+- Nothing owns these two, which are one change: a palette change shows on DOS when it is
+  written (the DAC; `KEN: VES2.H:706-732`), and in the tree at the next shown frame; and `palto`
+  (`G/menues.c:4142`) lacks the wait of one retrace before each step that
+  `RECON: MENUES.C:3179-3180` has. So a loop of fades shows no steps. The wait has no test
+  (`docs/backlog/README.md`, "No test covers"). M5-12 compares palette lists, not their timing.
+- The capture's format: the original writes PCX files `duke0000.pcx` and up (`RECON:
+  GAME.C:6654-6666`, `KEN: ENGINE.C:2607-2731`), the tree a BMP under a name `takescreenshot`
+  (`G/game.c:10590`) takes from `tempbuf` and not from the string it builds (10645, 10651).
+  Whether the 1.5 EXE's own `screencapture` equals Ken's later one needs the EXE.
 - The video size feeds the simulation: `ps[p].loogiex[x] = TRAND%xdim;` and the same with
   `ydim` (`G/actors.c:2656-2657`, as `RECON: ACTORS.C:2743-2744`), and both fields are in the
-  trace. Mode setting alone writes `xdim` and `ydim` (`E/display.c:150-151`). So a trace
-  equals DOS at the size DOS ran, 320 by 200 in the oracle's config, and a change of size
-  during play changes simulation state.
-- Alt and Enter rebuild the video from inside the event filter, in the middle of a tic:
-  `fullscreen_toggle_and_change_driver` (`E/display.c:408`, called at 452) resets the view
-  and the palette and calls `_platform_init`, which seeds the host's `rand` again (702).
-- Mode setting is not the engine's. `vidoption` is forced to 1 (`E/display.c:1134`);
-  `numpages` is never assigned; there is no early return for an unchanged mode
-  (`KEN: ENGINE.C:2080`); `_setgamemode` gives 0 always and falls back to 640 by 480
-  (896-900), so the fallback of `G/game.c:8332-8339` never runs; the frame and the two
-  `horizlookup` tables are three host allocations where KEN has one block.
-- A palette change shows at once on DOS, where the DAC is written (`KEN: VES2.H:714-733`),
-  and at the next shown frame in the tree. `palto` lacks the wait of
-  `RECON: MENUES.C:3179-3180`. So a loop of fades shows no steps.
-- The 6-bit conversion is `(Uint8)((((float)v)/63.0)*255.0)` (`E/display.c:1272-1274`).
-- The tree letterboxes to the frame's own shape (`E/display.c:256-257`), so 320 by 200
-  shows as 16:10. The engine gives every mode the shape of 320 by 200:
-  `setaspect(65536L,(long)divscale16(ydim*320L,xdim*200L))` (`KEN: ENGINE.C:6407`). No
-  source says in words that the screen is 4:3.
-- The original's capture writes PCX files, `duke0000.pcx` and up, counted from 0 at each
-  run (`KEN: ENGINE.C:2607-2731`, `RECON: GAME.C:6655-6664`). The tree writes a BMP with
-  `SDL_SaveBMP`, under a name taken from `tempbuf` and not the one it builds
-  (`G/game.c:10644`, `10650`).
-- `printext256` shows a frame in the middle of drawing (`E/engine.c:7724`).
-- The game reads `ScreenMode`, `ScreenWidth` and `ScreenHeight` and never writes them
-  (`RECON: CONFIG.C:625-627`).
-- No source decides: what the 1.5 engine does in `setgamemode`, `setvesa`,
-  `getvalidvesamodes`, `nextpage` and `screencapture`, since it is an object file in RECON
-  and KEN is a later engine; which sizes `SETUP.EXE` can write; which modes a VESA BIOS
-  lists; the shape of the screen.
+  trace (`G/trace.c:66`). Only mode setting writes `xdim` and `ydim`. Alt and Enter keep the
+  size; the video menu (`G/menues.c:3173`) changes it, and M5-09 deletes that menu.
+- Which sizes are vanilla's. No source decides: `RECON: GAMEDEFS.H:130-156` names 7 screen-buffer
+  sizes and 13 VESA sizes, which no file of RECON but that header names, and `RECON: ASTUB.C:126`
+  has a third list; what `SETUP.EXE` writes is in the EXE. The five of the tree stay.
+- Mode setting is not the engine's: `getvalidvesamodes` sets `vidoption = 1` (1135),
+  `_setgamemode` returns 0 always so the fallback of `G/game.c:8333-8341` never runs, and
+  there is no early return for an unchanged mode (`KEN: ENGINE.C:2080-2081`).
+- `printext256` shows a frame in the middle of drawing: `_updateScreenRect` (`E/engine.c:7725`)
+  presents the frame, where `KEN: ENGINE.C:6165-6192` has no such call. `_updateScreenRect`
+  keeps its name and calls `plat_video_show`.
+- The event code and Alt and Enter inside it, the joysticks, the quit event, the include of
+  `<SDL3/SDL.h>` in `display.c` (M2-06); the clock, `getticks`, the render counters and the seed
+  of `rand` (M2-07); a rewrite of `fillscreen16`'s 32-bit pointer arithmetic (1468).
 
 ## M2-16 File calls beneath loading
 
