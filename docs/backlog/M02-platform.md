@@ -161,6 +161,19 @@ The change, in two commits:
 - Not tested by it: that each cast keeps the value, which `bincmp.sh` on the first commit
   shows; Clang, which does not build this tree until M3-01.
 
+Settled from what its author raised (pull request 179):
+
+- The two rows of `tools/check/style-allow.txt` hold what `style.py --print` gives for the
+  casts as written, 1206 and 296; the 1272 and 297 above were a scratch spelling's. The
+  rows go into the commit of the casts, which raises the counts.
+- The casts to `int32_t` are 27 on 26 lines: line 3110 has two.
+- The argument of `allocache` keeps the cast it had and gains `(uint8_t **)` before it.
+- The tree has grown: `bincmp.sh` compares 35 objects, and the build prints 156 warnings,
+  one of them for the empty `build/main.c` the build makes.
+- `bincmp.sh` on the whole change names the program too: `duke3d` no longer imports
+  `stpcpy`.
+- Before the change the first `grep` prints lines 8, 9, 10 and 12 of `CMakeLists.txt`.
+
 ## M2-03 Remove ENet and the network transport
 
 - Kind: non-simulation
