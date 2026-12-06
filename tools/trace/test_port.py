@@ -96,9 +96,10 @@ class Port(unittest.TestCase):
             if alive(pid):
                 os.kill(pid, signal.SIGKILL)
 
-    def standin(self, body):
-        os.makedirs(os.path.join(self.tree, "build"))
-        exe = os.path.join(self.tree, "build", "duke3d")
+    def standin(self, body, exe=None):
+        if exe is None:
+            os.makedirs(os.path.join(self.tree, "build"))
+            exe = os.path.join(self.tree, "build", "duke3d")
         head = "#!%s\nPIDFILE = %r\nTRACE = %r\nTICS = %d\n" % (
             sys.executable, self.pidfile, self.trace, self.tics)
         with open(exe, "w") as f:
@@ -142,6 +143,18 @@ class Port(unittest.TestCase):
         self.standin(UNTIMED)
         self.start(os.path.join(self.cwd, "gamefiles"), "--equal-tics", str(self.tics))
         out, _ = self.proc.communicate(timeout=WAIT_S)
+        self.assertEqual(out, "equal\n")
+        self.assertEqual(self.proc.returncode, 0)
+
+    def test_exe(self):
+        # --exe names a stand-in outside the tree, and the tree has no build/duke3d.
+        exe = os.path.join(self.cwd, "other", "duke3d")
+        os.makedirs(os.path.dirname(exe))
+        self.standin(PLAY, exe)
+        self.start(os.path.join(self.cwd, "gamefiles"), "--exe", exe, "--equal-tics",
+                   str(self.tics))
+        out, _ = self.proc.communicate(timeout=WAIT_S)
+        self.assertFalse(os.path.exists(os.path.join(self.tree, "build", "duke3d")))
         self.assertEqual(out, "equal\n")
         self.assertEqual(self.proc.returncode, 0)
 
