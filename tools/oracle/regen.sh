@@ -32,22 +32,30 @@ done
 cd "$(dirname "$0")/../.."
 [ -n "${DN3D_GAMEFILES:-}" ] || die "DN3D_GAMEFILES is not set"
 
-# The temporary directory holds the new traces, the logs and each run's TMPDIR.
+# The temporary directory holds a copy of the corpus, the new traces, the logs and each run's
+# TMPDIR. On HUP, INT or TERM the script exits 1 without waiting for a run to end by itself:
+# at once while it waits for a run, else once its command in the foreground (mkboot.sh,
+# tracediff.py) has ended. On every exit, cleanup ignores these signals from then on, sends
+# TERM to each run still in $queue, the one being waited for included, waits for them to end
+# and removes the directory.
 queue=
-TMP=$(mktemp -d)
+TMP=
 # shellcheck disable=SC2329   # called by the EXIT trap
 cleanup() {
+    trap '' HUP INT TERM
     for job in $queue; do
         kill "${job#*:}" 2>/dev/null || true
     done
     wait
-    rm -rf "$TMP"
+    [ -z "$TMP" ] || rm -rf "$TMP"
 }
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
+TMP=$(mktemp -d)
 set -f
 
 # Every line of the corpus has five fields; the lines kept are numbered in $TMP/list.
+cat "$CORPUS" > "$TMP/corpus" 2>/dev/null || die "cannot read $CORPUS"
 lineno=0
 n=0
 while IFS= read -r line || [ -n "$line" ]; do
@@ -59,21 +67,22 @@ while IFS= read -r line || [ -n "$line" ]; do
     case $1 in "$prefix"*) ;; *) continue ;; esac
     n=$((n + 1))
     echo "$n $line" >> "$TMP/list"
-done < "$CORPUS"
+done < "$TMP/corpus"
 [ "$n" -gt 0 ] || die "no line of $CORPUS starts with: $prefix"
 
 [ -f "$BOOT" ] || sh tools/oracle/mkboot.sh "$BOOT"
 sh tools/oracle/mkboot.sh --check "$BOOT"
 
 # reap: wait for the oldest run; remember the first failure seen, in the order the runs started.
+# The run stays in $queue until it has ended, so that cleanup stops it too.
 failed=
 running=0
 reap() {
     job=${queue%% *}
+    wait "${job#*:}" || failed=${failed:-${job%%:*}}
     queue=${queue#"$job"}
     queue=${queue# }
     running=$((running - 1))
-    wait "${job#*:}" || failed=${failed:-${job%%:*}}
 }
 
 while read -r i name version demo map tics; do
@@ -93,9 +102,15 @@ done < "$TMP/list"
 while [ -z "$failed" ] && [ "$running" -gt 0 ]; do
     reap
 done
+# A failed run: the last line of its stderr, or the script's own line naming it.
 if [ -n "$failed" ]; then
-    tail -n 1 "$TMP/$failed.log" >&2
-    exit 2
+    if [ -s "$TMP/$failed.log" ]; then
+        tail -n 1 "$TMP/$failed.log" >&2
+        exit 2
+    fi
+    # shellcheck disable=SC2046   # the fields of its line in $TMP/list
+    set -- $(sed -n "${failed}p" "$TMP/list")
+    die "$2: dostrace.py failed and wrote nothing on stderr"
 fi
 
 # Results in the corpus's order.
