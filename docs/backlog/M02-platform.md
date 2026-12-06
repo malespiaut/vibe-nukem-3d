@@ -49,7 +49,7 @@ Delete `Engine/src/enet/`, `mmulti.c`, `mmulti.cpp`, `mmulti_stable.*`, `mmulti_
 ## M2-04 Frame hashes of the port itself
 
 - Kind: non-simulation
-- Depends: M1-11
+- Depends: M1-10, M1-11
 - Traces: unchanged
 - Acceptance: `ctest --test-dir build -L selfframes --output-on-failure`
 - Runs on: data
