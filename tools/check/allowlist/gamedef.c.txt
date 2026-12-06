@@ -1,0 +1,2 @@
+933b05ce6d122ec0 platform RECON: GAMEDEF.C:7739: fwrite of copydefaultcons through plat_fwrite
+6287cc6f2d0f92c3 platform RECON: GAMEDEF.C:7742: fclose of copydefaultcons through plat_fclose

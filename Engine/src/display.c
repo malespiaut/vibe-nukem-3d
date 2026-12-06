@@ -71,6 +71,7 @@ void TIMER_GetPlatformTicks(int64_t* t);
 #include "draw.h"
 #include "cache.h"
 #include <plat_frame.h>
+#include "plat_file.h"
 
 
 /*
@@ -1250,7 +1251,7 @@ void WriteTranslucToFile(void){
     
     
     
-    file = fopen("transluc.tga", "w");
+    file = plat_fopen("transluc.tga", "w");
     
     memset(tga_header, 0, 18);
     tga_header[2] = 2;
@@ -1260,9 +1261,9 @@ void WriteTranslucToFile(void){
     tga_header[15] =(256 & 0xFF00) / 256;
     tga_header[16] = 32 ;
     
-    fwrite(&tga_header, 18, sizeof(uint8_t), file);
-    fwrite(buffer, 65535, 4, file);
-    fclose(file);
+    plat_fwrite(&tga_header, 18, sizeof(uint8_t), file);
+    plat_fwrite(buffer, 65535, 4, file);
+    plat_fclose(file);
 }
 
 void WritePaletteToFile(uint8_t* palette,const char* filename,int width, int height){
@@ -1273,7 +1274,7 @@ void WritePaletteToFile(uint8_t* palette,const char* filename,int width, int hei
     uint8_t* bufferPointer ;
     int i;
     
-    FILE* file = fopen(filename, "w");
+    FILE* file = plat_fopen(filename, "w");
     
     
     memset(tga_header, 0, 18);
@@ -1284,7 +1285,7 @@ void WritePaletteToFile(uint8_t* palette,const char* filename,int width, int hei
     tga_header[15] =(height & 0xFF00) / 256;
     tga_header[16] = 32 ;
     
-    fwrite(&tga_header, 18, sizeof(uint8_t), file);
+    plat_fwrite(&tga_header, 18, sizeof(uint8_t), file);
     
     bufferPointer = buffer = malloc(width*height*4);
     
@@ -1299,8 +1300,8 @@ void WritePaletteToFile(uint8_t* palette,const char* filename,int width, int hei
         palettePointer+= 3;
     }
     
-    fwrite(buffer, width*height, 4, file);
-    fclose(file);
+    plat_fwrite(buffer, width*height, 4, file);
+    plat_fclose(file);
     
     free(buffer);
 }

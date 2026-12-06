@@ -1,3 +1,4 @@
+#include "plat_file.h"
 #include "duke3d.h"
 #include "console.h"
 #include "cvars.h"
@@ -94,7 +95,7 @@ void CONSOLE_ParseStartupScript()
 	// FIX_00017: heavy autoexec.cfg not needed anymore.
     char  *sStartupScript = "startup.cfg";
 
-    FILE* fp = fopen(sStartupScript, "r");
+    FILE* fp = plat_fopen(sStartupScript, "r");
 
     // If the file exists
     if(NULL != fp)
@@ -102,13 +103,13 @@ void CONSOLE_ParseStartupScript()
         char  line[128];
         memset(line, 0, 128);
 
-        while(fgets(line ,128-1, fp) != NULL)
+        while(plat_fgets(line ,128-1, fp) != NULL)
         {
             CONSOLE_ParseCommand(line);
 
             memset(line, 0, 128);
         }
-        fclose(fp);
+        plat_fclose(fp);
     }
 }
 

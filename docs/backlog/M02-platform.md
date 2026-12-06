@@ -421,6 +421,13 @@ says and changed as below:
   stops (`SDL could not find X11 or Wayland development libraries`). With
   `-DSDL_UNIX_CONSOLE_BUILD=ON` it configures and builds with the video drivers `dummy` and
   `offscreen`, and a window opens under `SDL_VIDEODRIVER=dummy`.
+- In the same image with `libx11-dev` and `libxext-dev` added it stops too (`Couldn't find
+  dependency package for XCURSOR`): once X11 is found, every extension SDL asks for must be
+  there. With `libx11-dev libxext-dev libxcursor-dev libxi-dev libxfixes-dev libxrandr-dev
+  libxss-dev libxtst-dev` it configures without that option, with the video drivers `dummy`,
+  `offscreen` and `x11(dynamic)`; a window opens under `SDL_VIDEODRIVER=dummy`, and `ldd` of
+  the program names `libm` and `libc` alone, since X11 is loaded at run time (measured on
+  2026-12-06).
 - `python3 tools/check/style.py --check` passes and `Engine/src/display.c` has 42 warnings
   where `e46238c` has 46 (`baseline.py --print`), once the new lines are written as said
   under "Counts".
@@ -438,8 +445,12 @@ says and changed as below:
   above, `FetchContent_MakeAvailable(SDL3)`.
 - `Game` and `Engine` link `SDL3::SDL3-static` as `PUBLIC`: their files get its include
   directory and `duke3d` its link line.
-- `.github/workflows/retail.yml` configures with `-DSDL_UNIX_CONSOLE_BUILD=ON`: the runner
-  shows nothing and its image stays as it is.
+- `tools/ci-runner/Containerfile` installs those eight packages in place of
+  `libsdl1.2-dev`: the runner builds SDL3 with its X11 driver and needs no option of its
+  own. No workflow changes. The
+  owner runs `tools/ci-runner/install.sh` again; until then the job `retail` fails at its
+  configure step, as it has on every push since its image was built
+  (`Package 'sdl' ... not found`: the image is older than that package's line).
 
 The game's files:
 
@@ -512,6 +523,27 @@ Settled from what its author raised, before the pull request:
   comment beside the fourth palette byte follows its new name.
 - The three cache variables are set without `FORCE`: a value given on the command line
   stays, and so does one an older `build/CMakeCache.txt` holds.
+- The runner: this text first asked for `-DSDL_UNIX_CONSOLE_BUILD=ON` in
+  `.github/workflows/retail.yml`. The session's permission system refused the author's edit
+  of the workflow, and nobody made it another way. The image has to be built again in any
+  case, so the packages go there and the workflow stays as it is. The hosted jobs of M2-12
+  install these eight and four more, for Wayland.
+
+Settled from what its author raised (pull request 180):
+
+- The measured block is that of `e46238c`. The tests of the three labels are 20 now. Since
+  M2-08 gave each of its files a first include, every line number this text gives in
+  `G/global.c`, `G/menues.c` and `G/game.c` is one higher (`G/global.c:514`), and
+  `E/display.c` includes `"plat_file.h"` on the line after `<plat_frame.h>`: its object
+  still imports `abort` and no `__assert_fail`, and the acceptance command of M2-08 still
+  passes.
+- `-DSDL_UNIX_CONSOLE_BUILD=ON`, in the first measured bullet on the image, is a fact and
+  nothing uses it.
+- The eight packages take two lines of the `Containerfile`: one would pass 100 columns.
+- With a hash that is not the release's, CMake fetches the archive several times before the
+  configure stops: that break is slow and uses the network each time.
+- The directories of SDL3's headers reach the original files as plain include directories,
+  not `SYSTEM`. The build prints warnings since M2-02; no count of `baseline.py` rose.
 
 ## M2-06 Input through the platform layer
 
@@ -886,6 +918,19 @@ Settled from what its author raised (pull request 178):
 - `plat_fseek` gives its `i64` to `fseek` and `plat_lseek` casts to `off_t`. Where `long`
   has 32 bits, under MinGW-w64, the first is a conversion `-Wconversion` names: M2-12.
 
+Seen by its second review, left as it is (pull request 178, accepted):
+
+- An include inside a dead `#if` stops the build since M2-02 (`implicit declaration of
+  function 'plat_fopen'`). The sentence above that `baseline.py --check` shows it, and its
+  three counts, were measured under `-w -fpermissive` and no longer describe the tree.
+- The test seeks with `SEEK_SET` only: `plat_fseek` passing another `whence` on is not
+  seen. The condition of `plat_open` inverted is not seen either: the mode stays in its
+  register here and the file still gets `0640`.
+- The head comment of `plat_file.h` says each function calls the one of its name with the
+  arguments it got. `plat_fprintf` calls `vfprintf` and `plat_mkdir` adds `0777`, as this
+  text says beside that sentence.
+- The 1.4 and 1.3D lines of the corpus and the 120 replays are played by no test yet.
+
 Not here:
 
 - The 18 calls beneath loading (M2-16).
@@ -1085,7 +1130,8 @@ The change:
 4. **SPDX:** the line `GPL-2.0-or-later` in the 20 files of `tools/`.
 5. **`README.md`,** written again, short: what the project is (AGENTS.md, section 1) and
    that it is not finished; that it ships no game data and needs the owner's own; what a
-   build needs and the two commands (`cmake -B build -S .`, `cmake --build build`); the
+   build needs (on Linux the eight packages M2-05 names, by their Ubuntu names) and the two
+   commands (`cmake -B build -S .`, `cmake --build build`); the
    licences by directory (`Engine/`: `Engine/BUILDLIC.TXT`, with his three lines quoted and
    his terms 2 and 3 in one sentence: distributed over the Internet only, free of charge;
    `Game/`: GPL v2 or later, `LICENSES/GPL-2.0-or-later.txt`; `Platform/`: the same with
