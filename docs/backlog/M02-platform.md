@@ -73,7 +73,7 @@ includes it yet; M2-13 gives the trace files its types.
   `NDEBUG`, without file, line or text, or ending without `abort`; each refusal removed; each
   attribute macro defined empty.
 
-Seen by its review, left as it is (#167):
+Seen by its review, left as it is (pull request 167):
 
 - Three changes to the header pass the seven tests: `countof` without its division (the
   array of the test has elements of one byte), an `assert` that fails whatever its condition
@@ -168,7 +168,7 @@ The change:
   file that names what was removed; a port that does not build, or whose three traces differ
   from DOS.
 
-Seen by its review, left as it is (#168): the `grep` of the acceptance command knows six
+Seen by its review, left as it is (pull request 168): the `grep` of the acceptance command knows six
 names. A prototype of one of the four functions without a caller left in `network.h`, or
 `mmulti.c` named in a comment, passes it; the diff removes all of them. The blank line 745 of
 `display.c`, between the call and the loop, went with them. No macOS or Windows build was
@@ -264,18 +264,118 @@ The tool:
   `rand()`. Those belong to the frame test against DOS (M5). The lines depend on three tics
   a frame: an issue that changes how untimed playback counts says so and writes them again.
 
-## M2-05 SDL3 and video through the platform layer
+## M2-05 SDL3 in place of SDL 1.2
 
 - Kind: non-simulation
-- Depends: M2-01, M2-04, M2-09
+- Depends: M2-04, M2-09, M2-14
 - Traces: unchanged
-- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L "unit|retail|selfframes" --no-tests=error --output-on-failure'`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L "unit|retail|selfframes" --no-tests=error --output-on-failure && ! ldd build/duke3d | grep -i sdl && nm build/duke3d | grep -q " T SDL_CreateWindowAndRenderer$" && ! grep -n -E "SDL12|pkg_check_modules|PkgConfig" CMakeLists.txt && ! grep -rIn -E "\"SDL\.h\"|SDL_WM_|SDLK_|SDL_SetColors|SDL_ListModes" Engine/src Game/src'`
 - Runs on: data
 
-CMake fetches SDL3 at a pinned release, checks its sha256, builds it and links it statically.
-`Platform/src/plat.h` and `plat_video.c`: the engine hands over a 320x200 8-bit frame and a palette;
-the platform converts and scales to 4:3. `Engine/src/display.c` loses every SDL call. Video sizes:
-vanilla's list only. The headless mode the tests use stays (`SDL_VIDEODRIVER=dummy`).
+Goal: the port links SDL3, statically, and nothing else of SDL. This issue changes the
+library and the calls into it where they stand. It moves no code into the platform layer and
+adds no behaviour: M2-06 (input), M2-07 (clock) and M2-15 (video) do that, each with tests.
+
+Measured on 2026-12-06 in a scratch tree, `e46238c` with the audio library replaced as M2-09
+says and changed as below:
+
+- It builds. `ldd build/duke3d` names libm and libc. The three 1.5 traces are identical to
+  DOS and the ten `unit` tests pass.
+- Under `SDL_VIDEODRIVER=dummy` the port still shows every frame: in `1.5/demo1` a debugger
+  stops at the 301st call of `SDL_RenderPresent`, after 44 calls of `SDL_SetPaletteColors`.
+- SDL 3.4.22 shows a texture of `SDL_PIXELFORMAT_INDEX8` through a palette
+  (`SDL_SetTexturePalette`) in each renderer the review machine has (`opengl`, `opengles2`,
+  `vulkan`, `gpu`, `software`): a pixel read back has the colour of its palette entry, and
+  the new colour one frame after `SDL_SetPaletteColors`. `SDL_SaveBMP` of a surface of that
+  format with a palette writes an 8-bit BMP.
+- The release: `SDL3-3.4.22.tar.gz`, 15668511 bytes, sha256
+  `60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427`, at
+  `https://github.com/libsdl-org/SDL/releases/download/release-3.4.22/`. Fetched, configured
+  and built it adds about 30 seconds to a first build and 115 MB to `build/`.
+- In `ubuntu:24.04` with the packages of `tools/ci-runner/Containerfile`, SDL's configure
+  stops (`SDL could not find X11 or Wayland development libraries`). With
+  `-DSDL_UNIX_CONSOLE_BUILD=ON` it configures and builds with the video drivers `dummy` and
+  `offscreen`, and a window opens under `SDL_VIDEODRIVER=dummy`.
+- `python3 tools/check/style.py --check` passes and `Engine/src/display.c` has 42 warnings
+  where `e46238c` has 46 (`baseline.py --print`), once the new lines are written as said
+  under "Counts".
+- Before the change the acceptance command exits 1 at `ldd`, which names `libSDL-1.2.so.0`.
+
+`CMakeLists.txt`:
+
+- `cmake_minimum_required(VERSION 3.24)`: `FetchContent` then takes
+  `DOWNLOAD_EXTRACT_TIMESTAMP TRUE`, without which CMake 4.5 prints a warning on every run
+  (measured: none with it).
+- The two `PkgConfig` lines and every `${SDL12_...}` go. In their place, before the first
+  `add_compile_options` so that the tree's options do not reach SDL's files:
+  `include(FetchContent)`, `SDL_STATIC ON`, `SDL_SHARED OFF` and `SDL_TEST_LIBRARY OFF` set
+  in the cache, `FetchContent_Declare(SDL3 URL ... URL_HASH SHA256=...)` with the release
+  above, `FetchContent_MakeAvailable(SDL3)`.
+- `Game` and `Engine` link `SDL3::SDL3-static` as `PUBLIC`: their files get its include
+  directory and `duke3d` its link line.
+- `.github/workflows/retail.yml` configures with `-DSDL_UNIX_CONSOLE_BUILD=ON`: the runner
+  shows nothing and its image stays as it is.
+
+The game's files:
+
+- `G/global.c:513` includes `<SDL3/SDL.h>`; its `SDL_Quit()` stays.
+- `G/menues.c` loses its include and `extern SDL_Surface *surface` (lines 33 and 37). Its
+  three calls of `SDL_WM_GrabInput` (2684 to 2692, 2735) become calls of two functions that
+  join `E/display.c` and `E/display.h`, `mouse_grabbed` and `mouse_grab_toggle`; the Ctrl+M
+  code of `sdl_key_filter` calls the second. Its `SDL_QuitSubSystem(SDL_INIT_VIDEO)` (3189)
+  becomes `_uninitengine()`, which is that call.
+- The includes of `"SDL.h"` that no Linux build compiles go: `G/game.c:28-29` (the `#elif`
+  for Apple), `G/duke3d.h:82-85` and `G/dukewin.h:10-12` (`USE_SDL` is defined nowhere).
+
+`E/display.c` includes `<SDL3/SDL.h>`. Each call keeps its place:
+
+| SDL 1.2 | SDL3 |
+|---|---|
+| `SDL_SetVideoMode(w, h, 8, flags)` and the surface it returns | `SDL_CreateWindowAndRenderer` with the title; `surface` is `SDL_CreateSurface(w, h, SDL_PIXELFORMAT_INDEX8)` with `SDL_CreateSurfacePalette`; a streaming texture of that format and size with `SDL_SetTexturePalette` of the same palette and `SDL_SCALEMODE_NEAREST`; `SDL_SetRenderLogicalPresentation(renderer, w, h, SDL_LOGICAL_PRESENTATION_LETTERBOX)`. The four are destroyed before a new mode is set and before each `SDL_QuitSubSystem(SDL_INIT_VIDEO)` |
+| `SDL_FULLSCREEN`, `SDL_HWPALETTE` | `SDL_WINDOW_FULLSCREEN`, nothing |
+| `SDL_UpdateRect`, both calls | `SDL_UpdateTexture` from the surface, `SDL_RenderClear`, `SDL_RenderTexture` over the whole output, `SDL_RenderPresent` |
+| `SDL_SetColors` | `SDL_SetPaletteColors` on that palette; `a` is 255 where `unused` was written. The conversion of the 6-bit values stays as it is (M2-15) |
+| `surface->format->palette` | that palette |
+| `SDL_WM_SetCaption` | goes: the title is given at creation |
+| `SDL_LoadBMP_RW(SDL_RWFromMem(...), 1)`, `SDL_SetColorKey`, `SDL_WM_SetIcon` | once the window exists: `SDL_LoadBMP_IO(SDL_IOFromConstMem(...), true)`, `SDL_SetSurfaceColorKey`, `SDL_SetWindowIcon`, `SDL_DestroySurface` |
+| `SDL_WM_GrabInput(SDL_GRAB_QUERY) == SDL_GRAB_ON` | `SDL_GetWindowRelativeMouseMode(window)` |
+| `SDL_WM_GrabInput` on or off, with its `SDL_ShowCursor` | `SDL_SetWindowRelativeMouseMode(window, true)` or `false` |
+| `get_physical_resolutions` (`SDL_ListModes`, `SDL_GetVideoInfo`) and the loop that adds its sizes | go: SDL3 scales a frame of any size. The list keeps `stdres` and `BUILD_USERSCREENRES` until M2-15 |
+| `scancodes[SDLK_LAST]`, `SDLK_x`, `event->key.keysym.sym` | `scancodes[SDL_SCANCODE_COUNT]`, the `SDL_SCANCODE_` name of the same key (113 uses; `QUOTE` is `APOSTROPHE`, `BACKQUOTE` `GRAVE`, `NUMLOCK` `NUMLOCKCLEAR`, `SCROLLOCK` `SCROLLLOCK`, `PRINT` `PRINTSCREEN`, `KP0` `KP_0` and so on), `event->key.scancode` |
+| `event->key.state == SDL_PRESSED`, `keysym.mod & KMOD_x`, `KMOD_NONE` | `event->key.down`, `event->key.mod & SDL_KMOD_x`, `SDL_KMOD_NONE` |
+| a key that repeats | SDL 1.2 sent no event here. A key event with `repeat` set is dropped |
+| `SDL_KEYDOWN`, `SDL_KEYUP`, `SDL_MOUSEMOTION`, `SDL_MOUSEBUTTONDOWN`, `SDL_MOUSEBUTTONUP`, `SDL_JOYBALLMOTION`, `SDL_JOYBUTTONDOWN`, `SDL_JOYBUTTONUP`, `SDL_QUIT` | `SDL_EVENT_KEY_DOWN`, `SDL_EVENT_KEY_UP`, `SDL_EVENT_MOUSE_MOTION`, `SDL_EVENT_MOUSE_BUTTON_DOWN`, `SDL_EVENT_MOUSE_BUTTON_UP`, `SDL_EVENT_JOYSTICK_BALL_MOTION`, `SDL_EVENT_JOYSTICK_BUTTON_DOWN`, `SDL_EVENT_JOYSTICK_BUTTON_UP`, `SDL_EVENT_QUIT` |
+| the wheel, buttons 4 and 5 of SDL 1.2 | `SDL_EVENT_MOUSE_WHEEL` sets bit 3 of `mouse_buttons` when `wheel.y > 0` and bit 4 when it is below 0, as those buttons did. A button above `SDL_BUTTON_RIGHT` is dropped: 4 and 5 are side buttons in SDL3 |
+| `event->button.state`, `event->motion.xrel` and `yrel` | `event->button.down`; the two are `float` and are cast |
+| `SDL_Init(...) == -1` and `!= 0`, `SDL_INIT_NOPARACHUTE` | `!SDL_Init(...)`; the flag goes |
+| `SDL_NumJoysticks`, `SDL_JoystickName(i)`, `SDL_JoystickOpen(i)` | `SDL_GetJoysticks(&n)`, freed with `SDL_free`; `SDL_GetJoystickNameForID`; `SDL_OpenJoystick` |
+| `SDL_JoystickNumAxes`, `NumButtons`, `NumHats`, `NumBalls`, `SDL_JoystickGetAxis`, `GetHat`, `GetButton`, `SDL_JoystickUpdate`, `SDL_JoystickClose` | `SDL_GetNumJoystickAxes`, `Buttons`, `Hats`, `Balls`, `SDL_GetJoystickAxis`, `Hat`, `Button`, `SDL_UpdateJoysticks`, `SDL_CloseJoystick` |
+| `SDL_JoystickEventState(SDL_QUERY)` | goes: nothing read its result |
+| `SDL_VideoDriverName(buffer, n)` | `SDL_GetCurrentVideoDriver()` |
+| `SDL_putenv("SDL_VIDEODRIVER=Quartz")`, `putenv("SDL_VIDEO_CENTERED=1")` | go: SDL3 has no driver of that name and reads no such variable |
+| `SDL_FillRect` | `SDL_FillSurfaceRect` |
+| `SDL_GetTicks()` | the same; it returns 64 bits and is cast |
+| `output_surface_info`, `__append_sdl_surface_flag` and its macro, `output_driver_info`, `output_sdl_versions` | go with their three calls: they print fields SDL3 does not have |
+
+- Unchanged: `SDL_SaveBMP`, `SDL_PollEvent`, `SDL_Delay`, `SDL_Quit`, `SDL_QuitSubSystem`,
+  `SDL_GetError`, `SDL_ClearError`, `SDL_MUSTLOCK`, `SDL_LockSurface`, `SDL_UnlockSurface`,
+  `SDL_Color`, `SDL_Rect`, and every line the table does not name: comments, lines inside
+  `#if 0`, the shape of the event code, the timer, the calls into `plat_frame.c` (M2-04).
+- The variable that holds the SDL palette is not named `palette`: the engine has that name.
+- Counts: the new lines of `display.c` and `display.h` have braces and the project's types,
+  so that no count of `tools/check/style.py` rises; `display.h` includes `plat_types.h`
+  (measured: the tree builds). The warnings of `display.c` do not rise: `(void)` for the four
+  parameters of `_updateScreenRect`, which SDL3 does not take, and `dummyString` goes with
+  the call that filled it.
+- `tools/tracespike/` is not kept building.
+- Tested by the acceptance command: the port linked with SDL 1.2, or with a shared SDL3; a
+  name of the `grep` left in a source file; `PkgConfig` left in the build file; a hash that
+  is not the release's (the configure stops).
+- Not tested by it: what the window shows, the key table, the mouse and the joystick. No
+  test here reads a screen or presses a key. They are judged by the table against SDL's
+  headers (`build/_deps/sdl3-src/include/SDL3/`, and `SDL_oldnames.h` there for the
+  renames), and by a debugger that reaches `SDL_RenderPresent` once for each frame of a
+  demo. M2-06 and M2-15 replace this code and test what they write.
 
 ## M2-06 Input through the platform layer
 
@@ -284,6 +384,9 @@ vanilla's list only. The headless mode the tests use stays (`SDL_VIDEODRIVER=dum
 - Traces: unchanged
 - Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L "unit|retail" --no-tests=error --output-on-failure'`
 - Runs on: data
+
+M2-05 left the event, mouse and joystick code of `Engine/src/display.c` translated to SDL3
+where it stood, and untested. This issue replaces it.
 
 `plat_input.c`: SDL events become DOS scan codes in `KB_KeyDown[]`, mouse and joystick deltas.
 Sampled once per tic at a fixed point of the loop; no callback writes game state.
@@ -383,7 +486,9 @@ The change:
   `dummy_audiolib.c` that did not).
 - `tests/unit/test_sound_off.c`, test `sound_off`, label `unit`: it links the new file and
   nothing else of the game, and checks the result of each function of the table that has
-  one, and that `FX_SetupSoundBlaster` leaves its three outputs as they were.
+  one, and that `FX_SetupSoundBlaster` leaves its three outputs as they were. It includes
+  `plat_types.h` after the two headers: they bring `<assert.h>` in (`G/dukeunix.h:39`), and
+  the `assert` a file has is that of the last of the two it included (M2-01).
 - `CMakeLists.txt`: a library of the new file, built as `trace` is and with `Platform/src`
   as an ordinary include directory, as `test_types` has it (the test likewise), takes the
   place of `audio` and `midi` on the link line. The lists `A` and `A_SRC` and the two libraries go;
@@ -408,12 +513,15 @@ The change:
 - Tested by the acceptance command: a result other than the table's; an output of
   `FX_SetupSoundBlaster` written; a listed file left in the tree; a kept source file that
   names SDL_mixer; a port that still holds the library, does not build, or whose three traces
-  differ from DOS.
+  differ from DOS. No change of the new file moves a trace (seen by its author: with the two
+  3D play functions returning 2 the unit test fails and the three trace tests pass). The
+  trace tests guard the rest of the build here; their break is made in a reference trace.
 
 Seen, not part of this issue: with `FXDevice = 0` and `MusicDevice = 0` in a scratch copy of
 the config the scratch build starts and its three traces are still identical. What the
 simulation reads with sound on is M6-07's subject. `playmusic` (`G/sounds.c:258`) calls
-`PlayMusic`, which the original does not have; it stays until `sounds.c` converges.
+`PlayMusic`, which the original does not have; it stays until `sounds.c` converges, and so
+does its comment (line 263), which names SDL_mixer as a version of the code that came before.
 
 ## M2-10 One build system, licence files in place
 
@@ -437,14 +545,14 @@ is not on the SPDX list. The exception's text goes to `LICENSES/Build-linking-ex
 ## M2-11 Layer check
 
 - Kind: non-simulation
-- Depends: M2-06, M2-07, M2-08, M2-09
+- Depends: M2-06, M2-07, M2-08, M2-09, M2-15
 - Traces: unchanged
 - Acceptance: `python3 tools/check/layers.py`
 - Runs on: any
 
 `tools/check/layers.py` exits 1 when a file outside `Platform/` includes an SDL header or calls
 `fopen`, `open`, `socket`, `time`, `clock_gettime` or their kin (AGENTS.md, section 11). It must
-pass on the tree as M2-06 to M2-09 leave it. `--self-test` with two small made-up files.
+pass on the tree as M2-06 to M2-09 and M2-15 leave it. `--self-test` with two small made-up files.
 
 ## M2-12 Builds on three systems on GitHub
 
@@ -457,7 +565,11 @@ pass on the tree as M2-06 to M2-09 leave it. `--self-test` with two small made-u
 `.github/workflows/build.yml` on GitHub-hosted runners: Ubuntu with GCC and with Clang, macOS with
 Clang, Windows with MinGW-w64 GCC through MSYS2. Each builds and runs `ctest -L unit`,
 `tools/backlog/check.py`, `tools/check/layers.py`, `tools/check/licences.py`. Actions pinned by
-commit. Trigger: pull requests and pushes to `master`. `tools/check/ci_green.sh WORKFLOW` uses
+commit. Trigger: pull requests and pushes to `master`. The Linux jobs install what SDL's
+configure needs for X11 and Wayland; measured in `ubuntu:24.04` on 2026-12-06, with these it
+configures with both: `libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev
+libxi-dev libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev libegl1-mesa-dev
+libdecor-0-dev`. `tools/check/ci_green.sh WORKFLOW` uses
 `gh` and exits 0 when the last run of that workflow for the checked-out commit succeeded in
 every job; it exits 1 when there is no run. No step caches or uploads `build/`: once a job runs
 `tools/check/fetch_refs.sh`, `build/refs/` holds CON, MAP and EXE files of the reference
@@ -493,3 +605,87 @@ the reason `M2-01`: 83, 3 and 27 on `7fd5c42`.
   the three files and the directory added: `bincmp.sh` exits 0, `44 objects equal`. `game.c`
   then sees the header's names and its `assert`, and compiles to the same code. On `33ffd8a`,
   after M2-03, the tree has 43 objects.
+
+Seen by its review, left as it is (pull request 169):
+
+- In `trace.h` the new include took the line of `#include <stdint.h>`, which the header
+  includes itself. `tests/unit/test_trace.c` keeps its own and uses no name of it now.
+- The acceptance command does not see whether `style-allow.txt` is there: without the file
+  `grep` fails as it does on an empty one.
+- In a tree where the branch is merged into `origin/master`, the command's `base` is
+  `origin/master` itself: its two checks then compare the merge with `master`.
+- `CMakeLists.txt:15` is 100 columns long.
+
+## M2-14 baseline.py: a base that the tree's compile lines cannot build
+
+- Kind: non-simulation
+- Depends: M1-20
+- Traces: unchanged
+- Acceptance: `sh -c 'out=$(python3 tools/check/baseline.py --self-test) && for s in "header in build/: exit 0, want 0, own flags 0, want 0" "base needs its own flags: exit 0, want 0, own flags 1, want 1" "base needs its own flags, added warning: exit 1, want 1, own flags 1, want 1"; do printf "%s\n" "$out" | grep -qx "self-test $s" || exit 1; done'`
+- Runs on: any
+
+`baseline.py --check BASE` measures the files of `BASE` with the compile lines of the working
+tree, their paths moved to a worktree of `BASE` (M1-15): a change of flags is then not
+counted as a change of code. Two things stop it once SDL3 is fetched (M2-05). Measured on
+2026-12-06 in the scratch tree of M2-05:
+
+- `python3 tools/check/baseline.py --check origin/master` exits 1 with `compile failed:` and
+  `base/Engine/src/display.c:39:10: fatal error: SDL.h: No such file or directory`. The file
+  of `BASE` needs SDL 1.2, and the tree's lines no longer name its directory.
+- The line of `display.c` then has `-IROOT/build/_deps/sdl3-src/include`. Moved to the
+  worktree of `BASE` that directory does not exist: `measure_file` moves every argument that
+  starts with the tree's root, and the worktree has no `build/`. `--check` against the
+  scratch tree's own commit passes on the review machine only because `/usr/include/SDL3`
+  holds the same release there. A machine without it stops.
+
+The change:
+
+- An argument that names a path under the working tree's `build/` is not moved.
+- A file of `BASE` that does not compile with the tree's line is measured with the line
+  `BASE` has for it: the tool configures the worktree of `BASE` as `load_entries` does, once
+  in a run and only when a file needs it, and takes the line from there. Both counts of that
+  file, warnings and long functions, come from that line. For each such file it prints
+  `FILE: base measured with its own flags`.
+- When that line fails too, or `BASE` has no line for the file or no `CMakeLists.txt`, the
+  tool ends as today, with the message of the first failure. A file of the working tree
+  that does not compile ends it as today.
+- `--self-test`: the first commit of its repository gains three things. A header that its
+  `CMakeLists.txt` writes into the build directory at configure time, on an include
+  directory there, and `Game/src/g.c`, which includes it. A directory `inc_a` with `h.h`,
+  `include_directories(inc_a)`, and `Game/src/h.c`, which includes `h.h` and has one warning.
+  Three steps follow the others, each a commit checked against the first, and each prints
+  its line with the number of files the run named as measured with their own flags:
+  - `header in build/`: `g.c` gains a comment. Exit 0, and no file is named.
+  - `base needs its own flags`: `inc_a` becomes `inc_b`, in the tree and in
+    `CMakeLists.txt`. Exit 0, one file named.
+  - `base needs its own flags, added warning`: `h.c` gains a second warning. Exit 1, one
+    file named.
+- The steps before them keep their results.
+- Before the change the acceptance command exits 1: the self-test prints none of the lines.
+- A bug fix starts with a failing test (AGENTS.md, section 13): add the three steps first,
+  paste their failing lines in the pull request, then change the tool.
+- Tested by the acceptance command: a path under `build/` moved; no second measurement; a
+  file of `BASE` that fails counted as 0; such a file left out of the comparison.
+
+## M2-15 Video through the platform layer
+
+- Kind: non-simulation
+- Depends: M2-05
+- Traces: unchanged
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L "unit|retail|selfframes" --no-tests=error --output-on-failure'`
+- Runs on: data
+
+`Platform/src/plat_video.c` and `plat.h`: the window, the renderer, the 8-bit surface and its
+texture, the palette, the icon, full screen and the screen capture move out of
+`Engine/src/display.c`, which keeps no SDL video call. The engine hands over an 8-bit frame
+and a palette of 6-bit values.
+
+- The conversion to 8 bits is `v * 255 / 63` in integers. Measured: it gives, for each of
+  the 64 values, what the tree's floating point gives.
+- The picture fills a 4:3 area whatever the frame's size, as a DOS screen did: the logical
+  presentation is `w` by `w * 3 / 4`.
+- Video sizes: vanilla's list only, read from the sources. `BUILD_USERSCREENRES` goes.
+- `tests/unit/test_video.c` runs under `SDL_VIDEODRIVER=dummy`: it sets a mode and a
+  palette, shows a frame and reads pixels back with `SDL_RenderReadPixels`. Measured in a
+  trial program: with the software renderer that gives the palette's colours, and with a
+  logical presentation it gives the letterboxed area alone.

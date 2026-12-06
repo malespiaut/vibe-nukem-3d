@@ -239,7 +239,8 @@ def sync_issues(milestones, issues, filed, milestone_numbers, apply):
 
 def sync_blocks(issues, filed, apply):
     """GitHub's own "blocked by" links, so the site shows which issues are ready."""
-    changes = 0
+    add = []
+    drop = []
     for ident in sorted(filed, key=lambda i: filed[i]['number']):
         if ident not in issues:
             continue
@@ -248,19 +249,19 @@ def sync_blocks(issues, filed, apply):
             lines = gh(['api', '--paginate', REPO + path + '?per_page=100', '--jq', JSON_LINES])
         except RuntimeError as error:
             print('no "blocked by" links, the body still names them: %s' % error)
-            return changes
+            return 0
         have = {json.loads(line)['id'] for line in lines.splitlines()}
         want = {filed[d]['id'] for d in check.depends_of(issues[ident]) if d in filed}
+        add += [(path, issue_id) for issue_id in sorted(want - have)]
+        drop += [(path, issue_id) for issue_id in sorted(have - want)]
 
-        for issue_id in sorted(want - have):
-            changes += 1
-            if apply:
-                send('POST', path, {'issue_id': issue_id})
-        for issue_id in sorted(have - want):
-            changes += 1
-            if apply:
-                send('DELETE', '%s/%d' % (path, issue_id), {})
-    return changes
+    # Every stale link goes first: GitHub refuses a link that closes a cycle with one.
+    if apply:
+        for path, issue_id in drop:
+            send('DELETE', '%s/%d' % (path, issue_id), {})
+        for path, issue_id in add:
+            send('POST', path, {'issue_id': issue_id})
+    return len(add) + len(drop)
 
 
 def self_test():

@@ -3,7 +3,7 @@
 #ifndef TRACE_H
 #define TRACE_H
 
-#include <stdint.h>
+#include <plat_types.h>
 
 struct player_struct;
 
@@ -17,9 +17,9 @@ enum { TRACE_PS_BYTES = 911 };
 void trace_tic(void);
 
 // The DOS record of p, its masked fields zeroed.
-void trace_player(const struct player_struct *p, uint8_t out[TRACE_PS_BYTES]);
+void trace_player(const struct player_struct *p, u8 out[TRACE_PS_BYTES]);
 
 // The `ps` column: CRC32 of the records of players[0] to players[count - 1].
-uint32_t trace_ps_crc(const struct player_struct *players, int32_t count);
+u32 trace_ps_crc(const struct player_struct *players, i32 count);
 
 #endif

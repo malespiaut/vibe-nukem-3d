@@ -12,7 +12,7 @@ add_compile_options(-std=gnu17 -O2 -w -fwrapv -fno-strict-aliasing
                     -fcommon -no-pie -fpermissive)
 add_compile_definitions(PLATFORM_UNIX)
 add_compile_options(${SDL12_CFLAGS_OTHER})
-include_directories(Engine/src Game/src ${SDL12_INCLUDE_DIRS})
+include_directories(Engine/src Game/src Platform/src ${SDL12_INCLUDE_DIRS})
 
 set(G actors animlib config console control cvar_defs cvars game gamedef global
     keyboard menues player rts scriplib sector sounds)
