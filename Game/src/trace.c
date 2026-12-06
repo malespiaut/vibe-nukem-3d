@@ -379,16 +379,39 @@ static void fail(const char *path, const char *what, const char *why)
     exit(EXIT_FAILURE);
 }
 
+i32 trace_tics_limit(const char *value)
+{
+    i64 n = 0;
+
+    if (value == NULL || *value == '\0') {
+        return 0;
+    }
+    for (const char *c = value; *c != '\0'; c++) {
+        if (*c < '0' || *c > '9') {
+            return 0;
+        }
+        n = n * 10 + (*c - '0');
+
+        // No tic count reaches it: as no limit.
+        if (n > INT32_MAX) {
+            return 0;
+        }
+    }
+    return (i32)n;
+}
+
 void trace_tic(void)
 {
     static i32 opened;
     static FILE *file;
     static const char *path;
     static i32 tic;
+    static i32 limit;
     char line[LINE_BYTES];
 
     if (!opened) {
         opened = 1;
+        limit = trace_tics_limit(getenv("DN3D_TRACE_TICS"));
         path = getenv("DN3D_TRACE");
         if (path != NULL) {
             file = plat_fopen(path, "a");
@@ -422,5 +445,10 @@ void trace_tic(void)
     }
     if (plat_fputs(line, file) == EOF || plat_fflush(file) != 0) {
         fail(path, "cannot write", strerror(errno));
+    }
+
+    // The port ends by itself, so that atexit work such as coverage data is written.
+    if (tic == limit) {
+        exit(EXIT_SUCCESS);
     }
 }

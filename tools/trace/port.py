@@ -5,15 +5,17 @@
 Usage: port.py NAME [--exe PATH] [--equal-tics N] [--columns LIST] [--seed-tics N]
 
 Runs the port, build/duke3d of the tree or the PATH of --exe read from the directory port.py
-was started in, with DN3D_TRACE, and with DN3D_UNTIMED=1: each call of the port's sampletimer
-then adds one tic to its clock and reads no host clock. It runs in a temporary directory that
-holds links to the GRP and to the demo of $DN3D_GAMEFILES/1.5/c-drive/DUKE3D and a copy of
-tools/oracle/duke3d.cfg. For a replay, a line whose name has an @, the demo there is a copy,
-not a link, whose bytes 5 and 6 are the volume and the level of the line's MAP less 1 (E2L3: 1
-and 2); its committed trace is short. A relative DN3D_GAMEFILES is read from the directory
-port.py was started in. Stops the port when its trace has the corpus line's TICS lines, when
-it exits, after 600 seconds, or on TERM, HUP or INT, and removes the directory. Compares the
-first TICS lines with tests/traces/NAME.trace; a tic the port did not reach differs.
+was started in, with DN3D_TRACE, with DN3D_TRACE_TICS set to the corpus line's TICS, so that the
+port exits by itself once it has written that many lines, and with DN3D_UNTIMED=1: each call of
+the port's sampletimer then adds one tic to its clock and reads no host clock. It runs in a
+temporary directory that holds links to the GRP and to the demo of
+$DN3D_GAMEFILES/1.5/c-drive/DUKE3D and a copy of tools/oracle/duke3d.cfg. For a replay, a line
+whose name has an @, the demo there is a copy, not a link, whose bytes 5 and 6 are the volume
+and the level of the line's MAP less 1 (E2L3: 1 and 2); its committed trace is short. A
+relative DN3D_GAMEFILES is read from the directory port.py was started in. Stops the port when
+its trace has the corpus line's TICS lines and it has not exited 5 seconds later, after 600
+seconds, or on TERM, HUP or INT, and removes the directory. Compares the first TICS lines with
+tests/traces/NAME.trace; a tic the port did not reach differs.
 
 Without --equal-tics and --seed-tics: exit 0 when every tic is equal, else 1 with the first line
 tracediff.py prints.
@@ -48,6 +50,7 @@ import tracediff  # noqa: E402
 
 COLUMNS = ("seed", "pos", "ang", "ps", "nspr", "spr", "sec", "wal", "hit")
 TIMEOUT_S = 600
+END_S = 5  # a port that has its lines exits by itself; killed meanwhile, it writes no coverage
 POLL_S = 0.5
 STOP_SIGNALS = tuple(getattr(signal, n) for n in ("SIGTERM", "SIGHUP", "SIGINT")
                      if hasattr(signal, n))
@@ -131,13 +134,15 @@ def run_port(exe, install, demo, replay_map, tics, tmp):
     if stopped:
         return []
     env = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy", DN3D_TRACE=trace,
-               DN3D_UNTIMED="1")
+               DN3D_TRACE_TICS=str(tics), DN3D_UNTIMED="1")
     proc = subprocess.Popen([exe, "/d" + demo_file], cwd=tmp, env=env, stdin=subprocess.DEVNULL,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         start = time.monotonic()
         while not stopped and proc.poll() is None and time.monotonic() - start < TIMEOUT_S:
             if len(read_lines(trace)) >= tics:
+                with contextlib.suppress(subprocess.TimeoutExpired):
+                    proc.wait(timeout=END_S)
                 break
             time.sleep(POLL_S)
     finally:

@@ -113,6 +113,23 @@ static void test_masks(void)
     expect(trace_ps_crc(&p, 1) != base, "posx (532) leaves ps equal");
 }
 
+// DN3D_TRACE_TICS: a decimal number above 0, anything else no limit (0).
+static void test_tics_limit(void)
+{
+    expect(trace_tics_limit("2706") == 2706, "2706");
+    expect(trace_tics_limit("1") == 1, "1");
+    expect(trace_tics_limit("2147483647") == 2147483647, "2147483647");
+    expect(trace_tics_limit(NULL) == 0, "unset");
+    expect(trace_tics_limit("") == 0, "empty");
+    expect(trace_tics_limit("0") == 0, "0");
+    expect(trace_tics_limit("-5") == 0, "-5");
+    expect(trace_tics_limit("+5") == 0, "+5");
+    expect(trace_tics_limit(" 5") == 0, "leading space");
+    expect(trace_tics_limit("5x") == 0, "5x");
+    expect(trace_tics_limit("0x10") == 0, "0x10");
+    expect(trace_tics_limit("2147483648") == 0, "2147483648");
+}
+
 // The signature that Game/src/funct.h declares.
 i32 main(i32 argc, char **argv)
 {
@@ -121,6 +138,7 @@ i32 main(i32 argc, char **argv)
 
     test_layout();
     test_masks();
+    test_tics_limit();
     if (failures != 0) {
         return 1;
     }
