@@ -526,6 +526,20 @@ Goal: the gate. From here on a pull request is checked by one command.
   to `master`. Seen on 2026-12-06 in that base: `/usr/bin/ps`, which `regen_test.sh` calls,
   is there, and the packages of the Containerfile with `libsdl1.2-dev` bring SDL2 2.30.0.
 
+Seen by its review, left as it is:
+
+- The steps of both workflows pass by hand in fresh worktrees, `preflight.sh` apart, which
+  reports this machine's game files as writable; `regen.sh --check` took 801 seconds.
+- A corpus line added in a scratch copy gets its test at the next build.
+- `--exe` with a file that cannot be executed gives a traceback and exit 1, and leaves
+  nothing.
+- CMake's filter drops a corpus name that holds `#` anywhere; `port.py` skips only a line
+  that starts with one. The corpus has no such name.
+- The module docstring of `tools/trace/test_port.py` still says "a stand-in for
+  build/duke3d" (M1-12 corrects it).
+- `retail.yml` starts on every push to `master`, rule and backlog commits included. After
+  the merge its first run failed, as said above; `oracle-preflight` passed.
+
 ## M1-11 Untimed playback under test
 
 - Kind: non-simulation
@@ -620,6 +634,8 @@ DEMO1 on E1L1.
   each one its own): `ctest --test-dir build -L retail -N` lists three tests.
 - `.github/workflows/oracle.yml` (M1-10) runs the whole of `regen.sh --check`, which takes
   about 2 hours 20 minutes from here on: its job gets `timeout-minutes: 240`.
+- The module docstring of `tools/trace/test_port.py` says "a stand-in for build/duke3d".
+  Since M1-10 one case puts the stand-in elsewhere: the sentence is corrected.
 
 **Traces.** Commit `tests/traces/1.5/demoN@ExLy.trace` for the 120 lines, made by
 `sh tools/oracle/regen.sh --only 1.5/demoN@` for N from 1 to 3, which leaves the eleven alone.

@@ -208,6 +208,7 @@ one fresh skeptic per round.
 | M1-08 FindDistance2D | 161 | accept | the acceptance command sees the first return only; `1.5/demo3` shows the second |
 | M1-09 unset local | 162 | accept | nothing; an older comment of the tree now says the wrong value: M3-14 removes it |
 | M1-11 untimed playback | 163 | accept | nothing; the author measured what the issue had estimated, and the text was corrected before the review |
+| M1-10 CTest gate and workflows | 166 | accept | nothing; three points the author raised were settled in the issue before the review |
 | M1-25 regen.sh on signals | 156 | reject four times, accept | twice a moment where a shell trap fails; once the exit status while Python ends; once the pull request's text alone. Each time the issue was the cause or shared it |
 
 - A change can be accepted and still be wrong, when its issue is. M1-14 does what its issue says,
@@ -252,6 +253,11 @@ one fresh skeptic per round.
   older test. The coordinator's message to the author had asked for another run and for the
   history of the hand-ins, which `SKEPTIC.md` keeps out of the text. A message to an author
   repeats each run the issue asks the pull request to show, and asks for no history.
+- A step made for the runner is not run by hand elsewhere. `preflight.sh` tests whether the
+  game files can be written by making a file among them, which it removes. The coordinator's
+  briefs for M1-10 asked for every workflow step by hand: its author and its review each ran
+  it on this machine. No game file changed and nothing was left. A brief names the steps to
+  run, and leaves that one out.
 - A skeptic's own reproducer started as a background job of its shell has `INT` ignored from
   the start. The brief says so.
 - An author can stop without handing in. One did, with three commits and no push; it was resumed.

@@ -69,6 +69,8 @@ citation contradicts is row 13; the others are ignored.
      `tools/trace/port.py`: no column first differs at a lower tic on `head` than on `base`.
      One trace of the port per line and tree, kept and compared by column, is enough. Row 3
      is judged by the diff when it touches no file the build compiles or the port reads.
+     `port.py` removes the port's trace with its directory: to keep one, a script of the
+     skeptic's own plays the port as `run_port` does.
    - Where the acceptance command cannot see what the issue fixes (a compiler flag), read the
      real command lines: `cmake --build build --clean-first --verbose`.
    - For every source file the diff adds (`git diff --diff-filter=A --name-only base...head`; C,
@@ -171,6 +173,12 @@ Notes: <observations that are not on the list>
   rule the issue contradicts) is answered in the issue text first, by an agent of the skeptics'
   kind that reviewed none of the rounds. After three rejections of one pull request that agent
   reads all the verdicts before a fourth round.
+- A run the text shows on an earlier commit of the branch counts as shown when the text names
+  that commit and the commits after it change no file the run reads (`git diff --stat` of the
+  two).
+- `tools/ci-runner/preflight.sh` is run on the runner only. Where the game files can be written
+  it finds that out by making a file among them. The other steps of a workflow that cannot
+  start before the merge are run by hand, in its order.
 - The rules do not change under a running skeptic: it reads them at the commit it was given.
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.
