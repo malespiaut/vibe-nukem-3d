@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include <duke3d.h>
+#include <plat_types.h>
 
 #include "trace.h"
 
@@ -42,11 +43,11 @@ typedef enum { FIELD_KEPT, FIELD_MASKED } field_mask;
 
 // One field of a host struct and its place in the DOS record, which follows the previous row.
 typedef struct {
-    uint16_t host_offset;
-    uint8_t host_size;  // bytes of one element in the host struct
-    uint8_t dos_size;   // bytes of one element in the DOS record
-    uint8_t count;
-    uint8_t mask;       // field_mask: FIELD_MASKED is written as zeros
+    u16 host_offset;
+    u8 host_size;  // bytes of one element in the host struct
+    u8 dos_size;   // bytes of one element in the DOS record
+    u8 count;
+    u8 mask;       // field_mask: FIELD_MASKED is written as zeros
 } field;
 
 #define COUNT(a) (sizeof(a) / sizeof((a)[0]))
@@ -162,12 +163,12 @@ _Static_assert(0 WALL_FIELDS(DOS_SIZE) == WALL_BYTES, "wall record size");
 _Static_assert(0 HIT_FIELDS(DOS_SIZE) == HIT_BYTES, "hittype record size");
 
 // The value of a host element of size bytes, zero-extended.
-static uint64_t read_host(const uint8_t *src, uint8_t size)
+static u64 read_host(const u8 *src, u8 size)
 {
-    uint8_t v8 = 0;
-    uint16_t v16 = 0;
-    uint32_t v32 = 0;
-    uint64_t v64 = 0;
+    u8 v8 = 0;
+    u16 v16 = 0;
+    u32 v32 = 0;
+    u64 v64 = 0;
 
     switch (size) {
     case 1:
@@ -186,79 +187,79 @@ static uint64_t read_host(const uint8_t *src, uint8_t size)
 }
 
 // The DOS record of host, little-endian, row after row.
-static void put_fields(const field *rows, size_t count, const void *host, uint8_t *out)
+static void put_fields(const field *rows, usize count, const void *host, u8 *out)
 {
-    const uint8_t *base = host;
+    const u8 *base = host;
 
-    for (size_t r = 0; r < count; r++) {
+    for (usize r = 0; r < count; r++) {
         const field *f = &rows[r];
 
-        for (uint32_t k = 0; k < f->count; k++) {
-            uint64_t v = 0;
+        for (u32 k = 0; k < f->count; k++) {
+            u64 v = 0;
 
             if (f->mask == FIELD_KEPT) {
                 v = read_host(base + f->host_offset + k * f->host_size, f->host_size);
             }
-            for (uint32_t b = 0; b < f->dos_size; b++) {
-                *out++ = (uint8_t)(v >> (8 * b));
+            for (u32 b = 0; b < f->dos_size; b++) {
+                *out++ = (u8)(v >> (8 * b));
             }
         }
     }
 }
 
-static uint32_t get_u32(const uint8_t *b)
+static u32 get_u32(const u8 *b)
 {
-    return (uint32_t)b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24;
+    return (u32)b[0] | (u32)b[1] << 8 | (u32)b[2] << 16 | (u32)b[3] << 24;
 }
 
-static void put_u16(uint8_t *b, uint16_t v)
+static void put_u16(u8 *b, u16 v)
 {
-    b[0] = (uint8_t)v;
-    b[1] = (uint8_t)(v >> 8);
+    b[0] = (u8)v;
+    b[1] = (u8)(v >> 8);
 }
 
-static void put_u32(uint8_t *b, uint32_t v)
+static void put_u32(u8 *b, u32 v)
 {
-    put_u16(b, (uint16_t)v);
-    put_u16(b + 2, (uint16_t)(v >> 16));
+    put_u16(b, (u16)v);
+    put_u16(b + 2, (u16)(v >> 16));
 }
 
 // zlib's crc32(crc, bytes, n): start from 0, chain the result.
-static uint32_t crc_add(uint32_t crc, const uint8_t *bytes, size_t n)
+static u32 crc_add(u32 crc, const u8 *bytes, usize n)
 {
-    uint32_t c = ~crc;
+    u32 c = ~crc;
 
-    for (size_t i = 0; i < n; i++) {
+    for (usize i = 0; i < n; i++) {
         c ^= bytes[i];
-        for (uint32_t k = 0; k < 8; k++) {
+        for (u32 k = 0; k < 8; k++) {
             c = (c >> 1) ^ (0xedb88320u & (0u - (c & 1u)));
         }
     }
     return ~c;
 }
 
-void trace_player(const struct player_struct *p, uint8_t out[TRACE_PS_BYTES])
+void trace_player(const struct player_struct *p, u8 out[TRACE_PS_BYTES])
 {
     put_fields(ps_fields, COUNT(ps_fields), p, out);
 }
 
-uint32_t trace_ps_crc(const struct player_struct *players, int32_t count)
+u32 trace_ps_crc(const struct player_struct *players, i32 count)
 {
-    uint8_t record[TRACE_PS_BYTES];
-    uint32_t crc = 0;
+    u8 record[TRACE_PS_BYTES];
+    u32 crc = 0;
 
-    for (int32_t i = 0; i < count; i++) {
+    for (i32 i = 0; i < count; i++) {
         trace_player(&players[i], record);
         crc = crc_add(crc, record, sizeof record);
     }
     return crc;
 }
 
-static int32_t live_sprites(void)
+static i32 live_sprites(void)
 {
-    int32_t live = 0;
+    i32 live = 0;
 
-    for (int32_t i = 0; i < MAXSPRITES; i++) {
+    for (i32 i = 0; i < MAXSPRITES; i++) {
         if (sprite[i].statnum != MAXSTATUS) {
             live++;
         }
@@ -267,7 +268,7 @@ static int32_t live_sprites(void)
 }
 
 // The yvel that displayrooms() leaves to a camera, 2003: GAME.C:2795-2796.
-static int16_t camera_yvel(int16_t yvel)
+static i16 camera_yvel(i16 yvel)
 {
     if (yvel < 0) {
         return -100;
@@ -279,18 +280,18 @@ static int16_t camera_yvel(int16_t yvel)
 }
 
 // `spr`: for each live sprite, its index (u16) and its masked record.
-static uint32_t sprites_crc(void)
+static u32 sprites_crc(void)
 {
-    uint8_t record[2 + SPRITE_BYTES];
-    uint32_t crc = 0;
+    u8 record[2 + SPRITE_BYTES];
+    u32 crc = 0;
 
-    for (int32_t i = 0; i < MAXSPRITES; i++) {
+    for (i32 i = 0; i < MAXSPRITES; i++) {
         const spritetype *s = &sprite[i];
 
         if (s->statnum == MAXSTATUS) {
             continue;
         }
-        put_u16(record, (uint16_t)i);
+        put_u16(record, (u16)i);
         put_fields(sprite_fields, COUNT(sprite_fields), s, record + 2);
 
         // yoffset of a player sprite: animatesprites() per frame.
@@ -300,7 +301,7 @@ static uint32_t sprites_crc(void)
 
         // yvel of sector effector 27, the demo camera: clamped, not zeroed.
         if (s->picnum == SECTOREFFECTOR && s->lotag == SE_CAMERA) {
-            put_u16(record + 2 + SPR_YVEL, (uint16_t)camera_yvel(s->yvel));
+            put_u16(record + 2 + SPR_YVEL, (u16)camera_yvel(s->yvel));
         }
         crc = crc_add(crc, record, sizeof record);
     }
@@ -308,12 +309,12 @@ static uint32_t sprites_crc(void)
 }
 
 // `sec`: numsectors masked records.
-static uint32_t sectors_crc(void)
+static u32 sectors_crc(void)
 {
-    uint8_t record[SECTOR_BYTES];
-    uint32_t crc = 0;
+    u8 record[SECTOR_BYTES];
+    u32 crc = 0;
 
-    for (int32_t i = 0; i < numsectors; i++) {
+    for (i32 i = 0; i < numsectors; i++) {
         const sectortype *s = &sector[i];
 
         put_fields(sector_fields, COUNT(sector_fields), s, record);
@@ -328,12 +329,12 @@ static uint32_t sectors_crc(void)
 }
 
 // `wal`: numwalls records, unmasked.
-static uint32_t walls_crc(void)
+static u32 walls_crc(void)
 {
-    uint8_t record[WALL_BYTES];
-    uint32_t crc = 0;
+    u8 record[WALL_BYTES];
+    u32 crc = 0;
 
-    for (int32_t i = 0; i < numwalls; i++) {
+    for (i32 i = 0; i < numwalls; i++) {
         put_fields(wall_fields, COUNT(wall_fields), &wall[i], record);
         crc = crc_add(crc, record, sizeof record);
     }
@@ -341,28 +342,28 @@ static uint32_t walls_crc(void)
 }
 
 // temp_data words that point into script[] become word indexes.
-static void encode_script(uint8_t *temp_data)
+static void encode_script(u8 *temp_data)
 {
     // temp_data holds the low 32 bits of a pointer: the build links with -no-pie.
-    uint64_t base = (uint32_t)(uintptr_t)script;
-    uint64_t end = base + 4u * MAXSCRIPTSIZE;
+    u64 base = (u32)(uptr)script;
+    u64 end = base + 4u * MAXSCRIPTSIZE;
 
-    for (uint32_t k = 0; k < TEMP_DATA_COUNT; k++) {
-        uint32_t v = get_u32(temp_data + 4 * k);
+    for (u32 k = 0; k < TEMP_DATA_COUNT; k++) {
+        u32 v = get_u32(temp_data + 4 * k);
 
         if (v >= base && v < end) {
-            put_u32(temp_data + 4 * k, SCRIPT_WORD | (uint32_t)((v - base) >> 2));
+            put_u32(temp_data + 4 * k, SCRIPT_WORD | (u32)((v - base) >> 2));
         }
     }
 }
 
 // `hit`: hittype[] of each live sprite, masked and re-encoded.
-static uint32_t hits_crc(void)
+static u32 hits_crc(void)
 {
-    uint8_t record[HIT_BYTES];
-    uint32_t crc = 0;
+    u8 record[HIT_BYTES];
+    u32 crc = 0;
 
-    for (int32_t i = 0; i < MAXSPRITES; i++) {
+    for (i32 i = 0; i < MAXSPRITES; i++) {
         if (sprite[i].statnum == MAXSTATUS) {
             continue;
         }
@@ -392,10 +393,10 @@ static void fail(const char *path, const char *what, const char *why)
 
 void trace_tic(void)
 {
-    static int32_t opened;
+    static i32 opened;
     static FILE *file;
     static const char *path;
-    static int32_t tic;
+    static i32 tic;
     char line[LINE_BYTES];
 
     if (!opened) {
@@ -413,14 +414,14 @@ void trace_tic(void)
     }
 
     // One line of docs/trace-format.md, full form.
-    int n = snprintf(line, sizeof line,
+    i32 n = snprintf(line, sizeof line,
                      "%" PRId32 " seed=%08" PRIx32 " pos=%" PRId32 ",%" PRId32 ",%" PRId32
                      " ang=%d ps=%08" PRIx32 " nspr=%" PRId32 " spr=%08" PRIx32
                      " sec=%08" PRIx32 " wal=%08" PRIx32 " hit=%08" PRIx32 "\n",
-                     tic, (uint32_t)randomseed, ps[0].posx, ps[0].posy, ps[0].posz, ps[0].ang,
+                     tic, (u32)randomseed, ps[0].posx, ps[0].posy, ps[0].posz, ps[0].ang,
                      trace_ps_crc(ps, ud.multimode), live_sprites(), sprites_crc(),
                      sectors_crc(), walls_crc(), hits_crc());
-    if (n < 0 || (size_t)n >= sizeof line) {
+    if (n < 0 || (usize)n >= sizeof line) {
         fail(path, "cannot format", "line too long");
     }
     if (fputs(line, file) == EOF || fflush(file) != 0) {
