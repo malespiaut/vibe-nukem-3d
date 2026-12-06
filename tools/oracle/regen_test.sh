@@ -8,8 +8,9 @@
 # `FAIL NAME: what it saw`.
 #
 # Exit status: 0 every case ok, 1 a case failed, 2 the set-up failed (the top of the tree not
-# found; no temporary directory, with one line on stderr; a directory, a copy or a committed
-# trace not made), 130 on a signal.
+# found; no temporary directory, with one line on stderr; a directory, a copy, a stand-in or a
+# committed trace not made), 130 on a signal. A missing regen.py is said on stderr and is no
+# failure of the set-up.
 
 LC_ALL=C
 export LC_ALL
@@ -73,8 +74,12 @@ else
 fi
 cp -R "$ROOT/tools/trace" "$tree/tools/" || exit 2
 
-# mkboot.sh: makes an empty floppy, passes every check.
-cat >"$tree/tools/oracle/mkboot.sh" <<'EOF'
+# mkboot.sh: makes an empty floppy, passes every check; touches $BOOTMARK when it is set, so
+# that `late signal` knows the handler of regen.py is set.
+cat >"$tree/tools/oracle/mkboot.sh" <<'EOF' || exit 2
+if [ -n "${BOOTMARK:-}" ]; then
+    : >"$BOOTMARK"
+fi
 if [ "$1" != --check ]; then
     : >"$1"
 fi
@@ -86,7 +91,7 @@ EOF
 # child ignore HUP, INT and TERM; WAIT lasts 60 s; FAIL fails after 1 s with two lines on
 # stderr; SILENT fails after 1 s with none; TRACE writes TICS lines to --out. Like dostrace.py
 # with its emulator, it kills its child when it ends.
-cat >"$tree/tools/oracle/dostrace.py" <<'EOF'
+cat >"$tree/tools/oracle/dostrace.py" <<'EOF' || exit 2
 import os, signal, sys, time
 arg = dict(zip(sys.argv[1::2], sys.argv[2::2]))
 demo = arg['--demo']
@@ -200,6 +205,34 @@ os.rename(tmp + "/status.new", tmp + "/status")
     sub=$!
 }
 
+# start_late GAP_US: as start without arguments, with $BOOTMARK set; TERM to the script once the
+# mark is there and a second TERM GAP_US microseconds later; exit status as start_term gives it.
+start_late() {
+    fresh
+    rm -f "$tmp/mark"
+    (
+        UP=$tmp/up TMPDIR=$tmp/rtmp DN3D_GAMEFILES=$tmp/gamefiles BOOTMARK=$tmp/mark python3 -c '
+import os, signal, subprocess, sys, time
+sh, script, gap, tmp = sys.argv[1:]
+with open(tmp + "/out", "w") as out, open(tmp + "/err", "w") as err:
+    p = subprocess.Popen([sh, script], stdout=out, stderr=err)
+t = time.monotonic()
+while not os.path.exists(tmp + "/mark") and time.monotonic() - t < 10:
+    pass
+os.kill(p.pid, signal.SIGTERM)
+t = time.perf_counter()
+while time.perf_counter() - t < int(gap) / 1e6:
+    pass
+os.kill(p.pid, signal.SIGTERM)
+st = p.wait()
+with open(tmp + "/status.new", "w") as f:
+    f.write("%d\n" % (128 - st if st < 0 else st))
+os.rename(tmp + "/status.new", tmp + "/status")
+' "$SH" "$tree/tools/oracle/regen.sh" "$1" "$tmp" || true
+    ) 2>/dev/null &
+    sub=$!
+}
+
 # finish WANT [ALSO]: give the script 10 s, then stop what is left. Sets seen to what differs
 # from: exit status WANT (or ALSO), no stand-in or child left, the script's temporary directory
 # gone.
@@ -272,6 +305,24 @@ while [ "$d" -lt 100 ]; do
     d=$((d + 1))
 done
 report "early signal" "$seen"
+
+# late signal: 100 rounds of two runs of 60 s that ignore TERM; TERM to the script once
+# mkboot.sh has left its mark, and a second TERM GAP microseconds later, GAP from 0 to 2970 in
+# steps of 30. Exit 1 only. The first round that ends otherwise fails the case.
+corpus "l/1 1.5 SLEEP E1L1 10" "l/2 1.5 SLEEP E1L1 10"
+seen=
+r=0
+while [ "$r" -lt 100 ]; do
+    gap=$((r * 30))
+    start_late "$gap"
+    finish 1
+    if [ -n "$seen" ]; then
+        seen=" $gap us:${seen#;}"
+        break
+    fi
+    r=$((r + 1))
+done
+report "late signal" "$seen"
 
 # failing_case NAME MODE: three runs, the first fails after 1 s, the others would last 60 s.
 # Sets seen as finish does, plus what differs from: no NAME: line on stdout, tests/ unchanged.
