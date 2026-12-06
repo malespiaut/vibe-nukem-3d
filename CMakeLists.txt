@@ -124,8 +124,7 @@ add_test(NAME frame_tools COMMAND python3 -m unittest discover -s tools/frame -p
          WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 set_tests_properties(regen_test trace_tools frame_tools PROPERTIES LABELS unit)
 
-# One trace test and one test of the port's frames against its own (tests/selfframes/) per 1.5
-# line of the corpus, playing the duke3d of this build directory.
+# One trace test per 1.5 line of the corpus, playing the duke3d of this build directory.
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS tests/corpus.txt)
 file(STRINGS tests/corpus.txt CORPUS REGEX "^[^# ]+ 1\\.5 ")
 foreach(LINE IN LISTS CORPUS)
@@ -134,6 +133,7 @@ foreach(LINE IN LISTS CORPUS)
              COMMAND python3 tools/trace/port.py ${NAME} --exe $<TARGET_FILE:duke3d>
              WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
     set_tests_properties(trace_${NAME} PROPERTIES LABELS retail)
+    # The port's frames against its own, tests/selfframes/NAME.txt.
     add_test(NAME frames_${NAME}
              COMMAND python3 tools/frame/selfframes.py ${NAME} --exe $<TARGET_FILE:duke3d>
              WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
