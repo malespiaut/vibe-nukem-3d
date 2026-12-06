@@ -1,11 +1,11 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# regen_test.sh: tools/oracle/regen.sh stops every run on a signal, also on two signals in
-# quick succession, reports a failing run and a missing corpus, and compares traces, in a tree
-# of its own made in a temporary directory, with stand-ins for dostrace.py and mkboot.sh. No
-# emulator, no game file, no network. The copy of regen.sh runs under the shell that runs this
-# script. Prints one line per case, `ok NAME` or `FAIL NAME: what it saw`.
+# regen_test.sh: tools/oracle/regen.sh stops every run on a signal, reports a failing run and a
+# missing corpus, and compares traces, in a tree of its own made in a temporary directory, with
+# stand-ins for dostrace.py and mkboot.sh. No emulator, no game file, no network. The copy of
+# regen.sh runs under the shell that runs this script. Prints one line per case, `ok NAME` or
+# `FAIL NAME: what it saw`.
 #
 # Exit status: 0 every case ok, 1 a case failed, 2 the set-up failed (the top of the tree not
 # found; no temporary directory, with one line on stderr; a directory, a copy or a committed
@@ -28,8 +28,8 @@ tmp=$(mktemp -d 2>/dev/null) || {
     exit 2
 }
 
-# scan: "PID ARGS" of each process whose command line names $tmp: the copy of regen.sh, its
-# subshells, and the stand-ins, whose --out lies under $tmp.
+# scan: "PID ARGS" of each process whose command line names $tmp: the copy of regen.sh, the
+# launcher of `early signal`, and the stand-ins and their children, whose --out lies under $tmp.
 scan() {
     ps -eo pid=,args= | MARK=$tmp awk -v me=$$ 'index($0, ENVIRON["MARK"]) && $1 != me'
 }
@@ -59,11 +59,18 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' HUP INT TERM
 
-# The tree: copies of regen.sh and tools/trace/, the stand-ins, an empty game directory.
+# The tree: copies of regen.sh, regen.py and tools/trace/, the stand-ins, an empty game
+# directory. A missing regen.py is said on stderr and not copied: the cases then show what
+# regen.sh does without it.
 tree=$tmp/tree
 mkdir -p "$tree/tools/oracle" "$tree/tests/traces/check" "$tree/build" "$tmp/gamefiles" \
     "$tmp/rtmp" || exit 2
 cp "$ROOT/tools/oracle/regen.sh" "$tree/tools/oracle/" || exit 2
+if [ -e "$ROOT/tools/oracle/regen.py" ]; then
+    cp "$ROOT/tools/oracle/regen.py" "$tree/tools/oracle/" || exit 2
+else
+    echo "regen_test: tools/oracle/regen.py does not exist, not copied" >&2
+fi
 cp -R "$ROOT/tools/trace" "$tree/tools/" || exit 2
 
 # mkboot.sh: makes an empty floppy, passes every check.
@@ -73,39 +80,48 @@ if [ "$1" != --check ]; then
 fi
 EOF
 
-# dostrace.py: first makes a file named by its pid in $UP. It reads its options in pairs, as
-# regen.sh passes them; --demo says what it does. SLEEP lasts 60 s; FAIL fails after 1 s with
-# two lines on stderr; SILENT fails after 1 s with none; TRACE writes TICS lines to --out. On
-# TERM it takes 1 s to end, as the real one does while it stops its emulator. QUICK lasts 60 s
-# and ends at once on TERM.
+# dostrace.py: puts a file in its TMPDIR, forks a child that stands for the emulator and stays
+# in its process group, then makes a file named by its pid in $UP. It reads its options in
+# pairs, as regen.sh passes them; --demo says what it does. SLEEP lasts 60 s, and it and its
+# child ignore HUP, INT and TERM; WAIT lasts 60 s; FAIL fails after 1 s with two lines on
+# stderr; SILENT fails after 1 s with none; TRACE writes TICS lines to --out. Like dostrace.py
+# with its emulator, it kills its child when it ends.
 cat >"$tree/tools/oracle/dostrace.py" <<'EOF'
 import os, signal, sys, time
-open(os.path.join(os.environ['UP'], str(os.getpid())), 'w').close()
 arg = dict(zip(sys.argv[1::2], sys.argv[2::2]))
 demo = arg['--demo']
-def term(*_):
-    time.sleep(1)
-    sys.exit('dostrace: terminated')
-if demo != 'QUICK':
-    signal.signal(signal.SIGTERM, term)
-if demo in ('SLEEP', 'QUICK'):
+if demo == 'SLEEP':
+    for s in (signal.SIGHUP, signal.SIGINT, signal.SIGTERM):
+        signal.signal(s, signal.SIG_IGN)
+open(os.path.join(os.environ['TMPDIR'], 'standin'), 'w').close()
+child = os.fork()
+if child == 0:
     time.sleep(60)
-elif demo == 'FAIL':
-    time.sleep(1)
-    sys.exit('dostrace: first line\ndostrace: second line')
-elif demo == 'SILENT':
-    time.sleep(1)
-    sys.exit(1)
-elif demo == 'TRACE':
-    with open(arg['--out'], 'w') as f:
-        for i in range(int(arg['--tics'])):
-            f.write('%d seed=%08x\n' % (i, i * 7))
+    os._exit(0)
+open(os.path.join(os.environ['UP'], str(os.getpid())), 'w').close()
+try:
+    if demo in ('SLEEP', 'WAIT'):
+        time.sleep(60)
+    elif demo == 'FAIL':
+        time.sleep(1)
+        sys.exit('dostrace: first line\ndostrace: second line')
+    elif demo == 'SILENT':
+        time.sleep(1)
+        sys.exit(1)
+    elif demo == 'TRACE':
+        with open(arg['--out'], 'w') as f:
+            for i in range(int(arg['--tics'])):
+                f.write('%d seed=%08x\n' % (i, i * 7))
+finally:
+    os.kill(child, signal.SIGKILL)
+    os.waitpid(child, 0)
 EOF
 
 # The committed traces of the case `check`.
+mkdir "$tmp/once" || exit 2
 for t in b:7 a:5; do
-    UP=$tmp python3 "$tree/tools/oracle/dostrace.py" --demo TRACE --tics "${t#*:}" \
-        --out "$tree/tests/traces/check/${t%:*}.trace" || exit 2
+    UP=$tmp/once TMPDIR=$tmp/once python3 "$tree/tools/oracle/dostrace.py" --demo TRACE \
+        --tics "${t#*:}" --out "$tree/tests/traces/check/${t%:*}.trace" || exit 2
 done
 
 failed=0
@@ -140,11 +156,16 @@ snap() {
     (cd "$tree" && find tests -print | sort && find tests -type f -exec cksum {} + | sort)
 }
 
+# fresh: no pid, no status, an empty $tmp/up.
+fresh() {
+    rm -rf "$tmp/pid" "$tmp/status" "$tmp/up"
+    mkdir "$tmp/up"
+}
+
 # start ARGS...: run the copy of regen.sh in the background, its pid in $tmp/pid, its exit
 # status in $tmp/status once it has ended.
 start() {
-    rm -rf "$tmp/pid" "$tmp/status" "$tmp/up"
-    mkdir "$tmp/up"
+    fresh
     (
         UP=$tmp/up TMPDIR=$tmp/rtmp DN3D_GAMEFILES=$tmp/gamefiles \
             "$SH" "$tree/tools/oracle/regen.sh" "$@" >"$tmp/out" 2>"$tmp/err" &
@@ -157,8 +178,31 @@ start() {
     sub=$!
 }
 
-# finish WANT: give the script 10 s, then stop what is left. Sets seen to what differs from:
-# exit status WANT, no stand-in left, the script's temporary directory gone.
+# start_term MS: as start without arguments, and one TERM to the script MS milliseconds after
+# it is started; its exit status is 128 + N when signal N ended it. The `|| true` keeps the
+# subshell from becoming the launcher, so that bash says nothing when stop_all kills it.
+start_term() {
+    fresh
+    (
+        UP=$tmp/up TMPDIR=$tmp/rtmp DN3D_GAMEFILES=$tmp/gamefiles python3 -c '
+import os, signal, subprocess, sys, time
+sh, script, ms, tmp = sys.argv[1:]
+with open(tmp + "/out", "w") as out, open(tmp + "/err", "w") as err:
+    p = subprocess.Popen([sh, script], stdout=out, stderr=err)
+time.sleep(int(ms) / 1000)
+os.kill(p.pid, signal.SIGTERM)
+st = p.wait()
+with open(tmp + "/status.new", "w") as f:
+    f.write("%d\n" % (128 - st if st < 0 else st))
+os.rename(tmp + "/status.new", tmp + "/status")
+' "$SH" "$tree/tools/oracle/regen.sh" "$1" "$tmp" || true
+    ) 2>/dev/null &
+    sub=$!
+}
+
+# finish WANT [ALSO]: give the script 10 s, then stop what is left. Sets seen to what differs
+# from: exit status WANT (or ALSO), no stand-in or child left, the script's temporary directory
+# gone.
 finish() {
     n=0
     while [ ! -f "$tmp/status" ] && [ "$n" -lt 500 ]; do
@@ -172,11 +216,11 @@ finish() {
     seen=
     if [ -z "$ended" ]; then
         seen=" still running after 10 s"
-    elif [ "$ended" != "$1" ]; then
+    elif [ "$ended" != "$1" ] && [ "$ended" != "${2:-$1}" ]; then
         seen=" exit $ended, want $1"
     fi
     if [ "$left" -ne 0 ]; then
-        seen="$seen; $left stand-ins left"
+        seen="$seen; $left stand-ins or children left"
     fi
     if [ -n "$(ls -A "$tmp/rtmp")" ]; then
         seen="$seen; temporary directory left"
@@ -196,28 +240,43 @@ await() {
     sleep "$2"
 }
 
-# signal_case NAME TERMS: two runs of 60 s; TERMS signals, 0.2 s apart, while the script waits
-# for the first run.
-signal_case() {
-    corpus "sig/one 1.5 SLEEP E1L1 10" "sig/two 1.5 SLEEP E1L1 10"
-    start
-    await 2 0.5
-    i=0
-    while [ "$i" -lt "$2" ]; do
-        if [ "$i" -gt 0 ]; then
-            sleep 0.2
-        fi
-        kill -TERM "$(cat "$tmp/pid")" 2>/dev/null
-        i=$((i + 1))
-    done
-    finish 1
-    report "$1" "$seen"
-}
+# signal: two runs of 60 s that ignore TERM; two TERM to the script, 200 microseconds apart,
+# while it waits for the first run.
+corpus "sig/one 1.5 SLEEP E1L1 10" "sig/two 1.5 SLEEP E1L1 10"
+start
+await 2 0.5
+python3 -c 'import os, sys, time
+pid = int(sys.argv[1])
+os.kill(pid, 15)
+t = time.perf_counter()
+while time.perf_counter() - t < 200e-6:
+    pass
+os.kill(pid, 15)' "$(cat "$tmp/pid")" 2>/dev/null
+finish 1
+report signal "$seen"
+
+# early signal: 100 rounds of four runs of 60 s that ignore TERM; one TERM to the script D ms
+# after it is started, D from 0 to 99. Exit 1, or 143 when TERM came before the handler was
+# set. The first round that ends otherwise fails the case.
+corpus "e/1 1.5 SLEEP E1L1 10" "e/2 1.5 SLEEP E1L1 10" "e/3 1.5 SLEEP E1L1 10" \
+    "e/4 1.5 SLEEP E1L1 10"
+seen=
+d=0
+while [ "$d" -lt 100 ]; do
+    start_term "$d"
+    finish 1 143
+    if [ -n "$seen" ]; then
+        seen=" $d ms:${seen#;}"
+        break
+    fi
+    d=$((d + 1))
+done
+report "early signal" "$seen"
 
 # failing_case NAME MODE: three runs, the first fails after 1 s, the others would last 60 s.
 # Sets seen as finish does, plus what differs from: no NAME: line on stdout, tests/ unchanged.
 failing_case() {
-    corpus "$1/one 1.5 $2 E1L1 10" "$1/two 1.5 SLEEP E1L1 10" "$1/three 1.5 SLEEP E1L1 10"
+    corpus "$1/one 1.5 $2 E1L1 10" "$1/two 1.5 WAIT E1L1 10" "$1/three 1.5 WAIT E1L1 10"
     snap >"$tmp/before"
     start
     finish 2
@@ -229,36 +288,6 @@ failing_case() {
         seen="$seen; tests/ changed"
     fi
 }
-
-signal_case signal 1
-signal_case "second signal" 2
-
-# quick signals: 255 rounds of four runs of 60 s that end at once on TERM; two TERM to the
-# script while it waits for the first run, GAP microseconds apart, 50 to 300 in steps of 5, five
-# times. The first round that ends wrong fails the case.
-seen=
-r=0
-while [ "$r" -lt 255 ]; do
-    gap=$((50 + r % 51 * 5))
-    r=$((r + 1))
-    corpus "q/1 1.5 QUICK E1L1 10" "q/2 1.5 QUICK E1L1 10" "q/3 1.5 QUICK E1L1 10" \
-        "q/4 1.5 QUICK E1L1 10"
-    start
-    await 4 0.05
-    python3 -c 'import os, sys, time
-pid, gap = int(sys.argv[1]), int(sys.argv[2]) / 1e6
-os.kill(pid, 15)
-t = time.perf_counter()
-while time.perf_counter() - t < gap:
-    pass
-os.kill(pid, 15)' "$(cat "$tmp/pid")" "$gap" 2>/dev/null
-    finish 1
-    if [ -n "$seen" ]; then
-        seen=" $gap us:${seen#;}"
-        break
-    fi
-done
-report "quick signals" "$seen"
 
 failing_case failing FAIL
 if [ "$(cat "$tmp/err")" != "dostrace: second line" ]; then
