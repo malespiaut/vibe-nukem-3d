@@ -245,14 +245,22 @@ SELF_TEST_STEPS = [
 LOUD_FILE = "Game/src/loud/c.c"
 LOUD_TEXT = "char f(int x) { return x; }\n"
 # Globbed, so a file written after configuring joins the build only when cmake runs again.
+# gen.h is written into build/ at configure time; inc_a holds h.h.
 SELF_TEST_CMAKE = """cmake_minimum_required(VERSION 3.16)
 project(t C)
 file(GLOB quiet Engine/src/*.c Game/src/*.c)
 file(GLOB loud Game/src/loud/*.c)
 set_source_files_properties(${quiet} PROPERTIES COMPILE_OPTIONS -w)
 add_compile_options(-std=c17)
+file(WRITE ${CMAKE_BINARY_DIR}/gen/gen.h "int gen(void);\\n")
+include_directories(${CMAKE_BINARY_DIR}/gen inc_a)
 add_library(t STATIC ${quiet} ${loud})
 """
+GEN_FILE = "Game/src/g.c"
+GEN_TEXT = '#include "gen.h"\nint g(void) { return 0; }\n'
+H_FILE = "Game/src/h.c"
+H_TEXT = '#include "h.h"\n' + ONE_WARNING
+OWN_FLAGS = ": base measured with its own flags"
 
 
 def self_test():
@@ -264,35 +272,77 @@ def self_test():
         subprocess.run(["rm", "-rf", tmp])
 
 
-def self_test_in(root):
-    """The steps of SELF_TEST_STEPS, then the count of LOUD_FILE, in a repository in root."""
-    os.makedirs(os.path.join(root, "Game/src"))
-    os.makedirs(os.path.join(root, "Engine/src"))
-    os.makedirs(os.path.join(root, os.path.dirname(LOUD_FILE)))
+COMMIT = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false",
+          "commit", "-q", "-m", "t"]
+
+
+def write(root, rel, text):
+    """Write text to rel in root."""
+    with open(os.path.join(root, rel), "w", encoding="utf-8") as f:
+        f.write(text)
+
+
+def first_commit(root):
+    """Make the self-test's repository in root, configure build/ and commit; return the sha."""
+    for d in ("Game/src", "Engine/src", "inc_a", os.path.dirname(LOUD_FILE)):
+        os.makedirs(os.path.join(root, d), exist_ok=True)
     for rel in ("Game/src/a.c", "Engine/src/e.c"):
-        with open(os.path.join(root, rel), "w", encoding="utf-8") as f:
-            f.write(ONE_WARNING)
-    with open(os.path.join(root, LOUD_FILE), "w", encoding="utf-8") as f:
-        f.write(LOUD_TEXT)
-    with open(os.path.join(root, "CMakeLists.txt"), "w", encoding="utf-8") as f:
-        f.write(SELF_TEST_CMAKE)
+        write(root, rel, ONE_WARNING)
+    write(root, LOUD_FILE, LOUD_TEXT)
+    write(root, GEN_FILE, GEN_TEXT)
+    write(root, H_FILE, H_TEXT)
+    write(root, "inc_a/h.h", "int h(void);\n")
+    write(root, "CMakeLists.txt", SELF_TEST_CMAKE)
     # build/ is configured before the steps add files to the build.
     subprocess.run(["cmake", "-B", "build", "-S", ".", "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON"],
                    cwd=root, check=True, stdout=subprocess.DEVNULL)
-    commit = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false",
-              "commit", "-q", "-m", "t"]
     git(root, "init", "-q")
-    git(root, "add", "Game", "Engine", "CMakeLists.txt")
-    git(root, *commit)
-    base = git(root, "rev-parse", "HEAD")
+    git(root, "add", "Game", "Engine", "inc_a", "CMakeLists.txt")
+    git(root, *COMMIT)
+    return git(root, "rev-parse", "HEAD")
+
+
+def check_step(root, base):
+    """Run --check against base in root: (exit status, files measured with their own flags)."""
+    done = subprocess.run([sys.executable, os.path.abspath(__file__), "--check", base],
+                          cwd=root, capture_output=True, text=True)
+    return done.returncode, sum(s.endswith(OWN_FLAGS) for s in done.stdout.splitlines())
+
+
+def own_flag_step(root, base, name, want, want_own):
+    """Commit the change in root, check it against base and print the result; 1 if wrong."""
+    git(root, "add", "-A", "Game", "CMakeLists.txt")
+    git(root, *COMMIT)
+    got, own = check_step(root, base)
+    print(f"self-test {name}: exit {got}, want {want}, own flags {own}, want {want_own}")
+    return int(got != want or own != want_own)
+
+
+def own_flag_steps(root, base):
+    """The steps whose base files may need their own compile lines; 1 on a wrong result."""
+    # The two new files of SELF_TEST_STEPS go, so that a step can pass.
+    git(root, "rm", "-q", "Game/src/d.c", "Engine/src/b.c")
+    git(root, *COMMIT)
+    write(root, GEN_FILE, "/* c */\n" + GEN_TEXT)
+    failed = own_flag_step(root, base, "header in build/", 0, 0)
+    git(root, "mv", "inc_a", "inc_b")
+    write(root, "CMakeLists.txt", SELF_TEST_CMAKE.replace("inc_a", "inc_b"))
+    failed |= own_flag_step(root, base, "base needs its own flags", 0, 1)
+    write(root, H_FILE, '#include "h.h"\nint f(void) { int x; int y; return 0; }\n')
+    failed |= own_flag_step(root, base, "base needs its own flags, added warning", 1, 1)
+    return failed
+
+
+def self_test_in(root):
+    """The steps of SELF_TEST_STEPS, the count of LOUD_FILE, then own_flag_steps, in a
+    repository in root."""
+    base = first_commit(root)
     failed = 0
     for name, rel, text, want in SELF_TEST_STEPS:
-        with open(os.path.join(root, rel), "w", encoding="utf-8") as f:
-            f.write(text)
+        write(root, rel, text)
         git(root, "add", rel)
-        git(root, *commit)
-        got = subprocess.run([sys.executable, os.path.abspath(__file__), "--check", base],
-                             cwd=root, capture_output=True, text=True).returncode
+        git(root, *COMMIT)
+        got = check_step(root, base)[0]
         print(f"self-test {name}: exit {got}, want {want}")
         failed |= got != want
     out = subprocess.run([sys.executable, os.path.abspath(__file__), "--print"],
@@ -300,6 +350,7 @@ def self_test_in(root):
     got = [s for s in out if s.startswith(LOUD_FILE + " ")]
     print(f"self-test no -w, one -Wconversion warning: {got}, want {LOUD_FILE} warnings 1")
     failed |= got != [f"{LOUD_FILE} warnings 1"]
+    failed |= own_flag_steps(root, base)
     print("self-test " + ("FAILED" if failed else "passed"))
     return 1 if failed else 0
 
