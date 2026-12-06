@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include <duke3d.h>
+#include <plat_frame.h>
 #include <plat_types.h>
 
 #include "trace.h"
@@ -224,20 +225,6 @@ static void put_u32(u8 *b, u32 v)
     put_u16(b + 2, (u16)(v >> 16));
 }
 
-// zlib's crc32(crc, bytes, n): start from 0, chain the result.
-static u32 crc_add(u32 crc, const u8 *bytes, usize n)
-{
-    u32 c = ~crc;
-
-    for (usize i = 0; i < n; i++) {
-        c ^= bytes[i];
-        for (u32 k = 0; k < 8; k++) {
-            c = (c >> 1) ^ (0xedb88320u & (0u - (c & 1u)));
-        }
-    }
-    return ~c;
-}
-
 void trace_player(const struct player_struct *p, u8 out[TRACE_PS_BYTES])
 {
     put_fields(ps_fields, COUNT(ps_fields), p, out);
@@ -250,7 +237,7 @@ u32 trace_ps_crc(const struct player_struct *players, i32 count)
 
     for (i32 i = 0; i < count; i++) {
         trace_player(&players[i], record);
-        crc = crc_add(crc, record, sizeof record);
+        crc = plat_crc32(crc, record, sizeof record);
     }
     return crc;
 }
@@ -303,7 +290,7 @@ static u32 sprites_crc(void)
         if (s->picnum == SECTOREFFECTOR && s->lotag == SE_CAMERA) {
             put_u16(record + 2 + SPR_YVEL, (u16)camera_yvel(s->yvel));
         }
-        crc = crc_add(crc, record, sizeof record);
+        crc = plat_crc32(crc, record, sizeof record);
     }
     return crc;
 }
@@ -323,7 +310,7 @@ static u32 sectors_crc(void)
         if ((s->ceilingstat & 1) && s->ceilingpicnum == CLOUDYSKIES) {
             put_u16(record + SEC_CEILINGPANNING, 0);
         }
-        crc = crc_add(crc, record, sizeof record);
+        crc = plat_crc32(crc, record, sizeof record);
     }
     return crc;
 }
@@ -336,7 +323,7 @@ static u32 walls_crc(void)
 
     for (i32 i = 0; i < numwalls; i++) {
         put_fields(wall_fields, COUNT(wall_fields), &wall[i], record);
-        crc = crc_add(crc, record, sizeof record);
+        crc = plat_crc32(crc, record, sizeof record);
     }
     return crc;
 }
@@ -380,7 +367,7 @@ static u32 hits_crc(void)
             memset(record + HIT_TEMP_DATA + 4 * 4, 0, 4);
         }
         encode_script(record + HIT_TEMP_DATA);
-        crc = crc_add(crc, record, sizeof record);
+        crc = plat_crc32(crc, record, sizeof record);
     }
     return crc;
 }
@@ -409,7 +396,15 @@ void trace_tic(void)
             }
         }
     }
-    if (file == NULL || ud.recstat != RECSTAT_PLAYBACK) {
+    if (ud.recstat != RECSTAT_PLAYBACK) {
+        return;
+    }
+
+    // The frame lines count the tics of a demo that have begun, with or without DN3D_TRACE.
+    i32 this_tic = tic;
+    tic++;
+    plat_frame_tic(tic);
+    if (file == NULL) {
         return;
     }
 
@@ -418,7 +413,7 @@ void trace_tic(void)
                      "%" PRId32 " seed=%08" PRIx32 " pos=%" PRId32 ",%" PRId32 ",%" PRId32
                      " ang=%d ps=%08" PRIx32 " nspr=%" PRId32 " spr=%08" PRIx32
                      " sec=%08" PRIx32 " wal=%08" PRIx32 " hit=%08" PRIx32 "\n",
-                     tic, (u32)randomseed, ps[0].posx, ps[0].posy, ps[0].posz, ps[0].ang,
+                     this_tic, (u32)randomseed, ps[0].posx, ps[0].posy, ps[0].posz, ps[0].ang,
                      trace_ps_crc(ps, ud.multimode), live_sprites(), sprites_crc(),
                      sectors_crc(), walls_crc(), hits_crc());
     if (n < 0 || (usize)n >= sizeof line) {
@@ -427,5 +422,4 @@ void trace_tic(void)
     if (fputs(line, file) == EOF || fflush(file) != 0) {
         fail(path, "cannot write", strerror(errno));
     }
-    tic++;
 }

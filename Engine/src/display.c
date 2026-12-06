@@ -70,6 +70,7 @@ void TIMER_GetPlatformTicks(int64_t* t);
 
 #include "draw.h"
 #include "cache.h"
+#include <plat_frame.h>
 
 
 /*
@@ -1341,6 +1342,8 @@ int VBE_setPalette(uint8_t  *palettebuffer)
     //Used only to write the last palette to file.
     memcpy(lastPalette, palettebuffer, 768);
     
+    plat_frame_palette(palettebuffer);
+
     for (i = 0; i < 256; i++){
         sdlp->b = (Uint8) ((((float) *p++) / 63.0) * 255.0);
         sdlp->g = (Uint8) ((((float) *p++) / 63.0) * 255.0);
@@ -1448,6 +1451,7 @@ void _nextpage(void)
     _handle_events();
 
     
+    plat_frame_show(frameplace, bytesperline);
     SDL_UpdateRect(surface, 0, 0, 0, 0);
     
     //sprintf(bmpName,"%d.bmp",counter++);

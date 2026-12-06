@@ -42,6 +42,9 @@ set(NEW_C_INCLUDES Engine/src Game/src tools/tracespike/mixstub ${SDL12_INCLUDE_
 add_library(trace STATIC Game/src/trace.c)
 set_target_properties(trace PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
 target_include_directories(trace SYSTEM PRIVATE ${NEW_C_INCLUDES})
+# The platform layer names nothing of the engine or the game.
+add_library(plat STATIC Platform/src/plat_frame.c)
+set_target_properties(plat PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
 
 # Archives keep the link from failing on symbols defined twice (usrhooks.c and sounds.c).
 # Link line of tools/tracespike/build-port.sh.
@@ -51,15 +54,22 @@ if(NOT EXISTS ${CMAKE_BINARY_DIR}/main.c)
 endif()
 add_executable(duke3d ${CMAKE_BINARY_DIR}/main.c)
 target_link_options(duke3d PRIVATE -no-pie -Wl,-u,main)
-target_link_libraries(duke3d PRIVATE Game trace audio midi Engine Game ${SDL12_LINK_LIBRARIES} m)
+target_link_libraries(duke3d PRIVATE Game trace audio midi Engine Game plat ${SDL12_LINK_LIBRARIES}
+                      m)
 
 enable_testing()
 add_executable(test_trace tests/unit/test_trace.c)
 set_target_properties(test_trace PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
 target_include_directories(test_trace SYSTEM PRIVATE ${NEW_C_INCLUDES})
-target_link_libraries(test_trace PRIVATE trace)
+target_link_libraries(test_trace PRIVATE trace plat)
 add_test(NAME test_trace COMMAND test_trace)
 set_tests_properties(test_trace PROPERTIES LABELS unit)
+
+add_executable(test_plat_frame tests/unit/test_plat_frame.c)
+set_target_properties(test_plat_frame PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
+target_link_libraries(test_plat_frame PRIVATE plat)
+add_test(NAME plat_frame COMMAND test_plat_frame ${CMAKE_BINARY_DIR}/plat_frame.txt)
+set_tests_properties(plat_frame PROPERTIES LABELS unit)
 
 # Platform/src/plat_types.h. Not SYSTEM, so that a warning in the header stops the build.
 # NDEBUG shows that assert ignores it.
@@ -100,9 +110,12 @@ add_test(NAME regen_test COMMAND sh tools/oracle/regen_test.sh
          WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 add_test(NAME trace_tools COMMAND python3 -m unittest discover -s tools/trace -p test_*.py
          WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-set_tests_properties(regen_test trace_tools PROPERTIES LABELS unit)
+add_test(NAME frame_tools COMMAND python3 -m unittest discover -s tools/frame -p test_*.py
+         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+set_tests_properties(regen_test trace_tools frame_tools PROPERTIES LABELS unit)
 
-# One trace test per 1.5 line of the corpus, playing the duke3d of this build directory.
+# One trace test and one test of the port's frames against its own (tests/selfframes/) per 1.5
+# line of the corpus, playing the duke3d of this build directory.
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS tests/corpus.txt)
 file(STRINGS tests/corpus.txt CORPUS REGEX "^[^# ]+ 1\\.5 ")
 foreach(LINE IN LISTS CORPUS)
@@ -111,4 +124,8 @@ foreach(LINE IN LISTS CORPUS)
              COMMAND python3 tools/trace/port.py ${NAME} --exe $<TARGET_FILE:duke3d>
              WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
     set_tests_properties(trace_${NAME} PROPERTIES LABELS retail)
+    add_test(NAME frames_${NAME}
+             COMMAND python3 tools/frame/selfframes.py ${NAME} --exe $<TARGET_FILE:duke3d>
+             WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+    set_tests_properties(frames_${NAME} PROPERTIES LABELS selfframes)
 endforeach()

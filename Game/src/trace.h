@@ -10,10 +10,10 @@ struct player_struct;
 // Bytes of the DOS (packed) player record.
 enum { TRACE_PS_BYTES = 911 };
 
-// Called at the top of domovethings(). With DN3D_TRACE=FILE in the environment and while a demo
-// plays (ud.recstat 2), appends one full trace line to FILE and flushes it; FILE is opened for
-// appending at the first call and never truncated. Exits the game when FILE cannot be opened
-// or written. Without the variable it does nothing.
+// Called at the top of domovethings(). While a demo plays (ud.recstat 2), gives the number of
+// its tics begun to plat_frame_tic, and with DN3D_TRACE=FILE in the environment appends one
+// full trace line to FILE and flushes it; FILE is opened for appending at the first call and
+// never truncated. Exits the game when FILE cannot be opened or written.
 void trace_tic(void);
 
 // The DOS record of p, its masked fields zeroed.
