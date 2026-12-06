@@ -24,6 +24,7 @@ Prepared for public release: 03/21/2003 - Charlie Wiederhold, 3D Realms
 */
 //-------------------------------------------------------------------------
 
+#include "plat_file.h"
 #include "duke3d.h"
 #include "global.h"
 
@@ -86,7 +87,7 @@ void RTS_AddFile (char  *filename)
    fileinfo = alloca (length);
    if (!fileinfo)
       Error (EXIT_FAILURE, "RTS file could not allocate header info on stack");
-   lseek (handle, header.infotableofs, SEEK_SET);
+   plat_lseek (handle, header.infotableofs, SEEK_SET);
    SafeRead (handle, fileinfo, length);
    numlumps += header.numlumps;
 
@@ -205,7 +206,7 @@ void RTS_ReadLump (int32 lump, void *dest)
    if (lump < 0)
       Error (EXIT_FAILURE, "RTS_ReadLump: %i < 0",lump);
    l = lumpinfo+lump;
-   lseek (l->handle, l->position, SEEK_SET);
+   plat_lseek (l->handle, l->position, SEEK_SET);
    SafeRead(l->handle,dest,l->size);
    }
 

@@ -24,6 +24,7 @@ Prepared for public release: 03/21/2003 - Charlie Wiederhold, 3D Realms
 */
 //-------------------------------------------------------------------------
 
+#include "plat_file.h"
 #include <assert.h>
 #include <ctype.h>
 #include <stdio.h>
@@ -107,22 +108,22 @@ static void SCRIPT_writenode (scriptnode_t *node, FILE *fp)
 			return;
 			break;
 		case SCRIPTFLAG_CATEGORY:
-			fprintf (fp, "\n[%s]\n", node->key);
+			plat_fprintf (fp, "\n[%s]\n", node->key);
 			break;
 		case SCRIPTFLAG_ONESTRING:
-			fprintf (fp, "%s = \"%s\"\n", node->key, node->data.string[0]);
+			plat_fprintf (fp, "%s = \"%s\"\n", node->key, node->data.string[0]);
 			break;
 		case SCRIPTFLAG_TWOSTRING:
-			fprintf (fp, "%s = \"%s\" \"%s\"\n", node->key, node->data.string[0], node->data.string[1]);
+			plat_fprintf (fp, "%s = \"%s\" \"%s\"\n", node->key, node->data.string[0], node->data.string[1]);
 			break;
 		case SCRIPTFLAG_HEX:
-			fprintf (fp, "%s = 0x%X\n", node->key, node->data.number);
+			plat_fprintf (fp, "%s = 0x%X\n", node->key, node->data.number);
 			break;
 		case SCRIPTFLAG_DECIMAL:
-			fprintf (fp, "%s = %d\n", node->key, node->data.number);
+			plat_fprintf (fp, "%s = %d\n", node->key, node->data.number);
 			break;
 		case SCRIPTFLAG_FLOAT:
-			fprintf (fp, "%s = %ff\n", node->key, node->data.floatnumber);
+			plat_fprintf (fp, "%s = %ff\n", node->key, node->data.floatnumber);
 			break;
 	}
 }
@@ -402,7 +403,7 @@ int32 SCRIPT_Load ( char  * filename )
 	/* The main program does not check for any sort of */
 	/* error in loading, so each SCRIPT_ function needs */
 	/* to check if the handle is -1 before doing anything */
-	fp = fopen (filename, "r");
+	fp = plat_fopen (filename, "r");
 
 	if (fp == NULL) return -1;
 
@@ -415,7 +416,7 @@ int32 SCRIPT_Load ( char  * filename )
 	headnode = script_headnode[script_nexthandle];
 
 	memset (curline, 0, 128);
-	while (fgets (curline, 128, fp))
+	while (plat_fgets (curline, 128, fp))
 	{
 		/* Skip comments */
 		if (curline[0] == ';') continue;
@@ -469,7 +470,7 @@ int32 SCRIPT_Load ( char  * filename )
 		memset (curline, 0, 128);
 	}
 
-	fclose (fp);
+	plat_fclose (fp);
 
 	return script_nexthandle++;	/* postincrement is important here */
 }
@@ -489,13 +490,13 @@ void SCRIPT_Save (int32 scripthandle, char*  filename)
 	if(scripthandle >= MAX_SCRIPTS || scripthandle < 0)
 		return;
 
-	fp = fopen (filename, "w");
+	fp = plat_fopen (filename, "w");
 	if (fp == NULL) return;
 
 	head = script_headnode[scripthandle];
 	SCRIPT_recursivewrite (head, fp);
 
-	fclose (fp);
+	plat_fclose (fp);
 
 }
 
