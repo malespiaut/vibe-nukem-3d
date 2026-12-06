@@ -10,7 +10,8 @@ accepts; nobody else merges.
 - Skeptics run on Claude Fable 5.2 at xhigh effort. Authors run on Claude Opus 5.5 at medium effort.
 - It is given a commit of `master`, the pull request number and the number of earlier rejections
   of that pull request. Nothing else. It reads `AGENTS.md`, this file and the issue at that commit
-  (`git show <commit>:<path>`) and keeps to that text for the whole run, whatever `master` does.
+  (`git show <commit>:<path>`) and keeps to that text for the whole run, whatever `master` does,
+  also where the issue changed after the author began.
   The issue is its own section and the introduction of its milestone file.
 - For an issue marked `Runs on: data` it works where `$DN3D_GAMEFILES` is set.
 - It works on Linux. What only macOS or Windows could show is not checked; the owner accepts that,
@@ -61,6 +62,7 @@ contradicts is row 13; the others are ignored.
    - The checkers are the ones named here. The test of a tool (`bincmp.sh --self-test`,
      `gitenv_test.sh`, `regen_test.sh`, `tools/trace/test_*.py`) is run when the diff touches
      that tool or a file it runs.
+   - Once the list of step 2 is written, the diff may be read while a long run goes on.
    - A scratch tree keeps what a break built. After a break is undone, build again before the
      tree is used for anything else.
    - Until `tools/trace/status.py` exists, row 5 is judged on the 1.5 lines of the corpus with
@@ -111,7 +113,7 @@ contradicts is row 13; the others are ignored.
 | 7 | refactor | `tools/check/covered.py base head` lists a changed line no corpus demo runs. |
 | 8 | rename | `tools/check/bincmp.sh base head` reports a difference. |
 | 9 | drawing | A named frame is not equal on `head`, was already equal on `base`, or `tools/frame/status.py` got worse. |
-| 10 | non-simulation | The change has no test of its own and its acceptance command does not run the new code. Or the acceptance command still passes after the skeptic breaks, in a scratch copy, one thing the issue says is tested or checked. One single change for each such sentence or table row, and for each case of a sentence that lists several, made after the diff is read: a changed constant, a changed condition, a removed line, or a changed or missing file the check reads. Where a stated value lives only in the check itself, changing it there counts. Where the issue says the acceptance command cannot see a thing, the break is judged by the check the issue names instead. One change is repeated on what an earlier run left behind. The verdict quotes the issue for each survivor. Whatever else the skeptic breaks is a note, whether it survives or not. Files a run downloads and checks by hash may be put back between runs. Use `tools/check/mutate.py` when `head` has it and the command needs no git checkout: its copy has none. Without it: confirm that the file changed, and for Python delete `__pycache__` before each run, or a stale `.pyc` hides the change. |
+| 10 | non-simulation | The change has no test of its own and its acceptance command does not run the new code. Or the acceptance command still passes after the skeptic breaks, in a scratch copy, one thing the issue says is tested or checked. One single change for each such sentence or table row, and for each case of a sentence that lists several, made after the diff is read: a changed constant, a changed condition, a removed line, or a changed or missing file the check reads. Where a stated value lives only in the check itself, changing it there counts. Where the issue says the acceptance command cannot see a thing, the break is judged by the check the issue names instead. One change is repeated on what an earlier run left behind. The verdict quotes the issue for each survivor. Whatever else the skeptic breaks is a note, whether it survives or not. Files a run downloads and checks by hash may be put back between runs. Use `tools/check/mutate.py` when `head` has it and the command needs no git checkout: its copy has none. Without it: confirm that the file changed, and for Python delete `__pycache__` before each run, or a stale `.pyc` hides the change; the repeat keeps `build/` and what else the run left. |
 | 11 | all | Game data in the diff: a GRP, CON, ART, MAP, EXE, shipped demo, anything derived from one, a memory or frame dump. Trace and checksum files are not game data. In the text of a pull request: disassembly beyond the instructions at the addresses its issue names and the few around each that show the claim. |
 | 12 | all | A check made weaker and the issue did not ask for it: a mask, a removed or shortened corpus line, a status file that got worse, a new allowlist or `unreachable.txt` entry, a raised baseline, a disabled or skipped test, a loosened comparison. |
 | 13 | all | A citation that does not say what the code or the sentence citing it says; a comment or a sentence the diff adds that the issue, the code or its own citation contradicts; or a port used as evidence (EDuke32, xDuke, JFDuke3D, Rednukem, a `FIX_000nn` comment). `R13:` alone, with no EXE address, counts. |

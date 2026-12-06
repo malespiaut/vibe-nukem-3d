@@ -553,6 +553,13 @@ every review plays them several times.
 - Checked: when `port.py` does not set the variable the acceptance command exits 1: `timeout`
   ends `port.py` on DEMO1, which takes about 110 seconds. The pull request shows that run.
 
+Seen by its review: the three traces are byte-equal on the tree before, and after with and
+without the variable; with it the demos take 4, 11 and 6 seconds. The acceptance command does
+not see the length of the tic: with 8, 3 or 1 in place of 4 the demos are identical inside the
+timeout, and so they are when the host's clock is read as well. Only the value `1` of the
+variable turns the mode on. The constant holds for the initial values of two console variables
+(`G/cvar_defs.c:55` and `56`), which `port.py` does not change.
+
 ## M1-12 Replays of the shipped inputs on other maps
 
 - Kind: non-simulation
