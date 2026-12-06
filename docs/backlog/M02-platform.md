@@ -167,6 +167,8 @@ hands to the screen:
 - The frame is whole in `_nextpage` (`E/display.c:1461`). Once that returns, `nextpage` draws
   on the buffer again (`E/engine.c:4352`).
 - `E/display.c` compiles with a header written to M2-01's text included after its own.
+- The lines are those of a GCC build. Clang does not build this tree (`CMakeLists.txt:11` has
+  an option it does not know), and its simulation differs from DEMO1 tic 59 on until M3-01.
 - Before the change the acceptance command exits 8: no test has the label `selfframes`.
 
 The port:
