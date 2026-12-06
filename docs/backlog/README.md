@@ -202,6 +202,8 @@ one fresh skeptic per round.
 | M1-04 reference traces | 151 | reject, accept | the issue said more of a failing run than the script does; a second signal leaves copies of game files in the temporary directory: M1-25 |
 | M1-23 | 153 | accept | two sentences of the issue that no case reaches, shown by hand; now under "Not tested" |
 | M1-06 port trace | 155 | accept | `port.py` killed by `TERM` leaves the port running; a relative `DN3D_GAMEFILES` fails: M1-26 |
+| M1-24 gamestartup | 159 | reject, accept | a comment cited the line after the one it meant; the issue gave only ranges |
+| M1-26 port.py signals | 158 | reject, accept | a docstring and a test comment said more than the code; limits noted in the issue |
 
 - A change can be accepted and still be wrong, when its issue is. M1-14 does what its issue says,
   and the issue said that a call sent to another function always shows in the object file. The
@@ -221,6 +223,9 @@ one fresh skeptic per round.
   one about a failing run ("no run is started, the others are stopped") that the script only
   keeps when the failing run is the oldest; the review found it, and the pull request was
   rejected for a sentence its code never promised. Read the code before the issue says it.
+- A citation is checked by printing the cited lines with their numbers. The coordinator read
+  the lines of M1-24's citation and still passed 1400 for 1399; the issue gave ranges that
+  ended on the wrong line. An issue names the line of each statement it asks for.
 - While a review runs an acceptance command of many minutes, the coordinator holds its pushes:
   step 9 repeats that command when `origin/master` has moved.
 - A check that no input can reach alone cannot be broken for row 10. The issue says so, and the

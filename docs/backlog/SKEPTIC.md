@@ -63,6 +63,8 @@ contradicts is row 13; the others are ignored.
      tree is used for anything else.
    - Until `tools/trace/status.py` exists, row 5 is judged on the 1.5 lines of the corpus with
      `tools/trace/port.py`: no column first differs at a lower tic on `head` than on `base`.
+     One trace of the port per line and tree, kept and compared by column, is enough. Row 3
+     is judged by the diff when it touches no file the build compiles or the port reads.
    - Where the acceptance command cannot see what the issue fixes (a compiler flag), read the
      real command lines: `cmake --build build --clean-first --verbose`.
    - For every source file the diff adds (`git diff --diff-filter=A --name-only base...head`; C,

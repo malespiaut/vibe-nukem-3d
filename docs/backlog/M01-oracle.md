@@ -1187,4 +1187,13 @@ Rules:
   to the demo. The acceptance command plays no demo: run the acceptance command of M1-06 once
   by hand on the data and paste its output and exit status.
 
+Limits its review showed, left as they are:
+
+- Without `pthread_sigmask`, a signal that comes after `main` has returned, while Python ends,
+  ends the process with the signal's status: the result is printed, its exit status is lost.
+  The docstring of `port.py` does not say so.
+- `DN3D_GAMEFILES` is made absolute as text. A path that goes up through a symbolic link
+  (`DIR/LINK/../gamefiles`) then names another directory than before the change.
+- A `HUP` that was ignored when `port.py` started (`nohup`) stops it all the same.
+
 Not here: the other tools' signals, `port.py` for 1.4 and 1.3D lines (M4, M8).
