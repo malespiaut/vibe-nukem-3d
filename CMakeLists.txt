@@ -38,7 +38,7 @@ add_library(trace STATIC Game/src/trace.c)
 set_target_properties(trace PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
 target_include_directories(trace SYSTEM PRIVATE ${NEW_C_INCLUDES})
 # The platform layer names nothing of the engine or the game.
-add_library(plat STATIC Platform/src/plat_frame.c)
+add_library(plat STATIC Platform/src/plat_frame.c Platform/src/plat_file.c)
 set_target_properties(plat PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
 
 # The calls the game makes into the audio library, each doing nothing. Platform/src is not
@@ -72,6 +72,12 @@ set_target_properties(test_plat_frame PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTION
 target_link_libraries(test_plat_frame PRIVATE plat)
 add_test(NAME plat_frame COMMAND test_plat_frame ${CMAKE_BINARY_DIR}/plat_frame.txt)
 set_tests_properties(plat_frame PROPERTIES LABELS unit)
+
+add_executable(test_plat_file tests/unit/test_plat_file.c)
+set_target_properties(test_plat_file PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
+target_link_libraries(test_plat_file PRIVATE plat)
+add_test(NAME plat_file COMMAND test_plat_file)
+set_tests_properties(plat_file PROPERTIES LABELS unit)
 
 add_executable(test_sound_off tests/unit/test_sound_off.c)
 set_target_properties(test_sound_off PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
