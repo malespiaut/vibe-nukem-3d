@@ -902,6 +902,19 @@ Settled from what its author raised (pull request 178):
 - `plat_fseek` gives its `i64` to `fseek` and `plat_lseek` casts to `off_t`. Where `long`
   has 32 bits, under MinGW-w64, the first is a conversion `-Wconversion` names: M2-12.
 
+Seen by its second review, left as it is (pull request 178, accepted):
+
+- An include inside a dead `#if` stops the build since M2-02 (`implicit declaration of
+  function 'plat_fopen'`). The sentence above that `baseline.py --check` shows it, and its
+  three counts, were measured under `-w -fpermissive` and no longer describe the tree.
+- The test seeks with `SEEK_SET` only: `plat_fseek` passing another `whence` on is not
+  seen. The condition of `plat_open` inverted is not seen either: the mode stays in its
+  register here and the file still gets `0640`.
+- The head comment of `plat_file.h` says each function calls the one of its name with the
+  arguments it got. `plat_fprintf` calls `vfprintf` and `plat_mkdir` adds `0777`, as this
+  text says beside that sentence.
+- The 1.4 and 1.3D lines of the corpus and the 120 replays are played by no test yet.
+
 Not here:
 
 - The 18 calls beneath loading (M2-16).
