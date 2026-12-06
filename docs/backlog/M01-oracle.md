@@ -1360,7 +1360,8 @@ script by default.
   runs in the foreground is acted on when that command ends. A group that is not empty after
   the 10 s is left, and the directory is removed all the same. A run that ended by itself and
   is reaped is not signalled: its group's number can be another's by then, so a process it
-  left in its group stays. One that ended and is not yet reaped is killed with its group. `dostrace.py` kills its emulator before it ends (`dostrace.py:290-292`).
+  left in its group stays. One that ended and is not yet reaped is killed with its group.
+  `dostrace.py` kills its emulator before it ends (`dostrace.py:290-292`).
 - A failing run that wrote nothing on stderr: exit 2, and the one line on stderr is the
   script's own, starts with `regen.sh: ` and holds the name of the corpus line. A failing run
   that wrote something: its last line, as before. The other runs are stopped by the clean-up.
