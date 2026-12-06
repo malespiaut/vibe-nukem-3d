@@ -233,12 +233,12 @@ failing_case() {
 signal_case signal 1
 signal_case "second signal" 2
 
-# quick signals: 204 rounds of four runs of 60 s that end at once on TERM; two TERM to the
-# script while it waits for the first run, GAP microseconds apart, 50 to 300 in steps of 5, four
+# quick signals: 255 rounds of four runs of 60 s that end at once on TERM; two TERM to the
+# script while it waits for the first run, GAP microseconds apart, 50 to 300 in steps of 5, five
 # times. The first round that ends wrong fails the case.
 seen=
 r=0
-while [ "$r" -lt 204 ]; do
+while [ "$r" -lt 255 ]; do
     gap=$((50 + r % 51 * 5))
     r=$((r + 1))
     corpus "q/1 1.5 QUICK E1L1 10" "q/2 1.5 QUICK E1L1 10" "q/3 1.5 QUICK E1L1 10" \
