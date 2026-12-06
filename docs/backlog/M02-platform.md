@@ -264,6 +264,25 @@ The tool:
   `rand()`. Those belong to the frame test against DOS (M5). The lines depend on three tics
   a frame: an issue that changes how untimed playback counts says so and writes them again.
 
+Settled from what its author raised (pull request 177):
+
+- The number given to `plat_frame_tic` counts from 1: it is 1 during the first tic. Counted
+  from 0, the frames shown after the last tic of a demo carry a tic below TICS and DEMO1
+  keeps 1155 lines, not 901 (measured by the author).
+- `selfframes.py`: a line whose TIC differs is named with `tic` as well (`tic and indexes`).
+  F counts from 0, T is the tic of the committed line, and in `A vs B` A is the committed
+  file. `--write` prints `NAME: wrote N frames`.
+- `plat_frame_show` opens FILE, writes and closes it at each frame: closing is the flush.
+- The comment of `trace_tic` in `Game/src/trace.h` follows what the function now does.
+- The three assertions of `Engine/src/display.c` (lines 178, 262, 1082) become the
+  project's. They were on already: the build defines no `NDEBUG` for that file.
+- `CMakeLists.txt`: the comment above the corpus loop stays as `master` has it, and the
+  frame test gets a comment of its own inside the loop. Pull request 176 changes that
+  comment and the line under it; so the two merge in either order.
+- `tests/unit/test_plat_frame.c` uses `setenv` and `unsetenv`, which MinGW-w64 does not
+  declare: M2-12 has it.
+- No test runs `trace_tic` without `DN3D_TRACE`, nor the two failures of `plat_frame.c`.
+
 ## M2-05 SDL3 in place of SDL 1.2
 
 - Kind: non-simulation
@@ -758,6 +777,9 @@ libdecor-0-dev`. `tools/check/ci_green.sh WORKFLOW` uses
 every job; it exits 1 when there is no run. No step caches or uploads `build/`: once a job runs
 `tools/check/fetch_refs.sh`, `build/refs/` holds CON, MAP and EXE files of the reference
 repositories (`SKEPTIC.md`, row 16).
+
+Known before it starts: `tests/unit/test_plat_frame.c` (M2-04) uses `setenv` and `unsetenv`,
+which MinGW-w64 does not declare.
 
 ## M2-13 Project types in the trace files
 
