@@ -9,7 +9,8 @@ VM is stopped; the gdb remote protocol is used only for run control.
 Inputs are read from $DN3D_GAMEFILES/VERSION/c-drive/DUKE3D and, for 1.5 and 1.4, the MODE1/2352
 data track named by the .cue in $DN3D_GAMEFILES/VERSION/cd. The install is copied, with
 duke3d.cfg beside this file as DUKE3D.CFG, the CD image and the boot floppy into one temporary
-directory, which is deleted at exit. QEMU's own temporary files go there too (TMPDIR).
+directory, which is deleted at exit. QEMU's own temporary files go there too (TMPDIR). With
+--grpcon, GAME.CON and USER.CON of the copy are replaced by the files of those names in its GRP.
 
 addr/VERSION.json holds the link-time addresses of each EXE, found by disassembly (LE object
 bases: code 0x10000; data 0xd0000 / 0xc0000). head is the first bytes of domovethings(),
@@ -249,6 +250,10 @@ def prepare(a, tmp):
     cdrive = os.path.join(tmp, 'c')
     shutil.copytree(src, os.path.join(cdrive, 'DUKE3D'))
     shutil.copyfile(os.path.join(HERE, 'duke3d.cfg'), os.path.join(cdrive, 'DUKE3D', 'DUKE3D.CFG'))
+    if a.grpcon:   # the EXE reads GAME.CON and USER.CON beside it before the GRP's own
+        for name in ('GAME.CON', 'USER.CON'):
+            with open(os.path.join(cdrive, 'DUKE3D', name), 'wb') as f:
+                f.write(grp_file(os.path.join(cdrive, 'DUKE3D', 'DUKE3D.GRP'), name))
     counts = map_counts(grp_file(os.path.join(src, 'DUKE3D.GRP'), a.map))
     boot = os.path.join(tmp, 'boot.img')
     make_boot(a.boot, boot, a.demo)
@@ -294,6 +299,8 @@ def main():
     ap.add_argument('--demo', required=True, help='demo file in the install, e.g. DEMO1.DMO')
     ap.add_argument('--tics', type=int, required=True, help='number of tics to trace')
     ap.add_argument('--out', required=True, help='trace file to write')
+    ap.add_argument('--grpcon', action='store_true',
+                    help="replace GAME.CON and USER.CON of the install's copy by the GRP's own")
     ap.add_argument('--raw', help='also write the raw state stream here (large; for debugging)')
     ap.add_argument('--boot', default=os.path.join(HERE, '..', '..', 'build', 'boot.img'),
                     help='boot floppy of tools/oracle/mkboot.sh (default build/boot.img)')
