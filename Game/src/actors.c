@@ -1513,8 +1513,8 @@ void movefallers(void)
     }
 }
 
-// The SIDEBOLT1 case reads l before any write. On entry its stack slot holds what
-// moveeffectors stored last at EXE 1.5 0x38baf, a sprite list's end: low word 0xFFFF.
+// The SIDEBOLT1 case reads l and writes none. On entry the slot of l holds what
+// moveeffectors stored last at EXE 1.5 0x38baf: the end of a sprite list, low word 0xFFFF.
 // Nothing reads more than the low byte (EXE 1.5 0x2c598) before a write.
 #define MOVESTANDABLES_L_ON_ENTRY (-1)
 
