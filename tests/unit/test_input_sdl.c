@@ -15,6 +15,10 @@ enum {
     STICK_HATS = 1,
 };
 
+enum key_dir { KEY_UP, KEY_DOWN };
+enum key_repeat { NO_REPEAT, REPEAT };
+enum stick_env { STICK_NAMED, STICK_NONE };
+
 // The old scancodes[] of Engine/src/display.c by SDL's names: each key that had a code.
 static const struct {
     SDL_Scancode scancode;
@@ -156,27 +160,29 @@ static struct plat_host_event host_of(SDL_Event event)
     return out;
 }
 
-static SDL_Event key_event(SDL_Scancode scancode, b32 down, b32 repeat, SDL_Keymod mod)
+static SDL_Event key_event(SDL_Scancode scancode, enum key_dir dir, enum key_repeat repeat,
+                           SDL_Keymod mod)
 {
     SDL_Event event;
 
     memset(&event, 0, sizeof(event));
-    event.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+    event.type = dir == KEY_DOWN ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
     event.key.scancode = scancode;
-    event.key.down = down;
-    event.key.repeat = repeat;
+    event.key.down = dir == KEY_DOWN;
+    event.key.repeat = repeat == REPEAT;
     event.key.mod = mod;
     return event;
 }
 
 static u16 mods_of(SDL_Keymod mod)
 {
-    return host_of(key_event(SDL_SCANCODE_A, 1, 0, mod)).mods;
+    return host_of(key_event(SDL_SCANCODE_A, KEY_DOWN, NO_REPEAT, mod)).mods;
 }
 
 static void test_keys(void)
 {
-    struct plat_host_event host = host_of(key_event(SDL_SCANCODE_A, 1, 0, SDL_KMOD_NONE));
+    SDL_Event a_down = key_event(SDL_SCANCODE_A, KEY_DOWN, NO_REPEAT, SDL_KMOD_NONE);
+    struct plat_host_event host = host_of(a_down);
     assert(host.kind == 1);
     assert(host.down == 1);
     assert(host.repeat == 0);
@@ -185,7 +191,8 @@ static void test_keys(void)
     assert(host.x == 0);
     assert(host.y == 0);
 
-    host = host_of(key_event(SDL_SCANCODE_KP_ENTER, 0, 1, SDL_KMOD_LSHIFT | SDL_KMOD_RCTRL));
+    host = host_of(key_event(SDL_SCANCODE_KP_ENTER, KEY_UP, REPEAT,
+                                            SDL_KMOD_LSHIFT | SDL_KMOD_RCTRL));
     assert(host.kind == 1);
     assert(host.down == 0);
     assert(host.repeat == 1);
@@ -336,12 +343,12 @@ static void expect_closed(SDL_Joystick *stick)
     assert(plat_joystick_hat(0) == -1);
 }
 
-static void test_stick(b32 no_stick)
+static void test_stick(enum stick_env env)
 {
     SDL_Joystick *stick = attach_stick();
 
     plat_joystick_init();
-    if (no_stick) {
+    if (env == STICK_NONE) {
         expect_closed(stick);
     } else {
         expect_open(stick);
@@ -354,11 +361,11 @@ static void test_stick(b32 no_stick)
 
 i32 main(i32 argc, char **argv)
 {
-    b32 no_stick = 0;
+    enum stick_env env = STICK_NAMED;
 
     if (argc == 2) {
         assert(strcmp(argv[1], "no_stick") == 0);
-        no_stick = 1;
+        env = STICK_NONE;
     } else {
         assert(argc == 1);
     }
@@ -369,8 +376,8 @@ i32 main(i32 argc, char **argv)
     test_keys();
     test_mouse();
     test_other();
-    test_stick(no_stick);
+    test_stick(env);
     SDL_Quit();
-    puts(no_stick ? "input_sdl no_stick: ok" : "input_sdl: ok");
+    puts(env == STICK_NONE ? "input_sdl no_stick: ok" : "input_sdl: ok");
     return 0;
 }
