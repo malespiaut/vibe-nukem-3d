@@ -12,16 +12,13 @@ add_compile_options(-std=gnu17 -O2 -w -fwrapv -fno-strict-aliasing
                     -fcommon -no-pie -fpermissive)
 add_compile_definitions(PLATFORM_UNIX)
 add_compile_options(${SDL12_CFLAGS_OTHER})
-include_directories(Engine/src Game/src Platform/src tools/tracespike/mixstub ${SDL12_INCLUDE_DIRS})
+include_directories(Engine/src Game/src Platform/src ${SDL12_INCLUDE_DIRS})
 
-set(G actors animlib config console control cvar_defs cvars dummy_audiolib game gamedef global
+set(G actors animlib config console control cvar_defs cvars game gamedef global
     keyboard menues player rts scriplib sector sounds)
-set(A fx_man dsl ll_man multivoc mv_mix mvreverb nodpmi pitch user usrhooks)
 set(E cache display draw dummy_multi engine filesystem fixedPoint_math network tiles)
 list(TRANSFORM G PREPEND Game/src/ OUTPUT_VARIABLE G_SRC)
 list(TRANSFORM G_SRC APPEND .c)
-list(TRANSFORM A PREPEND Game/src/audiolib/ OUTPUT_VARIABLE A_SRC)
-list(TRANSFORM A_SRC APPEND .c)
 list(TRANSFORM E PREPEND Engine/src/ OUTPUT_VARIABLE E_SRC)
 list(TRANSFORM E_SRC APPEND .c)
 
@@ -29,8 +26,6 @@ list(TRANSFORM E_SRC APPEND .c)
 set_source_files_properties(Game/src/premap.c PROPERTIES COMPILE_OPTIONS -O0)
 
 add_library(Game STATIC ${G_SRC} Game/src/premap.c)
-add_library(audio STATIC ${A_SRC})
-add_library(midi STATIC Game/src/midi/sdl_midi.c)
 add_library(Engine STATIC ${E_SRC})
 
 # New C files (AGENTS.md section 6) replace the options above with their own. The headers of
@@ -38,20 +33,27 @@ add_library(Engine STATIC ${E_SRC})
 # define variables, hence -fcommon as above.
 set(NEW_C_OPTIONS -std=c17 -O2 -Wall -Wextra -Wpedantic -Wconversion -Werror -fwrapv
     -fno-strict-aliasing -fcommon ${SDL12_CFLAGS_OTHER})
-set(NEW_C_INCLUDES Engine/src Game/src tools/tracespike/mixstub ${SDL12_INCLUDE_DIRS})
+set(NEW_C_INCLUDES Engine/src Game/src ${SDL12_INCLUDE_DIRS})
 add_library(trace STATIC Game/src/trace.c)
 set_target_properties(trace PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
 target_include_directories(trace SYSTEM PRIVATE ${NEW_C_INCLUDES})
 
-# Archives keep the link from failing on symbols defined twice (usrhooks.c and sounds.c).
-# Link line of tools/tracespike/build-port.sh.
+# The calls the game makes into the audio library, each doing nothing. Platform/src is not
+# SYSTEM, so that a warning in plat_types.h stops the build.
+add_library(sound_off STATIC Game/src/sound_off.c)
+set_target_properties(sound_off PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
+target_include_directories(sound_off PRIVATE Platform/src)
+target_include_directories(sound_off SYSTEM PRIVATE ${NEW_C_INCLUDES})
+
+# Link line of tools/tracespike/build-port.sh, with trace added and sound_off in place of
+# audio and midi. No symbol is defined twice.
 # CMake wants a source for the executable; written once, so a rebuild does not relink.
 if(NOT EXISTS ${CMAKE_BINARY_DIR}/main.c)
     file(WRITE ${CMAKE_BINARY_DIR}/main.c "")
 endif()
 add_executable(duke3d ${CMAKE_BINARY_DIR}/main.c)
 target_link_options(duke3d PRIVATE -no-pie -Wl,-u,main)
-target_link_libraries(duke3d PRIVATE Game trace audio midi Engine Game ${SDL12_LINK_LIBRARIES} m)
+target_link_libraries(duke3d PRIVATE Game trace sound_off Engine Game ${SDL12_LINK_LIBRARIES} m)
 
 enable_testing()
 add_executable(test_trace tests/unit/test_trace.c)
@@ -60,6 +62,14 @@ target_include_directories(test_trace SYSTEM PRIVATE ${NEW_C_INCLUDES})
 target_link_libraries(test_trace PRIVATE trace)
 add_test(NAME test_trace COMMAND test_trace)
 set_tests_properties(test_trace PROPERTIES LABELS unit)
+
+add_executable(test_sound_off tests/unit/test_sound_off.c)
+set_target_properties(test_sound_off PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
+target_include_directories(test_sound_off PRIVATE Platform/src)
+target_include_directories(test_sound_off SYSTEM PRIVATE ${NEW_C_INCLUDES})
+target_link_libraries(test_sound_off PRIVATE sound_off)
+add_test(NAME sound_off COMMAND test_sound_off)
+set_tests_properties(sound_off PROPERTIES LABELS unit)
 
 # Platform/src/plat_types.h. Not SYSTEM, so that a warning in the header stops the build.
 # NDEBUG shows that assert ignores it.
