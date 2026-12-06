@@ -1490,8 +1490,9 @@ The change:
 4. **SPDX:** the line `GPL-2.0-or-later` in the 20 files of `tools/`.
 5. **`README.md`,** written again, short: what the project is (AGENTS.md, section 1) and
    that it is not finished; that it ships no game data and needs the owner's own; what a
-   build needs (on Linux the eight packages M2-05 names, by their Ubuntu names) and the two
-   commands (`cmake -B build -S .`, `cmake --build build`); the
+   build needs (GCC, the one compiler that builds the tree today; CMake 3.24 or later; on
+   Linux the eight packages M2-05 names, by their Ubuntu names) and the two commands
+   (`cmake -B build -S .`, `cmake --build build`); the
    licences by directory (`Engine/`: `Engine/BUILDLIC.TXT`, with his three lines quoted and
    his terms 2 and 3 in one sentence: distributed over the Internet only, free of charge;
    `Game/`: GPL v2 or later, `LICENSES/GPL-2.0-or-later.txt`; `Platform/`: the same with
@@ -1536,8 +1537,10 @@ line: one line on stderr, exit 2. A source file is C (`.c`, `.h`), CMake (`CMake
 | `README.md` holds lines 17 to 19 of `BUILDLIC.TXT` | `README.md: lacks Ken Silverman's notice` |
 
 - `--self-test` makes a git repository in a temporary directory of its own, removed on
-  every way out, and runs the tool there as a process. One case for each finding of the
-  table, each a tree with that one thing wrong, the line printed and the status read; and
+  every way out (a pass, a failing case, exit 2, an exception, INT, TERM and HUP; a signal
+  the tool does not catch leaves it), and runs the tool there as a process. One case for
+  each finding of the table, each a tree with that one thing wrong, the line printed and
+  the status read; and
   these, which give no finding: a tree with all in place; the SPDX line under `#!`; the
   `/* */` form; a `.txt`, `.json`, `.md`, `.yml` and `.trace` file without a line under
   `tools/` and `tests/`; a C file under `Game/src` without a line; an engine file with the
@@ -1577,8 +1580,25 @@ Settled from what its author raised (pull request 182):
   tree came with did so. `tools/tracespike/build-port.sh:18`, which names it too, is the
   throwaway harness and stays.
 - Counted by the author on `d189218`: 52 findings before the change; after it
-  `licences: no finding in 314 files`, 24 cases of the self-test,
-  `bincmp: 361 objects equal`, and about 80 seconds for the acceptance command.
+  `licences: no finding in 314 files`, 23 cases of the self-test and its line
+  `self-test passed`, `bincmp: 361 objects equal`, and about 80 seconds for the acceptance
+  command.
+
+Settled after the first review (pull request 182, rejected on row 13):
+
+- `README.md` said "A C compiler (GCC or Clang)", and with Clang its two commands do not
+  build: `CMakeLists.txt` gives `-fno-aggressive-loop-optimizations` to every compiler and
+  Clang refuses it (M2-02, "Not tested by it"). The issue shared the cause: item 5 asked
+  for "what a build needs" and named no compiler. It names GCC now. M2-12, which makes
+  Clang and MinGW-w64 build, adds them to the file.
+- Seen there and left: the tool's module docstring gives the notice rule without the row
+  of `unix_compat.h`, and the docstring of `cases()` says "every case" while the usage
+  case stands in `run_cases`. Both are sentences of the new file: the author corrects them
+  with the answer.
+- Rule 3's "in that order, each after its comment mark" has no case of the self-test: a
+  tool that takes the three lines in any order, or without their mark, passes it. By hand
+  the tool gives the finding for both.
+- A tracked source file that is gone from the work tree gives no finding and is counted.
 
 Not here: the 14 files of `Game/src` that name no licence (`console.c console.h cvars.c
 cvars.h cvar_defs.c cvar_defs.h` go with M5, `DbgHelp.h` and `dukewin.h` with M2-17;
@@ -1626,7 +1646,9 @@ which MinGW-w64 does not declare. `plat_fseek` (M2-08) gives an `i64` to `fseek`
 `long` has 32 bits there. SDL3 is compiled with no optimisation level (M2-05, seen by its
 review): the tree sets no `CMAKE_BUILD_TYPE` and gives its `-O2` after the fetch. A build
 type would also define `NDEBUG`, which turns off the library's `assert` in the original
-files that still use it: the level is given to SDL3 without one.
+files that still use it: the level is given to SDL3 without one. `README.md` names GCC as
+the one compiler that builds the tree (M2-10, after its first review): this issue adds
+Clang and MinGW-w64 to that sentence once they build.
 
 Measured on 2026-12-06 on `989f110`, to be used when this issue is brought to standard. Each
 compile line of `build/compile_commands.json` was given to the other compiler with
