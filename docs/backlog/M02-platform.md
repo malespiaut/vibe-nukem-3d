@@ -1095,8 +1095,10 @@ so (AGENTS.md, section 12).
 
 Measured on 2026-12-06 on `cb19921`, and counted again on `9930ac8`, where M2-05 landed:
 the 26 files of `Engine/src` and their three groups, the nine headers, the 28 files to
-delete, the 20 files without SPDX line and the lines of `README.md` are as below. The run of
-`bincmp.sh` in a scratch tree was not made again; the build has more objects now.
+delete, the 20 files without SPDX line and the lines of `README.md` are as below.
+`bincmp.sh` compares SDL3's objects too since M2-05: `bincmp: 361 objects equal` between
+`9930ac8` and `2d55a42`, in 77 seconds. Its run in a scratch tree with this change was not
+made again.
 
 - The tree has no licence text. Ken Silverman's is `build/refs/ken/BUILDLIC.TXT` (71 lines,
   3087 bytes, CRLF, sha256 `54856ef1e01f294f2aef48c2e094deceac489e9533be55f1c946da8a44808519`),
