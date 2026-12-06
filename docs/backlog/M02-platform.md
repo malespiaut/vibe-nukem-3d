@@ -174,6 +174,24 @@ Settled from what its author raised (pull request 179):
   `stpcpy`.
 - Before the change the first `grep` prints lines 8, 9, 10 and 12 of `CMakeLists.txt`.
 
+Seen by its review, left as it is (pull request 179):
+
+- The build compiles 27 original files, not 28: the 28th line with those options is the
+  empty `build/main.c`. The 155 warnings come from the 27, and the tests of the three
+  labels are 19 now.
+- One warning of `engine.c` is on a line that got a cast (`1914`,
+  `-Wpointer-to-int-cast`). It comes from the older cast `(int32_t)nptr2` there; the new
+  one draws none.
+- The flags change eight functions: `checkcommandline`, `dobonus`, `domovethings`,
+  `findGRPToUse`, `getpackets`, `moveclouds` and `typemode` in `game.c.o`,
+  `CONFIG_ReadSetup` in `config.c.o`. Where their calls differ, `stpcpy` gives way to
+  `strcpy`, `strlen` and `strcat`. `domovethings` is among them: the traces and the frames
+  are its proof, and they are equal.
+- The first `grep` of the acceptance command misses a `-w` at the end of a line: its
+  pattern wants a space or `)` after it.
+- The comment of `CMakeLists.txt` gives one reason for `-no-pie`, CON code. The 27 casts to
+  `int32_t` need it too (M3-09).
+
 ## M2-03 Remove ENet and the network transport
 
 - Kind: non-simulation
