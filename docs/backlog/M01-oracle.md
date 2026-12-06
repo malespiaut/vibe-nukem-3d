@@ -382,10 +382,20 @@ scratch copy with M1-24 in: `first divergence at tic 1816: spr differ`.
 - Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && python3 tools/trace/port.py 1.5/demo1 && python3 tools/trace/port.py 1.5/demo2 --equal-tics 1075'`
 - Runs on: data
 
-`G/global.c:456`: the original MACT routine returns early when a component is zero, EXE 1.5 0xa41c9
-to 0xa41d5. MACT has no source: put the disassembly of the whole routine in the pull request and
-write the C from it. Read `FindDistance3D` in the EXE the same way and report what you find; change
-it only if the disassembly differs from the tree. Measured on 2026-12-06 in a scratch copy with
+`G/global.c:456`, `FindDistance2D`: the original MACT routine, EXE 1.5 0xa41b0 to 0xa420a,
+returns early when a component is zero. Read there on 2026-12-06: after both absolute values it
+tests `iy` at 0xa41c9 and, when it is zero, returns `ix` (0xa41cd to 0xa41d2); then it tests `ix`
+at 0xa41d3 and, when it is zero, jumps at 0xa41d5 to the exit at 0xa4207 with `iy` as the
+result. The rest computes what `G/global.c:463` to `472` compute. MACT has no source: put the
+disassembly of the whole routine in the pull request and write the two returns from it, in that
+order, with a comment citing the addresses.
+
+`FindDistance3D`, EXE 1.5 0xa420c to 0xa4262, has no early return and computes what
+`G/global.c:475` to `500` compute: it does not change. Put its disassembly in the pull request
+too and say what you read. If your reading of either routine differs from these two paragraphs,
+stop and report it.
+
+Measured on 2026-12-06 in a scratch copy with
 the two early returns: `1.5/demo1` is identical, `1.5/demo2` gives
 `first divergence at tic 1075: spr differ`. In that copy `python3 tools/check/converge.py --check`
 exits 0: the counts hold. If yours counts a hunk more, the hunk goes on
