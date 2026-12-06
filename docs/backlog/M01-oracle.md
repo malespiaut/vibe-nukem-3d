@@ -931,7 +931,9 @@ equal, and one comparison that its self-test no longer guards. The proof of a re
 - The dynamic symbols of a program of both builds (`readelf --dyn-syms -W`) must be equal: for
   each symbol its type, binding, visibility, its name with the version, and whether its section
   index is `UND`. Their order does not count. A difference prints the program's path and the
-  lines that differ, as for an object. A `readelf` that fails on a program is exit 2.
+  lines that differ, as for an object. A `readelf` that fails on a program is exit 2. The
+  number in brackets that `readelf` prints after some names is not compared: the name carries
+  the version.
 - The self-test's fixture gains a program of its own that calls into its library, so that the
   library's objects are linked without naming a target of the game.
 - Tested by `--self-test`. The fifteen cases of today stay, with the same results. New cases:
@@ -943,7 +945,17 @@ equal, and one comparison that its self-test no longer guards. The proof of a re
   - making a function weak fails (`__attribute__((weak))`: the binding alone differs);
   - hiding a function fails (`__attribute__((visibility("hidden")))`: the visibility alone);
   - renaming a variable of the fixture to `optind`, in every file that names it, fails. The
-    objects are a one-to-one renaming, so only the comparison of programs can refuse it.
+    objects are a one-to-one renaming, so only the comparison of programs can refuse it. The
+    program gains a dynamic symbol, so this case fails whether names are compared or not;
+  - a variable of the fixture, in an object linked into its program, has the name of a variable
+    the C library defines: `opterr`. Renaming it to `optopt` fails. The objects are a
+    one-to-one renaming and the program keeps its number of dynamic symbols: one name differs
+    and nothing else. This is the only case that guards the name.
+- Measured on 2026-12-06. With the six cases and the tool as it was before this issue, the
+  self-test prints `FAIL` with `exit 0, want 1` for three of them: the thread-local value,
+  `optind`, and `opterr` to `optopt`. It prints `ok` for the other three: those comparisons
+  existed and had no case. With the tool of this issue and the name left out of the compared
+  line of a dynamic symbol, only the case of `opterr` prints `FAIL`.
 - Not tested: `.tbss*`, and the value, type and section index of a symbol. A thread-local array
   that grows changes the size of its symbol, which is compared. The review showed the other
   three with file-scope assembly. Read them in the code.
