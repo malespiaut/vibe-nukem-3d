@@ -672,6 +672,18 @@ simulation reads with sound on is M6-07's subject. `playmusic` (`G/sounds.c:258`
 `PlayMusic`, which the original does not have; it stays until `sounds.c` converges, and so
 does its comment (line 263), which names SDL_mixer as a version of the code that came before.
 
+Seen by its review, left as it is (pull request 170):
+
+- The nine functions without a result are called by no unit test. The link holds their
+  names; only a trace would see a body that does something.
+- "No symbol is defined twice" (`CMakeLists.txt`) holds for the linker: 18 names are common
+  symbols of more than one object, which `-fcommon` merges.
+- `sound_off.c.o` holds seven common symbols of `duke3d.h`, which `music.h` includes; the
+  unit test links them with it.
+- `duke3d` keeps `USRHOOKS_GetMem` and `USRHOOKS_FreeMem` (`G/sounds.c:213` and `224`).
+- `README.md` lines 16 and 40 name SDL_mixer as needed, and the Xcode project names deleted
+  files: M2-10 has both.
+
 ## M2-10 One build system, licence files in place
 
 - Kind: non-simulation
@@ -710,6 +722,8 @@ Measured on 2026-12-06 on `3d832bc`, to be used when this issue is brought to st
   `filesystem.c` holds his `CACHE1D.C` under another author's copyright line.
 - Of the 52 C files and headers of `Game/src`, 17 do not name the GNU General Public
   License, the two trace files among them.
+- `README.md` says how to build with the files this issue deletes, and names SDL and
+  SDL_mixer as what the build needs (lines 16 and 40): it is corrected here.
 
 ## M2-11 Layer check
 

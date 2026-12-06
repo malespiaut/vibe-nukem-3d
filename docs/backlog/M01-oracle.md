@@ -680,6 +680,19 @@ three minutes, and the whole is run by hand:
   `1.5/demo1@E1L1: first divergence at tic 0`. A break of it is judged with that command.
 - The last command of the acceptance line prints `identical: 2706 tics`.
 
+Settled from what its author raised (pull request 176):
+
+- A replay whose MAP is not `ExLy` is a usage error of `port.py`, exit 2 with one line, and
+  ends `dostrace.py --replay` with one line. The issue did not name the case.
+- The stand-in of `regen_test.sh` keeps its arguments in the file it already wrote.
+- The first making of `1.5/demo2@` failed on one line while `/tmp` was full. `regen.py`
+  writes nothing when a run fails, so all 40 were made again. The `dostrace.py` that died
+  left its emulator: `regen.py` does not signal a run it has already reaped, as its
+  docstring says. Each emulator run holds about 700 MB under `TMPDIR`.
+- `--replay` writes into the copy of the install, as `--grpcon` does. The copy keeps the
+  mode bits of the game files, and each of them has the owner's write bit (measured here:
+  285 files). The runner mounts them read-only, which changes no mode bit.
+
 Not here: `tests/corpus-status.txt`, `status.py` and the tests of label `replay` (M1-27); the
 replays of 1.4 and 1.3D (M4-02, M8-01). No divergence is fixed or masked here: the port equals
 DOS on the two replays measured, and nothing is known of the other 118.
