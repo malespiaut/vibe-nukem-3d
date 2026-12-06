@@ -1230,6 +1230,25 @@ the picture is not decided. `icon.h` stays until it is.
 - Not tested by it: a build under MinGW-w64 (M2-12); what `README.md` says beyond the three
   lines; that the exception's text is the one above, which the review reads.
 
+Settled from what its author raised (pull request 182):
+
+- `Engine/src/icon.h` gets its notice, as the list of the eleven files says. That is the one
+  change to it; whether the file stays is the owner's, as said above.
+- The three lines of a notice are written as the twelve files that have them write them:
+  from `//`, without the seven spaces that stand before them in `BUILDLIC.TXT`.
+- `--self-test` reads the two released texts from the checkout that holds the tool, since
+  it cannot carry their text, and exits 2 without them. It has one case beyond the list: an
+  argument the tool does not know is exit 2, seen inside a repository.
+- `licences.py` lists the tree with `git ls-files`, so a break of the tree is made in a
+  worktree: a copy by `mutate.py` has no checkout and shows the self-test alone.
+- The comment of `CMakeLists.txt` above the `-O0` of `premap.c` names
+  `Game/src/Makefile.am` as a file that is there. It says instead that the build file the
+  tree came with did so. `tools/tracespike/build-port.sh:18`, which names it too, is the
+  throwaway harness and stays.
+- Counted by the author on `d189218`: 52 findings before the change; after it
+  `licences: no finding in 314 files`, 24 cases of the self-test,
+  `bincmp: 361 objects equal`, and about 80 seconds for the acceptance command.
+
 Not here: the 14 files of `Game/src` that name no licence (`console.c console.h cvars.c
 cvars.h cvar_defs.c cvar_defs.h` go with M5, `DbgHelp.h` and `dukewin.h` with M2-17;
 `dukeunix.h game.h global.h joystick.h premap.h sounddebugdefs.h` stay as they are, under
