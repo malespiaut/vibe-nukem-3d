@@ -993,7 +993,7 @@ M2-05 landed.
   (1412 to 1419) that set them. Measured: no file but `display.c` names the two counters.
   The declaration of `getticks` leaves `E/display.h`.
 - `_platform_init` (697; the call at 703) seeds the host's `rand` with
-  `srand(plat_clock_ms())`, where it took SDL's milliseconds. What `rand` is, is M3-10's
+  `srand(plat_clock_ms())`, where it took SDL's milliseconds. What `rand` is, is M5-02's
   subject.
 - `_idle` (1690) waits with `plat_clock_wait_ms(1)`.
 - `#include "plat_clock.h"` is the line after `#include "plat_file.h"` (74), which stands
@@ -1030,8 +1030,9 @@ not C17 and MinGW-w64 does not declare it. Its `main` is `i32 main(i32 argc, cha
 - Untimed: 4 before a start, 4 and 4 after one with a second gone, and no read of the host.
 - `plat_clock_ms()` at 5,000,999,999 ns: 5000. `plat_clock_wait_ms(3)`: the host is asked
   for 3,000,000 ns.
-- `plat_time(&t)` returns `t`, above 0. `plat_localtime` of one year after the epoch has
-  `tm_year` 71, in every time zone. `plat_clock()` is not `(clock_t)-1`.
+- `plat_time(&t)` returns `t`, above 0. `plat_localtime` of 400 days after the epoch
+  (34,560,000 seconds, 5 February 1971 in UTC) has `tm_year` 71, in every time zone: none
+  lies further than 14 hours from UTC. `plat_clock()` is not `(clock_t)-1`.
 
 **Measured** on 2026-12-06 with this change in a scratch tree, `9e2002d` with M2-05's
 change as it then stood, GCC 16.2:
@@ -1067,8 +1068,8 @@ Settled from what its author raised (pull request 183):
   tics for 40 seconds from the port's start, which does not hold: measured by the author, no
   trace line for the first 20 seconds, then 542 lines in 18 seconds, 30.1 a second, and the
   same on the base built and run the same way.
-- The comment that moves with the constant 4 cited lines of an older tree. It cites
-  `Game/src/duke3d.h:185` and `Game/src/game.c:82 and 83`, as numbered at `9930ac8`.
+- The comment that moves with the constant 4 cited lines of an older tree. It names what
+  it derives the 4 from and no line (after the first review, below).
 - Untimed, `plat_clock_start` reads no host either: the case "no read of the host" counts
   the reads of the start and of the samples.
 - "With their comments": the header "NATIVE TIMER FUNCTION DECLARATION" and the comment under
@@ -1087,7 +1088,24 @@ Settled from what its author raised (pull request 183):
   the base exit 1 with `display.c.o` and `global.c.o` changed and the renamed imports in
   `config.c.o`, `console.c.o` and `game.c.o`.
 
-Not here: where the loop samples the clock; `rand` (M3-10); the busy loop of `config.c`.
+Settled after the first review (pull request 183, rejected on rows 21 and 13). The issue was
+the cause of both:
+
+- "One year after the epoch" gave no value, and the 365 days the test took are 1970 in
+  every zone west of Greenwich: with `TZ=America/New_York` the acceptance command exits 8.
+  The case names its value now, 400 days. The pull request shows the two clock tests under
+  `TZ=Etc/GMT+12` and `TZ=Pacific/Kiritimati`, the two ends.
+- The comment of the constant 4 cited `Game/src/game.c:82 and 83`, as an earlier text here
+  told it to, and this change adds an include above those lines: on the head they are 83
+  and 84. A line number of the tree in a comment is stale with the next line added above
+  it. The comment names `TICSPERFRAME` of `Game/src/duke3d.h` and `g_iTickRate` and
+  `g_iTicksPerFrame` of `Game/src/game.c`, and no line.
+- `plat_clock_start` asserts a rate above 0: its one caller gives `TICRATE`. It stays.
+- Seen there and left: `plat_localtime` through `gmtime`, and a `DN3D_UNTIMED` taken as set
+  for every value but `0`, pass the tests, which give the variable 0 and 1 and cannot set a
+  time zone. The count `(now - start) * rate` wraps after about 4.9 years of one run.
+
+Not here: where the loop samples the clock; `rand` (M5-02); the busy loop of `config.c`.
 
 ## M2-08 File calls through the platform layer
 
@@ -1490,8 +1508,9 @@ The change:
 4. **SPDX:** the line `GPL-2.0-or-later` in the 20 files of `tools/`.
 5. **`README.md`,** written again, short: what the project is (AGENTS.md, section 1) and
    that it is not finished; that it ships no game data and needs the owner's own; what a
-   build needs (GCC, the one compiler that builds the tree today; CMake 3.24 or later; on
-   Linux the eight packages M2-05 names, by their Ubuntu names) and the two commands
+   build needs (GCC, the one compiler that builds the tree today; CMake 3.24 or later;
+   network access at the first configure, which fetches SDL3; on Linux the eight packages
+   M2-05 names, by their Ubuntu names) and the two commands
    (`cmake -B build -S .`, `cmake --build build`); the
    licences by directory (`Engine/`: `Engine/BUILDLIC.TXT`, with his three lines quoted and
    his terms 2 and 3 in one sentence: distributed over the Internet only, free of charge;
@@ -1536,9 +1555,16 @@ line: one line on stderr, exit 2. A source file is C (`.c`, `.h`), CMake (`CMake
 | `LICENSES/Build-linking-exception.txt` is there and not empty | `FILE: missing` |
 | `README.md` holds lines 17 to 19 of `BUILDLIC.TXT` | `README.md: lacks Ken Silverman's notice` |
 
-- `--self-test` makes a git repository in a temporary directory of its own, removed on
-  every way out (a pass, a failing case, exit 2, an exception, INT, TERM and HUP; a signal
-  the tool does not catch leaves it), and runs the tool there as a process. One case for
+- `--self-test` makes a git repository in a temporary directory of its own and runs the
+  tool there as a process. A `finally` around the cases removes the directory: when they
+  end (a pass, a failing case, exit 2, an exception), and when INT, TERM or HUP stops them
+  (the tool turns TERM and HUP into an exit, INT is Python's exception). Seen by the second
+  review: removed in 15 runs of 15 for each of the three signals sent in mid-run; left in
+  12 runs of 12 when the signal comes while the `finally` removes it (6 to 10 ms of a run
+  of 1.2 seconds). By the code and not tried: a signal between the making of the directory
+  and the `try` leaves it, and so does a signal the tool does not catch. Nothing is
+  promised of the exit status after a signal, nor of a second signal. The directory holds
+  made-up trees and the two released texts, no game data: no more is built. One case for
   each finding of the table, each a tree with that one thing wrong, the line printed and
   the status read; and
   these, which give no finding: a tree with all in place; the SPDX line under `#!`; the
@@ -1562,7 +1588,8 @@ the picture is not decided. `icon.h` stays until it is.
   against the rules; a file left of another build system; an include or a notice that
   changes the compiled code.
 - Not tested by it: a build under MinGW-w64 (M2-12); what `README.md` says beyond the three
-  lines; that the exception's text is the one above, which the review reads.
+  lines; that the exception's text is the one above, which the review reads; that the
+  self-test's directory is removed, which is seen by runs by hand, within the limits above.
 
 Settled from what its author raised (pull request 182):
 
@@ -1599,6 +1626,23 @@ Settled after the first review (pull request 182, rejected on row 13):
   tool that takes the three lines in any order, or without their mark, passes it. By hand
   the tool gives the finding for both.
 - A tracked source file that is gone from the work tree gives no finding and is counted.
+
+Settled after the second review (pull request 182, rejected on rows 21 and 13). The issue was
+the cause again:
+
+- After the first review this text said the self-test's directory is "removed on every way
+  out (... INT, TERM and HUP ...)", from three signals tried at three moments. A TERM, HUP or
+  INT that comes while the `finally` removes the directory leaves it: 12 runs of 12 with
+  the signal up to 6 ms after the last case. The docstring of `self_test()` said the same.
+  The rule that must hold at every moment cannot be met (README, "No test covers"): the
+  bullet above now names the mechanism and its limits. The docstring says that a `finally`
+  removes the directory and that a signal during the removal leaves it, and no more. No
+  code changes: nothing in that directory needs more.
+- Seen there and left: the self-test builds its trees from the tool's own constants, so a
+  changed identifier or notice line passes `--self-test` and is caught by the tool on the
+  tree, the second part of the command. "Is a comment", of rule 1, has no case.
+- Measured there: CMake 3.24.0 configures and builds, 3.23.3 stops at
+  `cmake_minimum_required`; a first configure without network stops at the SDL3 download.
 
 Not here: the 14 files of `Game/src` that name no licence (`console.c console.h cvars.c
 cvars.h cvar_defs.c cvar_defs.h` go with M5, `DbgHelp.h` and `dukewin.h` with M2-17;

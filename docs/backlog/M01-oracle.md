@@ -817,6 +817,29 @@ Known before it starts, from what landed since this was measured:
 - `tests/corpus-status.txt` (M1-27) calls 48 of the 120 replays `equal`: with the three
   shipped demos, 51 plays.
 
+Settled from what its author raised (pull request 185):
+
+- `port.py` kills no port that is leaving: once the trace has its lines it waits up to 5
+  seconds (`END_S`) for the port to end, then stops it as before. Without the wait, a poll
+  that falls between the last line and the end of `exit` kills the port while it writes its
+  coverage data.
+- N is read by `trace_tics_limit`, declared in `Game/src/trace.h` so that
+  `tests/unit/test_trace.c` reads it: `2706`, `1` and `2147483647` give themselves; no
+  variable, an empty one, `0`, `-5`, `+5`, a leading space, `5x`, `0x10` and `2147483648`
+  give 0, which sets no limit. Both files are this issue's.
+- `DN3D_TRACE_TICS` acts only with `DN3D_TRACE`: without a trace no line is written.
+- `covered.py` builds the target `duke3d` alone in `build-cov`. Plays that are not
+  `identical` give one line that names each of them, once every play has ended, and exit 2.
+- The table above has no row for `Engine/src/fixedPoint_math.h`; `covered.py` prints one,
+  as for every file of `simfiles.txt`.
+- Measured by the author on the head, GCC 16.2.1: with the three shipped demos alone the
+  lines run and the totals are those of the table. With the 48 replays that are `equal`
+  the lines run are 2405, 1464, 811, 2181, 1422, 775, 69 and 4100, in the table's order,
+  and 37 of 49 for the header. The acceptance command takes 104 to 134 seconds. The two
+  lines of `G/game.c` under "Tested" are at 9505 and 8759.
+- Not run by the author: a play that is not `identical`, a `HEAD` that is not the commit
+  checked out, a signal to `covered.py`.
+
 Not here: `--reached` (M3-03), `--report` (M11-05), coverage of the 1.4 and 1.3D lines.
 
 ## M1-14 Identical-code check for renames
