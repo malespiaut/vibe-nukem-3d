@@ -1,6 +1,7 @@
-# The gate: the port plays the 1.5 corpus lines on the local runner that holds the game files
-# (tools/ci-runner/README.md). No pull_request trigger: code from outside must never reach that
-# runner unreviewed. No cache and no upload: build/ holds whatever a test leaves.
+# The gate: the unit tests, and the port playing the 1.5 corpus lines, on the local runner that
+# holds the game files (tools/ci-runner/README.md). No pull_request trigger: code from outside
+# must never reach that runner unreviewed. No cache and no upload: build/ holds whatever a test
+# leaves.
 name: retail
 on:
   workflow_dispatch:
