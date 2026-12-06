@@ -1188,23 +1188,33 @@ script by default.
   script's own line, or Python's traceback, and exit 1: a temporary directory that cannot be
   made, a trace that cannot be moved.
 - `main` first sets one handler for `HUP`, `INT` and `TERM`. The handler notes the signal and
-  does nothing else, and it stays set until the script ends. The main line looks at the note
-  before it starts a run, at least every 0.2 s while it waits for a run, and after each command
-  it runs in the foreground (`mkboot.sh`, the comparison) before it uses what that command
-  returned. A signal noted before the clean-up starts: the script exits 1, whatever else
-  happened.
+  does nothing else. The main line looks at the note before it starts a run, at least every
+  0.2 s while it waits for a run, and after each command it runs in the foreground (`mkboot.sh`,
+  the comparison) before it uses what that command returned.
+- Every way out of the script, with or without a temporary directory, first blocks the three
+  signals (`signal.pthread_sigmask`) and then looks at the note once more: a signal noted by
+  then gives exit 1, whatever else happened. A signal that comes after the block is never
+  delivered and changes nothing, the exit status included: not during the clean-up and not
+  while Python ends. Python puts the default handlers back about 4 ms before the process ends;
+  the third review sent a second `TERM` there, and the script of `d9644af`, which kept its
+  handler and did not block, was ended by that signal in 255 of 300 rounds, with nothing left.
+  Measured on 2026-12-06 with the scratch supervisor and two `TERM` 0 to 3 ms apart once the
+  handler was set: without the block 223 of 300 rounds were ended by `TERM`; with it none, all
+  exit 1.
 - Each run is started in a session of its own (`start_new_session=True`), with its `TMPDIR`
   inside the script's temporary directory as before.
 - Every way out of `main` once the temporary directory exists, an exception included, goes
   through one clean-up: `KILL` to the process group of each run not yet reaped; reap those runs;
   wait until each of those groups is empty, for at most 10 s in all (the emulator is a member
   of the group, not a child of the script); remove the temporary directory. No other signal is
-  sent to a run. A signal that arrives during the clean-up is noted and changes nothing, the
-  exit status included: it is decided before the clean-up.
+  sent to a run. The clean-up runs with the three signals blocked.
 - Limits, which the docstring of `regen.py` states and nothing in it contradicts. Before `main`
-  has set the handler, during the shell's `exec` and Python's start, a signal ends the script as
-  the shell and Python do by default: nothing is started yet and nothing is left, and the status
-  is not 1. `KILL` to the script leaves its runs and its directory. A signal while a command
+  has set the handler, during the shell's `exec` and Python's start, a signal does what the
+  shell and Python do with it by default. `TERM` and `HUP` end the script: nothing is started
+  yet, nothing is left, and the status is not 1. `INT` can do the same, or give Python's
+  traceback and exit 1, or be lost in Python's start, and the script then runs on as if it had
+  not come: the third review saw each, the last in 1 round of 300. `KILL` to the script leaves
+  its runs and its directory. A signal while a command
   runs in the foreground is acted on when that command ends. A group that is not empty after
   the 10 s is left, and the directory is removed all the same. A run that ended by itself is
   not signalled: once it is reaped its group's number can be another's, so a process it left
@@ -1231,7 +1241,8 @@ script by default.
   `TERM`: only `KILL` ends them.
 - The test prints one line for each case, `ok NAME` or `FAIL NAME: ` and what it saw, and exits
   1 when a case failed. Without a temporary directory it exits 2 with one line on stderr; any
-  other step of its set-up that fails is exit 2 as well, and a signal to the test is exit 130.
+  other step of its set-up that fails is exit 2 as well, the writing of each stand-in included,
+  and a signal to the test is exit 130.
   It removes its temporary directory and leaves no process, whatever its exit status. A case
   that waits for the script gives it 10 seconds and then stops what is left itself.
 - Tested by the acceptance command, one case each:
@@ -1246,6 +1257,12 @@ script by default.
     One round that ends otherwise fails the case. This is a case of chance: it guards against a
     handler that does more than note, which can lose a run that is started and not yet known to the
     clean-up. A break of that is judged by up to three runs of the test: one that fails is enough;
+  - `late signal`: 100 rounds whose stand-in for `mkboot.sh` leaves a mark, so that the handler
+    is known to be set. In each round `TERM` to the script once the mark is there and a second
+    `TERM` 0 to 3 ms later, spread over that range. Each round ends within 10 s with exit 1 and
+    nothing left; a round ended by `TERM` fails the case. Broken by a way out that does not
+    block the signals. A case of chance for that break, which the third review's script met
+    in 255 of 300 rounds: judged by up to three runs of the test, one that fails is enough;
   - `failing run`: the first of three runs fails after 1 s with two lines on stderr, the others
     would last 60 s. Exit 2 within 10 s, stderr is the second line and nothing else, stdout has
     no `NAME:` line, no stand-in and no child is left, `tests/` is as before;

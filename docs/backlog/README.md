@@ -266,5 +266,7 @@ M11, whose size depends on how much of the code the corpus runs (M11-05).
   found another moment. The coordinator's own measurement passed because its stand-in ended at
   once, which the real tool does not. Where a tool must survive signals, the issue names the
   mechanism and its limits (Python, a handler that only notes, a process group for each child,
-  `KILL`), the coordinator tries it first with a stand-in that fails as the real tool does, and
-  the tests are of that mechanism.
+  `KILL`, the signals blocked before the end), the coordinator tries it first with a stand-in
+  that fails as the real tool does, and the tests are of that mechanism. The third review found
+  no round that left anything, and one more moment for the exit status: Python puts the default
+  handlers back just before it ends. A limit is stated for each signal it was measured with.

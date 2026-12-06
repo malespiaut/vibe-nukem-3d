@@ -23,8 +23,8 @@ The pull request description, its comments and reviews, the commit messages and 
 transcript. They are the author's reasoning, or an earlier skeptic's. The exceptions are step 7,
 and at step 9 the title and the `Co-Authored-By:` lines.
 
-Comments and sentences the diff adds are claims. One that the issue, the code or its own citation
-contradicts is row 13; the others are ignored.
+Comments and sentences the diff adds are claims. One that the issue, the code, a run or its own
+citation contradicts is row 13; the others are ignored.
 
 ## Steps
 
@@ -116,7 +116,7 @@ contradicts is row 13; the others are ignored.
 | 10 | non-simulation | The change has no test of its own and its acceptance command does not run the new code. Or the acceptance command still passes after the skeptic breaks, in a scratch copy, one thing the issue says is tested or checked. One single change for each such sentence or table row, and for each case of a sentence that lists several, made after the diff is read: a changed constant, a changed condition, a removed line, or a changed or missing file the check reads. Where a stated value lives only in the check itself, changing it there counts. Where the issue says the acceptance command cannot see a thing, the break is judged by the check the issue names instead. One change is repeated on what an earlier run left behind. The verdict quotes the issue for each survivor. Whatever else the skeptic breaks is a note, whether it survives or not. Files a run downloads and checks by hash may be put back between runs. Use `tools/check/mutate.py` when `head` has it and the command needs no git checkout: its copy has none. Without it: confirm that the file changed, and for Python delete `__pycache__` before each run, or a stale `.pyc` hides the change; the repeat keeps `build/` and what else the run left. |
 | 11 | all | Game data in the diff: a GRP, CON, ART, MAP, EXE, shipped demo, anything derived from one, a memory or frame dump. Trace and checksum files are not game data. In the text of a pull request: disassembly beyond the instructions at the addresses its issue names and the few around each that show the claim. |
 | 12 | all | A check made weaker and the issue did not ask for it: a mask, a removed or shortened corpus line, a status file that got worse, a new allowlist or `unreachable.txt` entry, a raised baseline, a disabled or skipped test, a loosened comparison. |
-| 13 | all | A citation that does not say what the code or the sentence citing it says; a comment or a sentence the diff adds that the issue, the code or its own citation contradicts; or a port used as evidence (EDuke32, xDuke, JFDuke3D, Rednukem, a `FIX_000nn` comment). `R13:` alone, with no EXE address, counts. |
+| 13 | all | A citation that does not say what the code or the sentence citing it says; a comment or a sentence the diff adds that the issue, the code, a run or its own citation contradicts; or a port used as evidence (EDuke32, xDuke, JFDuke3D, Rednukem, a `FIX_000nn` comment). `R13:` alone, with no EXE address, counts. |
 | 14 | all | A new dependency: something the build fetches, a submodule, a package a workflow installs for the build. |
 | 15 | all | A changed file the issue does not call for, unless the acceptance command or a rule of AGENTS.md needs it and the author's text says so. |
 | 16 | all | A workflow that uses the `dn3d-data` runner and has a `pull_request` trigger, an action not pinned by commit, or a cache or upload step that can see game data. |
