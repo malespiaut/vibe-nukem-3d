@@ -361,10 +361,13 @@ The review found two ends of `port.py` that are wrong: M1-26.
 - Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && python3 tools/trace/port.py 1.5/demo1 --equal-tics 1816'`
 - Runs on: data
 
-`G/actors.c:6728-6730` has the condition of the camera code replaced by `0` (`FIX_00013`). Restore
-2003: `ACTORS.C:6709`. Show first that `port.py 1.5/demo1 --equal-tics 2` fails. After the change
-DEMO1 is equal up to tic 1816, where the next issue starts. Measured on 2026-12-06 in a scratch
-copy with M1-24 in: `first divergence at tic 1816: spr differ`.
+`G/actors.c:6730` has the condition of the camera code replaced by `0`; the two lines above it
+and the end of that line are comments of the port about it (`FIX_00013`). The three lines become
+the one line of 2003: `ACTORS.C:6709`, RECON: `ACTORS.C:6837`, without those comments: after the
+change they describe nothing. Nothing else of the file changes. Show first that
+`port.py 1.5/demo1 --equal-tics 2` fails, with `first divergence at tic 1: spr differ`. After the
+change DEMO1 is equal up to tic 1816, where the next issue starts. Measured on 2026-12-06 in a
+scratch copy with M1-24 in: `first divergence at tic 1816: spr differ`.
 
 `tools/check/converge.json` changes too. Measured with the condition restored:
 `python3 tools/check/converge.py --check` exits 1 and prints
