@@ -877,9 +877,15 @@ What changes:
 - Case `fetch_refs.sh status`: no variable. First in `PATH` stands a `git` that exits 1 when one
   of its arguments is `status` and runs the real `git` otherwise. The case passes when
   `sh tools/check/fetch_refs.sh --check` exits 1.
-- The script's own git commands on a throwaway name it with `--git-dir` and `--work-tree`, and
-  its `git status` has `--no-optional-locks`, so that the script itself does not write the
-  index. The temporary directory is removed whatever the exit status.
+- The script is a tool of the same kind: it removes git's variables from its own environment
+  before any other git command, and gives `GIT_DIR` and `GIT_INDEX_FILE` only to the three
+  commands under test. The acceptance command cannot see that removal, because it would have
+  to run itself under the variables: read it in the code.
+- The script's own git commands on a throwaway name it with `--git-dir` and `--work-tree`; the
+  `git init` that makes one is given its directory instead. Its `git status` has
+  `--no-optional-locks`, so that the script itself does not write the index. The temporary
+  directory is removed whatever the exit status. `fetch_refs.sh` keeps unpacking into
+  `build/refs/.ken-check`, as before this issue.
 - Before the fix, on `master` at `54ed6e7`, the four lines are `FAIL baseline.py`,
   `FAIL bincmp.sh`, `ok fetch_refs.sh` and `FAIL fetch_refs.sh status`. The third is the false
   `ok` described above; the fourth case is what shows it.
