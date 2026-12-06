@@ -9,27 +9,30 @@ Run through tools/oracle/regen.sh, which names itself in the messages:
 Each line kept is a run of tools/oracle/dostrace.py in a session of its own, with its TMPDIR
 inside the script's temporary directory. The script waits for the runs in the order it started
 them and learns that one failed when it waits for that one; from then on no run is started.
-Exit 1 when a checked line is not identical or on a signal noted before the clean-up; 2 on a
-usage or corpus error or a failed run, with one line on stderr; the status of mkboot.sh when the
-boot floppy cannot be made or fails its check. Needs $DN3D_GAMEFILES. Builds build/boot.img with
-mkboot.sh when it is missing.
+Exit 1 when a checked line is not identical or on a signal noted before the signals are blocked
+at the end; 2 on a usage or corpus error or a failed run, with one line on stderr; the status of
+mkboot.sh when the boot floppy cannot be made or fails its check. Needs $DN3D_GAMEFILES. Builds
+build/boot.img with mkboot.sh when it is missing.
 
-Signals: main first sets one handler for HUP, INT and TERM that only notes the signal, and it
-stays set. The main line looks at the note before it starts a run, every 0.2 s while it waits
-for one, and after mkboot.sh and after each comparison, which run in the foreground. Once the
-temporary directory exists, every way out of main goes through one clean-up: KILL to the process
-group of each run not yet reaped, reap those runs, wait at most 10 s in all for those groups to
-be empty (an emulator is a member of its run's group, not a child of the script), remove the
-directory. No other signal is sent to a run. A signal during the clean-up is noted and changes
-nothing.
+Signals: main first sets one handler for HUP, INT and TERM that only notes the signal. The main
+line looks at the note before it starts a run, every 0.2 s while it waits for one, and after
+mkboot.sh and after each comparison, which run in the foreground. Every way out of main first
+blocks the three signals; a signal noted by then gives exit 1, whatever else happened (an
+exception gives Python's traceback and exit 1 in any case). A signal that comes after the block
+is never delivered and changes nothing, the exit status included, neither during the clean-up
+nor while Python ends. Then the one clean-up: KILL to the process group of each run not yet
+reaped, reap those runs, wait at most 10 s in all for those groups to be empty (an emulator is a
+member of its run's group, not a child of the script), remove the temporary directory if it was
+made. No other signal is sent to a run.
 
 Limits. Before main has set the handler, during the shell's exec and Python's start, a signal
-ends the script as the shell and Python do by default: nothing is started yet and nothing is
-left, and the status is not 1. KILL to the script leaves its runs and its directory. A signal
-while a command runs in the foreground is acted on when that command ends. A group that is not
-empty after the 10 s is left, and the directory is removed all the same. A run that ended by
-itself is reaped and no longer among the runs the clean-up kills, so a process it left in its
-group stays.
+does what the shell and Python do with it by default. TERM and HUP end the script: nothing is
+started yet, nothing is left, and the status is not 1. INT can do the same, or give Python's
+traceback and exit 1, or be lost in Python's start, and the script then runs on as if it had not
+come. KILL to the script leaves its runs and its directory. A signal while a command runs in the
+foreground is acted on when that command ends. A group that is not empty after the 10 s is left,
+and the directory is removed all the same. A run that ended by itself is reaped and no longer
+among the runs the clean-up kills, so a process it left in its group stays.
 """
 import os
 import shutil
@@ -45,6 +48,7 @@ BOOT = "build/boot.img"
 JOBS = 4  # seven at once missed boot timeouts
 POLL_S = 0.2
 GROUPS_S = 10
+SIGNALS = (signal.SIGHUP, signal.SIGINT, signal.SIGTERM)
 noted = []
 
 
@@ -240,7 +244,10 @@ def alive(group):
 
 
 def clean(runs, tmp):
-    """KILL the group of each run not yet reaped, reap them, wait for the groups, remove tmp."""
+    """KILL the group of each run not yet reaped, reap them, wait for the groups, remove tmp.
+
+    tmp holds the temporary directory once it is made.
+    """
     for _, proc in runs:
         try:
             os.killpg(proc.pid, signal.SIGKILL)
@@ -256,44 +263,53 @@ def clean(runs, tmp):
         groups = [g for g in groups if alive(g)]
         if groups:
             time.sleep(0.01)
-    shutil.rmtree(tmp, ignore_errors=True)
+    for path in tmp:
+        shutil.rmtree(path, ignore_errors=True)
 
 
-def regen(tmp, check_mode, prefix, runs):
-    """Everything after the temporary directory is made; the exit status."""
-    kept = read_corpus(prefix)
-    boot()
-    failed = supervise(tmp, kept, runs)
-    if failed is not None:
-        report_failure(tmp, kept, failed)
-    return results(tmp, kept, check_mode)
+def make_tmp():
+    """The temporary directory, where mktemp -d puts it: $TMPDIR, else /tmp. Exit 1 without."""
+    try:
+        return tempfile.mkdtemp(dir=os.environ.get("TMPDIR") or "/tmp")
+    except OSError as e:
+        print("regen.sh: no temporary directory: %s" % e, file=sys.stderr)
+        raise Quit(1)
 
 
-def main(argv):
-    for signum in (signal.SIGHUP, signal.SIGINT, signal.SIGTERM):
-        signal.signal(signum, on_signal)
+def regen(argv, runs, tmp):
+    """Everything after the handler is set; the exit status. tmp gets the temporary directory."""
     check_mode, prefix = parse(argv)
     os.chdir(ROOT)
     if not os.environ.get("DN3D_GAMEFILES"):
         die("DN3D_GAMEFILES is not set")
 
-    # The temporary directory holds the new traces, the logs and each run's TMPDIR. Where
-    # mktemp -d puts it: $TMPDIR, else /tmp.
-    try:
-        tmp = tempfile.mkdtemp(dir=os.environ.get("TMPDIR") or "/tmp")
-    except OSError as e:
-        print("regen.sh: no temporary directory: %s" % e, file=sys.stderr)
-        raise Quit(1)
+    # The temporary directory holds the new traces, the logs and each run's TMPDIR.
+    tmp.append(make_tmp())
+    kept = read_corpus(prefix)
+    boot()
+    failed = supervise(tmp[0], kept, runs)
+    if failed is not None:
+        report_failure(tmp[0], kept, failed)
+    return results(tmp[0], kept, check_mode)
 
-    # The status is decided before the clean-up, so that a signal during it changes nothing.
+
+def main(argv):
+    for signum in SIGNALS:
+        signal.signal(signum, on_signal)
     runs = []
+    tmp = []
     try:
-        status = regen(tmp, check_mode, prefix, runs)
+        status = regen(argv, runs, tmp)
     except Quit as q:
         status = q.status
     except BaseException:
+        signal.pthread_sigmask(signal.SIG_BLOCK, SIGNALS)
         clean(runs, tmp)
         raise
+
+    # Every way out: block the signals, so that none is delivered from here on, while Python
+    # ends included; look at the note once more; clean up.
+    signal.pthread_sigmask(signal.SIG_BLOCK, SIGNALS)
     if noted:
         status = 1
     clean(runs, tmp)
@@ -301,7 +317,4 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    try:
-        sys.exit(main(sys.argv[1:]))
-    except Quit as q:
-        sys.exit(q.status)
+    sys.exit(main(sys.argv[1:]))
