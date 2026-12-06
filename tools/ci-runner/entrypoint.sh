@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Inside the container: register a runner that takes exactly one job, then run it.
 set -eu
 : "${RUNNER_URL:?}" "${RUNNER_TOKEN:?}"

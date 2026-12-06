@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Fades: the palettes the DOS game wrote to the VGA DAC (dostrace.py --qemu-args "-trace vga_std_write_io -D LOG")
 # against those the scratch build gave to its video layer (DN3D_PALLOG=FILE), 6 bits per component on both sides.
 # Repeats of the same palette are dropped; both lists are lined up on the first palette they share.

@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Host side: start one throwaway runner container per job, forever.
 # Installed and started by install.sh. Needs: gh (logged in as a repo admin), podman.
 set -eu

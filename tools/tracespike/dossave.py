@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Make the DOS game write a savegame: boot it into a level, press F2, Enter, a name, Enter, and leave GAME0.SAV on
 # the disk image. The guest runs freely (no breakpoints), so QEMU accepts the keys.
 # Usage: dossave.py BOOT.IMG DISK.IMG CDROM.ISO|- SHOT_PREFIX "/v1 /l1"

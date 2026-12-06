@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Minimal LE (linear executable) reader for DOS/4GW-bound Watcom EXEs.
 Usage: le.py EXE            -> print header/objects
 As module: LE(path).objects, .image(objno) -> bytes with fixups NOT applied, .fixups()"""

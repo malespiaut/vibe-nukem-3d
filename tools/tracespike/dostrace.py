@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Feasibility spike: run the original DOS DUKE3D.EXE (Atomic 1.5) under QEMU,
 stop at every domovethings() entry and write the raw simulation state per tic.
 

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Turn a raw per-tic state stream (port DN3D_TRACE file or dostrace.py output) into trace lines.
 Usage: raw2trace.py RAW OUT.trace [--dump-tic N ...]"""
 import struct
