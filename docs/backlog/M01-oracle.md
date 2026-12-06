@@ -664,16 +664,87 @@ DOS on the two replays measured, and nothing is known of the other 118.
 
 A refactor of simulation code must show that the corpus executes every line it changed.
 
-- `tools/check/simfiles.txt`: the simulation files (`Game/src/actors.c`, `player.c`, `sector.c`,
-  `gamedef.c`, `premap.c`, `game.c`, `global.c`, `Engine/src/engine.c`, and what they include).
-- `tools/check/covered.py BASE HEAD`: build `HEAD` with `--coverage` in `build-cov`, play every
-  corpus line that `tests/corpus-status.txt` calls equal plus the shipped demos, read gcov, take the
-  lines `git diff -U0 BASE HEAD` changed in simulation files. Exit 0 when each executable one ran
-  at least once; otherwise print them and exit 1.
-- `--self-test`: canned gcov text and a canned diff. Tested: a changed line gcov counts as run
-  passes; one it counts as 0 fails and is printed; a changed line gcov marks as not executable is
+**The port ends by itself.** `port.py` stops the port with `KILL` once the trace has its lines,
+and a port that is killed writes no coverage data. Measured on 2026-12-06 in a scratch copy of
+`de6afeb` built with `--coverage`: no `.gcda` file after the three demos; 37 when the port
+leaves through `exit`.
+
+- `Game/src/trace.c`: with `DN3D_TRACE_TICS=N` in the environment, N a decimal number above 0,
+  `trace_tic` calls `exit(EXIT_SUCCESS)` once it has written N lines. Any other value is as no
+  variable. The tic of the last line is then not simulated; no line of a trace shows its result.
+- `port.py` sets `DN3D_TRACE_TICS` to the `TICS` of the line for every port it starts, and its
+  docstring says so. It stops a port that does not end as it did before. A case of
+  `tools/trace/test_port.py` shows that the stand-in gets the variable.
+- Measured with that change: each of the three demos ends with exit status 0 and exactly its
+  `TICS` lines, equal to the committed trace.
+
+**The coverage build.**
+
+- A CMake option `DN3D_COVERAGE`, off by default: everything is compiled and linked with
+  `--coverage`, and with `-O0` where `CMakeLists.txt` says `-O2`. At `-O2` gcov counts fewer
+  lines as executable (`G/actors.c`: 3690 against 3904); at `-O0` the totals of evidence 1c
+  come out, as in the table below.
+- Measured with `-O0` and `--coverage`: the traces of the three demos equal the committed ones,
+  in 5, 12 and 7 seconds; six ports at once leave the same executed lines as one after the
+  other.
+
+**`tools/check/covered.py BASE HEAD`.**
+
+- `tools/check/simfiles.txt`, one path a line: `Game/src/actors.c`, `player.c`, `sector.c`,
+  `gamedef.c`, `premap.c`, `game.c`, `global.c`, `Engine/src/engine.c`, and
+  `Engine/src/fixedPoint_math.h`, the one header for which gcov gives lines.
+- Exit 2 with one line unless `HEAD` names the commit that is checked out and no file of
+  `simfiles.txt` differs from it: the lines of the diff must be the lines that are built. Git
+  is run as `tools/check/baseline.py` runs it, after `drop_git_variables`.
+- It configures `build-cov` with `-DDN3D_COVERAGE=ON`, builds it, and deletes every `.gcda`
+  file under it: the counts of an earlier run would add up.
+- It plays the three shipped 1.5 demos and each replay that `tests/corpus-status.txt` calls
+  `equal`, with `port.py NAME --exe build-cov/duke3d`, eight at a time. A line that is not
+  `identical` there is exit 2 with its name: the coverage build must give the DOS trace.
+- It runs `gcov` in a temporary directory, under `LC_ALL=C`, and reads the count of each line,
+  not the summary: gcov's messages are translated (seen here: `Lignes exécutées`). A file of
+  `simfiles.txt` without coverage data is exit 2 with one line.
+- The changed lines are the lines of `HEAD` in `git diff -U0 BASE HEAD` of the files of
+  `simfiles.txt`. One that gcov calls not executable is ignored. Exit 0 when each of the
+  others ran at least once; else each is printed as `FILE:LINE` and the exit status is 1.
+- It prints `FILE: RAN of TOTAL lines` for each file of `simfiles.txt`.
+- Signals: `covered.py` sets no handler and stops nothing. A signal ends it as Python does by
+  default; the `port.py` it started end with their demos, at most 20 seconds later, and remove
+  their directories, since the port ends by itself. The docstring says so. Nothing is promised
+  of the exit status.
+
+With the three shipped demos alone, GCC 16.2, at `de6afeb`:
+
+| File | Lines run | Executable lines |
+|---|---|---|
+| `Game/src/actors.c` | 1931 | 3904 |
+| `Game/src/player.c` | 1251 | 2511 |
+| `Game/src/sector.c` | 637 | 1744 |
+| `Game/src/game.c` | 1946 | 5665 |
+| `Game/src/gamedef.c` | 1383 | 1866 |
+| `Game/src/premap.c` | 720 | 972 |
+| `Game/src/global.c` | 69 | 305 |
+| `Engine/src/engine.c` | 4010 | 5500 |
+
+The replays add to the lines run. The pull request gives the table as `covered.py` prints it.
+A total that differs under the same compiler: stop and report it.
+
+**Tested.**
+
+- `--self-test`: canned gcov data and a canned diff, no build and no game file. A changed line
+  with a count passes; one with count 0 fails and is printed; one that is not executable is
   ignored; a changed line of a file outside `simfiles.txt` is ignored.
-- Also print the per-file percentages, to compare with evidence 1c.
+- On the data, each in a scratch copy with one commit on top of `head`, by
+  `python3 tools/check/covered.py HEAD~1 HEAD`. Lines as numbered at `de6afeb`:
+  - a commit that changes `G/game.c:9506` (`if( sync[i].bits&(1<<17) )` in `domovethings`,
+    run 9876 times by the three demos): exit 0;
+  - a commit that changes `G/game.c:8760` (`totalreccnt = 0;` in `opendemowrite`, which no
+    playback calls): exit 1 and `Game/src/game.c:8760`;
+  - with the `exit` taken out of `trace_tic`: exit 2, no coverage data.
+- The second command of the acceptance line changes no line of a simulation file: it shows
+  the build, the plays and the table, and exits 0.
+
+Not here: `--reached` (M3-03), `--report` (M11-05), coverage of the 1.4 and 1.3D lines.
 
 ## M1-14 Identical-code check for renames
 
