@@ -124,7 +124,7 @@ class Port(unittest.TestCase):
 
     def test_relative(self):
         self.standin(PLAY)
-        # Without options port.py prints the line of tracediff.py; "equal" needs --equal-tics.
+        # Without options port.py prints the line of tracediff.py; with --equal-tics, "equal".
         self.start("gamefiles", "--equal-tics", str(self.tics))
         out, _ = self.proc.communicate(timeout=WAIT_S)
         self.assertEqual(out, "equal\n")

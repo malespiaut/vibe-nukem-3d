@@ -16,10 +16,12 @@ Without options: exit 0 when every tic is equal, else 1 with the first line trac
 --seed-tics N: the seed column of tics 0 to N-1 equal. Both options given: both must hold.
 Exit 2 with one line on stderr on a usage error, a name that is no 1.5 line of the corpus,
 DN3D_GAMEFILES not set or build/duke3d missing.
-TERM, HUP or INT once main has begun: exit 1 with nothing on stdout, after the port is stopped
-and the directory removed; with a usage error found as well, exit 2. Once the port is stopped
-without one, those signals are blocked: the result is printed and its status kept. Before main,
-during Python's start, they act as Python's defaults.
+TERM, HUP or INT from the start of main until main checks for one, after the port has been
+stopped and its trace read: exit 1 with nothing on stdout, after the port is stopped and the
+directory removed; with a usage error found as well, exit 2. Just before that check they are
+blocked where Python has signal.pthread_sigmask; one that comes after it changes nothing: the
+result is printed and its status kept. Before main, during Python's start, they act as Python's
+defaults. A signal the host's Python does not name (HUP on Windows) is left out.
 """
 import argparse
 import contextlib
@@ -40,12 +42,13 @@ import tracediff  # noqa: E402
 COLUMNS = ("seed", "pos", "ang", "ps", "nspr", "spr", "sec", "wal", "hit")
 TIMEOUT_S = 600
 POLL_S = 0.5
-STOP_SIGNALS = (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)
+STOP_SIGNALS = tuple(getattr(signal, n) for n in ("SIGTERM", "SIGHUP", "SIGINT")
+                     if hasattr(signal, n))
 stopped = []
 
 
 def on_signal(signum, frame):
-    """Note the signal; the poll loop and main act on it, so no cleanup is skipped."""
+    """Note the signal; run_port and main act on it, so no cleanup is skipped."""
     stopped.append(signum)
 
 
@@ -91,7 +94,10 @@ def corpus_line(name):
 
 
 def run_port(exe, install, demo, tics, tmp):
-    """The complete lines the port wrote in tmp, at most tics of them; [] after a signal."""
+    """The complete lines the port wrote in tmp, at most tics of them.
+
+    [] without starting the port when a signal came before; a signal while it runs stops it.
+    """
     demo_file = demo.lower()
     os.symlink(os.path.join(install, "DUKE3D.GRP"), os.path.join(tmp, "duke3d.grp"))
     os.symlink(os.path.join(install, demo), os.path.join(tmp, demo_file))
@@ -194,7 +200,8 @@ def main(argv):
     try:
         install = os.path.join(gamefiles, "1.5", "c-drive", "DUKE3D")
         port = run_port(exe, install, demo, tics, tmp)
-        signal.pthread_sigmask(signal.SIG_BLOCK, STOP_SIGNALS)
+        if hasattr(signal, "pthread_sigmask"):
+            signal.pthread_sigmask(signal.SIG_BLOCK, STOP_SIGNALS)
         if stopped:
             return 1
         return compare(a, ref, port, tmp)
