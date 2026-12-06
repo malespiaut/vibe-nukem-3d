@@ -807,10 +807,13 @@ Known before it starts, from what landed since this was measured:
   `DN3D_COVERAGE` stands with the tree's options: SDL3's files are not instrumented, and
   the link of `duke3d` gets `--coverage`. A `build-cov` costs the 115 MB and the 30 seconds
   of SDL3 once more.
-- The files of `simfiles.txt` changed since `de6afeb` by casts (M2-02), by the names of the
-  file calls (M2-08) and by include lines (M2-05, M2-08): the lines of the table above are
-  expected as they are. The numbers of the two lines of `G/game.c` under "Tested" are those
-  of `df4c3fd`.
+- Read, not measured: since `de6afeb` the files of `simfiles.txt` changed line for line, by
+  casts (M2-02) and by the names of the file calls (M2-08), but for include and
+  preprocessor lines (`git diff --numstat de6afeb`: `E/engine.c` 108 added and 107 removed,
+  `G/game.c` 33 and 34, `G/gamedef.c` 5 and 4, `G/global.c` 18 and 17, the others none).
+  The table above is expected as it is. Where a number differs, the pull request names the
+  changed lines that account for it; it is a stop only when none does. The numbers of the
+  two lines of `G/game.c` under "Tested" are those of `df4c3fd`.
 - `tests/corpus-status.txt` (M1-27) calls 48 of the 120 replays `equal`: with the three
   shipped demos, 51 plays.
 
