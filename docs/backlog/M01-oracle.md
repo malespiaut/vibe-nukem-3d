@@ -499,7 +499,7 @@ Goal: the gate. From here on a pull request is checked by one command.
 - CMake adds the test `regen_test`, label `unit`, which runs `sh tools/oracle/regen_test.sh`
   (M1-25), and the test `trace_tools`, label `unit`, which runs
   `python3 -m unittest discover -s tools/trace -p 'test_*.py'`: the gate rests on `port.py` and
-  `tracediff.py`. Measured on 2026-12-06: about 40 and 4 seconds.
+  `tracediff.py`. Measured on 2026-12-06: the second takes about 4 seconds.
 - The tree builds with SDL 1.2 until M2 (`pkg_check_modules(SDL12 REQUIRED sdl)` in
   `CMakeLists.txt`). Until M1-11 a `retail` test plays its demo in real time: the three take
   about 7 minutes together.
@@ -1127,90 +1127,108 @@ Measured on 2026-12-06 with the script of `f0ca990` in a scratch tree, where a s
 With the real oracle the temporary directory holds copies of game files, and a cancelled job of
 the runner sends more than one signal.
 
-- On `HUP`, `INT` or `TERM` the script stops every run, the one it is waiting for included,
-  removes its temporary directory and exits 1. It does not wait for a run to end by itself. A
-  signal that arrives during that clean-up changes nothing. A signal that arrives while
-  `mkboot.sh` or `tracediff.py` runs is acted on when that command ends: a shell runs a trap
-  after the command in the foreground.
-- That holds for a signal at any moment once the traps are set, also between the start of a
-  run and the script's next line, and for a further signal however soon it follows: `timeout`
-  signals its child and then the child's group. So the script may not count on a command that
-  runs after a signal to shield it from the next one.
-- Measured on 2026-12-06 with the script of the first hand-in, `a9ed5cb`, four stand-ins that
-  end at once on `TERM`, and two `TERM` to the script while it waits for the first run. Rounds
-  of 12 that did not end with exit 1, no run and no directory left, by the time between the
-  two signals:
+Two hand-ins kept the supervision in shell, `a9ed5cb` and `a63cdcd`, and were rejected. What
+their reviews showed, each by a run:
 
-  | Shell | 0 µs | 50 µs | 100 µs | 150 µs | 200 µs | 300 µs | 500 µs | 0.2 s |
-  |---|---|---|---|---|---|---|---|---|
-  | bash 5.3 | 0 | 2 | 10 | 9 | 1 | 0 | 0 | 0 |
-  | dash 0.5.13 | 0 | 0 | 4 | 6 | 1 | 0 | 0 | 0 |
+- A shell runs a trap between any two commands, and bash's `wait` can return at once after two
+  signals: a clean-up was cut short and runs were left.
+- `TERM` sent to a run between its fork and its `exec` is lost: the script then waited for that
+  run to end by itself.
+- The real `dostrace.py` leaves its emulator when `TERM` reaches it twice: its handler
+  (`tools/oracle/dostrace.py:317`) raises again inside the `finally` that kills the emulator
+  (`tools/oracle/dostrace.py:290-292`). The script of `a63cdcd` sent each run `TERM` more than
+  once for one signal and left emulators that the script of `f0ca990` did not.
 
-  A scratch version whose traps only note the signal and stop the runs, and which exits from
-  its main line, ended all 168 rounds of the same measurement right. So did the script of the
-  second hand-in, `a63cdcd`.
-- Limits of that rule, read in the script of `a63cdcd`. The script acts on a signal at the next
-  check of its main line: a signal during `tracediff.py` still gets the result line of that
-  comparison before the exit 1, and one after the last result gives exit 1 with every line
-  printed. A signal that also reaches the command in the foreground, as one sent to the whole
-  process group does, can end `mktemp` after it made the directory: the script does not know
-  the name yet and the directory stays. Before the traps are set, while the options and
-  `DN3D_GAMEFILES` are checked, a signal does what the shell does by default.
+So the supervision moves to Python, where a handler runs between two instructions of the main
+thread, and the runs are stopped by a signal they can neither catch nor lose.
+
+Measured on 2026-12-06 with a scratch supervisor built as the rules below say and a stand-in that
+has the handler and the `finally` of `dostrace.py` and a child: 3100 rounds of four runs, three sets
+at once. 1500 with one `TERM` 0 to 80 ms after the start; 800 with two `TERM` 0 to 3 ms apart and
+800 with `TERM` to the script and then to its process group, both 0 to 250 ms after the start. Every
+round ended within 10 s with no process and no directory left. The status was 1, except in 764
+rounds where the signal came before the handler was set, up to 33 ms after the start, and ended the
+script by default.
+
+- `tools/oracle/regen.py` is new and does what `regen.sh` did: the same options, output, files
+  and exit statuses. `regen.sh` keeps its header comment and is otherwise one command,
+  `exec python3 -B "$(dirname "$0")/regen.py" "$@"`, so every command that names it still holds.
+- `main` first sets one handler for `HUP`, `INT` and `TERM`. The handler notes the signal and
+  does nothing else, and it stays set until the script ends. The main line looks at the note
+  before it starts a run, at least every 0.2 s while it waits for a run, and after each command
+  it runs in the foreground (`mkboot.sh`, the comparison) before it uses what that command
+  returned. Once a signal is noted the script exits 1, whatever else happened.
+- Each run is started in a session of its own (`start_new_session=True`), with its `TMPDIR`
+  inside the script's temporary directory as before.
+- Every way out of `main` once the temporary directory exists, an exception included, goes
+  through one clean-up: `KILL` to the process group of each run not yet reaped; reap those runs;
+  wait until each of those groups is empty, for at most 10 s in all (the emulator is a member
+  of the group, not a child of the script); remove the temporary directory. No other signal is
+  sent to a run. A signal that arrives during the clean-up is noted and changes nothing.
+- Limits, which the docstring of `regen.py` states and nothing in it contradicts. Before `main`
+  has set the handler, during the shell's `exec` and Python's start, a signal ends the script as
+  the shell and Python do by default: nothing is started yet and nothing is left, and the status
+  is not 1. `KILL` to the script leaves its runs and its directory. A signal while a command
+  runs in the foreground is acted on when that command ends. A group that is not empty after
+  the 10 s is left, and the directory is removed all the same.
 - A failing run that wrote nothing on stderr: exit 2, and the one line on stderr is the
   script's own, starts with `regen.sh: ` and holds the name of the corpus line. A failing run
-  that wrote something: its last line, as before.
+  that wrote something: its last line, as before. The other runs are stopped by the clean-up.
 - A `tests/corpus.txt` that is missing or cannot be read: exit 2 and one line on stderr that
-  starts with `regen.sh: `, under any shell.
+  starts with `regen.sh: `.
 - Unchanged: the script still learns that a run failed when it waits for that run, in the order
   of the starts. Every other sentence of M1-04 holds, and `sh tools/oracle/regen.sh --check`
-  prints the same eleven lines. The comments of the script are true after the change.
-- `tools/oracle/regen_test.sh` is new. It needs no game file, no emulator and no network. It
-  makes a tree in a temporary directory with copies of `tools/oracle/regen.sh` and `tools/trace/`,
-  a stand-in for `tools/oracle/dostrace.py` and for `tools/oracle/mkboot.sh`, and a corpus of its
-  own, and runs the copy there with `DN3D_GAMEFILES` naming an empty directory. How the stand-in
-  is told to sleep, fail or write a trace is the author's choice. The copy runs under the shell
-  that runs the test, so that `dash tools/oracle/regen_test.sh` tests the script under dash.
-  The stand-in takes a second to end on `TERM`, so that the second signal of the case below
-  arrives during the clean-up: with a stand-in that ends at once the case would pass without
-  the rule. In `quick signals` it ends at once. The test may call `sleep` with a fraction of
-  a second, and `python3` to send two signals a set time apart.
-- It prints one line for each case, `ok NAME` or `FAIL NAME: ` and what it saw, and exits 1 when
-  a case failed. Without a temporary directory it exits 2 with one line on stderr; any other
-  step of its set-up that fails is exit 2 as well, and a signal to the test is exit 130. It
-  removes its temporary directory and leaves no process, whatever its exit status. A case that
-  waits for the script gives it 10 seconds and then stops what is left itself.
+  prints the same eleven lines. Every comment of both files is true after the change.
+- `tools/oracle/regen_test.sh` is the test. It needs no game file, no emulator and no network.
+  It makes a tree in a temporary directory with copies of `tools/oracle/regen.sh`,
+  `tools/oracle/regen.py` and `tools/trace/`, a stand-in for `tools/oracle/dostrace.py` and for
+  `tools/oracle/mkboot.sh`, and a corpus of its own, and runs `regen.sh` there, under the shell
+  that runs the test, with `DN3D_GAMEFILES` naming an empty directory. How the stand-in is told
+  to sleep, fail or write a trace is the author's choice.
+- The stand-in puts a file in its `TMPDIR` and starts a child that stands for the emulator. The
+  child stays in the stand-in's process group, as the emulator stays in that of `dostrace.py`.
+  In the cases `signal` and `early signal` the stand-in and its child ignore `HUP`, `INT` and
+  `TERM`: only `KILL` ends them.
+- The test prints one line for each case, `ok NAME` or `FAIL NAME: ` and what it saw, and exits
+  1 when a case failed. Without a temporary directory it exits 2 with one line on stderr; any
+  other step of its set-up that fails is exit 2 as well, and a signal to the test is exit 130.
+  It removes its temporary directory and leaves no process, whatever its exit status. A case
+  that waits for the script gives it 10 seconds and then stops what is left itself.
 - Tested by the acceptance command, one case each:
-  - `signal`: two runs that would last 60 s, `TERM` to the script while it waits for the first.
-    The script exits 1 within 10 s, no stand-in is left, its temporary directory is gone;
-  - `second signal`: the same, with a second `TERM` 0.2 s after the first. The same result;
-  - `quick signals`: rounds of four runs that would last 60 s. In each round `TERM` twice to
-    the script while it waits for the first run, the second 50 to 300 microseconds after the
-    first, the times spread over that range. In every round the script exits 1 within 10 s,
-    no stand-in is left and its temporary directory is gone; one round that ends otherwise
-    fails the case. This is a case of chance. It has as many rounds as it takes for the script
-    of `a9ed5cb` to fail it in at least 9 of 10 runs of the test, under `sh` and under `dash`:
-    the pull request gives both counts. A break of what it guards is judged by up to three
-    runs of the test: one that fails is enough. The second hand-in has 255 rounds, and the
-    whole test then takes about 40 seconds;
+  - `signal`: two runs that would last 60 s. `TERM` twice to the script, 200 microseconds
+    apart, while it waits for the first run. The script exits 1 within 10 s, no stand-in and no
+    child of one is left, and its temporary directory is gone. Broken by a clean-up that sends
+    `TERM`, or that signals the run and not its group;
+  - `early signal`: 100 rounds of four runs that would last 60 s. In each round one `TERM` to
+    the script a time D after it is started, D spread over 0 to 100 ms. Each round ends within
+    10 s with no stand-in, no child and no directory left, and with exit 1 or, when the signal
+    came before the handler was set, ended by `TERM`. One round that ends otherwise fails the
+    case. This is a case of chance: it guards against a handler that does more than note, which
+    can lose a run that is started and not yet known to the clean-up. A break of that is judged
+    by up to three runs of the test: one that fails is enough;
   - `failing run`: the first of three runs fails after 1 s with two lines on stderr, the others
     would last 60 s. Exit 2 within 10 s, stderr is the second line and nothing else, stdout has
-    no `NAME:` line, no stand-in is left, `tests/` is as before;
+    no `NAME:` line, no stand-in and no child is left, `tests/` is as before;
   - `silent run`: the same with a failing run that writes nothing. Exit 2, one line on stderr
     that starts with `regen.sh: ` and holds the line's name;
   - `no corpus`: exit 2, one line on stderr that starts with `regen.sh: `;
   - `check`: two runs that write a trace equal to the committed one, with `--check`. Exit 0 and
     two lines `NAME: identical: N tics` in the corpus's order.
-- Before the change, from the table above: `FAIL signal`, `FAIL second signal`,
-  `ok failing run`, `FAIL silent run`, `FAIL no corpus`, `ok check`. The first commit holds the
-  test alone; the pull request shows its six lines. Other lines there: stop and report them.
-  What follows `FAIL NAME: ` is not fixed: `second signal` can count more than one stand-in,
-  since one that was sent `TERM` is still ending. `quick signals` came with the first review
-  and is not in that commit: it is judged against the script of `a9ed5cb`, as its case says.
+- The cases `second signal` and `quick signals` of the earlier hand-ins are gone: they timed a
+  second signal against a clean-up that took a second, and this one takes milliseconds and
+  keeps its handler.
+- Before the change: the test of this hand-in, run in a tree that has `regen.sh` of `a63cdcd`
+  and no `regen.py`, prints `FAIL signal`, since that script sends `TERM` and waits. The pull
+  request shows that run and its other lines.
 - Not tested: `HUP` and `INT`, a signal during the comparison, a corpus that exists and cannot
-  be read. The acceptance command starts no emulator: run `sh tools/oracle/regen.sh --check`
-  once by hand on the data and paste its eleven lines and exit status.
+  be read. The acceptance command starts no emulator. Run by hand on the data and paste, with
+  the exit status: `sh tools/oracle/regen.sh --check`, its eleven lines, about 14 minutes; and
+  `sh tools/oracle/regen.sh --check --only 1.4/demo3` with one `TERM` to the script once both
+  emulators run: the time it takes to end, and that afterwards no `qemu-system-i386` whose
+  command line names the script's temporary directory is left and `TMPDIR` is empty.
 
-Not here: a script that learns of a failure at once, the test's place in CI (M1-10).
+Not here: `dostrace.py` run alone, which still leaves its emulator on two `TERM`, as under
+`timeout`; a script that learns of a failure at once; the test's place in CI (M1-10).
 
 ## M1-26 port.py stops the port on a signal and takes a relative path
 

@@ -259,3 +259,10 @@ M11, whose size depends on how much of the code the corpus runs (M11-05).
 - Whether mixed sound equals a Sound Blaster's output. Calls and OPL register writes are compared.
 - How long each step of a fade is shown.
 - Play against DOS machines: out of scope.
+- A rule that must hold at every moment of a shell script cannot be met: a trap runs between any
+  two commands, a signal sent to a child before its `exec` is lost, and each review of M1-25
+  found another moment. The coordinator's own measurement passed because its stand-in ended at
+  once, which the real tool does not. Where a tool must survive signals, the issue names the
+  mechanism and its limits (Python, a handler that only notes, a process group for each child,
+  `KILL`), the coordinator tries it first with a stand-in that fails as the real tool does, and
+  the tests are of that mechanism.
