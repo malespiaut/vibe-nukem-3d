@@ -475,7 +475,7 @@ on DOS for one, rests on the reference traces and on no disassembly. The older c
 ## M1-10 Trace test in CTest and on the runner
 
 - Kind: non-simulation
-- Depends: M1-09, M1-25
+- Depends: M1-11, M1-25
 - Traces: unchanged
 - Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L retail --output-on-failure'`
 - Runs on: data
@@ -507,8 +507,8 @@ Goal: the gate. From here on a pull request is checked by one command.
   `python3 -m unittest discover -s tools/trace -p 'test_*.py'`: the gate rests on `port.py` and
   `tracediff.py`. Measured on 2026-12-06: the second takes about 4 seconds.
 - The tree builds with SDL 1.2 until M2 (`pkg_check_modules(SDL12 REQUIRED sdl)` in
-  `CMakeLists.txt`). Until M1-11 a `retail` test plays its demo in real time: the three take
-  about 7 minutes together.
+  `CMakeLists.txt`). Since M1-11 `port.py` plays a demo untimed: the three `retail` tests take
+  about half a minute together.
 - No log or artefact of either workflow may hold a raw dump or a frame. Neither workflow has a
   cache or an upload step: `build/refs/` (M1-17) holds CON, MAP and EXE files of the reference
   repositories, and `build/` holds whatever a test leaves.
@@ -522,24 +522,38 @@ Goal: the gate. From here on a pull request is checked by one command.
 ## M1-11 Untimed playback under test
 
 - Kind: non-simulation
-- Depends: M1-10
+- Depends: M1-09
 - Traces: unchanged
-- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L retail --output-on-failure && timeout 60 python3 tools/trace/port.py 1.5/demo2'`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && for d in demo1 demo2 demo3; do timeout 60 python3 tools/trace/port.py 1.5/$d || exit 1; done'`
 - Runs on: data
 
-Demo playback follows the wall clock: 3936 tics take 131 seconds. With `DN3D_UNTIMED=1` in the
-environment the game clock advances exactly one tic per pass of the playback loop, one frame is
-still drawn per tic, and nothing sleeps. `port.py` sets it. The change is in the timer sampling,
-not in simulation code. The playback loop is `G/game.c:8889`; it moves a tic while `totalclock`
-is at least `lockclock+TICSPERFRAME` (`G/game.c:8892`, `domovethings` at 8909). During a demo
-`totalclock` advances in `sampletimer` (`E/display.c:1853`, the addition at 1865), which reads
-the host's clock and is called from more than one place. The traces must not move, and DEMO2 must finish inside 60 seconds.
-Checked: when `port.py` does not set the variable, the acceptance command fails on its timeout.
+Demo playback follows the wall clock: the 3936 tics of DEMO2 take 131 seconds and the three 1.5
+demos five and a half minutes. Every author and every review plays them several times.
+
+- With `DN3D_UNTIMED=1` in the environment each call of `sampletimer` (`E/display.c:1853`) adds
+  one tic to `totalclock` and does not read the host's clock. Without the variable nothing
+  changes.
+- One tic is `TICSPERFRAME`, 4 units of the clock: `TICRATE/g_iTicksPerFrame`, 120/26
+  (`G/duke3d.h:190`, `G/game.c:83` and `84`). Engine code does not include the game's header:
+  the 4 is a named constant beside `sampletimer`, with a comment that gives this derivation.
+  M2 replaces it with its own clock, whose issue names `DN3D_UNTIMED`.
+- The variable is read in `E/display.c` and nowhere under `Game/src`.
+- `port.py` sets the variable for the port it starts and its docstring says so. A case of
+  `tools/trace/test_port.py` shows that the stand-in gets it.
+- Why one tic for each call is right: the playback loop is `G/game.c:8889`. It moves a tic
+  while `totalclock` is at least `lockclock+TICSPERFRAME` (`G/game.c:8892`, `domovethings` at
+  8909, which adds `TICSPERFRAME` to `lockclock` at `G/game.c:9564`), and it calls
+  `sampletimer` once in each pass, through `getpackets` (`G/game.c:8980`, `G/game.c:467`),
+  before `nextpage`. So a pass moves one tic and draws one frame.
+- Measured on 2026-12-06 in a scratch copy of `9ffba9d` whose `sampletimer` adds 4 when the
+  variable is set: the three demos identical, in 5, 11 and 7 seconds.
+- Checked: when `port.py` does not set the variable the acceptance command exits 1: `timeout`
+  ends `port.py` on DEMO1, which takes 90 seconds. The pull request shows that run.
 
 ## M1-12 Replays of the shipped inputs on other maps
 
 - Kind: non-simulation
-- Depends: M1-11
+- Depends: M1-10
 - Traces: unchanged
 - Acceptance: `sh -c 'sh tools/oracle/regen.sh --check && python3 tools/trace/status.py --check'`
 - Runs on: data
