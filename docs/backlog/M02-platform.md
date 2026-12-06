@@ -359,8 +359,9 @@ The change:
 - `tests/unit/test_sound_off.c`, test `sound_off`, label `unit`: it links the new file and
   nothing else of the game, and checks the result of each function of the table that has
   one, and that `FX_SetupSoundBlaster` leaves its three outputs as they were.
-- `CMakeLists.txt`: a library of the new file, built as `trace` is, takes the place of
-  `audio` and `midi` on the link line. The lists `A` and `A_SRC` and the two libraries go;
+- `CMakeLists.txt`: a library of the new file, built as `trace` is and with `Platform/src`
+  as an ordinary include directory, as `test_types` has it (the test likewise), takes the
+  place of `audio` and `midi` on the link line. The lists `A` and `A_SRC` and the two libraries go;
   `dummy_audiolib` leaves the list `G`; `tools/tracespike/mixstub` leaves the two lists of
   include directories. The comment above the link line names `usrhooks.c`, which is no
   longer built: it is made true of what is left.
@@ -442,16 +443,25 @@ repositories (`SKEPTIC.md`, row 16).
 - Kind: rename
 - Depends: M2-01
 - Traces: unchanged
-- Acceptance: `sh -c 'sh tools/check/bincmp.sh origin/master HEAD && python3 tools/check/style.py --check origin/master && ! grep -q M2-01 tools/check/style-allow.txt'`
+- Acceptance: `sh -c 'base=$(git merge-base origin/master HEAD) && sh tools/check/bincmp.sh "$base" HEAD && python3 tools/check/style.py --check "$base" && ! grep -q M2-01 tools/check/style-allow.txt && ! python3 tools/check/style.py --print | grep -E "^(Game/src/trace\.[ch]|tests/unit/test_trace\.c) type "'`
 - Runs on: any
 
 `G/trace.c`, `G/trace.h` and `tests/unit/test_trace.c` were written before the project had
 its types (M1-06). Each has a row in `tools/check/style-allow.txt` for the rule `type`, with
 the reason `M2-01`: 83, 3 and 27 on `7fd5c42`.
 
-- The three files include `Platform/src/plat_types.h` and spell every type the rule counts as the
+- The three files include `plat_types.h` and spell every type the rule counts as the
   project's: `u8` for `uint8_t`, `i32` for `int`, `usize` for `size_t`, and so on. Each is
   the same type on the hosts the header accepts, so the compiled code does not change.
+- `CMakeLists.txt`: `Platform/src` joins `include_directories`, for every target.
+  `G/game.c:57` includes `trace.h` and so the new header; an include directory of the two
+  trace targets alone stops the build of `game.c` (measured).
 - Nothing else changes: `COUNT` stays (`countof` has another type), and no `assert` is added.
-- The three rows leave `style-allow.txt`.
+- The three rows leave `style-allow.txt`, and `style.py --print` has no `type` line for the
+  three files: `--check` alone passes on any count that did not rise.
+- The two checks compare with the commit the branch left `master` at, not with
+  `origin/master`: another pull request merged meanwhile changes other objects and counts.
 - Before the change the acceptance command exits 1 at `grep`.
+- Measured on 2026-12-06 on the head of M2-01's pull request, with the include line alone in
+  the three files and the directory added: `bincmp.sh` exits 0, `44 objects equal`. `game.c`
+  then sees the header's names and its `assert`, and compiles to the same code.
