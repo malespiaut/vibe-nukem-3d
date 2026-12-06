@@ -53,7 +53,8 @@ citation contradicts is row 13; the others are ignored.
    `tools/frame/status.py --check`. Keep the port's trace files. Then the acceptance command and
    the trace tests once in `merged`: row 22.
    - Twice means the same exit status and, where the command prints a result (a trace, a checksum,
-     a count), the same result. The id of a throwaway commit, a temporary path and a duration are
+     a count), the same result. A directory for temporary files is looked at once every run
+     that shares it has ended. The id of a throwaway commit, a temporary path and a duration are
      no results. The first run starts from a clean tree, the second from what the first left
      behind (`build/`, `__pycache__`). `build/refs/` leaves a tree clean: `fetch_refs.sh` may
      run first.
@@ -145,7 +146,8 @@ the issue describes, and fails only on ground it does not describe (an exported 
 read-only file, a path through a link), rejects when the change then writes outside what it says
 it writes, or loses data. Otherwise it is a note, and the coordinator decides whether the issue
 gets a sentence. A false sentence of the author's text about something other than the acceptance
-command is a note too. A comment is read in its place: one inside a test speaks of that test's
+command is a note too, and so is one about what the command printed beside its result (a
+warning, a duration). A comment is read in its place: one inside a test speaks of that test's
 run.
 
 ## Verdict
