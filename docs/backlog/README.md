@@ -212,6 +212,7 @@ one fresh skeptic per round.
 | M2-01 types header | 167 | accept | nothing; three changes to the header that its tests let through, and `<assert.h>` after it, are listed in the issue |
 | M2-03 remove ENet | 168 | accept | nothing; four small departures and a miscounted list of symbols were settled in the issue and the text before the review |
 | M2-04 self frames | 177 | accept | nothing; 22 breaks, each killed. Before its review the author moved one comment so that it and 176 merge in either order |
+| M2-08 file seam | 178 | reject | rows 13 and 21: a comment that claims more than holds, and `display.c` lost the project's assertions through the place of one include. The issue shared the cause: two of its sentences could not both hold since M2-04 |
 | M2-09 sound off | 170 | accept | nothing; 77 files deleted, 26 functions that do nothing in their place, the three traces byte-equal to base. It stopped merging when 169 landed: its first review was stopped before a verdict and the author merged `master` |
 | M2-14 baseline.py own flags | 173 | accept | nothing; the review made ten cases of its own for the ends the self-test does not reach, and they hold. The tree of M2-05 was only simulated: its pull request is the first real run |
 | M2-13 trace types | 169 | accept | nothing; `<stdint.h>` left `trace.h`, which the issue did not say; `master` moved twice under the review, in `docs/` only, and each move cost it a merged tree |

@@ -688,11 +688,12 @@ Not here: where the loop samples the clock; `rand` (M3-10); the busy loop of `co
 - Kind: non-simulation
 - Depends: M2-04, M2-09
 - Traces: unchanged
-- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -R "^plat_file$" --no-tests=error --output-on-failure && ctest --test-dir build -L "unit|retail|selfframes" --no-tests=error --output-on-failure && ! nm -A -u build/libGame.a build/libEngine.a build/libtrace.a build/libsound_off.a | grep -E " U (open|read|write|close|lseek|stat|mkdir|unlink|fopen|fclose|fread|fwrite|fseek|fgets|fputs|fflush|opendir|readdir|closedir)$" | grep -v -E "filesystem\.c\.o: +U (open|read|lseek|close)$|global\.c\.o: +U (opendir|readdir|closedir)$" && python3 tools/check/baseline.py --check "$(git merge-base origin/master HEAD)"'`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -R "^plat_file$" --no-tests=error --output-on-failure && ctest --test-dir build -L "unit|retail|selfframes" --no-tests=error --output-on-failure && ! nm -A -u build/libGame.a build/libEngine.a build/libtrace.a build/libsound_off.a | grep -E " U (open|read|write|close|lseek|stat|mkdir|unlink|fopen|fclose|fread|fwrite|fseek|fgets|fputs|fflush|opendir|readdir|closedir)$" | grep -v -E "filesystem\.c\.o: +U (open|read|lseek|close)$|global\.c\.o: +U (opendir|readdir|closedir)$" && ! nm -A -u build/libEngine.a | grep -E "display\.c\.o: +U __assert_fail$" && python3 tools/check/baseline.py --check "$(git merge-base origin/master HEAD)"'`
 - Runs on: data
 
-Goal: the file and directory functions of the C library are called in one file of the
-platform layer (AGENTS.md, section 11). This issue is a seam and nothing more: each call
+Goal: the files outside `Platform/` call the file and directory functions of the C library
+through one file of the platform layer (AGENTS.md, section 11), but for the calls beneath
+loading. This issue is a seam and nothing more: each call
 outside that file keeps its arguments and gains a prefix. It adds no behaviour and no
 interface of its own; the calls take their shape when their files converge (M3) and when the
 formats get their issues (M3-11, M6-02, M6-05). The calls that run beneath map, demo and CON
@@ -798,6 +799,11 @@ The calls renamed, 111 in 13 files:
   original file, before every `#if`, and `<plat_file.h>` after `<plat_types.h>` in
   `G/trace.c`. An original file then keeps the `assert` it has: a later header brings
   `<assert.h>` in (M2-01, seen by its review).
+- `Engine/src/display.c` is the exception: its three assertions are the project's since
+  M2-04, because `<plat_frame.h>` reads `plat_types.h` after `<assert.h>`. Its include of
+  `"plat_file.h"` is the line after `#include <plat_frame.h>`, outside every `#if`, and the
+  three stay the project's: `display.c.o` imports `abort` and no `__assert_fail`, which
+  the acceptance command reads.
 - `CMakeLists.txt`: `plat_file.c` is built with the options of new code, in the library
   `plat`, where M2-04 put `plat_frame.c`. `duke3d` and `test_trace` link it:
   `G/trace.c` calls it now. A line that passes 100 columns is wrapped.
@@ -832,6 +838,21 @@ The calls renamed, 111 in 13 files:
   the four directory calls of `_dos_findfirst` and `_dos_findnext` in `G/global.c`. All of
   these are judged by the diff: with the prefix taken off the 20 names, the 13 files and
   `dukeunix.h` differ from the base by what is said above and nothing else.
+
+Settled after the first review (pull request 178, rejected on rows 13 and 21):
+
+- The cause of row 21 was this text: since M2-04 its two sentences on the include could
+  not both hold for `Engine/src/display.c`. The exception above and the new part of the
+  acceptance command settle it. The rename check cannot see what an include line changes;
+  `nm` and the preprocessor can.
+- The comment at the head of `Platform/src/plat_file.c` says what the file is and claims no
+  more than holds: the file and directory functions of the C library for the code outside
+  the platform layer. `plat_frame.c` and the calls beneath loading call the library too.
+- Seen by that review, left as it is: `plat_file.c` compiles here without its
+  `_POSIX_C_SOURCE` line (glibc 2.44); the test sees `plat_fclose`, `plat_fflush`,
+  `plat_fputs`, `plat_fseek`, `plat_closedir` and `plat_mkdir` succeed only; under
+  `PLATFORM_WIN32`, which no build compiles, `G/global.c:574` and `609` give `plat_open`
+  the flag `O_CREAT` and no third argument (M2-12).
 
 Settled from what its author raised (pull request 178):
 
