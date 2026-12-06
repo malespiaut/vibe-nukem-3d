@@ -3,7 +3,9 @@
 # Reference traces of tests/corpus.txt from the DOS EXEs, at most four emulators at a time.
 #   regen.sh [--only PREFIX]           write tests/traces/NAME.trace for each line
 #   regen.sh --check [--only PREFIX]   compare new traces with the committed ones; write nothing
-# Exit 1 when a checked line is not identical, 2 on a usage or input error or a failed run.
+#                                      under tests/
+# Exit 1 when a checked line is not identical or on a signal; 2 on a usage or corpus error or a
+# failed run; the status of mkboot.sh when the boot floppy cannot be made or fails its check.
 # Needs $DN3D_GAMEFILES. Builds build/boot.img with mkboot.sh when it is missing.
 set -eu
 
@@ -63,7 +65,7 @@ done < "$CORPUS"
 [ -f "$BOOT" ] || sh tools/oracle/mkboot.sh "$BOOT"
 sh tools/oracle/mkboot.sh --check "$BOOT"
 
-# reap: wait for the oldest run; remember the first that failed.
+# reap: wait for the oldest run; remember the first failure seen, in the order the runs started.
 failed=
 running=0
 reap() {
