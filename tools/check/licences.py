@@ -11,6 +11,7 @@ SPDX line is its first line, or its second under a `#!` line: a comment that end
   source file; a C file under Game/ or Engine/ is held to it only when it has the line;
 - a C file under Engine/src without the line holds lines 17 to 19 of BUILDLIC.TXT, in that
   order, each after its comment mark, and line 25 or the tree's other line;
+  Engine/src/unix_compat.h is held to neither (NOTICE_EXEMPT);
 - Engine/BUILDLIC.TXT and LICENSES/GPL-2.0-or-later.txt are the released texts, by sha256;
 - LICENSES/Build-linking-exception.txt is there and not empty;
 - README.md holds lines 17 to 19 of BUILDLIC.TXT.
@@ -252,7 +253,8 @@ def flip_byte(data):
 
 
 def cases(tree):
-    """(name, tree, lines the tool must print, exit status) of every case."""
+    """(name, tree, lines the tool must print, exit status) of every case but the usage
+    case, which run_cases makes."""
     ken = tree[KEN_TEXT]
     gpl = tree[GPL_TEXT]
     two_lines = "".join(f"// {s}\n" for s in NOTICE[:2]) + f"// {RELEASE_LINES[0]}\n"
