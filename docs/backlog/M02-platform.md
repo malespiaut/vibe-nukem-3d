@@ -484,6 +484,17 @@ The game's files:
   renames), and by a debugger that reaches `SDL_RenderPresent` once for each frame of a
   demo. M2-06 and M2-15 replace this code and test what they write.
 
+Settled from what its author raised, before the pull request:
+
+- `G/game.c` has the two includes at lines 29 and 30.
+- `SDL_GetJoysticks` may give NULL: the count of joysticks is then 0. The surface owns its
+  palette, which is not destroyed apart. `SDL_SetModState` keeps its name.
+- `VBE_getPalette`, which nothing calls, reads `a` where it read `unused`.
+- The comment on SDL 1.2 above the removed `SDL_WM_SetIcon` goes with the call, and the
+  comment beside the fourth palette byte follows its new name.
+- The three cache variables are set without `FORCE`: a value given on the command line
+  stays, and so does one an older `build/CMakeCache.txt` holds.
+
 ## M2-06 Input through the platform layer
 
 - Kind: non-simulation
