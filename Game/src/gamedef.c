@@ -1478,7 +1478,7 @@ uint8_t  parsecommand(int readfromGRP)
 			}
 		}
 
-		// Step forward after the loop: 2003: GAMEDEF.C:1400
+		// Step forward after the loop: 2003: GAMEDEF.C:1399
 		scriptptr++;
 		return 0;
 
