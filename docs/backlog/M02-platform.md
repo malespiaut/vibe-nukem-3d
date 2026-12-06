@@ -904,41 +904,150 @@ Seen by its review, left as it is (pull request 170):
 - Kind: non-simulation
 - Depends: M2-05
 - Traces: unchanged
-- Acceptance: `sh -c 'python3 tools/check/licences.py && cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L retail --no-tests=error --output-on-failure'`
-- Runs on: data
+- Acceptance: `sh -c 'python3 tools/check/licences.py --self-test && python3 tools/check/licences.py && ! git ls-files | grep -v -E "^(\.github|docs|tools|tests|Platform|LICENSES|Engine/src|Game/src)/|^(\.gitattributes|\.gitignore|AGENTS\.md|CMakeLists\.txt|README\.md|Engine/BUILDLIC\.TXT)$" | grep . && ! git ls-files | grep -E "Makefile\.am$|^Engine/src/windows/" && sh tools/check/bincmp.sh "$(git merge-base origin/master HEAD)" HEAD'`
+- Runs on: any
 
-Delete the autotools, Visual Studio and Xcode files. Add `BUILDLIC.TXT` (Ken Silverman's licence)
-to the engine directory, the GPL v2 text and the project's linking exception at the root, and the
-"modified" notice in every engine file that differs from his release. `tools/check/licences.py`
-exits 1 when a source file (C, CMake, Python, shell) under `Platform/`, `tools/` or `tests/` lacks
-an SPDX line, or an engine file lacks Ken's three-line notice. Data files carry none.
+Goal: CMake is the only build system, the three licence texts are in the tree, each engine
+file carries Ken Silverman's notice, each new source file its SPDX line, and a check holds it
+so (AGENTS.md, section 12).
 
-The SPDX lines are those of AGENTS.md section 12, and `licences.py` requires them:
-`GPL-2.0-or-later WITH AdditionRef-Build-linking-exception` in new code linked into the game,
-`GPL-2.0-or-later` in tools and tests. `AdditionRef-` is the SPDX 3.0 form for an exception that
-is not on the SPDX list. The exception's text goes to `LICENSES/Build-linking-exception.txt`.
+Measured on 2026-12-06 on `cb19921`. M2-05 comes first: count again before relying on a
+number.
 
-Measured on 2026-12-06 on `3d832bc`, to be used when this issue is brought to standard:
+- The tree has no licence text. Ken Silverman's is `build/refs/ken/BUILDLIC.TXT` (71 lines,
+  3087 bytes, CRLF, sha256 `54856ef1e01f294f2aef48c2e094deceac489e9533be55f1c946da8a44808519`),
+  the GPL's is `build/refs/2003/GNU.TXT` (87 lines, 14882 bytes, sha256
+  `70402dc11b4b91b2e2b4821592ff9cb31ff2f4c6f3dedae15efde5395c7ee170`); `sh
+  tools/check/fetch_refs.sh` fetches both.
+- `KEN: BUILDLIC.TXT:12-25`, term 4: what is distributed includes the three lines 17 to 19
+  "somewhere in the archive", the file itself, and line 25 in "any source files that you
+  modify".
+- Of the 26 C files and headers of `Engine/src`, 7 have his three lines and line 25
+  (`build.h cache.c cache.h draw.c engine.c fixedPoint_math.h multi.c`), 5 the three lines and
+  the tree's other line, "This file IS NOT A PART OF Ken Silverman's original release"
+  (`display.c display.h draw.h engine.h win32_compat.h`), and 14 none.
+- Of those 14, seven define or declare functions that his release defines, counted by name:
+  `filesystem.c` 12 and `filesystem.h` 10 (`KEN: CACHE1D.C`), `fixedPoint_math.c` 7
+  (`KEN: PRAGMAS.H`), `tiles.c` 8 and `tiles.h` 8 (`KEN: ENGINE.C`), `network.c` 10 and
+  `network.h` 10 (`KEN: MMULTI.C`). Five share no name with it: `dummy_multi.c icon.h
+  macos_compat.h platform.h unix_compat.h`. Two are another author's, under a licence of
+  their own that each states: `windows/inttypes.h` and `windows/stdint.h`.
+- Those two are for Microsoft's compiler and stop any other (`#error` at line 33 of each).
+  Nine headers include `windows/inttypes.h` where `_WIN32` is defined, which MinGW-w64
+  defines: `Engine/src/build.h draw.h win32_compat.h`, `Game/src/duke3d.h types.h util_lib.h
+  cvars.h cvar_defs.h audiolib/fx_man.h`.
+- `Engine/src/unix_compat.h` is marked "(GPLv3+)" by its author (line 6). M2-17 replaces it.
+- 26 files belong to other build systems or are read by none: `Makefile.am`, `configure.ac`,
+  `autogen.sh`, `duke3d_vs2012.sln`, `vs2005/` (1 file), `xcode/` (9), `Engine/Engine.vcproj`,
+  `Engine/Engine.vcxproj` and its `.filters`, `Engine/src/Makefile.am`, the same three project
+  files under `Game/`, `Game/Makefile.am`, `Game/src/Makefile.am`,
+  `Game/chocolateDukeResources.rc`, `Game/duke_icon.ico`, `Game/duke_icon.png`. With the two
+  headers of `Engine/src/windows/` that is 28.
+- 20 source files under `tools/` have no SPDX line: the four scripts of `tools/ci-runner/`,
+  `tools/trace/dumpdiff.py`, `psfields.py` and `tracelib.py`, and the 13 of
+  `tools/tracespike/`. Every other source file under `Platform/`, `tools/` and `tests/` has
+  the line of its kind, and so have `CMakeLists.txt`, `Game/src/trace.c`, `trace.h` and
+  `sound_off.c`. The line is the first of the file, or the second under a `#!` line.
+- `README.md` says how to build with the files this issue deletes and names SDL and
+  SDL_mixer (lines 16, 23 to 25 and 40).
+- In a scratch tree with the deletions, the nine includes and the notices below,
+  `sh tools/check/bincmp.sh` against `cb19921` exits 0: `bincmp: 35 objects equal`.
+- With `Engine/BUILDLIC.TXT -text` and `LICENSES/GPL-2.0-or-later.txt -text` in
+  `.gitattributes`, git stores and checks out both texts byte for byte
+  (`git ls-files --eol`: `i/crlf w/crlf` for the first).
+- Before the change the acceptance command exits 2: there is no `licences.py`.
 
-- The tree has no licence text at all. Ken Silverman's is `build/refs/ken/BUILDLIC.TXT`, the
-  GPL's `build/refs/2003/GNU.TXT` (`tools/check/fetch_refs.sh`). His term 4 asks for three
-  comment lines somewhere in what is distributed, his file beside them, and a fourth line
-  in each source file that was modified.
-- The files of the other build systems: `Makefile.am`, `configure.ac`, `autogen.sh`,
-  `duke3d_vs2012.sln`, `vs2005/duke3d_vs2005.sln`, the nine files of `xcode/`,
-  `Engine/Engine.vcproj`, `Engine/Engine.vcxproj` and its `.filters`, `Engine/src/Makefile.am`,
-  the same three project files under `Game/`, `Game/Makefile.am`, `Game/src/Makefile.am`,
-  and `Game/chocolateDukeResources.rc`.
-- Of the 26 C files and headers of `Engine/src`, 7 have his three lines and the fourth
-  (`build.h cache.c cache.h draw.c engine.c fixedPoint_math.h multi.c`), 5 the three alone
-  (`display.c display.h draw.h engine.h win32_compat.h`) and 14 none (`dummy_multi.c
-  filesystem.c filesystem.h fixedPoint_math.c icon.h macos_compat.h network.c network.h
-  platform.h tiles.c tiles.h unix_compat.h windows/inttypes.h windows/stdint.h`).
-  `filesystem.c` holds his `CACHE1D.C` under another author's copyright line.
-- Of the 52 C files and headers of `Game/src`, 17 do not name the GNU General Public
-  License, the two trace files among them.
-- `README.md` says how to build with the files this issue deletes, and names SDL and
-  SDL_mixer as what the build needs (lines 16 and 40): it is corrected here.
+The change:
+
+1. **Deleted:** the 28 files above. In the nine headers the five lines from `#ifdef _WIN32`
+   to `#endif` around the include become `#include <inttypes.h>`; in `win32_compat.h` it is
+   the one line 99.
+2. **Texts:** `Engine/BUILDLIC.TXT` and `LICENSES/GPL-2.0-or-later.txt`, each the fetched
+   file byte for byte, with the two rows of `.gitattributes`.
+   `LICENSES/Build-linking-exception.txt` holds the text below and nothing else.
+3. **Notices:** four `//` lines above everything else in eleven files of `Engine/src`:
+   lines 17 to 19 of `BUILDLIC.TXT` as they stand there, then line 25 in the seven files
+   that share names with his release, and the tree's other line in `dummy_multi.c icon.h
+   macos_compat.h platform.h`. The twelve files that have a notice keep it as it is.
+   `unix_compat.h` is left alone.
+4. **SPDX:** the line `GPL-2.0-or-later` in the 20 files of `tools/`.
+5. **`README.md`,** written again, short: what the project is (AGENTS.md, section 1) and
+   that it is not finished; that it ships no game data and needs the owner's own; what a
+   build needs and the two commands (`cmake -B build -S .`, `cmake --build build`); the
+   licences by directory (`Engine/`: `Engine/BUILDLIC.TXT`, with his three lines quoted and
+   his terms 2 and 3 in one sentence: distributed over the Internet only, free of charge;
+   `Game/`: GPL v2 or later, `LICENSES/GPL-2.0-or-later.txt`; `Platform/`: the same with
+   `LICENSES/Build-linking-exception.txt`; `tools/` and `tests/`: GPL v2 or later); that the
+   tree started from Chocolate Duke3D, with the three names the present file credits. It
+   names no SDL 1.2, no SDL_mixer and no deleted file.
+6. **`tools/check/licences.py`,** new.
+
+The text of `LICENSES/Build-linking-exception.txt`, after the form the Free Software
+Foundation publishes for a library under an incompatible licence:
+
+> Build linking exception
+>
+> As a special exception, the copyright holders of a file that names this exception give
+> you permission to combine that file with the Build engine of Ken Silverman, as he released
+> it under the terms of BUILDLIC.TXT, and with modified versions of that engine under the
+> same terms. You may copy and distribute the combined work following the terms of the GNU
+> General Public License for the file and the terms of BUILDLIC.TXT for the engine, provided
+> that you include the source code of the engine when and as the GNU General Public License
+> requires distribution of source code.
+>
+> Those who modify the file are not obliged to grant this exception for their version. The
+> GNU General Public License gives permission to release a modified version without this
+> exception; this exception also makes it possible to release a modified version which
+> carries it forward.
+
+`licences.py` takes no argument, or `--self-test`. It reads the tracked files of the tree it
+runs in (`git ls-files`), prints one line `FILE: REASON` for each finding and exits 1; with
+none it prints `licences: no finding in N files` and exits 0. Anything else on the command
+line: one line on stderr, exit 2. A source file is C (`.c`, `.h`), CMake (`CMakeLists.txt`,
+`.cmake`), Python (`.py`) or shell (`.sh`).
+
+| Rule | Finding |
+|---|---|
+| A source file outside `Engine/` and `Game/` has an SPDX line: its first line, or its second under a `#!` line, is a comment that ends with `SPDX-License-Identifier: ` and the identifier (a closing `*/` may follow) | `FILE: no SPDX line` |
+| The identifier is `GPL-2.0-or-later WITH AdditionRef-Build-linking-exception` in a C file under `Platform/`, `Game/` or `Engine/`, and `GPL-2.0-or-later` in every other source file. A C file under `Game/` or `Engine/` is held to this only when it has an SPDX line | `FILE: SPDX identifier "X", expected "Y"` |
+| A C file under `Engine/src` without an SPDX line holds lines 17 to 19 of `BUILDLIC.TXT`, in that order, each after its comment mark | `FILE: lacks Ken Silverman's notice` |
+| and line 25 or the tree's other line | `FILE: lacks the line on Ken Silverman's release` |
+| `Engine/src/unix_compat.h` is held to neither: one named row in the tool, with the reason and "M2-17" | |
+| `Engine/BUILDLIC.TXT` and `LICENSES/GPL-2.0-or-later.txt` are there with the two sha256 above | `FILE: missing`, `FILE: is not the released text` |
+| `LICENSES/Build-linking-exception.txt` is there and not empty | `FILE: missing` |
+| `README.md` holds lines 17 to 19 of `BUILDLIC.TXT` | `README.md: lacks Ken Silverman's notice` |
+
+- `--self-test` makes a git repository in a temporary directory of its own, removed on
+  every way out, and runs the tool there as a process. One case for each finding of the
+  table, each a tree with that one thing wrong, the line printed and the status read; and
+  these, which give no finding: a tree with all in place; the SPDX line under `#!`; the
+  `/* */` form; a `.txt`, `.json`, `.md`, `.yml` and `.trace` file without a line under
+  `tools/` and `tests/`; a C file under `Game/src` without a line; an engine file with the
+  tree's other line; `Engine/src/unix_compat.h` with no notice. These give one: the SPDX
+  line as third line; as second line under a line that is no `#!`; the exception's
+  identifier in `tools/x.py`; the plain one in `Platform/src/x.c` and in a C file of
+  `Game/src`; an engine file with two of the three lines; one byte changed in
+  `Engine/BUILDLIC.TXT`.
+- Why the kind: the tool is new code with a test of its own. The lines of original files
+  that change are comments and the nine includes, and `bincmp.sh` shows every object equal;
+  so no line is left to be covered and the traces cannot move.
+
+Open, the owner's: `Engine/src/icon.h` is a 32 by 32 picture of the game's logo, which
+`display.c` gives the window; `Game/duke_icon.ico`, `Game/duke_icon.png` and the icon of
+`xcode/` show the same and go here because no build reads them. Whether a release may carry
+the picture is not decided. `icon.h` stays until it is.
+
+- Tested by the acceptance command: each rule of the table (the self-test); the tree itself
+  against the rules; a file left of another build system; an include or a notice that
+  changes the compiled code.
+- Not tested by it: a build under MinGW-w64 (M2-12); what `README.md` says beyond the three
+  lines; that the exception's text is the one above, which the review reads.
+
+Not here: the 14 files of `Game/src` that name no licence (`console.c console.h cvars.c
+cvars.h cvar_defs.c cvar_defs.h` go with M5, `DbgHelp.h` and `dukewin.h` with M2-17;
+`dukeunix.h game.h global.h joystick.h premap.h sounddebugdefs.h` stay as they are, under
+what `README.md` says of `Game/`); `Engine/src/unix_compat.h` (M2-17); the entries of
+`.gitignore`; a licence line in workflow files.
 
 ## M2-11 Layer check
 
@@ -1137,7 +1246,7 @@ Read, not measured: the trace tests play their demo from a file on disk
 - Kind: rename
 - Depends: M2-05, M2-16
 - Traces: unchanged
-- Acceptance: `sh -c 'sh tools/check/bincmp.sh "$(git merge-base origin/master HEAD)" HEAD && ! git ls-files | grep -E "(win32_compat|macos_compat|dukewin|DbgHelp)\.h$"'`
+- Acceptance: `sh -c 'sh tools/check/bincmp.sh "$(git merge-base origin/master HEAD)" HEAD && ! git ls-files | grep -E "(win32_compat|macos_compat|unix_compat|dukewin|DbgHelp)\.h$"'`
 - Runs on: any
 
 `Engine/src/win32_compat.h`, `Engine/src/macos_compat.h`, `Game/src/dukewin.h` and
@@ -1150,3 +1259,10 @@ No header that other files include keeps `#include <assert.h>` (`G/dukeunix.h:39
 `E/unix_compat.h:56`): it replaces the `assert` of `plat_types.h` in a new file (M2-01, seen by
 its review). A file that asserts includes it itself. The compiled code stays the same, which
 `bincmp.sh` shows.
+
+Known before it starts: `Engine/src/unix_compat.h` goes too. Its author marked it "(GPLv3+)"
+(line 6), which is none of the licences of AGENTS.md section 12 (`docs/evidence/README.md`,
+"What limits a release"). `E/platform.h` then defines itself what the build reads of that
+header, written from what the code needs and not copied from it, and the row of
+`tools/check/licences.py` that names the file goes (M2-10). To measure when this issue is
+brought to standard: which of its definitions and includes a build reads.
