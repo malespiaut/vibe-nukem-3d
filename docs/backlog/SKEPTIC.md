@@ -72,6 +72,7 @@ contradicts is row 13; the others are ignored.
    count, a checksum, a tic; not the progress lines of a build) with its own, and compare what the
    text says was done with the issue: rows 18 and 21.
 8. **Verdict**, as a review on the pull request (`gh pr review N --comment`), whatever it is.
+   `gh` needs a git repository: run it in one of the worktrees.
 9. **Merge**, only after `ACCEPT`:
    - `git fetch origin`. If `origin/master` is no longer the commit `merged` was made from, make
      `merged` again and run the acceptance command and the trace tests in it. A failure is row 22,
