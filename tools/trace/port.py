@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Trace of the port playing a 1.5 line of tests/corpus.txt, compared with its committed trace.
+
+Usage: port.py NAME [--equal-tics N] [--columns LIST] [--seed-tics N]
+
+Runs build/duke3d with DN3D_TRACE in a temporary directory that holds links to the GRP and to
+the demo of $DN3D_GAMEFILES/1.5/c-drive/DUKE3D and a copy of tools/oracle/duke3d.cfg. Stops the
+port when its trace has the corpus line's TICS lines, when it exits, or after 600 seconds, and
+removes the directory. Compares the first TICS lines with tests/traces/NAME.trace; a tic the port
+did not reach differs.
+
+Without options: exit 0 when every tic is equal, else 1 with the first line tracediff.py prints.
+--equal-tics N: tics 0 to N-1 equal, in the columns of --columns LIST (comma-separated) if given.
+--seed-tics N: the seed column of tics 0 to N-1 equal. Both options given: both must hold.
+Exit 2 with one line on stderr on a usage error, a name that is no 1.5 line of the corpus,
+DN3D_GAMEFILES not set or build/duke3d missing.
+"""
+import argparse
+import contextlib
+import io
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, HERE)
+import tracediff  # noqa: E402
+
+COLUMNS = ("seed", "pos", "ang", "ps", "nspr", "spr", "sec", "wal", "hit")
+TIMEOUT_S = 600
+POLL_S = 0.5
+
+
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        usage_error(message)
+
+
+def usage_error(message):
+    print("port.py: " + message, file=sys.stderr)
+    sys.exit(2)
+
+
+def parse(argv):
+    """The options; a usage error exits 2."""
+    ap = Parser(add_help=False)
+    ap.add_argument("name")
+    ap.add_argument("--equal-tics", type=int)
+    ap.add_argument("--columns")
+    ap.add_argument("--seed-tics", type=int)
+    a = ap.parse_args(argv)
+    if a.columns is not None:
+        if a.equal_tics is None:
+            usage_error("--columns needs --equal-tics")
+        a.columns = a.columns.split(",")
+        for c in a.columns:
+            if c not in COLUMNS:
+                usage_error("not a column: " + c)
+    return a
+
+
+def corpus_line(name):
+    """(DEMO, TICS) of the 1.5 line NAME of the corpus; anything else exits 2."""
+    with open(os.path.join(ROOT, "tests", "corpus.txt")) as f:
+        for line in f:
+            fields = line.split()
+            if not fields or fields[0].startswith("#") or fields[0] != name:
+                continue
+            if fields[1] != "1.5":
+                usage_error("%s is a line of version %s, not 1.5" % (name, fields[1]))
+            return fields[2], int(fields[4])
+    usage_error("no line of tests/corpus.txt: " + name)
+
+
+def run_port(exe, install, demo, tics, tmp):
+    """The complete lines the port wrote in tmp, at most tics of them."""
+    demo_file = demo.lower()
+    os.symlink(os.path.join(install, "DUKE3D.GRP"), os.path.join(tmp, "duke3d.grp"))
+    os.symlink(os.path.join(install, demo), os.path.join(tmp, demo_file))
+    shutil.copyfile(os.path.join(ROOT, "tools", "oracle", "duke3d.cfg"),
+                    os.path.join(tmp, "duke3d.cfg"))
+    trace = os.path.join(tmp, "port.trace")
+    env = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy", DN3D_TRACE=trace)
+    proc = subprocess.Popen([exe, "/d" + demo_file], cwd=tmp, env=env, stdin=subprocess.DEVNULL,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        start = time.monotonic()
+        while proc.poll() is None and time.monotonic() - start < TIMEOUT_S:
+            if len(read_lines(trace)) >= tics:
+                break
+            time.sleep(POLL_S)
+    finally:
+        proc.kill()
+        proc.wait()
+    return read_lines(trace)[:tics]
+
+
+def read_lines(path):
+    """The lines of path that end with a newline; [] when it does not exist."""
+    try:
+        with open(path) as f:
+            text = f.read()
+    except FileNotFoundError:
+        return []
+    return text[:text.rfind("\n") + 1].splitlines()
+
+
+def columns_of(line):
+    """{column: value} of a full trace line."""
+    return dict(p.split("=", 1) for p in line.split()[1:])
+
+
+def first_differing(ref, port, n, columns):
+    """The line naming the first of tics 0 to n-1 where columns differ, or None."""
+    for tic in range(n):
+        if tic >= len(ref) or tic >= len(port):
+            return "first divergence at tic %d: not reached" % tic
+        a, b = columns_of(ref[tic]), columns_of(port[tic])
+        diff = [c for c in columns if a.get(c) != b.get(c)]
+        if diff:
+            return "first divergence at tic %d: %s differ" % (tic, ",".join(diff))
+    return None
+
+
+def whole(ref, port, tmp):
+    """Exit status and first line of tracediff.py on the two traces."""
+    paths = []
+    for label, lines in (("ref", ref), ("port", port)):
+        path = os.path.join(tmp, label + ".cut")
+        with open(path, "w") as f:
+            f.write("".join(line + "\n" for line in lines))
+        paths.append(path)
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        status = tracediff.main(["tracediff.py"] + paths)
+    return status, out.getvalue().splitlines()[0]
+
+
+def compare(a, ref, port, tmp):
+    """Print the result and return the exit status."""
+    if a.equal_tics is None and a.seed_tics is None:
+        status, line = whole(ref, port, tmp)
+        print(line)
+        return status
+    failed = []
+    if a.equal_tics is not None:
+        failed.append(first_differing(ref, port, a.equal_tics, a.columns or COLUMNS))
+    if a.seed_tics is not None:
+        failed.append(first_differing(ref, port, a.seed_tics, ["seed"]))
+    failed = [f for f in failed if f]
+    for line in failed:
+        print(line)
+    if failed:
+        return 1
+    print("equal")
+    return 0
+
+
+def main(argv):
+    a = parse(argv)
+    demo, tics = corpus_line(a.name)
+    gamefiles = os.environ.get("DN3D_GAMEFILES")
+    if not gamefiles:
+        usage_error("DN3D_GAMEFILES is not set")
+    exe = os.path.join(ROOT, "build", "duke3d")
+    if not os.path.isfile(exe):
+        usage_error("build/duke3d is missing")
+    with open(os.path.join(ROOT, "tests", "traces", a.name + ".trace")) as f:
+        ref = f.read().splitlines()[:tics]
+    tmp = tempfile.mkdtemp(prefix="port-")
+    try:
+        install = os.path.join(gamefiles, "1.5", "c-drive", "DUKE3D")
+        port = run_port(exe, install, demo, tics, tmp)
+        return compare(a, ref, port, tmp)
+    finally:
+        shutil.rmtree(tmp)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
