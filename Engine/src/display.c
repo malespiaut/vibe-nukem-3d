@@ -34,7 +34,6 @@
 #define BUILD_MAXSCREENRES   "BUILD_MAXSCREENRES"
 #define BUILD_HALLOFMIRRORS  "BUILD_HALLOFMIRRORS"
 #define BUILD_GLDUMP         "BUILD_GLDUMP"
-#define BUILD_SDLJOYSTICK    "BUILD_SDLJOYSTICK"
 
 #include <SDL3/SDL.h>
 #include "build.h"
@@ -61,6 +60,7 @@
 #include <plat_frame.h>
 #include "plat_file.h"
 #include "plat_clock.h"
+#include "plat_input.h"
 
 
 /*
@@ -93,14 +93,10 @@ static SDL_Texture *texture = NULL;
 static SDL_Palette *sdl_palette = NULL; /* surface's, shown through texture */
 
 static u64 sdl_flags = 0;
-static int32_t mouse_relative_x = 0;
-static int32_t mouse_relative_y = 0;
-static short mouse_buttons = 0;
 static unsigned int lastkey = 0;
 /* so we can make use of setcolor16()... - DDOI */
 static uint8_t  drawpixel_color=0;
 
-static uint32_t scancodes[SDL_SCANCODE_COUNT];
 
 
 static char *titleNameLong = NULL;
@@ -269,129 +265,6 @@ static void go_to_new_vid_mode(int davidoption, int w, int h)
     init_new_res_vars(davidoption); // dont be confused between vidoption (global) and davidoption
 }
 
-static __inline int sdl_mouse_button_filter(SDL_MouseButtonEvent const *event)
-{
-        /*
-         * What bits BUILD expects:
-         *  0 left button pressed if 1
-         *  1 right button pressed if 1
-         *  2 middle button pressed if 1
-         *
-         *   (That is, this is what Int 33h (AX=0x05) returns...)
-         *
-         *  additionally bits 3&4 are set for the mouse wheel
-         */
-    Uint8 button = event->button;
-    if (button >= sizeof (mouse_buttons) * 8)
-        return(0);
-    if (button > SDL_BUTTON_RIGHT) {
-        return(0);
-    }
-
-    if (button == SDL_BUTTON_RIGHT)
-        button = SDL_BUTTON_MIDDLE;
-    else if (button == SDL_BUTTON_MIDDLE)
-        button = SDL_BUTTON_RIGHT;
-
-    if (((const SDL_MouseButtonEvent*)event)->down)
-        mouse_buttons |= 1<<(button-1);
-    else if (button != 4 && button != 5)
-        mouse_buttons ^= 1<<(button-1);
-#if 0
-    Uint8 bmask = SDL_GetMouseState(NULL, NULL);
-    mouse_buttons = 0;
-    if (bmask & SDL_BUTTON_LMASK) mouse_buttons |= 1;
-    if (bmask & SDL_BUTTON_RMASK) mouse_buttons |= 2;
-    if (bmask & SDL_BUTTON_MMASK) mouse_buttons |= 4;
-#endif
-
-    return(0);
-} /* sdl_mouse_up_filter */
-
-
-/* The wheel as buttons 4 and 5 of SDL 1.2 were: bit 3 up, bit 4 down. */
-static i32 sdl_mouse_wheel_filter(const SDL_MouseWheelEvent *event)
-{
-    if (event->y > 0) {
-        mouse_buttons |= 1 << 3;
-    } else if (event->y < 0) {
-        mouse_buttons |= 1 << 4;
-    }
-    return(0);
-}
-
-
-static int sdl_mouse_motion_filter(SDL_Event const *event)
-{
-    if (surface == NULL)
-		return(0);
-
-    if (event->type == SDL_EVENT_JOYSTICK_BALL_MOTION)
-    {
-        mouse_relative_x = event->jball.xrel/100;
-        mouse_relative_y = event->jball.yrel/100;
-    }
-    else
-    {
-			if (SDL_GetWindowRelativeMouseMode(window))
-			{
-				mouse_relative_x += (i32)event->motion.xrel;
-	       	    mouse_relative_y += (i32)event->motion.yrel;
-				//printf("sdl_mouse_motion_filter: mrx=%d, mry=%d, mx=%d, my=%d\n",
-				//	mouse_relative_x, mouse_relative_y, event->motion.xrel, event->motion.yrel);
-				
-				// mouse_relative_* is already reset in 
-				// readmousexy(). It must not be
-				// reset here because calling this function does not mean
-				// we always handle the mouse. 
-				// FIX_00001: Mouse speed is uneven and slower in windowed mode vs fullscreen mode.
-			}
-			else
-				mouse_relative_x = mouse_relative_y = 0;
-	}
-
-    return(0);
-} /* sdl_mouse_motion_filter */
-
-
-    /*
-     * The windib driver can't alert us to the keypad enter key, which
-     *  Ken's code depends on heavily. It sends it as the same key as the
-     *  regular return key. These users will have to hit SHIFT-ENTER,
-     *  which we check for explicitly, and give the engine a keypad enter
-     *  enter event.
-     */
-static __inline int handle_keypad_enter_hack(const SDL_Event *event)
-{
-    static int kp_enter_hack = 0;
-    int retval = 0;
-
-    if (event->key.scancode == SDL_SCANCODE_RETURN)
-    {
-        if (event->key.down)
-        {
-            if (event->key.mod & SDL_KMOD_SHIFT)
-            {
-                kp_enter_hack = 1;
-                lastkey = scancodes[SDL_SCANCODE_KP_ENTER];
-                retval = 1;
-            } /* if */
-        } /* if */
-
-        else  /* key released */
-        {
-            if (kp_enter_hack)
-            {
-                kp_enter_hack = 0;
-                lastkey = scancodes[SDL_SCANCODE_KP_ENTER];
-                retval = 1;
-            } /* if */
-        } /* if */
-    } /* if */
-
-    return(retval);
-} /* handle_keypad_enter_hack */
-
 void fullscreen_toggle_and_change_driver(void)
 {
 	
@@ -414,116 +287,53 @@ void fullscreen_toggle_and_change_driver(void)
 	return;
 }
 
-static int sdl_key_filter(const SDL_Event *event)
+/* Gives keyhandler the event's bytes, one at a time through lastkey. */
+static void feed_keys(const struct plat_input_event *event)
 {
-    int extended;
-
-    // SDL 1.2 sent no event for a key that repeats.
-    if (event->key.repeat) {
-        return(0);
-    }
-
-    if ( (event->key.scancode == SDL_SCANCODE_M) &&
-         (event->key.down) &&
-         (event->key.mod & SDL_KMOD_CTRL) )
-    {
-
-
-		// FIX_00005: Mouse pointer can be toggled on/off (see mouse menu or use CTRL-M)
-		// This is usefull to move the duke window when playing in window mode.
-  
-        mouse_grab_toggle();
-
-        return(0);
-    } /* if */
-
-    else if ( ( (event->key.scancode == SDL_SCANCODE_RETURN) ||
-                (event->key.scancode == SDL_SCANCODE_KP_ENTER) ) &&
-              (event->key.down) &&
-              (event->key.mod & SDL_KMOD_ALT) )
-    {	fullscreen_toggle_and_change_driver();
-
-		// hack to discard the ALT key...
-		lastkey=scancodes[SDL_SCANCODE_RALT]>>8; // extended
-		keyhandler();
-		lastkey=(scancodes[SDL_SCANCODE_RALT]&0xff)+0x80; // Simulating Key up
-		keyhandler();
-		lastkey=(scancodes[SDL_SCANCODE_LALT]&0xff)+0x80; // Simulating Key up (not extended)
-		keyhandler();
-		SDL_SetModState(SDL_KMOD_NONE); // SDL doesnt see we are releasing the ALT-ENTER keys
-        
-		return(0);					
-    }								
-
-    if (!handle_keypad_enter_hack(event))
-        lastkey = scancodes[event->key.scancode];
-
-//	printf("key.keysym.sym=%d\n", event->key.keysym.sym);
-
-    if (lastkey == 0x0000)   /* No DOS equivalent defined. */
-        return(0);
-
-    extended = ((lastkey & 0xFF00) >> 8);
-    if (extended != 0)
-    {
-        lastkey = extended;
+    for (i32 i = 0; i < event->count; i++) {
+        lastkey = event->bytes[i];
         keyhandler();
-        lastkey = (scancodes[event->key.scancode] & 0xFF);
-    } /* if */
-
-    if (!event->key.down)
-        lastkey += 128;  /* +128 signifies that the key is released in DOS. */
-
-    keyhandler();
-    return(0);
-} /* sdl_key_filter */
+    }
+}
 
 
-static int root_sdl_event_filter(const SDL_Event *event)
+/* What the mouse is to plat_input_next for the next event. */
+static enum plat_mouse_mode mouse_mode(void)
 {
-    switch (event->type)
-    {
-        case SDL_EVENT_KEY_UP:
-            // FIX_00003: Pause mode is now fully responsive - (Thx to Jonathon Fowler tips)
-			if(event->key.scancode == SDL_SCANCODE_PAUSE)
-				break;
-        case SDL_EVENT_KEY_DOWN:
-            return(sdl_key_filter(event));
-        case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
-        case SDL_EVENT_JOYSTICK_BUTTON_UP:
-            {
-                //Do Nothing
-
-                //printf("Joybutton UP/DOWN\n");
-	            //return(sdl_joystick_button_filter((const SDL_MouseButtonEvent*)event));
-                return 0;
-            }
-        case SDL_EVENT_JOYSTICK_BALL_MOTION:
-        case SDL_EVENT_MOUSE_MOTION:
-            return(sdl_mouse_motion_filter(event));
-        case SDL_EVENT_MOUSE_BUTTON_UP:
-        case SDL_EVENT_MOUSE_BUTTON_DOWN:
-			return(sdl_mouse_button_filter((const SDL_MouseButtonEvent*)event));
-        case SDL_EVENT_MOUSE_WHEEL:
-            return(sdl_mouse_wheel_filter(&event->wheel));
-        case SDL_EVENT_QUIT:
-            /* !!! rcg TEMP */
-            Error(EXIT_SUCCESS, "Exit through SDL\n"); 
-		default:
-			//printf("This event is not handled: %d\n",event->type);
-			break;
-    } /* switch */
-
-    return(1);
-} /* root_sdl_event_filter */
+    if (surface == NULL) {
+        return PLAT_MOUSE_NO_VIDEO;
+    }
+    if (SDL_GetWindowRelativeMouseMode(window)) {
+        return PLAT_MOUSE_GRABBED;
+    }
+    return PLAT_MOUSE_FREE;
+}
 
 
 static void handle_events(void)
 {
-    SDL_Event event;
+    struct plat_input_event event;
 
-	while(SDL_PollEvent(&event))
-        root_sdl_event_filter(&event);
+    while (plat_input_next(&event, mouse_mode())) {
+        switch (event.kind) {
+        case PLAT_INPUT_KEYS:
+            feed_keys(&event);
+            break;
+        case PLAT_INPUT_FULLSCREEN:
+            fullscreen_toggle_and_change_driver();
+            feed_keys(&event);
+            plat_input_clear_mods();
+            break;
+        case PLAT_INPUT_GRAB_TOGGLE:
+            mouse_grab_toggle();
+            break;
+        case PLAT_INPUT_QUIT:
+            Error(EXIT_SUCCESS, "Exit through SDL\n");
+            break;
+        default:
+            break;
+        }
+    }
 } /* handle_events */
 
 
@@ -532,126 +342,6 @@ void _handle_events(void)
 {
     handle_events();
 } /* _handle_events */
-
-
-static SDL_Joystick *joystick = NULL;
-void _joystick_init(void)
-{
-    const char  *envr = getenv(BUILD_SDLJOYSTICK);
-    int favored = 0;
-    int numsticks;
-    int i;
-    SDL_JoystickID *sticks;
-
-    if (joystick != NULL)
-    {
-        printf("Joystick appears to be already initialized.\n");
-        printf("...deinitializing for stick redetection...\n");
-        _joystick_deinit();
-    } /* if */
-
-    if ((envr != NULL) && (strcmp(envr, "none") == 0))
-    {
-        printf("Skipping joystick detection/initialization at user request\n");
-        return;
-    } /* if */
-
-    printf("Initializing SDL joystick subsystem...");
-    printf(" (export environment variable BUILD_SDLJOYSTICK=none to skip)\n");
-
-    if (!SDL_Init(SDL_INIT_JOYSTICK))
-    {
-        printf("SDL_Init(SDL_INIT_JOYSTICK) failed: [%s].\n", SDL_GetError());
-        return;
-    } /* if */
-
-    numsticks = 0;
-    sticks = SDL_GetJoysticks(&numsticks);
-    printf("SDL sees %d joystick%s.\n", numsticks, numsticks == 1 ? "" : "s");
-    if (numsticks == 0)
-    {
-        SDL_free(sticks);
-        return;
-    }
-
-    for (i = 0; i < numsticks; i++)
-    {
-        const char  *stickname = SDL_GetJoystickNameForID(sticks[i]);
-        if ((envr != NULL) && (strcmp(envr, stickname) == 0))
-            favored = i;
-
-        printf("Stick #%d: [%s]\n", i, stickname);
-    } /* for */
-
-    printf("Using Stick #%d.", favored);
-    if ((envr == NULL) && (numsticks > 1))
-        printf("Set BUILD_SDLJOYSTICK to one of the above names to change.\n");
-
-    joystick = SDL_OpenJoystick(sticks[favored]);
-    SDL_free(sticks);
-    if (joystick == NULL)
-    {
-        printf("Joystick #%d failed to init: %s\n", favored, SDL_GetError());
-        return;
-    } /* if */
-
-    printf("Joystick initialized. %d axes, %d buttons, %d hats, %d balls.\n",
-              SDL_GetNumJoystickAxes(joystick), SDL_GetNumJoystickButtons(joystick),
-              SDL_GetNumJoystickHats(joystick), SDL_GetNumJoystickBalls(joystick));
-} /* _joystick_init */
-
-
-void _joystick_deinit(void)
-{
-    if (joystick != NULL)
-    {
-        printf("Closing joystick device...\n");
-        SDL_CloseJoystick(joystick);
-        printf("Joystick device closed. Deinitializing SDL subsystem...\n");
-        SDL_QuitSubSystem(SDL_INIT_JOYSTICK);
-        printf("SDL joystick subsystem deinitialized.\n");
-        joystick = NULL;
-    } /* if */
-} /* _joystick_deinit */
-
-
-int _joystick_update(void)
-{
-    if (joystick == NULL)
-        return(0);
-
-    SDL_UpdateJoysticks();
-    return(1);
-} /* _joystick_update */
-
-
-int _joystick_axis(int axis)
-{
-    if (joystick == NULL)
-    {   
-        return(0);
-    }
-
-    return(SDL_GetJoystickAxis(joystick, axis));
-} /* _joystick_axis */
-
-int _joystick_hat(int hat)
-{
-    if (joystick == NULL)
-    {   
-        return(-1);
-    }
-
-    return(SDL_GetJoystickHat(joystick, hat));
-} /* _joystick_axis */
-
-int _joystick_button(int button)
-{
-    if (joystick == NULL)
-        return(0);
-
-    return(SDL_GetJoystickButton(joystick, button) != 0);
-} /* _joystick_button */
 
 
 uint8_t  _readlastkeyhit(void)
@@ -721,110 +411,6 @@ void _platform_init(int argc, char  **argv, const char  *title, const char  *ico
     sdl_flags = BFullScreen ? SDL_WINDOW_FULLSCREEN : 0;
 
 
-    memset(scancodes, '\0', sizeof (scancodes));
-    scancodes[SDL_SCANCODE_ESCAPE]          = 0x01;
-    scancodes[SDL_SCANCODE_1]               = 0x02;
-    scancodes[SDL_SCANCODE_2]               = 0x03;
-    scancodes[SDL_SCANCODE_3]               = 0x04;
-    scancodes[SDL_SCANCODE_4]               = 0x05;
-    scancodes[SDL_SCANCODE_5]               = 0x06;
-    scancodes[SDL_SCANCODE_6]               = 0x07;
-    scancodes[SDL_SCANCODE_7]               = 0x08;
-    scancodes[SDL_SCANCODE_8]               = 0x09;
-    scancodes[SDL_SCANCODE_9]               = 0x0A;
-    scancodes[SDL_SCANCODE_0]               = 0x0B;
-    scancodes[SDL_SCANCODE_MINUS]           = 0x0C; /* was 0x4A */
-    scancodes[SDL_SCANCODE_EQUALS]          = 0x0D; /* was 0x4E */
-    scancodes[SDL_SCANCODE_BACKSPACE]       = 0x0E;
-    scancodes[SDL_SCANCODE_TAB]             = 0x0F;
-    scancodes[SDL_SCANCODE_Q]               = 0x10;
-    scancodes[SDL_SCANCODE_W]               = 0x11;
-    scancodes[SDL_SCANCODE_E]               = 0x12;
-    scancodes[SDL_SCANCODE_R]               = 0x13;
-    scancodes[SDL_SCANCODE_T]               = 0x14;
-    scancodes[SDL_SCANCODE_Y]               = 0x15;
-    scancodes[SDL_SCANCODE_U]               = 0x16;
-    scancodes[SDL_SCANCODE_I]               = 0x17;
-    scancodes[SDL_SCANCODE_O]               = 0x18;
-    scancodes[SDL_SCANCODE_P]               = 0x19;
-    scancodes[SDL_SCANCODE_LEFTBRACKET]     = 0x1A;
-    scancodes[SDL_SCANCODE_RIGHTBRACKET]    = 0x1B;
-    scancodes[SDL_SCANCODE_RETURN]          = 0x1C;
-    scancodes[SDL_SCANCODE_LCTRL]           = 0x1D;
-    scancodes[SDL_SCANCODE_A]               = 0x1E;
-    scancodes[SDL_SCANCODE_S]               = 0x1F;
-    scancodes[SDL_SCANCODE_D]               = 0x20;
-    scancodes[SDL_SCANCODE_F]               = 0x21;
-    scancodes[SDL_SCANCODE_G]               = 0x22;
-    scancodes[SDL_SCANCODE_H]               = 0x23;
-    scancodes[SDL_SCANCODE_J]               = 0x24;
-    scancodes[SDL_SCANCODE_K]               = 0x25;
-    scancodes[SDL_SCANCODE_L]               = 0x26;
-    scancodes[SDL_SCANCODE_SEMICOLON]       = 0x27;
-    scancodes[SDL_SCANCODE_APOSTROPHE]           = 0x28;
-    scancodes[SDL_SCANCODE_GRAVE]       = 0x29;
-    scancodes[SDL_SCANCODE_LSHIFT]          = 0x2A;
-    scancodes[SDL_SCANCODE_BACKSLASH]       = 0x2B;
-    scancodes[SDL_SCANCODE_Z]               = 0x2C;
-    scancodes[SDL_SCANCODE_X]               = 0x2D;
-    scancodes[SDL_SCANCODE_C]               = 0x2E;
-    scancodes[SDL_SCANCODE_V]               = 0x2F;
-    scancodes[SDL_SCANCODE_B]               = 0x30;
-    scancodes[SDL_SCANCODE_N]               = 0x31;
-    scancodes[SDL_SCANCODE_M]               = 0x32;
-    scancodes[SDL_SCANCODE_COMMA]           = 0x33;
-    scancodes[SDL_SCANCODE_PERIOD]          = 0x34;
-    scancodes[SDL_SCANCODE_SLASH]           = 0x35;
-    scancodes[SDL_SCANCODE_RSHIFT]          = 0x36;
-    scancodes[SDL_SCANCODE_KP_MULTIPLY]     = 0x37;
-    scancodes[SDL_SCANCODE_LALT]            = 0x38;
-    scancodes[SDL_SCANCODE_SPACE]           = 0x39;
-    scancodes[SDL_SCANCODE_CAPSLOCK]        = 0x3A;
-    scancodes[SDL_SCANCODE_F1]              = 0x3B;
-    scancodes[SDL_SCANCODE_F2]              = 0x3C;
-    scancodes[SDL_SCANCODE_F3]              = 0x3D;
-    scancodes[SDL_SCANCODE_F4]              = 0x3E;
-    scancodes[SDL_SCANCODE_F5]              = 0x3F;
-    scancodes[SDL_SCANCODE_F6]              = 0x40;
-    scancodes[SDL_SCANCODE_F7]              = 0x41;
-    scancodes[SDL_SCANCODE_F8]              = 0x42;
-    scancodes[SDL_SCANCODE_F9]              = 0x43;
-    scancodes[SDL_SCANCODE_F10]             = 0x44;
-    scancodes[SDL_SCANCODE_NUMLOCKCLEAR]         = 0x45;
-    scancodes[SDL_SCANCODE_SCROLLLOCK]       = 0x46;
-    scancodes[SDL_SCANCODE_KP_7]             = 0x47;
-    scancodes[SDL_SCANCODE_KP_8]             = 0x48;
-    scancodes[SDL_SCANCODE_KP_9]             = 0x49;
-    scancodes[SDL_SCANCODE_KP_MINUS]        = 0x4A;
-    scancodes[SDL_SCANCODE_KP_4]             = 0x4B;
-    scancodes[SDL_SCANCODE_KP_5]             = 0x4C;
-    scancodes[SDL_SCANCODE_KP_6]             = 0x4D;
-    scancodes[SDL_SCANCODE_KP_PLUS]         = 0x4E;
-    scancodes[SDL_SCANCODE_KP_1]             = 0x4F;
-    scancodes[SDL_SCANCODE_KP_2]             = 0x50;
-    scancodes[SDL_SCANCODE_KP_3]             = 0x51;
-    scancodes[SDL_SCANCODE_KP_0]             = 0x52;
-    scancodes[SDL_SCANCODE_KP_PERIOD]       = 0x53;
-    scancodes[SDL_SCANCODE_F11]             = 0x57;
-    scancodes[SDL_SCANCODE_F12]             = 0x58;
-    scancodes[SDL_SCANCODE_PAUSE]           = 0x59; /* SBF - technically incorrect */
-
-    scancodes[SDL_SCANCODE_KP_ENTER]        = 0xE01C;
-    scancodes[SDL_SCANCODE_RCTRL]           = 0xE01D;
-    scancodes[SDL_SCANCODE_KP_DIVIDE]       = 0xE035;
-    scancodes[SDL_SCANCODE_PRINTSCREEN]           = 0xE037; /* SBF - technically incorrect */
-    scancodes[SDL_SCANCODE_SYSREQ]          = 0xE037; /* SBF - for windows... */
-    scancodes[SDL_SCANCODE_RALT]            = 0xE038;
-    scancodes[SDL_SCANCODE_HOME]            = 0xE047;
-    scancodes[SDL_SCANCODE_UP]              = 0xE048;
-    scancodes[SDL_SCANCODE_PAGEUP]          = 0xE049;
-    scancodes[SDL_SCANCODE_LEFT]            = 0xE04B;
-    scancodes[SDL_SCANCODE_RIGHT]           = 0xE04D;
-    scancodes[SDL_SCANCODE_END]             = 0xE04F;
-    scancodes[SDL_SCANCODE_DOWN]            = 0xE050;
-    scancodes[SDL_SCANCODE_PAGEDOWN]        = 0xE051;
-    scancodes[SDL_SCANCODE_INSERT]          = 0xE052;
-    scancodes[SDL_SCANCODE_DELETE]          = 0xE053;
     
     
 
@@ -1294,15 +880,12 @@ void _uninitengine(void)
 
 int setupmouse(void)
 {
-
-	SDL_Event event;
-
     if (surface == NULL)
         return(0);
 
     SDL_SetWindowRelativeMouseMode(window, true);
 
-    mouse_relative_x = mouse_relative_y = 0;
+    plat_mouse_clear();
 
         /*
          * this global usually gets set by BUILD, but it's a one-shot
@@ -1311,7 +894,7 @@ int setupmouse(void)
     moustat = 1;
 
 	// FIX_00063: Duke's angle changing or incorrect when using toggle fullscreen/window mode
-	while(SDL_PollEvent(&event)); // Empying the various pending events (especially the mouse one)
+	plat_input_drain(); // Empying the various pending events (especially the mouse one)
 
 	//SDL_EventState(SDL_MOUSEMOTION, SDL_IGNORE);
 
@@ -1321,25 +904,23 @@ int setupmouse(void)
 
 void readmousexy(short *x, short *y)
 {
-    if (x)
-        *x = mouse_relative_x << 2;
-    if (y)
-        *y = mouse_relative_y << 2;
+    i32 relative_x;
+    i32 relative_y;
 
-    mouse_relative_x = mouse_relative_y = 0;
+    plat_mouse_take(&relative_x, &relative_y);
+    if (x)
+        *x = relative_x << 2;
+    if (y)
+        *y = relative_y << 2;
 } /* readmousexy */
 
 
 void readmousebstatus(short *bstatus)
 {
-    if (bstatus)
-        *bstatus = mouse_buttons;
+    i32 buttons = plat_mouse_buttons();
 
-    // special wheel treatment: make it like a button click
-    if(mouse_buttons&8)
-        mouse_buttons ^= 8;
-    if(mouse_buttons&16)
-        mouse_buttons ^= 16;
+    if (bstatus)
+        *bstatus = buttons;
 
 } /* readmousebstatus */
 

@@ -47,12 +47,12 @@ set_target_properties(trace PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
 target_include_directories(trace SYSTEM PRIVATE ${NEW_C_INCLUDES})
 # The platform layer names nothing of the engine or the game.
 add_library(plat STATIC Platform/src/plat_frame.c Platform/src/plat_file.c
-            Platform/src/plat_clock.c)
+            Platform/src/plat_clock.c Platform/src/plat_input.c)
 set_target_properties(plat PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
 # The platform layer's calls of SDL. plat names no SDL.
 add_library(plat_sdl STATIC Platform/src/plat_host_sdl.c)
 set_target_properties(plat_sdl PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
-target_link_libraries(plat_sdl PRIVATE SDL3::SDL3-static)
+target_link_libraries(plat_sdl PUBLIC SDL3::SDL3-static)
 
 # The calls the game makes into the audio library, each doing nothing. Platform/src is not
 # SYSTEM, so that a warning in plat_types.h stops the build.
@@ -99,6 +99,25 @@ add_test(NAME plat_clock COMMAND test_plat_clock)
 add_test(NAME plat_clock_untimed COMMAND test_plat_clock untimed)
 set_tests_properties(plat_clock PROPERTIES LABELS unit ENVIRONMENT "DN3D_UNTIMED=0")
 set_tests_properties(plat_clock_untimed PROPERTIES LABELS unit ENVIRONMENT "DN3D_UNTIMED=1")
+
+# The test defines the host functions of plat_input.h itself: plat without plat_sdl.
+add_executable(test_input tests/unit/test_input.c)
+set_target_properties(test_input PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
+target_include_directories(test_input SYSTEM PRIVATE ${NEW_C_INCLUDES})
+target_link_libraries(test_input PRIVATE plat)
+add_test(NAME input COMMAND test_input)
+set_tests_properties(input PROPERTIES LABELS unit)
+
+# plat_host_sdl.c against SDL3. SDL3's headers come with plat_sdl.
+add_executable(test_input_sdl tests/unit/test_input_sdl.c)
+set_target_properties(test_input_sdl PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
+target_link_libraries(test_input_sdl PRIVATE plat plat_sdl)
+add_test(NAME input_sdl COMMAND test_input_sdl)
+add_test(NAME input_sdl_no_stick COMMAND test_input_sdl no_stick)
+set_tests_properties(input_sdl PROPERTIES LABELS unit
+                     ENVIRONMENT "BUILD_SDLJOYSTICK=plat test stick")
+set_tests_properties(input_sdl_no_stick PROPERTIES LABELS unit
+                     ENVIRONMENT "BUILD_SDLJOYSTICK=none")
 
 add_executable(test_sound_off tests/unit/test_sound_off.c)
 set_target_properties(test_sound_off PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
