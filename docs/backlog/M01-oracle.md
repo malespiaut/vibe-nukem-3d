@@ -1109,7 +1109,10 @@ Rules:
 
 - On `TERM` or `HUP`, `port.py` stops the port, removes its temporary directory and exits 1,
   with nothing on stdout. `INT` already does the first two; it exits 1 as well, without a
-  traceback.
+  traceback. This holds from the start of `main` until the port has been stopped. Before
+  `main`, while Python starts, the signal does what Python does with it. With a usage error
+  found as well the exit status stays 2. Once the port has been stopped without a signal, the
+  three are blocked: the result is printed and its exit status kept.
 - A relative `DN3D_GAMEFILES` is read from the directory `port.py` was started in.
 - `tools/trace/test_port.py` is new: `unittest`, standard library only, no game file and no
   build of the port. It makes a tree in a temporary directory with copies of `tools/trace/`
@@ -1122,10 +1125,12 @@ Rules:
     gone, and the temporary directory `port.py` was given holds nothing;
   - `test_relative`: `DN3D_GAMEFILES` is a relative path. The stand-in exits at once when it
     cannot open `duke3d.grp` in its directory, else it writes the `TICS` lines of the committed
-    trace. `port.py` prints `equal` and exits 0.
+    trace. `port.py`, started with `--equal-tics TICS` from a directory outside the tree,
+    prints `equal` and exits 0.
 - Before the change both tests fail. The first commit holds the test alone; the pull request
   shows its output. A test that passes there: stop and report it.
-- Not tested: `HUP` and `INT`. The acceptance command plays no demo: run the acceptance command
-  of M1-06 once by hand on the data and paste its output and exit status.
+- Not tested: `HUP` and `INT`, a signal at another moment than while the port runs, the link
+  to the demo. The acceptance command plays no demo: run the acceptance command of M1-06 once
+  by hand on the data and paste its output and exit status.
 
 Not here: the other tools' signals, `port.py` for 1.4 and 1.3D lines (M4, M8).
