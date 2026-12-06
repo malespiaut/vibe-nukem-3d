@@ -171,7 +171,7 @@ static void test_unlink(void)
     assert(plat_unlink(stream_path) == 0);
 }
 
-int main(void)
+i32 main(void)
 {
     umask(0);
     signal(SIGABRT, on_abort);

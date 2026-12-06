@@ -79,7 +79,7 @@ usize plat_fwrite(const void *buffer, usize item_size, usize count, FILE *file)
 
 i32 plat_fseek(FILE *file, i64 offset, i32 whence)
 {
-    return fseek(file, (long)offset, whence);
+    return fseek(file, offset, whence);
 }
 
 char *plat_fgets(char *line, i32 line_size, FILE *file)
