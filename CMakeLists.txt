@@ -1,17 +1,24 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.24)
 project(duke3d C)
 
-find_package(PkgConfig REQUIRED)
-pkg_check_modules(SDL12 REQUIRED sdl)
+# SDL3, static, fetched before the tree's options so that they do not reach its files.
+include(FetchContent)
+set(SDL_STATIC ON CACHE BOOL "")
+set(SDL_SHARED OFF CACHE BOOL "")
+set(SDL_TEST_LIBRARY OFF CACHE BOOL "")
+FetchContent_Declare(SDL3
+    URL https://github.com/libsdl-org/SDL/releases/download/release-3.4.22/SDL3-3.4.22.tar.gz
+    URL_HASH SHA256=60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+FetchContent_MakeAvailable(SDL3)
 
 # -no-pie: CON code keeps pointers in 32-bit slots. M3-09 removes it.
 add_compile_options(-std=c17 -Wpedantic -D_DEFAULT_SOURCE -O2 -fwrapv -fno-strict-aliasing
                     -fno-aggressive-loop-optimizations
                     -fcommon -no-pie)
 add_compile_definitions(PLATFORM_UNIX)
-add_compile_options(${SDL12_CFLAGS_OTHER})
-include_directories(Engine/src Game/src Platform/src ${SDL12_INCLUDE_DIRS})
+include_directories(Engine/src Game/src Platform/src)
 
 set(G actors animlib config console control cvar_defs cvars game gamedef global
     keyboard menues player rts scriplib sector sounds)
@@ -26,13 +33,15 @@ set_source_files_properties(Game/src/premap.c PROPERTIES COMPILE_OPTIONS -O0)
 
 add_library(Game STATIC ${G_SRC} Game/src/premap.c)
 add_library(Engine STATIC ${E_SRC})
+target_link_libraries(Game PUBLIC SDL3::SDL3-static)
+target_link_libraries(Engine PUBLIC SDL3::SDL3-static)
 
 # New C files (AGENTS.md section 6) replace the options above with their own. The headers of
 # the original files they include are system headers, so that their warnings stay out, and
 # define variables, hence -fcommon as above.
 set(NEW_C_OPTIONS -std=c17 -O2 -Wall -Wextra -Wpedantic -Wconversion -Werror -fwrapv
-    -fno-strict-aliasing -fcommon ${SDL12_CFLAGS_OTHER})
-set(NEW_C_INCLUDES Engine/src Game/src ${SDL12_INCLUDE_DIRS})
+    -fno-strict-aliasing -fcommon)
+set(NEW_C_INCLUDES Engine/src Game/src)
 add_library(trace STATIC Game/src/trace.c)
 set_target_properties(trace PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
 target_include_directories(trace SYSTEM PRIVATE ${NEW_C_INCLUDES})
@@ -55,8 +64,7 @@ if(NOT EXISTS ${CMAKE_BINARY_DIR}/main.c)
 endif()
 add_executable(duke3d ${CMAKE_BINARY_DIR}/main.c)
 target_link_options(duke3d PRIVATE -no-pie -Wl,-u,main)
-target_link_libraries(duke3d PRIVATE Game trace sound_off Engine Game plat ${SDL12_LINK_LIBRARIES}
-                      m)
+target_link_libraries(duke3d PRIVATE Game trace sound_off Engine Game plat m)
 
 enable_testing()
 add_executable(test_trace tests/unit/test_trace.c)

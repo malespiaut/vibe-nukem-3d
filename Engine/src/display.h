@@ -9,6 +9,7 @@
 #define _INCLUDE_DISPLAY_H_
 
 #include "platform.h"
+#include "plat_types.h"
 
 /* set these in your _platform_init() implementation. */
 int _argc;
@@ -85,6 +86,8 @@ void readmousexy(short *x, short *y);
 void readmousebstatus(short *bstatus);
 void keyhandler(void);
 uint8_t  _readlastkeyhit(void);
+b32 mouse_grabbed(void);
+void mouse_grab_toggle(void);
 
 /* timer krap. */
 int inittimer(int);

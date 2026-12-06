@@ -27,8 +27,6 @@ Prepared for public release: 03/21/2003 - Charlie Wiederhold, 3D Realms
 #include "plat_file.h"
 #ifdef _WIN32
   #include <windows.h>
-#elif defined(__APPLE__)
-  #include "SDL.h"
 #endif
 
 #include "types.h"

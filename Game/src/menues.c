@@ -31,11 +31,9 @@ Prepared for public release: 03/21/2003 - Charlie Wiederhold, 3D Realms
 #include "control.h"
 
 #include "filesystem.h"
-#include "SDL.h"
 #include "premap.h"
 #include "display.h"
 
-extern SDL_Surface *surface;
 extern short inputloc;
 extern int recfilep;
 extern uint8_t  vgacompatible;
@@ -2682,16 +2680,7 @@ else
 
 				case 5:
 
-					if (SDL_WM_GrabInput(SDL_GRAB_QUERY)==SDL_GRAB_ON) 
-					{
-						SDL_WM_GrabInput(SDL_GRAB_OFF);
-						SDL_ShowCursor(1);
-					}
-					else
-					{
-						SDL_WM_GrabInput(SDL_GRAB_ON);
-						SDL_ShowCursor(0);
-					}
+					mouse_grab_toggle();
 					break;
 
 				case 6:
@@ -2733,7 +2722,7 @@ else
 
 
 			menutext(c,43+16*5,SHX(-7),PHX(-7),"MOUSE CURSOR");
-			if(SDL_WM_GrabInput(SDL_GRAB_QUERY)==SDL_GRAB_ON)
+			if(mouse_grabbed())
 				menutext(c+160+40,43+16*5,SHX(-7),PHX(-7),"TAKEN");
 			else
 				menutext(c+160+40,43+16*5,SHX(-7),PHX(-7),"FREE'D");
@@ -3187,7 +3176,7 @@ else
 
 				case 1:
 					BFullScreen = !BFullScreen;
-					SDL_QuitSubSystem(SDL_INIT_VIDEO);
+					_uninitengine();
 					_platform_init(0, NULL, "Duke Nukem 3D", "Duke3D");
 					_setgamemode(ScreenMode,validmodexdim[current_resolution],validmodeydim[current_resolution]);
 					break;
