@@ -56,12 +56,6 @@ void initkeys(void);
 void uninitkeys(void);
 void _nextpage(void);
 void _uninitengine(void);
-void _joystick_init(void);
-void _joystick_deinit(void);
-int _joystick_update(void);
-int _joystick_axis(int axis);
-int _joystick_hat(int hat);
-int _joystick_button(int button);
 
 void getvalidvesamodes(void);
 int VBE_getPalette(int32_t start, int32_t num, uint8_t  *dapal);
