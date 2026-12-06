@@ -505,8 +505,9 @@ Goal: the gate. From here on a pull request is checked by one command.
   `oracle-preflight.yml`. Steps: preflight, build, `ctest -L unit`, `ctest -L retail`, each
   `ctest` with `--no-tests=error`.
 - `.github/workflows/oracle.yml`, same runner: weekly and `workflow_dispatch`. Steps: preflight,
-  `mkboot.sh`, `regen.sh --check`. A cancelled job sends the script more than one signal; since
-  M1-25 it then leaves no copy of a game file and no emulator.
+  `mkboot.sh build/boot.img` (the file `regen.py` reads), `regen.sh --check`. A cancelled job
+  sends the script more than one signal; since M1-25 it then leaves no copy of a game file and
+  no emulator. The weekly time and the time limit of each job are the author's choice.
 - CMake adds the test `regen_test`, label `unit`, which runs `sh tools/oracle/regen_test.sh`
   (M1-25), and the test `trace_tools`, label `unit`, which runs
   `python3 -m unittest discover -s tools/trace -p 'test_*.py'`: the gate rests on `port.py` and
@@ -522,7 +523,8 @@ Goal: the gate. From here on a pull request is checked by one command.
   sdl12-compat, the SDL 1.2 interface over SDL2. The runner runs a private copy of the image
   (`tools/ci-runner/README.md`), so the owner must run `tools/ci-runner/install.sh` again before
   `retail.yml` can pass: ask in the pull request. Until then its build step fails on each push
-  to `master`.
+  to `master`. Seen on 2026-12-06 in that base: `/usr/bin/ps`, which `regen_test.sh` calls,
+  is there, and the packages of the Containerfile with `libsdl1.2-dev` bring SDL2 2.30.0.
 
 ## M1-11 Untimed playback under test
 
@@ -616,6 +618,8 @@ DEMO1 on E1L1.
   usage error, exit 2 with one line.
 - CMake: the `retail` tests stay the three of M1-10. A replay gets no test here (M1-27 gives
   each one its own): `ctest --test-dir build -L retail -N` lists three tests.
+- `.github/workflows/oracle.yml` (M1-10) runs the whole of `regen.sh --check`, which takes
+  about 2 hours 20 minutes from here on: its job gets `timeout-minutes: 240`.
 
 **Traces.** Commit `tests/traces/1.5/demoN@ExLy.trace` for the 120 lines, made by
 `sh tools/oracle/regen.sh --only 1.5/demoN@` for N from 1 to 3, which leaves the eleven alone.
