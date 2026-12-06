@@ -387,7 +387,7 @@ with `l` starting at -1: the three 1.5 demos are identical, 2706, 3936 and 3237 
 ## M1-10 Trace test in CTest and on the runner
 
 - Kind: non-simulation
-- Depends: M1-09
+- Depends: M1-09, M1-25
 - Traces: unchanged
 - Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L retail --output-on-failure'`
 - Runs on: data
@@ -403,7 +403,10 @@ Goal: the gate. From here on a pull request is checked by one command.
   `workflow_dispatch` only, no `pull_request` trigger, actions pinned by commit as in
   `oracle-preflight.yml`. Steps: preflight, build, `ctest -L unit`, `ctest -L retail`.
 - `.github/workflows/oracle.yml`, same runner: weekly and `workflow_dispatch`. Steps: preflight,
-  `mkboot.sh`, `regen.sh --check`.
+  `mkboot.sh`, `regen.sh --check`. A cancelled job sends the script more than one signal; since
+  M1-25 it then leaves no copy of a game file and no emulator.
+- CMake adds the test `regen_test`, label `unit`, which runs `sh tools/oracle/regen_test.sh`
+  (M1-25).
 - No log or artefact of either workflow may hold a raw dump or a frame. Neither workflow has a
   cache or an upload step: `build/refs/` (M1-17) holds CON, MAP and EXE files of the reference
   repositories, and `build/` holds whatever a test leaves.
