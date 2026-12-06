@@ -10,10 +10,20 @@
 LC_ALL=C
 export LC_ALL
 
+# Remove what `git rev-parse --local-env-vars` lists, such as GIT_DIR, before any other git
+# command: only the three commands under test get GIT_DIR and GIT_INDEX_FILE.
+git_vars=$(env -i PATH="$PATH" git rev-parse --local-env-vars 2>/dev/null) || {
+    echo "gitenv_test: git rev-parse --local-env-vars failed" >&2
+    exit 2
+}
+# shellcheck disable=SC2086 # one name per field
+unset $git_vars
+
 ROOT=$(cd "$(dirname "$0")/../.." && pwd) || exit 2
 cd "$ROOT" || exit 2
 
-# Everything temporary, the tools' own temporary files included, lives under $tmp.
+# The script's temporary files, and those the tools make under TMPDIR, live under $tmp.
+# fetch_refs.sh still unpacks into build/refs/.ken-check and removes it, as before.
 tmp=$(mktemp -d 2>/dev/null) || {
     echo "gitenv_test: no temporary directory" >&2
     exit 2
@@ -67,8 +77,8 @@ report() {
     failed=1
 }
 
-# repo_case NAME COMMAND...: COMMAND with GIT_DIR and GIT_INDEX_FILE naming a new throwaway
-# exits 0 and leaves the throwaway as it was.
+# repo_case NAME COMMAND...: run COMMAND with GIT_DIR and GIT_INDEX_FILE naming a new
+# throwaway. The case passes when COMMAND exits 0 and leaves the throwaway as it was.
 repo_case() {
     name=$1
     shift
