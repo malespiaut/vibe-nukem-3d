@@ -1115,7 +1115,15 @@ the runner sends more than one signal.
   | dash 0.5.13 | 0 | 0 | 4 | 6 | 1 | 0 | 0 | 0 |
 
   A scratch version whose traps only note the signal and stop the runs, and which exits from
-  its main line, ended all 168 rounds of the same measurement right.
+  its main line, ended all 168 rounds of the same measurement right. So did the script of the
+  second hand-in, `a63cdcd`.
+- Limits of that rule, read in the script of `a63cdcd`. The script acts on a signal at the next
+  check of its main line: a signal during `tracediff.py` still gets the result line of that
+  comparison before the exit 1, and one after the last result gives exit 1 with every line
+  printed. A signal that also reaches the command in the foreground, as one sent to the whole
+  process group does, can end `mktemp` after it made the directory: the script does not know
+  the name yet and the directory stays. Before the traps are set, while the options and
+  `DN3D_GAMEFILES` are checked, a signal does what the shell does by default.
 - A failing run that wrote nothing on stderr: exit 2, and the one line on stderr is the
   script's own, starts with `regen.sh: ` and holds the name of the corpus line. A failing run
   that wrote something: its last line, as before.
@@ -1135,9 +1143,10 @@ the runner sends more than one signal.
   the rule. In `quick signals` it ends at once. The test may call `sleep` with a fraction of
   a second, and `python3` to send two signals a set time apart.
 - It prints one line for each case, `ok NAME` or `FAIL NAME: ` and what it saw, and exits 1 when
-  a case failed. Without a temporary directory it exits 2 with one line on stderr. It removes
-  its temporary directory and leaves no process, whatever its exit status. A case that waits
-  for the script gives it 10 seconds and then stops what is left itself.
+  a case failed. Without a temporary directory it exits 2 with one line on stderr; any other
+  step of its set-up that fails is exit 2 as well, and a signal to the test is exit 130. It
+  removes its temporary directory and leaves no process, whatever its exit status. A case that
+  waits for the script gives it 10 seconds and then stops what is left itself.
 - Tested by the acceptance command, one case each:
   - `signal`: two runs that would last 60 s, `TERM` to the script while it waits for the first.
     The script exits 1 within 10 s, no stand-in is left, its temporary directory is gone;
@@ -1149,7 +1158,8 @@ the runner sends more than one signal.
     fails the case. This is a case of chance. It has as many rounds as it takes for the script
     of `a9ed5cb` to fail it in at least 9 of 10 runs of the test, under `sh` and under `dash`:
     the pull request gives both counts. A break of what it guards is judged by up to three
-    runs of the test: one that fails is enough;
+    runs of the test: one that fails is enough. The second hand-in has 255 rounds, and the
+    whole test then takes about 40 seconds;
   - `failing run`: the first of three runs fails after 1 s with two lines on stderr, the others
     would last 60 s. Exit 2 within 10 s, stderr is the second line and nothing else, stdout has
     no `NAME:` line, no stand-in is left, `tests/` is as before;
