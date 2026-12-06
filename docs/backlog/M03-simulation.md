@@ -174,7 +174,7 @@ tested the demo version to avoid them. Cite the 2003 lines given in
 ## M3-13 Map load leaves memory as the original does
 
 - Kind: fix
-- Depends: M1-12
+- Depends: M1-27
 - Traces: may change: the sprite `filler` byte stops being masked and must equal DOS
 - Acceptance: `sh -c 'sh tools/oracle/regen.sh --check && ctest --test-dir build -L "retail|replay" --output-on-failure'`
 - Runs on: data

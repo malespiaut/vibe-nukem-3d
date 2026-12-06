@@ -236,6 +236,14 @@ one fresh skeptic per round.
   skeptic reads the code instead.
 - Row 10 breaks one thing for each tested case. Which change is picked still decides some
   outcomes; what survives beyond the listed cases is a note.
+- A review runs an acceptance command at least four times: on `base`, twice on `head`, in
+  `merged`. One that takes hours is not run. M1-12's regenerated every trace, 2 hours 20 minutes
+  once the replays are in: it now checks one replay, and the issue says who runs the whole once
+  by hand. The commands of M3-13, M4-02 and M8-01 still run the whole of `regen.sh --check`;
+  they change when their milestone is brought to standard.
+- Many short runs go to CTest, one test each, under `-j8`: M1-27 has 120 and no tool of its
+  own that supervises processes. Commands of later issues that play the replays get `-j8` when
+  their milestone is brought to standard: one after the other the 120 take about 16 minutes.
 - An author can stop without handing in. One did, with three commits and no push; it was resumed.
 - A squash merge can land between a skeptic's last fetch and its merge. The commits in between
   were rule and backlog commits only; the coordinator runs the acceptance command on the merged

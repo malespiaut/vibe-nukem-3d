@@ -565,32 +565,99 @@ variable turns the mode on. The constant holds for the initial values of two con
 - Kind: non-simulation
 - Depends: M1-10
 - Traces: unchanged
-- Acceptance: `sh -c 'sh tools/oracle/regen.sh --check && python3 tools/trace/status.py --check'`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L "unit|retail" --output-on-failure && sh tools/oracle/regen.sh --check --only 1.5/demo1@E1L1 && python3 tools/trace/port.py 1.5/demo1@E1L1'`
 - Runs on: data
 
-The shipped demos execute about half of the simulation code. The EXE accepts a demo whose header
-names another map (bytes 5 and 6: volume, level), so each input stream is a test on every map.
+Goal: the corpus holds each 1.5 input stream on every map of the game, with its DOS trace.
 
-- `tests/corpus.txt` gains `1.5/demoN@ExLy` for the three 1.5 demos on each of the 41 maps of the
-  1.5 GRP, except each demo's own map: 120 lines. `MAP` is the `ExLy` of the name (M1-04); a
-  name with `@` plays a copy of `DEMO` whose header names that map. `regen.sh` and `port.py`
-  make the derived demo in a temporary directory and delete it. It is never stored.
-- Commit the 120 DOS traces in short form.
-- CTest label `replay` for them.
-- `tools/trace/status.py`: run the port on every corpus line that is not a shipped demo and print
-  `NAME equal` or `NAME TIC` for the first divergence. `tests/corpus-status.txt` holds that
-  output. `--check` passes when the file is still true. `--improved BASE` passes when it is true, no
-  line is worse than in commit `BASE`, and at least one is better.
-- Checked: a line of `tests/corpus-status.txt` changed from `equal` to a tic, or from a tic to
-  another, makes `--check` exit 1. `--improved BASE` exits 1 when no line is better than in
-  `BASE`, and when one is worse.
-- Do not fix a divergence here and do not mask it. Each one becomes an issue of M3; M3 ends when
-  every line says `equal`.
+The shipped demos execute about half of the simulation code. A demo names its map in its
+header: `opendemoread` reads the volume from byte 5 of the file and the level from byte 6, each
+counted from 0 (`RECON: GAME.C:8537` and `8538`), and `playback` enters that level
+(`RECON: GAME.C:8687`). So each input stream is a test on every map. Evidence 1c did it once,
+DEMO1 on E1L1.
+
+**Corpus.**
+
+- `tests/corpus.txt` gains 120 lines after its eleven, `1.5/demoN@ExLy 1.5 DEMON.DMO ExLy TICS`:
+  demo 1, then 2, then 3, each on the 41 maps of the 1.5 GRP except its own (`E3L11`, `E4L11`,
+  `E4L2`), in the order `E1L1` to `E1L8`, `E2L1` to `E2L11`, `E3L1` to `E3L11`, `E4L1` to
+  `E4L11`. `TICS` is the demo's: 2706, 3936, 3237.
+- A line whose name has an `@` is a replay. It plays a copy of `DEMO` whose byte 5 is the
+  volume of `MAP` less 1 and whose byte 6 is its level less 1 (`E1L1`: 0 and 0). A tool makes
+  the copy in its temporary directory and removes it with that directory. The copy is derived
+  from a shipped demo: it is never stored and never shown.
+- `playback` gives `domovethings` the whole stream (`RECON: GAME.C:8704`); a level that ends
+  or a player who dies meanwhile only changes `gm` (`RECON: SECTOR.C:3022`, `PLAYER.C:3110`,
+  `GAMEDEF.C:10059`). Measured on 2026-12-06 with the port of `64a91de`: each of the 120
+  replays gives its `TICS` lines. Under DOS two were run, the two of the table below, and both
+  give theirs. A DOS run that gives fewer is not shortened: stop and report the line.
+
+**Tools.**
+
+- `dostrace.py` gains `--replay`: in its copy of the install, the two bytes of the demo are set
+  from `--map`. Without the option the demo is as installed.
+- `regen.py` passes `--replay` for a replay and writes its trace in the short form of
+  `docs/trace-format.md`: 9 bytes a tic, where the full form has about 130. The 120 traces hold
+  395,160 tics: 3.6 MB, against 51 MB. The eleven stay in full form. `--check` is as before:
+  `tracediff.py` takes either form, and against a short trace it names the tic alone.
+- `port.py` plays a replay: the demo in its temporary directory is the copy, not a link, and
+  the docstring says so. Without options it compares through `tracediff.py`. `--equal-tics`
+  and `--seed-tics` compare columns, which a short trace has not: with either, a replay is a
+  usage error, exit 2 with one line.
+- CMake: the `retail` tests stay the three of M1-10. A replay gets no test here (M1-27 gives
+  each one its own): `ctest --test-dir build -L retail -N` lists three tests.
+
+**Traces.** Commit `tests/traces/1.5/demoN@ExLy.trace` for the 120 lines, made by
+`sh tools/oracle/regen.sh --only 1.5/demoN@` for N from 1 to 3, which leaves the eleven alone.
+
+| Line | Bytes | sha256 of its trace, short form |
+|---|---|---|
+| `1.5/demo1@E1L1` | 24354 | `f88de03354f853f3a95c8f93f554c02967590cc1a3e9c317ecb0024d3ce46134` |
+| `1.5/demo2@E1L1` | 35424 | `d8eb58295ddcbd2f6308c6de7302560ebc820dff2195a23e0902b964ccb03020` |
+
+The coordinator made these two under DOS on 2026-12-06, with the oracle of `64a91de` and a
+wrapper that set the two bytes: 121 and 165 seconds, three emulators running. The port of
+`64a91de` gives the same lines for both, tic for tic. A trace of yours with another hash is not
+committed: stop and report the line and the hash you get in two runs.
+
+**Time.** The 120 replays hold nine times the tics of the eleven, which take 14 minutes: about
+two hours with four emulators, estimated, and 2 hours 20 minutes for the whole of
+`regen.sh --check`. The acceptance command therefore checks one replay under DOS, in about
+three minutes, and the whole is run by hand:
+
+- the author makes the 120 traces once and says in the pull request how long it took;
+- the review runs `sh tools/oracle/regen.sh --check --only 1.5/demo` once on `head`, in the
+  background under `timeout 10800`, with no other emulator of its own: 123 lines, each
+  `identical`. That is the second making of every trace; a line that is not identical is
+  reported with both results.
+
+**Tested.**
+
+- `tools/trace/test_port.py`, case `test_replay`: the corpus of the test has a replay on `E2L3`
+  with a committed trace in short form. The stand-in writes the trace's lines when the demo in
+  its directory is a regular file, no link, whose bytes 5 and 6 are 1 and 2 and whose other
+  bytes are the install's; else it exits at once. `port.py NAME` prints `identical: N tics`
+  and exits 0; with `--equal-tics 1` it exits 2 and starts no stand-in.
+- `tools/oracle/regen_test.sh`, case `replay`: a corpus of two lines, the second a replay, and
+  a stand-in that keeps its arguments. Without `--check`: the second run got `--replay` and the
+  first did not; the replay's file under `tests/traces/` is the short form of what its
+  stand-in wrote, the other's is what its stand-in wrote. With `--check` after that: two
+  `identical` lines, exit 0.
+- `dostrace.py --replay` is tested on the data, by the acceptance command. Measured: without
+  the two bytes set, `--map E1L1.MAP --demo DEMO1.DMO` differs from the trace of
+  `1.5/demo1@E1L1` at tic 0 in every column. So a `dostrace.py` that ignores `--replay` makes
+  `sh tools/oracle/regen.sh --check --only 1.5/demo1@E1L1` exit 1 and print
+  `1.5/demo1@E1L1: first divergence at tic 0`. A break of it is judged with that command.
+- The last command of the acceptance line prints `identical: 2706 tics`.
+
+Not here: `tests/corpus-status.txt`, `status.py` and the tests of label `replay` (M1-27); the
+replays of 1.4 and 1.3D (M4-02, M8-01). No divergence is fixed or masked here: the port equals
+DOS on the two replays measured, and nothing is known of the other 118.
 
 ## M1-13 Coverage of changed lines
 
 - Kind: non-simulation
-- Depends: M1-12
+- Depends: M1-27
 - Traces: unchanged
 - Acceptance: `sh -c 'python3 tools/check/covered.py --self-test && python3 tools/check/covered.py HEAD~1 HEAD'`
 - Runs on: data
@@ -1350,3 +1417,67 @@ Limits its review showed, left as they are:
 - A `HUP` that was ignored when `port.py` started (`nohup`) stops it all the same.
 
 Not here: the other tools' signals, `port.py` for 1.4 and 1.3D lines (M4, M8).
+
+## M1-27 State of each replay, one test each
+
+- Kind: non-simulation
+- Depends: M1-12
+- Traces: unchanged
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L "unit|retail|replay" -j8 --output-on-failure && python3 tools/trace/status.py --check'`
+- Runs on: data
+
+Goal: one file says where the port stands on each replay, and one test for each replay shows
+that the file is true.
+
+- `tests/corpus-status.txt` has one line for each replay of the corpus, in the corpus's order:
+  `NAME equal`, or `NAME TIC` with the first tic that differs or that the port did not reach.
+- `tools/trace/status.py NAME [--exe PATH]` plays the replay `NAME` and prints its line. It
+  calls `main` of `port.py` in its own process, with `--exe` passed on (M1-10), so the port,
+  the temporary directory, the signals and their limits are those of `port.py` (M1-26), and the
+  docstring says so. From the first line `port.py` prints: `identical: N tics` gives `equal`,
+  `first divergence at tic T` gives `T`, `equal for N tics, then lengths differ` gives `N`.
+  Exit 0 when the line printed is the line of the file; exit 1 when the file has another line
+  for `NAME` or none, with that on stderr; what `port.py` exits with when it prints no result
+  (2 for a usage error, 1 after a signal), and then nothing on stdout.
+- `status.py --write [--exe PATH]` plays every replay, one after the other, and writes the
+  file once every replay gave a line; before that the file is not touched. Measured on
+  2026-12-06 with the port of `64a91de`, four at a time beside three emulators: the 120
+  replays took 853 seconds between them, 15 for the longest.
+- `status.py --check` plays nothing. Exit 0 when the file has exactly the replays of the
+  corpus, in its order, each with `equal` or a tic below its `TICS` in decimal; else exit 1 and
+  the first line that is wrong.
+- `status.py --improved BASE` plays nothing. Exit 0 when `--check` holds, no line is worse than
+  in `git show BASE:tests/corpus-status.txt` and at least one is better. Worse: `equal` became
+  a tic, a tic became a lower one, a line of `BASE` is gone. Better: a tic became a higher one
+  or `equal`. A line `BASE` has not is neither. Exit 2 when git gives no such file. It runs
+  git as `tools/check/baseline.py` does, after `drop_git_variables`.
+- `status.py --all-equal` plays nothing. Exit 0 when `--check` holds and every line says
+  `equal`.
+- CMake: for each replay a test `trace_NAME`, label `replay`, that runs
+  `status.py NAME --exe $<TARGET_FILE:duke3d>`. 120 tests; with `-j8` about two minutes,
+  estimated from the 853 seconds.
+- That the file is true is shown by `ctest -L replay` and by nothing else: `--check`,
+  `--improved` and `--all-equal` read text. An acceptance command that calls one of them runs
+  the tests of label `replay` as well.
+- Do not fix a divergence here and do not mask it. Each one becomes an issue of M3; M3 ends
+  when every line says `equal`. The pull request gives the number of lines that are not.
+
+Tested by `tools/trace/test_status.py`, which the test `trace_tools` (M1-10) finds: `unittest`,
+standard library only, no game file, no build of the port, a tree as `test_port.py` makes it
+with a replay whose committed trace is short.
+
+- `test_equal`: the stand-in writes the committed lines. `status.py NAME` prints `NAME equal`;
+  exit 0 when the file has that line, 1 when the file says `NAME 5`, 1 when it has no line.
+- `test_tic`: the stand-in writes them with line 5 changed: `NAME 5`.
+- `test_short`: the stand-in writes 7 lines and ends: `NAME 7`.
+- `test_check`: exit 0 on a true file; exit 1 with a line missing, with one too many, with two
+  in the other order, with `NAME x`, and with a tic that is not below `TICS`.
+- `test_improved`: in a git repository the test makes in its temporary directory, after it
+  dropped git's variables as `tools/check/gitenv_test.sh` does: exit 0 when one tic rose and
+  the rest is as in `BASE`; 1 when nothing changed; 1 when one rose and one fell; 1 when
+  `equal` became a tic; 2 when `BASE` has no file.
+- `test_all_equal`: exit 0 when every line says `equal`, 1 with one tic.
+- `test_write`: with two replays, the file holds their two lines in the corpus's order; when
+  the stand-in of the second cannot be started, exit 2 and the file is as before.
+
+Not here: the 1.4 and 1.3D lines (M4, M8); a line for a demo of the project's own (M3-02).
