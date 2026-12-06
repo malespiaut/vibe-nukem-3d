@@ -82,12 +82,16 @@ def strip_outputs(args):
     return out
 
 
+class CompileFailed(Exception):
+    """A compile line that failed; the message holds the line and the compiler's errors."""
+
+
 def run(cwd, args):
-    """Run a compiler line under LC_ALL=C; a failed compile ends the program."""
+    """Run a compiler line under LC_ALL=C; raise CompileFailed when it fails."""
     env = dict(os.environ, LC_ALL="C")
     done = subprocess.run(args, cwd=cwd, env=env, capture_output=True, text=True)
     if done.returncode != 0:
-        sys.exit(f"compile failed: {shlex.join(args)}\n{done.stderr}")
+        raise CompileFailed(f"compile failed: {shlex.join(args)}\n{done.stderr}")
     return done
 
 
@@ -160,23 +164,68 @@ def long_functions(cwd, args, source):
 
 
 def measure_file(root, rel, cwd, args, src_root):
-    """(warnings, long functions) of rel in root, with src_root's paths moved to root.
+    """(warnings, long functions) of rel in root, with src_root's paths moved to root, but
+    those under src_root's build/, which only src_root has.
 
     None when root does not have rel.
     """
     path = os.path.join(root, rel)
     if not os.path.exists(path):
         return None
-    moved = [a.replace(src_root + "/", root + "/") for a in args]
+    build = src_root + "/build/"
+    moved = [a if build in a else a.replace(src_root + "/", root + "/") for a in args]
     return count_warnings(cwd, moved), long_functions(cwd, moved, path)
 
 
-def measure(root, lines, src_root):
-    """{rel: (warnings, long functions)} for every compile line, JOBS files at a time."""
+def measure_all(root, lines, src_root):
+    """{rel: (warnings, long functions), None, or the CompileFailed of rel} for every compile
+    line, JOBS files at a time."""
+    def one(rel, cwd, args):
+        try:
+            return measure_file(root, rel, cwd, args, src_root)
+        except CompileFailed as e:
+            return e
+
     with concurrent.futures.ThreadPoolExecutor(max_workers=JOBS) as pool:
-        jobs = {rel: pool.submit(measure_file, root, rel, cwd, args, src_root)
-                for rel, (cwd, args) in lines.items()}
+        jobs = {rel: pool.submit(one, rel, cwd, args) for rel, (cwd, args) in lines.items()}
         return {rel: job.result() for rel, job in sorted(jobs.items())}
+
+
+def measure(root, lines, src_root):
+    """{rel: (warnings, long functions) or None} for every compile line; raise the first
+    CompileFailed, in the order of the paths."""
+    counts = measure_all(root, lines, src_root)
+    for c in counts.values():
+        if isinstance(c, CompileFailed):
+            raise c
+    return counts
+
+
+def measure_base(tree, lines, root):
+    """measure() of the worktree tree with root's compile lines. A file that does not compile
+    with root's line is measured with the line tree's own build has for it; tree is
+    configured for that once. Without such a line, or when it fails too, raise the first
+    CompileFailed of root's lines."""
+    counts = measure_all(tree, lines, root)
+    failed = [rel for rel, c in counts.items() if isinstance(c, CompileFailed)]
+    if not failed:
+        return counts
+    first = counts[failed[0]]
+    if not os.path.exists(os.path.join(tree, "CMakeLists.txt")):
+        raise first
+    try:
+        own = load_entries(tree)
+    except (subprocess.CalledProcessError, OSError, ValueError):
+        raise first from None
+    if any(rel not in own for rel in failed):
+        raise first
+    try:
+        counts.update(measure(tree, {rel: own[rel] for rel in failed}, tree))
+    except CompileFailed:
+        raise first from None
+    for rel in failed:
+        print(f"{rel}: base measured with its own flags")
+    return counts
 
 
 def do_print(root):
@@ -198,10 +247,10 @@ def do_check(root, base):
     if base is None:
         base = git(root, "merge-base", "HEAD", "origin/master")
     tmp = tempfile.mkdtemp(prefix="baseline-")
-    tree = os.path.join(tmp, "base")
+    tree = os.path.join(os.path.realpath(tmp), "base")
     try:
         git(root, "worktree", "add", "-q", "--detach", tree, base)
-        old = measure(tree, lines, root)
+        old = measure_base(tree, lines, root)
     finally:
         subprocess.run(["git", "-C", root, "worktree", "remove", "--force", tree],
                        capture_output=True)
@@ -228,7 +277,8 @@ def do_check(root, base):
 ONE_WARNING = "int f(void) { int x; return 0; }\n"
 SELF_TEST_STEPS = [
     # (what the step tests, file, its text, expected exit status of --check against the first
-    # commit, which holds Game/src/a.c and Engine/src/e.c as ONE_WARNING, and LOUD_FILE).
+    # commit, which holds Game/src/a.c and Engine/src/e.c as ONE_WARNING, LOUD_FILE, GEN_FILE
+    # and H_FILE).
     # Steps follow each other.
     ("added warning", "Game/src/a.c", "int f(void) { int x; int y; return 0; }\n", 1),
     ("removed warning", "Game/src/a.c", "int f(void) { return 0; }\n", 0),
@@ -245,14 +295,22 @@ SELF_TEST_STEPS = [
 LOUD_FILE = "Game/src/loud/c.c"
 LOUD_TEXT = "char f(int x) { return x; }\n"
 # Globbed, so a file written after configuring joins the build only when cmake runs again.
+# gen.h is written into build/ at configure time; inc_a holds h.h.
 SELF_TEST_CMAKE = """cmake_minimum_required(VERSION 3.16)
 project(t C)
 file(GLOB quiet Engine/src/*.c Game/src/*.c)
 file(GLOB loud Game/src/loud/*.c)
 set_source_files_properties(${quiet} PROPERTIES COMPILE_OPTIONS -w)
 add_compile_options(-std=c17)
+file(WRITE ${CMAKE_BINARY_DIR}/gen/gen.h "int gen(void);\\n")
+include_directories(${CMAKE_BINARY_DIR}/gen inc_a)
 add_library(t STATIC ${quiet} ${loud})
 """
+GEN_FILE = "Game/src/g.c"
+GEN_TEXT = '#include "gen.h"\nint g(void) { return 0; }\n'
+H_FILE = "Game/src/h.c"
+H_TEXT = '#include "h.h"\n' + ONE_WARNING
+OWN_FLAGS = ": base measured with its own flags"
 
 
 def self_test():
@@ -264,35 +322,77 @@ def self_test():
         subprocess.run(["rm", "-rf", tmp])
 
 
-def self_test_in(root):
-    """The steps of SELF_TEST_STEPS, then the count of LOUD_FILE, in a repository in root."""
-    os.makedirs(os.path.join(root, "Game/src"))
-    os.makedirs(os.path.join(root, "Engine/src"))
-    os.makedirs(os.path.join(root, os.path.dirname(LOUD_FILE)))
+COMMIT = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false",
+          "commit", "-q", "-m", "t"]
+
+
+def write(root, rel, text):
+    """Write text to rel in root."""
+    with open(os.path.join(root, rel), "w", encoding="utf-8") as f:
+        f.write(text)
+
+
+def first_commit(root):
+    """Make the self-test's repository in root, configure build/ and commit; return the sha."""
+    for d in ("Game/src", "Engine/src", "inc_a", os.path.dirname(LOUD_FILE)):
+        os.makedirs(os.path.join(root, d), exist_ok=True)
     for rel in ("Game/src/a.c", "Engine/src/e.c"):
-        with open(os.path.join(root, rel), "w", encoding="utf-8") as f:
-            f.write(ONE_WARNING)
-    with open(os.path.join(root, LOUD_FILE), "w", encoding="utf-8") as f:
-        f.write(LOUD_TEXT)
-    with open(os.path.join(root, "CMakeLists.txt"), "w", encoding="utf-8") as f:
-        f.write(SELF_TEST_CMAKE)
+        write(root, rel, ONE_WARNING)
+    write(root, LOUD_FILE, LOUD_TEXT)
+    write(root, GEN_FILE, GEN_TEXT)
+    write(root, H_FILE, H_TEXT)
+    write(root, "inc_a/h.h", "int h(void);\n")
+    write(root, "CMakeLists.txt", SELF_TEST_CMAKE)
     # build/ is configured before the steps add files to the build.
     subprocess.run(["cmake", "-B", "build", "-S", ".", "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON"],
                    cwd=root, check=True, stdout=subprocess.DEVNULL)
-    commit = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false",
-              "commit", "-q", "-m", "t"]
     git(root, "init", "-q")
-    git(root, "add", "Game", "Engine", "CMakeLists.txt")
-    git(root, *commit)
-    base = git(root, "rev-parse", "HEAD")
+    git(root, "add", "Game", "Engine", "inc_a", "CMakeLists.txt")
+    git(root, *COMMIT)
+    return git(root, "rev-parse", "HEAD")
+
+
+def check_step(root, base):
+    """Run --check against base in root: (exit status, files measured with their own flags)."""
+    done = subprocess.run([sys.executable, os.path.abspath(__file__), "--check", base],
+                          cwd=root, capture_output=True, text=True)
+    return done.returncode, sum(s.endswith(OWN_FLAGS) for s in done.stdout.splitlines())
+
+
+def own_flag_step(root, base, name, want, want_own):
+    """Commit the change in root, check it against base and print the result; 1 if wrong."""
+    git(root, "add", "-A", "Game", "CMakeLists.txt")
+    git(root, *COMMIT)
+    got, own = check_step(root, base)
+    print(f"self-test {name}: exit {got}, want {want}, own flags {own}, want {want_own}")
+    return int(got != want or own != want_own)
+
+
+def own_flag_steps(root, base):
+    """The steps whose base files may need their own compile lines; 1 on a wrong result."""
+    # The two new files of SELF_TEST_STEPS go, so that a step can pass.
+    git(root, "rm", "-q", "Game/src/d.c", "Engine/src/b.c")
+    git(root, *COMMIT)
+    write(root, GEN_FILE, "/* c */\n" + GEN_TEXT)
+    failed = own_flag_step(root, base, "header in build/", 0, 0)
+    git(root, "mv", "inc_a", "inc_b")
+    write(root, "CMakeLists.txt", SELF_TEST_CMAKE.replace("inc_a", "inc_b"))
+    failed |= own_flag_step(root, base, "base needs its own flags", 0, 1)
+    write(root, H_FILE, '#include "h.h"\nint f(void) { int x; int y; return 0; }\n')
+    failed |= own_flag_step(root, base, "base needs its own flags, added warning", 1, 1)
+    return failed
+
+
+def self_test_in(root):
+    """The steps of SELF_TEST_STEPS, the count of LOUD_FILE, then own_flag_steps, in a
+    repository in root."""
+    base = first_commit(root)
     failed = 0
     for name, rel, text, want in SELF_TEST_STEPS:
-        with open(os.path.join(root, rel), "w", encoding="utf-8") as f:
-            f.write(text)
+        write(root, rel, text)
         git(root, "add", rel)
-        git(root, *commit)
-        got = subprocess.run([sys.executable, os.path.abspath(__file__), "--check", base],
-                             cwd=root, capture_output=True, text=True).returncode
+        git(root, *COMMIT)
+        got = check_step(root, base)[0]
         print(f"self-test {name}: exit {got}, want {want}")
         failed |= got != want
     out = subprocess.run([sys.executable, os.path.abspath(__file__), "--print"],
@@ -300,6 +400,7 @@ def self_test_in(root):
     got = [s for s in out if s.startswith(LOUD_FILE + " ")]
     print(f"self-test no -w, one -Wconversion warning: {got}, want {LOUD_FILE} warnings 1")
     failed |= got != [f"{LOUD_FILE} warnings 1"]
+    failed |= own_flag_steps(root, base)
     print("self-test " + ("FAILED" if failed else "passed"))
     return 1 if failed else 0
 
@@ -309,10 +410,13 @@ def main(argv):
     if argv == ["--self-test"]:
         return self_test()
     root = git(os.getcwd(), "rev-parse", "--show-toplevel")
-    if argv == ["--print"]:
-        return do_print(root)
-    if argv[:1] == ["--check"] and len(argv) <= 2:
-        return do_check(root, argv[1] if len(argv) == 2 else None)
+    try:
+        if argv == ["--print"]:
+            return do_print(root)
+        if argv[:1] == ["--check"] and len(argv) <= 2:
+            return do_check(root, argv[1] if len(argv) == 2 else None)
+    except CompileFailed as e:
+        sys.exit(str(e))
     sys.exit(__doc__.strip())
 
 

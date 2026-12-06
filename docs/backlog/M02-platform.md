@@ -18,7 +18,7 @@ Goal: the header every new C file starts from (AGENTS.md, sections 6 and 8). No 
 includes it yet; M2-13 gives the trace files its types.
 
 - Before the change the acceptance command exits 8: no test is named `types_`.
-- `Platform/src/types.h`, in this order:
+- `Platform/src/plat_types.h`, in this order:
   - The three refusals, before any `#include`, each with a message that names what it refuses:
     `#error` when `_MSC_VER` is defined; `_Static_assert(__SIZEOF_POINTER__ == 8, ...)`;
     `_Static_assert(__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__, ...)`. GCC and Clang define
@@ -34,6 +34,11 @@ includes it yet; M2-13 gives the trace files its types.
   under `-std=c17 -Wall -Wextra -Wpedantic -Wconversion -Werror`: `format(printf, ...)` passes
   under GCC 16.2 and Clang 23.1 on Linux and fails under MinGW-w64 GCC 16.2 (`unknown
   conversion type character 'z' in format`); `format(gnu_printf, ...)` passes under the three.
+- The name is not `types.h`. `Game/src/types.h` exists and `Game/src` is an include directory
+  of every target (`include_directories` in `CMakeLists.txt`), so `#include <types.h>` finds
+  that file unless `Platform/src` is put before it target by target, and a file of `Game/src`
+  that includes `"types.h"` finds it whatever the order (M2-13 is such a file). A name of its
+  own needs no order.
 - `tests/unit/test_types.c` is built with the options of new files (`NEW_C_OPTIONS`) and
   `-DNDEBUG`, with `Platform/src` as an ordinary include directory, not `SYSTEM`: a warning in
   the header stops the build. Seven CMake tests, label `unit`:
@@ -68,6 +73,21 @@ includes it yet; M2-13 gives the trace files its types.
   `NDEBUG`, without file, line or text, or ending without `abort`; each refusal removed; each
   attribute macro defined empty.
 
+Seen by its review, left as it is (pull request 167):
+
+- Three changes to the header pass the seven tests: `countof` without its division (the
+  array of the test has elements of one byte), an `assert` that fails whatever its condition
+  (no test passes a true one through it), and `printf` for `gnu_printf` (only MinGW-w64 shows
+  it, as said above). The next change to the header adds the first two cases to the test.
+- `<assert.h>` included after the header puts the library's macro back, which `NDEBUG` turns
+  off. `G/duke3d.h:71` includes `G/dukeunix.h`, which includes it (line 39): a new file that
+  includes `duke3d.h` after `plat_types.h` asserts with the library's macro. M2-17 takes the
+  include out of the headers.
+- The five compile tests pass `-std=c17` and `-I` for `Platform/src` besides the options of
+  the table.
+- `CMakeLists.txt` holds the number of the line of `test_types.c` that asserts, 108. A line
+  added above it changes both.
+
 ## M2-02 Strict C17 build
 
 - Kind: refactor
@@ -99,8 +119,11 @@ Measured on 2026-12-06 on `7fd5c42`:
   `E/network.c` compiles to an empty body, or to `return 0`. `E/win32_compat.h` does not
   define it.
 - The port holds the 17 symbols of `network.c` and the variables of `E/dummy_multi.c`. Of the
-  20 symbols of `E/mmulti.c` it holds one name, `syncstate`, which `dummy_multi.c` defines
-  too. It holds no symbol of ENet. (`nm` of `build/duke3d` against `nm` of each member of
+  20 symbols `E/mmulti.c` defines (`nm` types `T`, `D`, `B`, `R`) it holds one name,
+  `syncstate`, which `dummy_multi.c` defines too. Its object has 8 common symbols besides:
+  `_argc`, `_argv`, `connecthead`, `connectpoint2`, `myconnectindex` and `numplayers` are
+  also those of other members and are in the port; `crctable` and `tmpmax` are not in it. It
+  holds no symbol of ENet. (`nm` of `build/duke3d` against `nm` of each member of
   `build/libEngine.a`.)
 - `Engine/src/enet/` holds 12 files: headers, `README`, `LICENSE`, `ChangeLog`. No C source.
 - Ten functions of `network.c` are called under `Game/src`: `initmultiplayers`, `sendpacket`,
@@ -128,7 +151,10 @@ The change:
   three callers are under `Game/src`, and two `(void)` statements keep the warning count of
   the file from rising (`tools/check/baseline.py`).
 - The line `#define USER_DUMMY_NETWORK 1` goes from `E/unix_compat.h:65` and
-  `E/macos_compat.h:60`.
+  `E/macos_compat.h:60`, each with the blank line after it.
+- A comment that describes only what goes, goes with it: the one above `callcommit` in
+  `network.c` (the choice between the two modes) and the one above the loop in
+  `_platform_init`. `network.c` may end with a line end.
 - `E/multi.c` stays: it is Ken Silverman's file, not built.
 - Nothing under `Game/src` changes. Two comments there name the deleted files and stay:
   `G/game.c:10795` is the original's (`RECON: GAME.C:10533`), and `G/game.c:490` leaves when
@@ -141,6 +167,12 @@ The change:
 - Tested by the acceptance command: one of the listed files left in the tree; a kept source
   file that names what was removed; a port that does not build, or whose three traces differ
   from DOS.
+
+Seen by its review, left as it is (pull request 168): the `grep` of the acceptance command knows six
+names. A prototype of one of the four functions without a caller left in `network.h`, or
+`mmulti.c` named in a comment, passes it; the diff removes all of them. The blank line 745 of
+`display.c`, between the call and the loop, went with them. No macOS or Windows build was
+made: on Windows the ten functions did the transport's work before and now do nothing.
 
 ## M2-04 Frame hashes of the port itself
 
@@ -232,18 +264,118 @@ The tool:
   `rand()`. Those belong to the frame test against DOS (M5). The lines depend on three tics
   a frame: an issue that changes how untimed playback counts says so and writes them again.
 
-## M2-05 SDL3 and video through the platform layer
+## M2-05 SDL3 in place of SDL 1.2
 
 - Kind: non-simulation
-- Depends: M2-01, M2-04
+- Depends: M2-04, M2-09, M2-14
 - Traces: unchanged
-- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L "unit|retail|selfframes" --no-tests=error --output-on-failure'`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L "unit|retail|selfframes" --no-tests=error --output-on-failure && ! ldd build/duke3d | grep -i sdl && nm build/duke3d | grep -q " T SDL_CreateWindowAndRenderer$" && ! grep -n -E "SDL12|pkg_check_modules|PkgConfig" CMakeLists.txt && ! grep -rIn -E "\"SDL\.h\"|SDL_WM_|SDLK_|SDL_SetColors|SDL_ListModes" Engine/src Game/src'`
 - Runs on: data
 
-CMake fetches SDL3 at a pinned release, checks its sha256, builds it and links it statically.
-`Platform/src/plat.h` and `plat_video.c`: the engine hands over a 320x200 8-bit frame and a palette;
-the platform converts and scales to 4:3. `Engine/src/display.c` loses every SDL call. Video sizes:
-vanilla's list only. The headless mode the tests use stays (`SDL_VIDEODRIVER=dummy`).
+Goal: the port links SDL3, statically, and nothing else of SDL. This issue changes the
+library and the calls into it where they stand. It moves no code into the platform layer and
+adds no behaviour: M2-06 (input), M2-07 (clock) and M2-15 (video) do that, each with tests.
+
+Measured on 2026-12-06 in a scratch tree, `e46238c` with the audio library replaced as M2-09
+says and changed as below:
+
+- It builds. `ldd build/duke3d` names libm and libc. The three 1.5 traces are identical to
+  DOS and the ten `unit` tests pass.
+- Under `SDL_VIDEODRIVER=dummy` the port still shows every frame: in `1.5/demo1` a debugger
+  stops at the 301st call of `SDL_RenderPresent`, after 44 calls of `SDL_SetPaletteColors`.
+- SDL 3.4.22 shows a texture of `SDL_PIXELFORMAT_INDEX8` through a palette
+  (`SDL_SetTexturePalette`) in each renderer the review machine has (`opengl`, `opengles2`,
+  `vulkan`, `gpu`, `software`): a pixel read back has the colour of its palette entry, and
+  the new colour one frame after `SDL_SetPaletteColors`. `SDL_SaveBMP` of a surface of that
+  format with a palette writes an 8-bit BMP.
+- The release: `SDL3-3.4.22.tar.gz`, 15668511 bytes, sha256
+  `60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427`, at
+  `https://github.com/libsdl-org/SDL/releases/download/release-3.4.22/`. Fetched, configured
+  and built it adds about 30 seconds to a first build and 115 MB to `build/`.
+- In `ubuntu:24.04` with the packages of `tools/ci-runner/Containerfile`, SDL's configure
+  stops (`SDL could not find X11 or Wayland development libraries`). With
+  `-DSDL_UNIX_CONSOLE_BUILD=ON` it configures and builds with the video drivers `dummy` and
+  `offscreen`, and a window opens under `SDL_VIDEODRIVER=dummy`.
+- `python3 tools/check/style.py --check` passes and `Engine/src/display.c` has 42 warnings
+  where `e46238c` has 46 (`baseline.py --print`), once the new lines are written as said
+  under "Counts".
+- Before the change the acceptance command exits 1 at `ldd`, which names `libSDL-1.2.so.0`.
+
+`CMakeLists.txt`:
+
+- `cmake_minimum_required(VERSION 3.24)`: `FetchContent` then takes
+  `DOWNLOAD_EXTRACT_TIMESTAMP TRUE`, without which CMake 4.5 prints a warning on every run
+  (measured: none with it).
+- The two `PkgConfig` lines and every `${SDL12_...}` go. In their place, before the first
+  `add_compile_options` so that the tree's options do not reach SDL's files:
+  `include(FetchContent)`, `SDL_STATIC ON`, `SDL_SHARED OFF` and `SDL_TEST_LIBRARY OFF` set
+  in the cache, `FetchContent_Declare(SDL3 URL ... URL_HASH SHA256=...)` with the release
+  above, `FetchContent_MakeAvailable(SDL3)`.
+- `Game` and `Engine` link `SDL3::SDL3-static` as `PUBLIC`: their files get its include
+  directory and `duke3d` its link line.
+- `.github/workflows/retail.yml` configures with `-DSDL_UNIX_CONSOLE_BUILD=ON`: the runner
+  shows nothing and its image stays as it is.
+
+The game's files:
+
+- `G/global.c:513` includes `<SDL3/SDL.h>`; its `SDL_Quit()` stays.
+- `G/menues.c` loses its include and `extern SDL_Surface *surface` (lines 33 and 37). Its
+  three calls of `SDL_WM_GrabInput` (2684 to 2692, 2735) become calls of two functions that
+  join `E/display.c` and `E/display.h`, `mouse_grabbed` and `mouse_grab_toggle`; the Ctrl+M
+  code of `sdl_key_filter` calls the second. Its `SDL_QuitSubSystem(SDL_INIT_VIDEO)` (3189)
+  becomes `_uninitengine()`, which is that call.
+- The includes of `"SDL.h"` that no Linux build compiles go: `G/game.c:28-29` (the `#elif`
+  for Apple), `G/duke3d.h:82-85` and `G/dukewin.h:10-12` (`USE_SDL` is defined nowhere).
+
+`E/display.c` includes `<SDL3/SDL.h>`. Each call keeps its place:
+
+| SDL 1.2 | SDL3 |
+|---|---|
+| `SDL_SetVideoMode(w, h, 8, flags)` and the surface it returns | `SDL_CreateWindowAndRenderer` with the title; `surface` is `SDL_CreateSurface(w, h, SDL_PIXELFORMAT_INDEX8)` with `SDL_CreateSurfacePalette`; a streaming texture of that format and size with `SDL_SetTexturePalette` of the same palette and `SDL_SCALEMODE_NEAREST`; `SDL_SetRenderLogicalPresentation(renderer, w, h, SDL_LOGICAL_PRESENTATION_LETTERBOX)`. The four are destroyed before a new mode is set and before each `SDL_QuitSubSystem(SDL_INIT_VIDEO)` |
+| `SDL_FULLSCREEN`, `SDL_HWPALETTE` | `SDL_WINDOW_FULLSCREEN`, nothing |
+| `SDL_UpdateRect`, both calls | `SDL_UpdateTexture` from the surface, `SDL_RenderClear`, `SDL_RenderTexture` over the whole output, `SDL_RenderPresent` |
+| `SDL_SetColors` | `SDL_SetPaletteColors` on that palette; `a` is 255 where `unused` was written. The conversion of the 6-bit values stays as it is (M2-15) |
+| `surface->format->palette` | that palette |
+| `SDL_WM_SetCaption` | goes: the title is given at creation |
+| `SDL_LoadBMP_RW(SDL_RWFromMem(...), 1)`, `SDL_SetColorKey`, `SDL_WM_SetIcon` | once the window exists: `SDL_LoadBMP_IO(SDL_IOFromConstMem(...), true)`, `SDL_SetSurfaceColorKey`, `SDL_SetWindowIcon`, `SDL_DestroySurface` |
+| `SDL_WM_GrabInput(SDL_GRAB_QUERY) == SDL_GRAB_ON` | `SDL_GetWindowRelativeMouseMode(window)` |
+| `SDL_WM_GrabInput` on or off, with its `SDL_ShowCursor` | `SDL_SetWindowRelativeMouseMode(window, true)` or `false` |
+| `get_physical_resolutions` (`SDL_ListModes`, `SDL_GetVideoInfo`) and the loop that adds its sizes | go: SDL3 scales a frame of any size. The list keeps `stdres` and `BUILD_USERSCREENRES` until M2-15 |
+| `scancodes[SDLK_LAST]`, `SDLK_x`, `event->key.keysym.sym` | `scancodes[SDL_SCANCODE_COUNT]`, the `SDL_SCANCODE_` name of the same key (113 uses; `QUOTE` is `APOSTROPHE`, `BACKQUOTE` `GRAVE`, `NUMLOCK` `NUMLOCKCLEAR`, `SCROLLOCK` `SCROLLLOCK`, `PRINT` `PRINTSCREEN`, `KP0` `KP_0` and so on), `event->key.scancode` |
+| `event->key.state == SDL_PRESSED`, `keysym.mod & KMOD_x`, `KMOD_NONE` | `event->key.down`, `event->key.mod & SDL_KMOD_x`, `SDL_KMOD_NONE` |
+| a key that repeats | SDL 1.2 sent no event here. A key event with `repeat` set is dropped |
+| `SDL_KEYDOWN`, `SDL_KEYUP`, `SDL_MOUSEMOTION`, `SDL_MOUSEBUTTONDOWN`, `SDL_MOUSEBUTTONUP`, `SDL_JOYBALLMOTION`, `SDL_JOYBUTTONDOWN`, `SDL_JOYBUTTONUP`, `SDL_QUIT` | `SDL_EVENT_KEY_DOWN`, `SDL_EVENT_KEY_UP`, `SDL_EVENT_MOUSE_MOTION`, `SDL_EVENT_MOUSE_BUTTON_DOWN`, `SDL_EVENT_MOUSE_BUTTON_UP`, `SDL_EVENT_JOYSTICK_BALL_MOTION`, `SDL_EVENT_JOYSTICK_BUTTON_DOWN`, `SDL_EVENT_JOYSTICK_BUTTON_UP`, `SDL_EVENT_QUIT` |
+| the wheel, buttons 4 and 5 of SDL 1.2 | `SDL_EVENT_MOUSE_WHEEL` sets bit 3 of `mouse_buttons` when `wheel.y > 0` and bit 4 when it is below 0, as those buttons did. A button above `SDL_BUTTON_RIGHT` is dropped: 4 and 5 are side buttons in SDL3 |
+| `event->button.state`, `event->motion.xrel` and `yrel` | `event->button.down`; the two are `float` and are cast |
+| `SDL_Init(...) == -1` and `!= 0`, `SDL_INIT_NOPARACHUTE` | `!SDL_Init(...)`; the flag goes |
+| `SDL_NumJoysticks`, `SDL_JoystickName(i)`, `SDL_JoystickOpen(i)` | `SDL_GetJoysticks(&n)`, freed with `SDL_free`; `SDL_GetJoystickNameForID`; `SDL_OpenJoystick` |
+| `SDL_JoystickNumAxes`, `NumButtons`, `NumHats`, `NumBalls`, `SDL_JoystickGetAxis`, `GetHat`, `GetButton`, `SDL_JoystickUpdate`, `SDL_JoystickClose` | `SDL_GetNumJoystickAxes`, `Buttons`, `Hats`, `Balls`, `SDL_GetJoystickAxis`, `Hat`, `Button`, `SDL_UpdateJoysticks`, `SDL_CloseJoystick` |
+| `SDL_JoystickEventState(SDL_QUERY)` | goes: nothing read its result |
+| `SDL_VideoDriverName(buffer, n)` | `SDL_GetCurrentVideoDriver()` |
+| `SDL_putenv("SDL_VIDEODRIVER=Quartz")`, `putenv("SDL_VIDEO_CENTERED=1")` | go: SDL3 has no driver of that name and reads no such variable |
+| `SDL_FillRect` | `SDL_FillSurfaceRect` |
+| `SDL_GetTicks()` | the same; it returns 64 bits and is cast |
+| `output_surface_info`, `__append_sdl_surface_flag` and its macro, `output_driver_info`, `output_sdl_versions` | go with their three calls: they print fields SDL3 does not have |
+
+- Unchanged: `SDL_SaveBMP`, `SDL_PollEvent`, `SDL_Delay`, `SDL_Quit`, `SDL_QuitSubSystem`,
+  `SDL_GetError`, `SDL_ClearError`, `SDL_MUSTLOCK`, `SDL_LockSurface`, `SDL_UnlockSurface`,
+  `SDL_Color`, `SDL_Rect`, and every line the table does not name: comments, lines inside
+  `#if 0`, the shape of the event code, the timer, the calls into `plat_frame.c` (M2-04).
+- The variable that holds the SDL palette is not named `palette`: the engine has that name.
+- Counts: the new lines of `display.c` and `display.h` have braces and the project's types,
+  so that no count of `tools/check/style.py` rises; `display.h` includes `plat_types.h`
+  (measured: the tree builds). The warnings of `display.c` do not rise: `(void)` for the four
+  parameters of `_updateScreenRect`, which SDL3 does not take, and `dummyString` goes with
+  the call that filled it.
+- `tools/tracespike/` is not kept building.
+- Tested by the acceptance command: the port linked with SDL 1.2, or with a shared SDL3; a
+  name of the `grep` left in a source file; `PkgConfig` left in the build file; a hash that
+  is not the release's (the configure stops).
+- Not tested by it: what the window shows, the key table, the mouse and the joystick. No
+  test here reads a screen or presses a key. They are judged by the table against SDL's
+  headers (`build/_deps/sdl3-src/include/SDL3/`, and `SDL_oldnames.h` there for the
+  renames), and by a debugger that reaches `SDL_RenderPresent` once for each frame of a
+  demo. M2-06 and M2-15 replace this code and test what they write.
 
 ## M2-06 Input through the platform layer
 
@@ -252,6 +384,9 @@ vanilla's list only. The headless mode the tests use stays (`SDL_VIDEODRIVER=dum
 - Traces: unchanged
 - Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L "unit|retail" --no-tests=error --output-on-failure'`
 - Runs on: data
+
+M2-05 left the event, mouse and joystick code of `Engine/src/display.c` translated to SDL3
+where it stood, and untested. This issue replaces it.
 
 `plat_input.c`: SDL events become DOS scan codes in `KB_KeyDown[]`, mouse and joystick deltas.
 Sampled once per tic at a fixed point of the loop; no callback writes game state.
@@ -271,30 +406,271 @@ reads MACT's from the EXE.
 of the loop. `DN3D_UNTIMED` (M1-11) moves here. `tests/unit/test_clock.c` drives it with a fake
 time source: 1 second gives 120, a long stall gives the right total, the count never goes back.
 
-## M2-08 Files through the platform layer
+Also the library's clock, which M2-08 left: `clock` (`G/config.c:126-127`, the wait of
+`RECON: CONFIG.C:181-182`), `time` and `localtime` (`G/console.c:418`, `G/game.c:10601-10602`,
+`G/global.c:437` and `446`).
+
+## M2-08 File calls through the platform layer
 
 - Kind: non-simulation
-- Depends: M2-01
+- Depends: M2-04, M2-09
 - Traces: unchanged
-- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L "unit|retail" --no-tests=error --output-on-failure'`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -R "^plat_file$" --no-tests=error --output-on-failure && ctest --test-dir build -L "unit|retail" --no-tests=error --output-on-failure && ! nm -A -u build/libGame.a build/libEngine.a build/libtrace.a build/libsound_off.a | grep -E " U (open|read|write|close|lseek|stat|mkdir|unlink|fopen|fclose|fread|fwrite|fseek|fgets|fputs|fflush|opendir|readdir|closedir)$" | grep -v -E "filesystem\.c\.o: +U (open|read|lseek|close)$|global\.c\.o: +U (opendir|readdir|closedir)$" && python3 tools/check/baseline.py --check "$(git merge-base origin/master HEAD)"'`
 - Runs on: data
 
-`plat_file.c`: open, read, write, seek, size, and finding a file whatever the case of its name.
-`Engine/src/filesystem.c`, `Game/src/config.c` and the demo and savegame code call it and nothing
-else. Delete `unix_compat.h`, `win32_compat.h`, `macos_compat.h`, `DbgHelp.h` and what only they
-needed. `tests/unit/test_file.c` works in a temporary directory.
+Goal: the file and directory functions of the C library are called in one file of the
+platform layer (AGENTS.md, section 11). This issue is a seam and nothing more: each call
+outside that file keeps its arguments and gains a prefix. It adds no behaviour and no
+interface of its own; the calls take their shape when their files converge (M3) and when the
+formats get their issues (M3-11, M6-02, M6-05). The calls that run beneath map, demo and CON
+loading are simulation code (AGENTS.md, section 5): M2-16 moves them, with the proof a
+refactor owes.
 
-## M2-09 Sound off behind the platform interface
+Measured on 2026-12-06 in a scratch tree, `27e2b97` with the branch of M2-09 merged and
+changed as below:
+
+- Before, the objects of `libGame.a`, `libEngine.a` and `libtrace.a` import 21 file and
+  directory functions of the C library, 59 imports in all (`nm -u`): `access close closedir
+  fclose fflush fgets fopen fputs fread fseek fstat fwrite lseek mkdir open opendir read
+  readdir stat unlink write`. `fprintf` is imported too, and five objects print to `stderr`
+  with it (`STUBBED`, `G/dukeunix.h:20`): `nm` does not tell its file calls from those.
+- After, the tree builds and the 14 tests of `unit` and `retail` pass, the three traces
+  identical. Of the 19 names of the acceptance command the objects import only what
+  loading keeps: `open read lseek close` in `filesystem.c.o` and `opendir readdir closedir`
+  in `global.c.o`.
+- With `plat_` taken off the 20 names again, the 13 files differ from their old text by
+  the include line alone, and `G/dukeunix.h` by its macro.
+- `tools/check/baseline.py --check` is not worse. `tools/check/style.py --check` counts one
+  line over 100 columns: the link line of `duke3d` with one more library on it.
+  `tools/check/converge.py --check` exits 1, `Game/src/gamedef.c: 79 not allowed, committed
+  77`.
+- The first directive of `G/sounds.c`, `G/config.c` and `G/game.c` opens an `#if` that the
+  build leaves out. With the new include inside it the tree still builds and its tests
+  pass: the tree compiles a call of an undeclared function without a word (`-w`,
+  `-fpermissive`), and a `FILE *` then comes back as an `int`. `baseline.py --check` is what
+  shows it: `Game/src/config.c: warnings 14 -> 19`, `Game/src/game.c: warnings 390 -> 404`,
+  `Game/src/sounds.c: warnings 23 -> 24`.
+- Before the change the acceptance command exits 8: no test is named `plat_file`.
+
+`Platform/src/plat_file.c` and `plat_file.h`, new code. Each function calls the library
+function of its name with the arguments it got and returns its result:
+
+| Prototype |
+|---|
+| `i32 plat_open(const char *name, i32 flags, ...);` |
+| `size plat_read(i32 fd, void *buffer, usize count);` |
+| `size plat_write(i32 fd, const void *buffer, usize count);` |
+| `i32 plat_close(i32 fd);` |
+| `i64 plat_lseek(i32 fd, i64 offset, i32 whence);` |
+| `i32 plat_stat(const char *name, struct stat *out);` |
+| `i32 plat_mkdir(const char *name);` |
+| `i32 plat_unlink(const char *name);` |
+| `FILE *plat_fopen(const char *name, const char *mode);` |
+| `i32 plat_fclose(FILE *file);` |
+| `usize plat_fread(void *buffer, usize item_size, usize count, FILE *file);` |
+| `usize plat_fwrite(const void *buffer, usize item_size, usize count, FILE *file);` |
+| `i32 plat_fseek(FILE *file, i64 offset, i32 whence);` |
+| `char *plat_fgets(char *line, i32 line_size, FILE *file);` |
+| `i32 plat_fputs(const char *text, FILE *file);` |
+| `i32 plat_fprintf(FILE *file, const char *format, ...) ATTR_PRINTF(2, 3);` |
+| `i32 plat_fflush(FILE *file);` |
+| `DIR *plat_opendir(const char *name);` |
+| `struct dirent *plat_readdir(DIR *dir);` |
+| `i32 plat_closedir(DIR *dir);` |
+
+- `plat_open` reads its third argument only when `flags` has `O_CREAT`: the calls have two
+  arguments or three. `plat_fprintf` goes through `vfprintf`.
+- `plat_mkdir` takes the name alone and gives the mode `0777`: the macro of
+  `G/dukeunix.h:96` did that for the three calls, and goes with its two comment lines.
+- `size` and `usize` stand where the library has `ssize_t` and `size_t`, `i64` where it has
+  `off_t` and `long`. The handles stay the library's (`FILE *`, `DIR *`, a descriptor, and
+  `struct stat` and `struct dirent`): the header includes `<dirent.h>` and `<sys/stat.h>`.
+- No function is `ATTR_MUST_USE` and none handles an error. The callers do with a result
+  what the 1.5 source does, which includes dropping it (`RECON: GAME.C:8634-8635`), and a
+  must-use result would add a warning to an original file at each such call.
+
+The calls renamed, 111 in 13 files:
+
+| File | Calls |
+|---|---|
+| `E/display.c` | `fopen` 2, `fwrite` 4, `fclose` 2 |
+| `E/engine.c` | `open` 1, `write` 3, `close` 1 |
+| `E/filesystem.c` | `fread` 4, `fwrite` 6, `lseek` 1 (line 391) |
+| `G/config.c` | `fopen` 3, `fclose` 3 |
+| `G/console.c` | `fopen` 1, `fgets` 1, `fclose` 1 |
+| `G/game.c` | `open` 1, `read` 1, `close` 1, `fopen` 1, `fwrite` 20, `fseek` 1, `fclose` 2, `opendir` 1, `readdir` 1, `mkdir` 2, `unlink` 1 |
+| `G/gamedef.c` | `fopen` 1, `fwrite` 1, `fclose` 2 |
+| `G/global.c` | `open` 5, `read` 1, `write` 2, `fopen` 1, `fprintf` 1, `fclose` 1, `opendir` 2, `readdir` 1, `closedir` 1, `mkdir` 1 |
+| `G/menues.c` | `open` 1, `write` 1, `close` 1, `fopen` 1, `fclose` 1, `opendir` 1, `readdir` 1, `closedir` 1, `stat` 1 |
+| `G/rts.c` | `lseek` 2 |
+| `G/scriplib.c` | `fopen` 2, `fgets` 1, `fprintf` 6, `fclose` 2 |
+| `G/sounds.c` | `unlink` 1 |
+| `G/trace.c` | `fopen` 1, `fputs` 1, `fflush` 1 |
+
+- A call is one of the 20 names followed by `(`, outside comments and strings, in a `.c`
+  file the build compiles or a header of `Engine/src` or `Game/src`. It is renamed in every
+  branch of the preprocessor, also one the build leaves out (`G/global.c:573` and `608`).
+  Nothing else on the line changes.
+- A call whose stream is `stderr` or `stdout` stays: it prints, it reads no file. They are
+  `G/global.c:885`, `E/engine.c:7469`, `G/trace.c:390` and the two forms of `STUBBED`.
+- These stay for M2-16, beneath loading: in `E/filesystem.c` lines 74, 83, 114, 134 and 140
+  (`initgroupfile`), 287 (`kopen4load`), 335, 341 and 348 (`kread`), 411 (the `fstat` of
+  `filelength`) and 452 (`kclose`); in `G/global.c` lines 238, 260, 269, 280 and 290
+  (`FixFilePath`), 592 and 594 (`SafeFileExists`). `klseek` (line 391) is renamed here: the
+  tile loader alone calls it (`E/tiles.c:152`). The port's own `filelength`
+  (`E/filesystem.c:409`) and its calls keep their name.
+- Functions nothing calls are renamed like the rest. None is deleted.
+- Each of the 13 files includes the header: `"plat_file.h"` as the first directive of an
+  original file, before every `#if`, and `<plat_file.h>` after `<plat_types.h>` in
+  `G/trace.c`. An original file then keeps the `assert` it has: a later header brings
+  `<assert.h>` in (M2-01, seen by its review).
+- `CMakeLists.txt`: `plat_file.c` is built with the options of new code, in the library of
+  the platform layer where M2-04 put `plat_frame.c`. `duke3d` and `test_trace` link it:
+  `G/trace.c` calls it now. A line that passes 100 columns is wrapped.
+- `tests/unit/test_plat_file.c`, CMake test `plat_file`, label `unit`. It works in a
+  directory it makes under `TMPDIR` (`/tmp` without it) and removes, with the file mask
+  set to 0, and checks each of the 20 functions against what it left on disk:
+  - `plat_mkdir` makes a directory that `plat_stat` shows as one, with the mode `0777`.
+  - `plat_open` with `O_CREAT` and a mode makes a file of that mode; without `O_CREAT` and
+    with two arguments it opens it; a missing name gives -1. Bytes written with
+    `plat_write` come back through `plat_read` from the offset `plat_lseek` set, and
+    `plat_lseek` to the end gives the size. `plat_close` gives 0, then -1 for the same
+    descriptor.
+  - `plat_fopen`, `plat_fwrite`, `plat_fputs`, `plat_fprintf` with a conversion,
+    `plat_fflush` and `plat_fclose` write a file whose bytes `plat_fread`, `plat_fseek` and
+    `plat_fgets` then give back; a missing name gives `NULL`.
+  - `plat_opendir`, `plat_readdir` and `plat_closedir` list the names made, and no other
+    but `.` and `..`.
+  - `plat_unlink` removes a file: 0, then -1.
+- `tools/check/allowlist/gamedef.c.txt`, a new file: the two hunks the rename adds in
+  `copydefaultcons`, each with the reason `platform`: the `fwrite` (`RECON: GAMEDEF.C:7739`,
+  hash `933b05ce6d122ec0` in the scratch tree) and the last `fclose` (`RECON:
+  GAMEDEF.C:7742`, `6287cc6f2d0f92c3`). The count of `converge.json` stays 77. The two other
+  renamed lines of that function are in hunks that differ already.
+- Tested by the acceptance command: a function of the seam that does not do what the
+  library function does (a result dropped, an argument not passed on, the third argument of
+  `plat_open`, the mode of `plat_mkdir`); one of the 19 names still imported by an object
+  that has no call of it beneath loading; the include of an original file where the build
+  does not read it; a trace that differs from DOS.
+- Not tested by it: that a renamed call does what it did. No test saves a game, records a
+  demo, writes the config file, lists user maps or makes the screenshot directory. And
+  `nm` does not see the seven calls of `fprintf`, the `lseek` of `E/filesystem.c:391`, nor
+  the four directory calls of `_dos_findfirst` and `_dos_findnext` in `G/global.c`. All of
+  these are judged by the diff: with the prefix taken off the 20 names, the 13 files and
+  `dukeunix.h` differ from the base by what is said above and nothing else.
+
+Not here:
+
+- The 18 calls beneath loading (M2-16).
+- `printf`, `puts`, `getchar` and `exit`: the console and the process.
+- `clock`, `time` and `localtime` (M2-07). `getenv` and `putenv` in `E/display.c` (M2-05,
+  M2-06, M2-07, M2-15). `SDL_SaveBMP` (M2-15).
+- The Win32 calls of the branches under `#ifdef _WIN32` (`G/game.c:7990-8043`), which no
+  build here compiles (M2-12).
+- Finding a file whatever the case of its name: `FixFilePath` stays where it is.
+- The compat headers (M2-17).
+
+## M2-09 Sound off: a silent audio library, no SDL_mixer
 
 - Kind: non-simulation
-- Depends: M2-05
+- Depends: M1-10, M2-01
 - Traces: unchanged
-- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L retail --no-tests=error --output-on-failure && ! grep -rIl SDL_mixer Engine Game Platform CMakeLists.txt'`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -R "^sound_off$" --no-tests=error --output-on-failure && ctest --test-dir build -L "unit|retail" --no-tests=error --output-on-failure && ! git ls-files | grep -E "^(Game/src/midi/|tools/tracespike/mixstub/|Game/src/dummy_audiolib\.c)" && ! git ls-files Game/src/audiolib | grep -v -E "/(fx_man|music|sndcards|usrhooks)\.h$" && ! grep -rIl -E "SDL_mixer\.h|mixstub|\bMix_" --include="*.[ch]" --include=CMakeLists.txt Engine/src Game/src CMakeLists.txt && ! nm build/duke3d | grep -E " [TtDdBb] (MV_|DSL_)"'`
 - Runs on: data
 
-Remove the SDL_mixer stub and `Game/src/midi`. The game links a silent implementation of the calls
-`Game/src/sounds.c` makes. What the simulation reads of the sound state keeps the values it has
-today with sound off. M6 brings the real mixer.
+Goal: the port links no sound code and no stand-in for SDL_mixer. The calls the game makes into
+the audio library reach one new file that plays nothing. M6-07 and M6-08 bring the original
+library back from the 2003 release.
+
+Measured on 2026-12-06 on `e9dbff2`:
+
+- The port holds every symbol of the ten files of `Game/src/audiolib/` the build compiles
+  (`fx_man dsl ll_man multivoc mv_mix mvreverb nodpmi pitch user usrhooks`) and of
+  `Game/src/midi/sdl_midi.c`. `dsl.c` and `sdl_midi.c` call SDL_mixer, whose header is the
+  stand-in `tools/tracespike/mixstub/SDL_mixer.h`; `multivoc.c`, `multivoc.h` and `mvreverb.c`
+  call SDL. `Game/src/dummy_audiolib.c` defines no symbol: its functions are inside two
+  comments (lines 16 to 76 and 81 to 214).
+- The objects of `Game/src` refer to 26 functions of those files (`nm -u` of each member of
+  `build/libGame.a`): the 25 of the table below and `PlayMusic` (`G/sounds.c:264`,
+  `G/cvar_defs.c:325`; `G/audiolib/music.h:97`).
+- With sound off (`FXDevice = 13` and `MusicDevice = 13` in `tools/oracle/duke3d.cfg`, which
+  is `NumSoundCards`) the three 1.5 demos call five of them: `MUSIC_RegisterTimbreBank`,
+  `FX_StopAllSounds`, `MUSIC_StopSong`, `FX_SetReverb` and `FX_VoiceAvailable`.
+- `FX_VoiceAvailable` is the one whose result simulation code reads (`G/actors.c:1372`, in
+  `movefx`). With sound off it returns 1 today: the library was never started, `VoicePool`
+  is all zero and so is not an empty list (a debugger at its first call in DEMO1:
+  `MV_Installed` 0, the two pointers of `VoicePool` 0, result 1). The original has the same
+  code: `2003:` `audiolib/SOURCE/FX_MAN.C:753`, `MULTIVOC.C:1265`, `LINKLIST.H:100`. The
+  result decides whether `T1` of a `MUSICANDSFX` sprite becomes 1, a field the trace masks
+  (`docs/trace-format.md`): no trace test sees it, the unit test does.
+- Before the change the acceptance command exits 8: no test is named `sound_off`. On that
+  tree the first `git ls-files` lists 4 files, the second 73, the `grep` 4, and `nm` 129
+  symbols.
+
+The change:
+
+- `Game/src/sound_off.c`, a new file under the rules of new files: the 26 functions, each
+  doing nothing.
+
+| Result | Functions |
+|---|---|
+| `FX_Ok` | `FX_Init`, `FX_SetupSoundBlaster` (it writes none of its three outputs), `FX_Shutdown`, `FX_SetCallBack`, `FX_StopSound`, `FX_StopAllSounds`, `FX_Pan3D`, `FX_PlayVOC3D`, `FX_PlayWAV3D`, `FX_PlayLoopedVOC`, `FX_PlayLoopedWAV` |
+| 1 | `FX_VoiceAvailable` |
+| 0 | `FX_GetReverseStereo` |
+| an empty string | `FX_ErrorString` |
+| `MUSIC_Ok` | `MUSIC_Init`, `MUSIC_Shutdown`, `MUSIC_StopSong` |
+| none | `FX_SetVolume`, `FX_SetReverseStereo`, `FX_SetReverb`, `FX_SetReverbDelay`, `MUSIC_SetVolume`, `MUSIC_Continue`, `MUSIC_Pause`, `MUSIC_RegisterTimbreBank`, `PlayMusic` |
+
+- A play function returns `FX_Ok`, which `G/sounds.c` takes as no voice (`voice > FX_Ok`,
+  lines 425 and 490): `Sound[].num` stays 0, as it does with sound off.
+- The file includes `plat_types.h` (M2-01), then `<audiolib/fx_man.h>` and
+  `<audiolib/music.h>`, in the angle form, as `G/trace.c` includes `<duke3d.h>`: the quote
+  form finds them beside the file and not through the `SYSTEM` directory, and a warning of
+  `fixedPoint_math.h` then stops the build (measured). The prototypes stay as the two headers
+  have them; each definition spells `int` as `i32`, `unsigned` as `u32` and `unsigned char`
+  as `u8`, which are the same types on every host the project accepts, and the compiler
+  refuses a definition that does not agree with its prototype (measured on the six of
+  `dummy_audiolib.c` that did not).
+- `tests/unit/test_sound_off.c`, test `sound_off`, label `unit`: it links the new file and
+  nothing else of the game, and checks the result of each function of the table that has
+  one, and that `FX_SetupSoundBlaster` leaves its three outputs as they were. It includes
+  `plat_types.h` after the two headers: they bring `<assert.h>` in (`G/dukeunix.h:39`), and
+  the `assert` a file has is that of the last of the two it included (M2-01).
+- `CMakeLists.txt`: a library of the new file, built as `trace` is and with `Platform/src`
+  as an ordinary include directory, as `test_types` has it (the test likewise), takes the
+  place of `audio` and `midi` on the link line. Since M2-13 that directory is also one of
+  every target; the two targets name it all the same, as `test_types` still does. The lists
+  `A` and `A_SRC` and the two libraries go;
+  `dummy_audiolib` leaves the list `G`; `tools/tracespike/mixstub` leaves the two lists of
+  include directories. The comment above the link line names `usrhooks.c`, which is no
+  longer built: it is made true of what is left.
+- `Game/src/duke3d.h`: the line `#include "SDL_mixer.h"` goes. Nothing else under `Game/src`
+  changes but the deletions.
+- Deleted: `Game/src/midi/`, `tools/tracespike/mixstub/`, `Game/src/dummy_audiolib.c`, and
+  the 73 files of `Game/src/audiolib/` other than the four headers game files include
+  (`fx_man.h`, `music.h`, `sndcards.h`, `usrhooks.h`). Those 73 are another port's edit of the
+  Apogee code (SDL mutexes, a layer over SDL_mixer) and DOS drivers no build compiles. M6-08
+  starts from the text of record, `audiolib/SOURCE` of the 2003 release, which
+  `tools/check/fetch_refs.sh` fetches.
+- Other build files name deleted files and are not changed: the autotools and Visual Studio
+  files go in M2-10. `tools/tracespike/build-port.sh` and its `README.md` name `mixstub` and
+  are not changed either (AGENTS.md, section 5).
+- Measured in a scratch tree built to this text, with GCC 16.2: the acceptance command's
+  parts pass (the tests of the labels `unit` and `retail`, the two lists empty, no file
+  found by `grep`, no symbol found by `nm`); `tools/check/baseline.py --check` is not worse;
+  `tools/check/style.py --check` counts no `type` in the new file.
+- Tested by the acceptance command: a result other than the table's; an output of
+  `FX_SetupSoundBlaster` written; a listed file left in the tree; a kept source file that
+  names SDL_mixer; a port that still holds the library, does not build, or whose three traces
+  differ from DOS. No change of the new file moves a trace (seen by its author: with the two
+  3D play functions returning 2 the unit test fails and the three trace tests pass). The
+  trace tests guard the rest of the build here; their break is made in a reference trace.
+
+Seen, not part of this issue: with `FXDevice = 0` and `MusicDevice = 0` in a scratch copy of
+the config the scratch build starts and its three traces are still identical. What the
+simulation reads with sound on is M6-07's subject. `playmusic` (`G/sounds.c:258`) calls
+`PlayMusic`, which the original does not have; it stays until `sounds.c` converges, and so
+does its comment (line 263), which names SDL_mixer as a version of the code that came before.
 
 ## M2-10 One build system, licence files in place
 
@@ -315,17 +691,38 @@ The SPDX lines are those of AGENTS.md section 12, and `licences.py` requires the
 `GPL-2.0-or-later` in tools and tests. `AdditionRef-` is the SPDX 3.0 form for an exception that
 is not on the SPDX list. The exception's text goes to `LICENSES/Build-linking-exception.txt`.
 
+Measured on 2026-12-06 on `3d832bc`, to be used when this issue is brought to standard:
+
+- The tree has no licence text at all. Ken Silverman's is `build/refs/ken/BUILDLIC.TXT`, the
+  GPL's `build/refs/2003/GNU.TXT` (`tools/check/fetch_refs.sh`). His term 4 asks for three
+  comment lines somewhere in what is distributed, his file beside them, and a fourth line
+  in each source file that was modified.
+- The files of the other build systems: `Makefile.am`, `configure.ac`, `autogen.sh`,
+  `duke3d_vs2012.sln`, `vs2005/duke3d_vs2005.sln`, the nine files of `xcode/`,
+  `Engine/Engine.vcproj`, `Engine/Engine.vcxproj` and its `.filters`, `Engine/src/Makefile.am`,
+  the same three project files under `Game/`, `Game/Makefile.am`, `Game/src/Makefile.am`,
+  and `Game/chocolateDukeResources.rc`.
+- Of the 26 C files and headers of `Engine/src`, 7 have his three lines and the fourth
+  (`build.h cache.c cache.h draw.c engine.c fixedPoint_math.h multi.c`), 5 the three alone
+  (`display.c display.h draw.h engine.h win32_compat.h`) and 14 none (`dummy_multi.c
+  filesystem.c filesystem.h fixedPoint_math.c icon.h macos_compat.h network.c network.h
+  platform.h tiles.c tiles.h unix_compat.h windows/inttypes.h windows/stdint.h`).
+  `filesystem.c` holds his `CACHE1D.C` under another author's copyright line.
+- Of the 52 C files and headers of `Game/src`, 17 do not name the GNU General Public
+  License, the two trace files among them.
+
 ## M2-11 Layer check
 
 - Kind: non-simulation
-- Depends: M2-06, M2-07, M2-08, M2-09
+- Depends: M2-06, M2-07, M2-08, M2-09, M2-15, M2-16
 - Traces: unchanged
 - Acceptance: `python3 tools/check/layers.py`
 - Runs on: any
 
 `tools/check/layers.py` exits 1 when a file outside `Platform/` includes an SDL header or calls
 `fopen`, `open`, `socket`, `time`, `clock_gettime` or their kin (AGENTS.md, section 11). It must
-pass on the tree as M2-06 to M2-09 leave it. `--self-test` with two small made-up files.
+pass on the tree as M2-06 to M2-09, M2-15 and M2-16 leave it. `--self-test` with two small
+made-up files.
 
 ## M2-12 Builds on three systems on GitHub
 
@@ -338,7 +735,11 @@ pass on the tree as M2-06 to M2-09 leave it. `--self-test` with two small made-u
 `.github/workflows/build.yml` on GitHub-hosted runners: Ubuntu with GCC and with Clang, macOS with
 Clang, Windows with MinGW-w64 GCC through MSYS2. Each builds and runs `ctest -L unit`,
 `tools/backlog/check.py`, `tools/check/layers.py`, `tools/check/licences.py`. Actions pinned by
-commit. Trigger: pull requests and pushes to `master`. `tools/check/ci_green.sh WORKFLOW` uses
+commit. Trigger: pull requests and pushes to `master`. The Linux jobs install what SDL's
+configure needs for X11 and Wayland; measured in `ubuntu:24.04` on 2026-12-06, with these it
+configures with both: `libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev
+libxi-dev libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev libegl1-mesa-dev
+libdecor-0-dev`. `tools/check/ci_green.sh WORKFLOW` uses
 `gh` and exits 0 when the last run of that workflow for the checked-out commit succeeded in
 every job; it exits 1 when there is no run. No step caches or uploads `build/`: once a job runs
 `tools/check/fetch_refs.sh`, `build/refs/` holds CON, MAP and EXE files of the reference
@@ -349,16 +750,169 @@ repositories (`SKEPTIC.md`, row 16).
 - Kind: rename
 - Depends: M2-01
 - Traces: unchanged
-- Acceptance: `sh -c 'sh tools/check/bincmp.sh origin/master HEAD && python3 tools/check/style.py --check origin/master && ! grep -q M2-01 tools/check/style-allow.txt'`
+- Acceptance: `sh -c 'base=$(git merge-base origin/master HEAD) && sh tools/check/bincmp.sh "$base" HEAD && python3 tools/check/style.py --check "$base" && ! grep -q M2-01 tools/check/style-allow.txt && ! python3 tools/check/style.py --print | grep -E "^(Game/src/trace\.[ch]|tests/unit/test_trace\.c) type "'`
 - Runs on: any
 
 `G/trace.c`, `G/trace.h` and `tests/unit/test_trace.c` were written before the project had
 its types (M1-06). Each has a row in `tools/check/style-allow.txt` for the rule `type`, with
 the reason `M2-01`: 83, 3 and 27 on `7fd5c42`.
 
-- The three files include `Platform/src/types.h` and spell every type the rule counts as the
+- The three files include `plat_types.h` and spell every type the rule counts as the
   project's: `u8` for `uint8_t`, `i32` for `int`, `usize` for `size_t`, and so on. Each is
   the same type on the hosts the header accepts, so the compiled code does not change.
+- `CMakeLists.txt`: `Platform/src` joins `include_directories`, for every target.
+  `G/game.c:57` includes `trace.h` and so the new header; an include directory of the two
+  trace targets alone stops the build of `game.c` (measured).
 - Nothing else changes: `COUNT` stays (`countof` has another type), and no `assert` is added.
-- The three rows leave `style-allow.txt`.
+- The three rows leave `style-allow.txt`, which stays, empty, and `style.py --print` has no
+  `type` line for the three files: `--check` alone passes on any count that did not rise.
+- Where the header's include goes in each file is free. After `duke3d.h`, the `assert` of
+  the header is the one the file has (M2-01, seen by its review).
+- The two checks compare with the commit the branch left `master` at, not with
+  `origin/master`: another pull request merged meanwhile changes other objects and counts.
 - Before the change the acceptance command exits 1 at `grep`.
+- Measured on 2026-12-06 on the head of M2-01's pull request, with the include line alone in
+  the three files and the directory added: `bincmp.sh` exits 0, `44 objects equal`. `game.c`
+  then sees the header's names and its `assert`, and compiles to the same code. On `33ffd8a`,
+  after M2-03, the tree has 43 objects.
+
+Seen by its review, left as it is (pull request 169):
+
+- In `trace.h` the new include took the line of `#include <stdint.h>`, which the header
+  includes itself. `tests/unit/test_trace.c` keeps its own and uses no name of it now.
+- The acceptance command does not see whether `style-allow.txt` is there: without the file
+  `grep` fails as it does on an empty one.
+- In a tree where the branch is merged into `origin/master`, the command's `base` is
+  `origin/master` itself: its two checks then compare the merge with `master`.
+- `CMakeLists.txt:15` is 100 columns long.
+
+## M2-14 baseline.py: a base that the tree's compile lines cannot build
+
+- Kind: non-simulation
+- Depends: M1-20
+- Traces: unchanged
+- Acceptance: `sh -c 'out=$(python3 tools/check/baseline.py --self-test) && for s in "header in build/: exit 0, want 0, own flags 0, want 0" "base needs its own flags: exit 0, want 0, own flags 1, want 1" "base needs its own flags, added warning: exit 1, want 1, own flags 1, want 1"; do printf "%s\n" "$out" | grep -qx "self-test $s" || exit 1; done'`
+- Runs on: any
+
+`baseline.py --check BASE` measures the files of `BASE` with the compile lines of the working
+tree, their paths moved to a worktree of `BASE` (M1-15): a change of flags is then not
+counted as a change of code. Two things stop it once SDL3 is fetched (M2-05). Measured on
+2026-12-06 in the scratch tree of M2-05:
+
+- `python3 tools/check/baseline.py --check origin/master` exits 1 with `compile failed:` and
+  `base/Engine/src/display.c:39:10: fatal error: SDL.h: No such file or directory`. The file
+  of `BASE` needs SDL 1.2, and the tree's lines no longer name its directory.
+- The line of `display.c` then has `-IROOT/build/_deps/sdl3-src/include`. Moved to the
+  worktree of `BASE` that directory does not exist: `measure_file` moves every argument that
+  starts with the tree's root, and the worktree has no `build/`. `--check` against the
+  scratch tree's own commit passes on the review machine only because `/usr/include/SDL3`
+  holds the same release there. A machine without it stops.
+
+The change:
+
+- An argument that names a path under the working tree's `build/` is not moved.
+- A file of `BASE` that does not compile with the tree's line is measured with the line
+  `BASE` has for it: the tool configures the worktree of `BASE` as `load_entries` does, once
+  in a run and only when a file needs it, and takes the line from there. Both counts of that
+  file, warnings and long functions, come from that line. For each such file it prints
+  `FILE: base measured with its own flags`.
+- When that line fails too, or `BASE` has no line for the file, no `CMakeLists.txt`, or
+  one that does not configure, the tool ends as today, with the message of the first
+  failure. A file of the working tree
+  that does not compile ends it as today.
+- `--self-test`: the first commit of its repository gains three things. A header that its
+  `CMakeLists.txt` writes into the build directory at configure time, on an include
+  directory there, and `Game/src/g.c`, which includes it. A directory `inc_a` with `h.h`,
+  `include_directories(inc_a)`, and `Game/src/h.c`, which includes `h.h` and has one warning.
+  Three steps follow the others, each a commit checked against the first, and each prints
+  its line with the number of files the run named as measured with their own flags. The
+  steps before them leave files with a warning that the first commit does not have: a
+  commit takes those files out before the three.
+  - `header in build/`: `g.c` gains a comment. Exit 0, and no file is named.
+  - `base needs its own flags`: `inc_a` becomes `inc_b`, in the tree and in
+    `CMakeLists.txt`. Exit 0, one file named.
+  - `base needs its own flags, added warning`: `h.c` gains a second warning. Exit 1, one
+    file named.
+- The steps before them keep their results and the form of their lines.
+- Before the change the acceptance command exits 1: the self-test prints none of the lines.
+- A bug fix starts with a failing test (AGENTS.md, section 13): add the three steps first,
+  paste their failing lines in the pull request, then change the tool.
+- Tested by the acceptance command: a path under `build/` moved; no second measurement; a
+  file of `BASE` that fails counted as 0; such a file left out of the comparison.
+
+Seen by its review, left as it is (pull request 173):
+
+- An include directory that is `build/` itself is still moved: the tool looks for
+  `ROOT/build/` in the argument. The file of `BASE` then fails with the tree's line and is
+  measured with its own.
+- When `BASE` does not configure, CMake's own error comes before the message of the first
+  failure.
+- No step of the self-test reaches the four ends of the second measurement, nor "once in a
+  run", nor "both counts". The review's own cases did, and they hold.
+- The worktree of `BASE` is made under the resolved temporary directory: with `TMPDIR`
+  through a symbolic link the tool otherwise does not find its own lines.
+- Read, not run: the worktree of `BASE` is configured with CMake's defaults and `CC`. A
+  `build/` whose cache names another compiler would have two compilers counting.
+- The tree of M2-05 was simulated. Its pull request is the first real run.
+
+## M2-15 Video through the platform layer
+
+- Kind: non-simulation
+- Depends: M2-05
+- Traces: unchanged
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L "unit|retail|selfframes" --no-tests=error --output-on-failure'`
+- Runs on: data
+
+`Platform/src/plat_video.c` and `plat.h`: the window, the renderer, the 8-bit surface and its
+texture, the palette, the icon, full screen and the screen capture move out of
+`Engine/src/display.c`, which keeps no SDL video call. The engine hands over an 8-bit frame
+and a palette of 6-bit values.
+
+- The conversion to 8 bits is `v * 255 / 63` in integers. Measured: it gives, for each of
+  the 64 values, what the tree's floating point gives.
+- The picture fills a 4:3 area whatever the frame's size, as a DOS screen did: the logical
+  presentation is `w` by `w * 3 / 4`.
+- Video sizes: vanilla's list only, read from the sources. `BUILD_USERSCREENRES` goes.
+- `tests/unit/test_video.c` runs under `SDL_VIDEODRIVER=dummy`: it sets a mode and a
+  palette, shows a frame and reads pixels back with `SDL_RenderReadPixels`. Measured in a
+  trial program: with the software renderer that gives the palette's colours, and with a
+  logical presentation it gives the letterboxed area alone.
+
+## M2-16 File calls beneath loading
+
+- Kind: refactor
+- Depends: M2-08, M1-13
+- Traces: unchanged
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L "unit|retail" --no-tests=error --output-on-failure && python3 tools/check/covered.py "$(git merge-base origin/master HEAD)" HEAD && ! nm -u build/libGame.a build/libEngine.a build/libtrace.a build/libsound_off.a | grep -E " U (open|read|write|close|lseek|fstat|stat|access|mkdir|unlink|fopen|fclose|fread|fwrite|fseek|fgets|fputs|fflush|opendir|readdir|closedir)$"'`
+- Runs on: data
+
+The 18 calls M2-08 left run beneath map, demo and CON loading, which is simulation code:
+`E/filesystem.c` lines 74, 83, 114, 134, 140, 287, 335, 341, 348, 411 and 452, `G/global.c`
+lines 238, 260, 269, 280, 290, 592 and 594 (line numbers of `27e2b97`). They are renamed as
+M2-08 renamed the others; `plat_fstat` and `plat_access` join `plat_file.c` and its test. The
+proof is a refactor's: traces identical, and `tools/check/covered.py` (M1-13) lists no changed
+line.
+
+Read, not measured: the trace tests play their demo from a file on disk
+(`tools/trace/port.py:107`), so the `open` of `kopen4load`, the first `read` of `kread` and the
+`close` of `kclose` run for it; `G/global.c:592` is in a branch no build compiles. Which of the
+18 lines the corpus runs is measured when this issue is brought to standard.
+
+## M2-17 Headers no build includes
+
+- Kind: rename
+- Depends: M2-05, M2-16
+- Traces: unchanged
+- Acceptance: `sh -c 'sh tools/check/bincmp.sh "$(git merge-base origin/master HEAD)" HEAD && ! git ls-files | grep -E "(win32_compat|macos_compat|dukewin|DbgHelp)\.h$"'`
+- Runs on: any
+
+`Engine/src/win32_compat.h`, `Engine/src/macos_compat.h`, `Game/src/dukewin.h` and
+`Game/src/DbgHelp.h` go, with the branches that include them (`E/platform.h:4-13`, which also
+names a `doscmpat.h` the tree does not have; `G/duke3d.h:75` and `79`). CMake defines
+`PLATFORM_UNIX` on every host, so no build reads them; `DbgHelp.h` is a Microsoft header no
+file includes.
+
+No header that other files include keeps `#include <assert.h>` (`G/dukeunix.h:39`,
+`E/unix_compat.h:56`): it replaces the `assert` of `plat_types.h` in a new file (M2-01, seen by
+its review). A file that asserts includes it itself. The compiled code stays the same, which
+`bincmp.sh` shows.

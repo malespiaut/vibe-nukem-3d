@@ -13,7 +13,9 @@ accepts; nobody else merges.
   (`git show <commit>:<path>`) and keeps to that text for the whole run, whatever `master` does,
   also where the issue changed after the author began.
   The issue is its own section and the introduction of its milestone file.
-- For an issue marked `Runs on: data` it works where `$DN3D_GAMEFILES` is set.
+- For an issue marked `Runs on: data` it works where `$DN3D_GAMEFILES` is set. For one marked
+  `Runs on: any` it runs the acceptance command with the variable unset, and the trace tests of
+  steps 3 and 4 with it set: rows 2 and 3 apply to every kind of change.
 - It works on Linux. What only macOS or Windows could show is not checked; the owner accepts that,
   and the verdict need not list it.
 
@@ -34,7 +36,8 @@ citation contradicts is row 13; the others are ignored.
    `git merge -q --no-stat --no-commit --no-ff` of `head` is run: row 20. Where the acceptance
    command reads the commit `HEAD` and not the files (a tool that clones or checks out `HEAD`,
    as `bincmp.sh --self-test` does), commit that merge there, `git commit -q -m merged`, or the
-   command tests `origin/master` without the change. The commit is never pushed.
+   command tests `origin/master` without the change. The commit is never pushed. A command
+   that reads the index (`git ls-files`) sees the staged merge: no commit is needed for it.
 2. **Write the rejection list before reading the diff.** From the issue alone: its kind, its
    acceptance command, its trace statement. Take every line of the table below that applies and add
    what the issue itself makes checkable ("DEMO1 equal up to tic 1816": tic 1815 differs). The list
@@ -64,7 +67,8 @@ citation contradicts is row 13; the others are ignored.
      that tool or a file it runs.
    - Once the list of step 2 is written, the diff may be read while a long run goes on.
    - A scratch tree keeps what a break built. After a break is undone, build again before the
-     tree is used for anything else.
+     tree is used for anything else. A file put back with its old date (`cp -p`) is not built
+     again: `touch` it.
    - Until `tools/trace/status.py` exists, row 5 is judged on the 1.5 lines of the corpus with
      `tools/trace/port.py`: no column first differs at a lower tic on `head` than on `base`.
      One trace of the port per line and tree, kept and compared by column, is enough. Row 3
@@ -94,7 +98,10 @@ citation contradicts is row 13; the others are ignored.
 9. **Merge**, only after `ACCEPT`:
    - `git fetch origin`. If `origin/master` is no longer the commit `merged` was made from, make
      `merged` again and run the acceptance command and the trace tests in it. A failure is row 22,
-     and a second review says so. A pass needs no second review.
+     and a second review says so. A pass needs no second review. When every file the new commits
+     of `origin/master` change is under `docs/` (`git diff --name-only`) and the acceptance
+     command reads none of them, `merged` stands as it is. `tools/backlog/check.py` reads
+     `docs/backlog/` and does not count here: it judges the backlog, not the change.
    - Squash: `gh pr merge N --squash --match-head-commit <head sha>`, with the pull request's title
      and number as the subject, and as the body the issue's id and title, `Closes` and the issue
      number, and each distinct `Co-Authored-By:` line of the branch's commits
@@ -116,7 +123,7 @@ citation contradicts is row 13; the others are ignored.
 | 7 | refactor | `tools/check/covered.py base head` lists a changed line no corpus demo runs. |
 | 8 | rename | `tools/check/bincmp.sh base head` reports a difference. |
 | 9 | drawing | A named frame is not equal on `head`, was already equal on `base`, or `tools/frame/status.py` got worse. |
-| 10 | non-simulation | The change has no test of its own and its acceptance command does not run the new code. Or the acceptance command still passes after the skeptic breaks, in a scratch copy, one thing the issue says is tested or checked. One single change for each such sentence or table row, and for each case of a sentence that lists several, made after the diff is read: a changed constant, a changed condition, a removed line, or a changed or missing file the check reads. Where a stated value lives only in the check itself, changing it there counts. Where the issue says the acceptance command cannot see a thing, the break is judged by the check the issue names instead. One change is repeated on what an earlier run left behind. The verdict quotes the issue for each survivor. Whatever else the skeptic breaks is a note, whether it survives or not. Files a run downloads and checks by hash may be put back between runs. Use `tools/check/mutate.py` when `head` has it and the command needs no git checkout: its copy has none. Without it: confirm that the file changed, and for Python delete `__pycache__` before each run, or a stale `.pyc` hides the change; the repeat keeps `build/` and what else the run left. |
+| 10 | non-simulation | The change has no test of its own and its acceptance command does not run the new code. Or the acceptance command still passes after the skeptic breaks, in a scratch copy, one thing the issue says is tested or checked. One single change for each such sentence or table row, and for each case of a sentence that lists several, made after the diff is read: a changed constant, a changed condition, a removed line, or a changed or missing file the check reads. Where a stated value lives only in the check itself, changing it there counts. Where the issue says the acceptance command cannot see a thing, the break is judged by the check the issue names instead. One change is repeated on what an earlier run left behind. The verdict quotes the issue for each survivor. Whatever else the skeptic breaks is a note, whether it survives or not. Files a run downloads and checks by hash may be put back between runs. Use `tools/check/mutate.py` when `head` has it and the command needs no git checkout: its copy has none. It makes each break in the copy its control run built, which is the repeat; one break is then made by hand from a clean tree. When its control run fails for a reason outside the change (exit 2), it is run again. Without it: confirm that the file changed, and for Python delete `__pycache__` before each run, or a stale `.pyc` hides the change; the repeat keeps `build/` and what else the run left. |
 | 11 | all | Game data in the diff: a GRP, CON, ART, MAP, EXE, shipped demo, anything derived from one, a memory or frame dump. Trace and checksum files are not game data. In the text of a pull request: disassembly beyond the instructions at the addresses its issue names and the few around each that show the claim. |
 | 12 | all | A check made weaker and the issue did not ask for it: a mask, a removed or shortened corpus line, a status file that got worse, a new allowlist or `unreachable.txt` entry, a raised baseline, a disabled or skipped test, a loosened comparison. |
 | 13 | all | A citation that does not say what the code or the sentence citing it says; a comment or a sentence the diff adds that the issue, the code, a run or its own citation contradicts; or a port used as evidence (EDuke32, xDuke, JFDuke3D, Rednukem, a `FIX_000nn` comment). `R13:` alone, with no EXE address, counts. |
@@ -127,7 +134,7 @@ citation contradicts is row 13; the others are ignored.
 | 18 | all | The author's text carries no output and exit status of the acceptance command, or of a run its issue asks the pull request to show, or they differ from the skeptic's own. |
 | 19 | all | The skeptic could not run a command the issue or this file requires and that exists in `head`. The verdict is then `REJECT: not verified`. |
 | 20 | all | `head` does not merge into the current `origin/master` without conflict. The author merges `master` into the branch; pushed history is not rewritten. |
-| 21 | all | The change departs from what the issue states (a value, a flag, a file) and the author's text does not say so. A stated departure is a note, and the verdict asks for the issue text to be corrected. |
+| 21 | all | The change departs from what the issue states (a value, a flag, a file) and the author's text does not say so. A stated departure is a note, and the verdict asks for the issue text to be corrected. A fact the text states counts as said, also where its list of departures leaves it out: that list is then a note. So is a departure the text names that the issue, at the rules commit, asks for: the issue was settled after the text was written. |
 | 22 | all | The acceptance command or a trace test fails on `head` merged into the current `origin/master`. The author merges `master` into the branch and answers. |
 
 What is not on the list and still looks wrong goes into the verdict as a note. A note does not
@@ -179,6 +186,14 @@ Notes: <observations that are not on the list>
 - `tools/ci-runner/preflight.sh` is run on the runner only. Where the game files can be written
   it finds that out by making a file among them. The other steps of a workflow that cannot
   start before the merge are run by hand, in its order.
+- The temporary volume is shared by every agent and can run full. A run that fails then is
+  run again after `df` shows room; it is not a result. Builds and tools are run with
+  `LC_ALL=C`: the machine's messages are translated otherwise, and a log is compared with the
+  author's.
+- `regen_test` times processes of its own. Under the load of other agents one of its cases
+  can fail (`still running after 10 s`, seen once with a load of 7). When the diff touches
+  neither `tools/oracle/` nor a file that test runs, the test is run again alone, and the
+  verdict reports both runs. A second failure is a result.
 - The rules do not change under a running skeptic: it reads them at the commit it was given.
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.
