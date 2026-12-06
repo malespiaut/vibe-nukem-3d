@@ -524,7 +524,10 @@ Goal: the gate. From here on a pull request is checked by one command.
 Demo playback follows the wall clock: 3936 tics take 131 seconds. With `DN3D_UNTIMED=1` in the
 environment the game clock advances exactly one tic per pass of the playback loop, one frame is
 still drawn per tic, and nothing sleeps. `port.py` sets it. The change is in the timer sampling,
-not in simulation code. The traces must not move, and DEMO2 must finish inside 60 seconds.
+not in simulation code. The playback loop is `G/game.c:8889`; it moves a tic while `totalclock`
+is at least `lockclock+TICSPERFRAME` (`G/game.c:8892`, `domovethings` at 8909). During a demo
+`totalclock` advances in `sampletimer` (`E/display.c:1853`, the addition at 1865), which reads
+the host's clock and is called from more than one place. The traces must not move, and DEMO2 must finish inside 60 seconds.
 Checked: when `port.py` does not set the variable, the acceptance command fails on its timeout.
 
 ## M1-12 Replays of the shipped inputs on other maps
