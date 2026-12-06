@@ -529,6 +529,22 @@ Settled from what its author raised, before the pull request:
   case, so the packages go there and the workflow stays as it is. The hosted jobs of M2-12
   install these eight and four more, for Wayland.
 
+Settled from what its author raised (pull request 180):
+
+- The measured block is that of `e46238c`. The tests of the three labels are 20 now. Since
+  M2-08 gave each of its files a first include, every line number this text gives in
+  `G/global.c`, `G/menues.c` and `G/game.c` is one higher (`G/global.c:514`), and
+  `E/display.c` includes `"plat_file.h"` on the line after `<plat_frame.h>`: its object
+  still imports `abort` and no `__assert_fail`, and the acceptance command of M2-08 still
+  passes.
+- `-DSDL_UNIX_CONSOLE_BUILD=ON`, in the first measured bullet on the image, is a fact and
+  nothing uses it.
+- The eight packages take two lines of the `Containerfile`: one would pass 100 columns.
+- With a hash that is not the release's, CMake fetches the archive several times before the
+  configure stops: that break is slow and uses the network each time.
+- The directories of SDL3's headers reach the original files as plain include directories,
+  not `SYSTEM`. The build prints warnings since M2-02; no count of `baseline.py` rose.
+
 ## M2-06 Input through the platform layer
 
 - Kind: non-simulation
