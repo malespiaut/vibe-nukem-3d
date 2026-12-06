@@ -18,7 +18,7 @@ Goal: the header every new C file starts from (AGENTS.md, sections 6 and 8). No 
 includes it yet; M2-13 gives the trace files its types.
 
 - Before the change the acceptance command exits 8: no test is named `types_`.
-- `Platform/src/types.h`, in this order:
+- `Platform/src/plat_types.h`, in this order:
   - The three refusals, before any `#include`, each with a message that names what it refuses:
     `#error` when `_MSC_VER` is defined; `_Static_assert(__SIZEOF_POINTER__ == 8, ...)`;
     `_Static_assert(__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__, ...)`. GCC and Clang define
@@ -34,6 +34,11 @@ includes it yet; M2-13 gives the trace files its types.
   under `-std=c17 -Wall -Wextra -Wpedantic -Wconversion -Werror`: `format(printf, ...)` passes
   under GCC 16.2 and Clang 23.1 on Linux and fails under MinGW-w64 GCC 16.2 (`unknown
   conversion type character 'z' in format`); `format(gnu_printf, ...)` passes under the three.
+- The name is not `types.h`. `Game/src/types.h` exists and `Game/src` is an include directory
+  of every target (`include_directories` in `CMakeLists.txt`), so `#include <types.h>` finds
+  that file unless `Platform/src` is put before it target by target, and a file of `Game/src`
+  that includes `"types.h"` finds it whatever the order (M2-13 is such a file). A name of its
+  own needs no order.
 - `tests/unit/test_types.c` is built with the options of new files (`NEW_C_OPTIONS`) and
   `-DNDEBUG`, with `Platform/src` as an ordinary include directory, not `SYSTEM`: a warning in
   the header stops the build. Seven CMake tests, label `unit`:
@@ -99,8 +104,11 @@ Measured on 2026-12-06 on `7fd5c42`:
   `E/network.c` compiles to an empty body, or to `return 0`. `E/win32_compat.h` does not
   define it.
 - The port holds the 17 symbols of `network.c` and the variables of `E/dummy_multi.c`. Of the
-  20 symbols of `E/mmulti.c` it holds one name, `syncstate`, which `dummy_multi.c` defines
-  too. It holds no symbol of ENet. (`nm` of `build/duke3d` against `nm` of each member of
+  20 symbols `E/mmulti.c` defines (`nm` types `T`, `D`, `B`, `R`) it holds one name,
+  `syncstate`, which `dummy_multi.c` defines too. Its object has 8 common symbols besides:
+  `_argc`, `_argv`, `connecthead`, `connectpoint2`, `myconnectindex` and `numplayers` are
+  also those of other members and are in the port; `crctable` and `tmpmax` are not in it. It
+  holds no symbol of ENet. (`nm` of `build/duke3d` against `nm` of each member of
   `build/libEngine.a`.)
 - `Engine/src/enet/` holds 12 files: headers, `README`, `LICENSE`, `ChangeLog`. No C source.
 - Ten functions of `network.c` are called under `Game/src`: `initmultiplayers`, `sendpacket`,
@@ -128,7 +136,10 @@ The change:
   three callers are under `Game/src`, and two `(void)` statements keep the warning count of
   the file from rising (`tools/check/baseline.py`).
 - The line `#define USER_DUMMY_NETWORK 1` goes from `E/unix_compat.h:65` and
-  `E/macos_compat.h:60`.
+  `E/macos_compat.h:60`, each with the blank line after it.
+- A comment that describes only what goes, goes with it: the one above `callcommit` in
+  `network.c` (the choice between the two modes) and the one above the loop in
+  `_platform_init`. `network.c` may end with a line end.
 - `E/multi.c` stays: it is Ken Silverman's file, not built.
 - Nothing under `Game/src` changes. Two comments there name the deleted files and stay:
   `G/game.c:10795` is the original's (`RECON: GAME.C:10533`), and `G/game.c:490` leaves when
@@ -356,7 +367,7 @@ repositories (`SKEPTIC.md`, row 16).
 its types (M1-06). Each has a row in `tools/check/style-allow.txt` for the rule `type`, with
 the reason `M2-01`: 83, 3 and 27 on `7fd5c42`.
 
-- The three files include `Platform/src/types.h` and spell every type the rule counts as the
+- The three files include `Platform/src/plat_types.h` and spell every type the rule counts as the
   project's: `u8` for `uint8_t`, `i32` for `int`, `usize` for `size_t`, and so on. Each is
   the same type on the hosts the header accepts, so the compiled code does not change.
 - Nothing else changes: `COUNT` stays (`countof` has another type), and no `assert` is added.

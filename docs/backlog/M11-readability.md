@@ -162,7 +162,7 @@ switches) are listed in `tools/check/data-names.txt` and may not be renamed.
 - Acceptance: `sh tools/check/bincmp.sh origin/master HEAD`
 - Runs on: any
 
-`int32_t` becomes `i32` and so on, in every converged file, with `Platform/src/types.h`. Spelling
+`int32_t` becomes `i32` and so on, in every converged file, with `Platform/src/plat_types.h`. Spelling
 only: a change of width is not part of this issue. The convergence check already ignores type
 spelling.
 
