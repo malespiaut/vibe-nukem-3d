@@ -61,6 +61,40 @@ target_link_libraries(test_trace PRIVATE trace)
 add_test(NAME test_trace COMMAND test_trace)
 set_tests_properties(test_trace PROPERTIES LABELS unit)
 
+# Platform/src/plat_types.h. Not SYSTEM, so that a warning in the header stops the build.
+# NDEBUG shows that assert ignores it.
+add_executable(test_types tests/unit/test_types.c)
+set_target_properties(test_types PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
+target_compile_definitions(test_types PRIVATE NDEBUG)
+target_include_directories(test_types PRIVATE Platform/src)
+add_test(NAME types_sizes COMMAND test_types)
+add_test(NAME types_assert COMMAND test_types assert)
+set_tests_properties(types_assert PROPERTIES PASS_REGULAR_EXPRESSION
+    "test_types\\.c:108: assertion failed: argc == 1\naborted")
+
+# The compiler on test_types.c: each refusal, then each attribute. The regular expressions
+# match the header's messages and the names of warning options, not the compiler's words.
+set(TYPES_CC ${CMAKE_C_COMPILER} -std=c17 -I${CMAKE_SOURCE_DIR}/Platform/src)
+set(TYPES_C ${CMAKE_SOURCE_DIR}/tests/unit/test_types.c)
+add_test(NAME types_msvc COMMAND ${TYPES_CC} -fsyntax-only -D_MSC_VER=1900 ${TYPES_C})
+add_test(NAME types_32bit COMMAND ${TYPES_CC} -fsyntax-only -D__SIZEOF_POINTER__=4 ${TYPES_C})
+add_test(NAME types_big_endian
+         COMMAND ${TYPES_CC} -fsyntax-only -D__BYTE_ORDER__=__ORDER_BIG_ENDIAN__ ${TYPES_C})
+# No -Werror, which renames the option, and -c: GCC drops -Wunused-result under -fsyntax-only.
+add_test(NAME types_must_use COMMAND ${TYPES_CC} -c -Wall -Wextra -DTYPES_TEST_DROP_RESULT
+         ${TYPES_C} -o ${CMAKE_BINARY_DIR}/types_must_use.o)
+add_test(NAME types_printf COMMAND ${TYPES_CC} -c -Wall -Wextra -DTYPES_TEST_BAD_FORMAT
+         ${TYPES_C} -o ${CMAKE_BINARY_DIR}/types_printf.o)
+set_tests_properties(types_msvc PROPERTIES PASS_REGULAR_EXPRESSION "plat_types\\.h refuses MSVC")
+set_tests_properties(types_32bit PROPERTIES PASS_REGULAR_EXPRESSION
+    "plat_types\\.h refuses a pointer size other than 8 bytes")
+set_tests_properties(types_big_endian PROPERTIES PASS_REGULAR_EXPRESSION
+    "plat_types\\.h refuses a big-endian target")
+set_tests_properties(types_must_use PROPERTIES PASS_REGULAR_EXPRESSION "-Wunused-result")
+set_tests_properties(types_printf PROPERTIES PASS_REGULAR_EXPRESSION "-Wformat")
+set_tests_properties(types_sizes types_assert types_msvc types_32bit types_big_endian
+                     types_must_use types_printf PROPERTIES LABELS unit)
+
 # The gate rests on port.py and tracediff.py, and on regen.sh, whose tests these are.
 add_test(NAME regen_test COMMAND sh tools/oracle/regen_test.sh
          WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
