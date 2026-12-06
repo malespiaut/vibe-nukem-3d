@@ -33,6 +33,16 @@ add_library(audio STATIC ${A_SRC})
 add_library(midi STATIC Game/src/midi/sdl_midi.c)
 add_library(Engine STATIC ${E_SRC})
 
+# New C files (AGENTS.md section 6) replace the options above with their own. The headers of
+# the original files they include are system headers, so that their warnings stay out, and
+# define variables, hence -fcommon as above.
+set(NEW_C_OPTIONS -std=c17 -O2 -Wall -Wextra -Wpedantic -Wconversion -Werror -fwrapv
+    -fno-strict-aliasing -fcommon ${SDL12_CFLAGS_OTHER})
+set(NEW_C_INCLUDES Engine/src Game/src tools/tracespike/mixstub ${SDL12_INCLUDE_DIRS})
+add_library(trace STATIC Game/src/trace.c)
+set_target_properties(trace PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
+target_include_directories(trace SYSTEM PRIVATE ${NEW_C_INCLUDES})
+
 # Archives keep the link from failing on symbols defined twice (usrhooks.c and sounds.c,
 # dummy_multi.c and mmulti.c). Link line of tools/tracespike/build-port.sh.
 # CMake wants a source for the executable; written once, so a rebuild does not relink.
@@ -41,4 +51,12 @@ if(NOT EXISTS ${CMAKE_BINARY_DIR}/main.c)
 endif()
 add_executable(duke3d ${CMAKE_BINARY_DIR}/main.c)
 target_link_options(duke3d PRIVATE -no-pie -Wl,-u,main)
-target_link_libraries(duke3d PRIVATE Game audio midi Engine Game ${SDL12_LINK_LIBRARIES} m)
+target_link_libraries(duke3d PRIVATE Game trace audio midi Engine Game ${SDL12_LINK_LIBRARIES} m)
+
+enable_testing()
+add_executable(test_trace tests/unit/test_trace.c)
+set_target_properties(test_trace PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
+target_include_directories(test_trace SYSTEM PRIVATE ${NEW_C_INCLUDES})
+target_link_libraries(test_trace PRIVATE trace)
+add_test(NAME test_trace COMMAND test_trace)
+set_tests_properties(test_trace PROPERTIES LABELS unit)
