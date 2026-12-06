@@ -486,7 +486,9 @@ The change:
   `dummy_audiolib.c` that did not).
 - `tests/unit/test_sound_off.c`, test `sound_off`, label `unit`: it links the new file and
   nothing else of the game, and checks the result of each function of the table that has
-  one, and that `FX_SetupSoundBlaster` leaves its three outputs as they were.
+  one, and that `FX_SetupSoundBlaster` leaves its three outputs as they were. It includes
+  `plat_types.h` after the two headers: they bring `<assert.h>` in (`G/dukeunix.h:39`), and
+  the `assert` a file has is that of the last of the two it included (M2-01).
 - `CMakeLists.txt`: a library of the new file, built as `trace` is and with `Platform/src`
   as an ordinary include directory, as `test_types` has it (the test likewise), takes the
   place of `audio` and `midi` on the link line. The lists `A` and `A_SRC` and the two libraries go;
@@ -511,12 +513,15 @@ The change:
 - Tested by the acceptance command: a result other than the table's; an output of
   `FX_SetupSoundBlaster` written; a listed file left in the tree; a kept source file that
   names SDL_mixer; a port that still holds the library, does not build, or whose three traces
-  differ from DOS.
+  differ from DOS. No change of the new file moves a trace (seen by its author: with the two
+  3D play functions returning 2 the unit test fails and the three trace tests pass). The
+  trace tests guard the rest of the build here; their break is made in a reference trace.
 
 Seen, not part of this issue: with `FXDevice = 0` and `MusicDevice = 0` in a scratch copy of
 the config the scratch build starts and its three traces are still identical. What the
 simulation reads with sound on is M6-07's subject. `playmusic` (`G/sounds.c:258`) calls
-`PlayMusic`, which the original does not have; it stays until `sounds.c` converges.
+`PlayMusic`, which the original does not have; it stays until `sounds.c` converges, and so
+does its comment (line 263), which names SDL_mixer as a version of the code that came before.
 
 ## M2-10 One build system, licence files in place
 
