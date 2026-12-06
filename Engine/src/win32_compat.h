@@ -96,7 +96,7 @@
 
 //Damn you Microsoft, how hard would it REALLY be to support C99 ?!??!?!
 #define inline 
-#include "windows/inttypes.h"
+#include <inttypes.h>
 
 #endif
 

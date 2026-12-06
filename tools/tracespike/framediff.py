@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Compare one 320x200 frame of DUKE3D.EXE with the same frame of the port.
 
     framediff.py DOS_PREFIX.TIC PORT_PREFIX.TIC.frame [OUT.png]

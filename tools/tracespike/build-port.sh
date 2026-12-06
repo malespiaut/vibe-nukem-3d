@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Build the scratch copy of the tree headless (stub SDL_mixer). Usage: build-port.sh SRCDIR OUTDIR [extra cflags]
 set -e
 SRC=$1; OUT=$2; shift 2

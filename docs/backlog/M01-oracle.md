@@ -840,6 +840,33 @@ Settled from what its author raised (pull request 185):
 - Not run by the author: a play that is not `identical`, a `HEAD` that is not the commit
   checked out, a signal to `covered.py`.
 
+Seen by its review, left as it is (pull request 185, accepted):
+
+- The table above is of the tree before M2-07. That change took 22 lines out of
+  `Game/src/global.c`: on `master` with both, the file has 295 executable lines and 69 run.
+  A total that differs because another change moved the file is no reason to stop.
+- What a signal does, in one run each. `TERM` to `covered.py` alone: it ends in 0.2 seconds,
+  the 8 `port.py` that run end within 17.8 seconds and none starts after. `INT` to it alone:
+  Python waits for the pool, so 40 more `port.py` start and it ends 94.7 seconds later.
+  After both, the temporary directory is empty. The sentence above on signals describes
+  `TERM`; for `INT` its 20 seconds count from the end of `covered.py`, not from the signal.
+- A signal that reaches `port.py` while it waits `END_S` for the port is acted on when the
+  wait ends, up to 5 seconds later than before. Read in the code, not run.
+- `tools/frame/selfframes.py` has a comment, untouched here, that says lines from `TICS` on
+  are written while `port.py` stops the port. The port now leaves at `TICS`. The file goes
+  with M5-02.
+- With `DN3D_GAMEFILES` unset `covered.py` builds, prints one line for each of the 51 plays
+  and exits 2 with one line that names them.
+- Only a run by hand sees exit status 1 and the printed lines of a changed line that no
+  demo runs: the acceptance command on a tree that passes never does. The review made the
+  three runs "on the data" itself: exit 0, exit 1 with `Game/src/game.c:8759`, exit 2.
+- 21 breaks killed, the twelve values of `trace_tics_limit` each by its own. On the 123
+  lines of 1.5 each port ended by itself with status 0 and exactly its lines, and the
+  traces before and after are the same.
+- On the merged `master` (`e64d9de`) the acceptance command exits 0 in 122 seconds: the
+  self-test passes, 51 plays are `identical`, and the table is the one above but for
+  `Game/src/global.c: 69 of 295 lines`.
+
 Not here: `--reached` (M3-03), `--report` (M11-05), coverage of the 1.4 and 1.3D lines.
 
 ## M1-14 Identical-code check for renames

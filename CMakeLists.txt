@@ -13,8 +13,17 @@ FetchContent_Declare(SDL3
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
 FetchContent_MakeAvailable(SDL3)
 
+# DN3D_COVERAGE: the tree's files, not SDL3's, compiled and linked with --coverage, at -O0 so
+# that gcov counts every line (tools/check/covered.py).
+option(DN3D_COVERAGE "Compile and link with --coverage, -O0 in place of -O2" OFF)
+set(OPT -O2)
+if(DN3D_COVERAGE)
+    set(OPT -O0 --coverage)
+    add_link_options(--coverage)
+endif()
+
 # -no-pie: CON code keeps pointers in 32-bit slots. M3-09 removes it.
-add_compile_options(-std=c17 -Wpedantic -D_DEFAULT_SOURCE -O2 -fwrapv -fno-strict-aliasing
+add_compile_options(-std=c17 -Wpedantic -D_DEFAULT_SOURCE ${OPT} -fwrapv -fno-strict-aliasing
                     -fno-aggressive-loop-optimizations
                     -fcommon -no-pie)
 add_compile_definitions(PLATFORM_UNIX)
@@ -28,7 +37,7 @@ list(TRANSFORM G_SRC APPEND .c)
 list(TRANSFORM E PREPEND Engine/src/ OUTPUT_VARIABLE E_SRC)
 list(TRANSFORM E_SRC APPEND .c)
 
-# Game/src/Makefile.am builds premap.c at -O0: a new game crashes when it is optimised.
+# The build file the tree came with built premap.c at -O0: a new game crashes when it is optimised.
 set_source_files_properties(Game/src/premap.c PROPERTIES COMPILE_OPTIONS -O0)
 
 add_library(Game STATIC ${G_SRC} Game/src/premap.c)
@@ -39,7 +48,7 @@ target_link_libraries(Engine PUBLIC SDL3::SDL3-static)
 # New C files (AGENTS.md section 6) replace the options above with their own. The headers of
 # the original files they include are system headers, so that their warnings stay out, and
 # define variables, hence -fcommon as above.
-set(NEW_C_OPTIONS -std=c17 -O2 -Wall -Wextra -Wpedantic -Wconversion -Werror -fwrapv
+set(NEW_C_OPTIONS -std=c17 ${OPT} -Wall -Wextra -Wpedantic -Wconversion -Werror -fwrapv
     -fno-strict-aliasing -fcommon)
 set(NEW_C_INCLUDES Engine/src Game/src)
 add_library(trace STATIC Game/src/trace.c)

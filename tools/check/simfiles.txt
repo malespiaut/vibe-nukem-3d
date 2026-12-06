@@ -1,0 +1,9 @@
+Game/src/actors.c
+Game/src/player.c
+Game/src/sector.c
+Game/src/gamedef.c
+Game/src/premap.c
+Game/src/game.c
+Game/src/global.c
+Engine/src/engine.c
+Engine/src/fixedPoint_math.h

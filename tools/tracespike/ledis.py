@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 import sys, struct, bisect
 sys.path.insert(0, '.')
 from le import LE

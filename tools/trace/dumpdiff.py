@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Field-level diff of two raw state dumps written by --dump-tic. Usage: dumpdiff.py A.trace B.trace TIC"""
 import struct, sys
 SPRITE = [('x','i'),('y','i'),('z','i'),('cstat','h'),('picnum','h'),('shade','b'),('pal','B'),('clipdist','B'),

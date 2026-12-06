@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Trace one shipped 1.5 demo on the DOS EXE (QEMU) and on the scratch port build, then diff.
 # Usage: demo-compare.sh N MAPNAME TICS      e.g. demo-compare.sh 2 E4L11.MAP 3936
 HERE=$(dirname "$(readlink -f "$0")")

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Shared trace format for the DOS oracle and the port. One text line per tic,
 state sampled at domovethings() entry. Layouts are the DOS (packed) ones."""
 import struct, zlib

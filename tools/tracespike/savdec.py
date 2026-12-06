@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Decode a savegame written with Ken's dfwrite() (KEN: CACHE1D.C:504, uncompress() at 610) and check its script
 # block against script[] in a RAM snapshot of the same 1.5 EXE (dostrace.py --snapshot).
 # Usage: savdec.py GAME0.SAV RAM_SNAPSHOT
