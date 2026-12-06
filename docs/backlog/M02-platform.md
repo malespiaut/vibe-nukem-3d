@@ -73,7 +73,7 @@ includes it yet; M2-13 gives the trace files its types.
   `NDEBUG`, without file, line or text, or ending without `abort`; each refusal removed; each
   attribute macro defined empty.
 
-Seen by its review, left as it is (#167):
+Seen by its review, left as it is (pull request 167):
 
 - Three changes to the header pass the seven tests: `countof` without its division (the
   array of the test has elements of one byte), an `assert` that fails whatever its condition
@@ -168,7 +168,7 @@ The change:
   file that names what was removed; a port that does not build, or whose three traces differ
   from DOS.
 
-Seen by its review, left as it is (#168): the `grep` of the acceptance command knows six
+Seen by its review, left as it is (pull request 168): the `grep` of the acceptance command knows six
 names. A prototype of one of the four functions without a caller left in `network.h`, or
 `mmulti.c` named in a comment, passes it; the diff removes all of them. The blank line 745 of
 `display.c`, between the call and the loop, went with them. No macOS or Windows build was
