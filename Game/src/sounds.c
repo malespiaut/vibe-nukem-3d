@@ -24,6 +24,7 @@ Prepared for public release: 03/21/2003 - Charlie Wiederhold, 3D Realms
 */
 //-------------------------------------------------------------------------
 
+#include "plat_file.h"
 #if PLATFORM_DOS
 #include <conio.h>
 #endif
@@ -181,7 +182,7 @@ void MusicStartup( void )
       CONFIG_WriteSetup();
       KB_Shutdown();
       uninitgroupfile();
-      unlink("duke3d.tmp");
+      plat_unlink("duke3d.tmp");
       Error(EXIT_FAILURE, "Couldn't find selected sound card, or, error w/ sound card itself\n");
    }
 }

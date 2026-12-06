@@ -7,6 +7,7 @@
 
 /* SUPERBUILD define is in engine.h ... */
 
+#include "plat_file.h"
 #define ENGINE
 
 #include <string.h>
@@ -3324,18 +3325,18 @@ int loadboard(char  *filename, int32_t *daposx, int32_t *daposy,
 static void write32(int f, int32_t val)
 {
     val = BUILDSWAP_INTEL32(val);
-    write(f, &val, 4);
+    plat_write(f, &val, 4);
 }
 
 static void write16(int f, short val)
 {
     val = BUILDSWAP_INTEL16(val);
-    write(f, &val, 2);
+    plat_write(f, &val, 2);
 }
 
 static void write8(int f, uint8_t  val)
 {
-    write(f, &val, 1);
+    plat_write(f, &val, 1);
 }
 
 
@@ -3355,7 +3356,7 @@ int saveboard(char  *filename, int32_t *daposx, int32_t *daposy,
     permissions = S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH;
 #endif
 
-    if ((fil = open(filename,
+    if ((fil = plat_open(filename,
                     O_BINARY|O_TRUNC|O_CREAT|O_WRONLY,
                     permissions)) == -1)
     {
@@ -3466,7 +3467,7 @@ int saveboard(char  *filename, int32_t *daposx, int32_t *daposy,
         }
     }
 
-    close(fil);
+    plat_close(fil);
     return(0);
 }
 

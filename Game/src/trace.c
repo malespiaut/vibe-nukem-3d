@@ -11,6 +11,7 @@
 #include <duke3d.h>
 #include <plat_frame.h>
 #include <plat_types.h>
+#include <plat_file.h>
 
 #include "trace.h"
 
@@ -390,7 +391,7 @@ void trace_tic(void)
         opened = 1;
         path = getenv("DN3D_TRACE");
         if (path != NULL) {
-            file = fopen(path, "a");
+            file = plat_fopen(path, "a");
             if (file == NULL) {
                 fail(path, "cannot open", strerror(errno));
             }
@@ -419,7 +420,7 @@ void trace_tic(void)
     if (n < 0 || (usize)n >= sizeof line) {
         fail(path, "cannot format", "line too long");
     }
-    if (fputs(line, file) == EOF || fflush(file) != 0) {
+    if (plat_fputs(line, file) == EOF || plat_fflush(file) != 0) {
         fail(path, "cannot write", strerror(errno));
     }
 }

@@ -24,6 +24,7 @@ Prepared for public release: 03/21/2003 - Charlie Wiederhold, 3D Realms
 */
 //-------------------------------------------------------------------------
 
+#include "plat_file.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -353,12 +354,12 @@ int _dos_findfirst(char  *filename, int x, struct find_t *f)
     if (ptr == NULL)
     {
         ptr = filename;
-        f->dir = opendir(CURDIR);
+        f->dir = plat_opendir(CURDIR);
     }
     else
     {
         *ptr = '\0';
-        f->dir = opendir(f->pattern);
+        f->dir = plat_opendir(f->pattern);
         memmove(f->pattern, ptr + 1, strlen(ptr + 1) + 1);
     }
 
@@ -410,7 +411,7 @@ int _dos_findnext(struct find_t *f)
     if (f->dir == NULL)
         return(1);  /* no such dir or we're just done searching. */
 
-    while ((dent = readdir(f->dir)) != NULL)
+    while ((dent = plat_readdir(f->dir)) != NULL)
     {
         if (check_pattern_nocase(f->pattern, dent->d_name))
         {
@@ -422,7 +423,7 @@ int _dos_findnext(struct find_t *f)
         }
     }
 
-    closedir(f->dir);
+    plat_closedir(f->dir);
     f->dir = NULL;
     return(1);  /* no match in whole directory. */
 }
@@ -555,9 +556,9 @@ void write2disk(int line, char * cfilename, char  *filename2write, char  *messag
 		}
 		filename[k++]=(cfilename[i]=='.')?0:cfilename[i];
 	}
-	pFile = fopen(filename2write,"a");
-	fprintf(pFile,"%-4d %-5s %s", line, filename, message);
-	fclose(pFile);
+	pFile = plat_fopen(filename2write,"a");
+	plat_fprintf(pFile,"%-4d %-5s %s", line, filename, message);
+	plat_fclose(pFile);
 }
 
 int32 SafeOpenAppend (const char  *_filename, int32 filetype)
@@ -570,9 +571,9 @@ int32 SafeOpenAppend (const char  *_filename, int32 filetype)
     FixFilePath(filename);
 
 #if (defined PLATFORM_WIN32)
-    handle = open(filename,O_RDWR | O_BINARY | O_CREAT | O_APPEND );
+    handle = plat_open(filename,O_RDWR | O_BINARY | O_CREAT | O_APPEND );
 #else
-	handle = open(filename,O_RDWR | O_BINARY | O_CREAT | O_APPEND , S_IREAD | S_IWRITE);
+	handle = plat_open(filename,O_RDWR | O_BINARY | O_CREAT | O_APPEND , S_IREAD | S_IWRITE);
 #endif
 
 	if (handle == -1)
@@ -605,9 +606,9 @@ int32 SafeOpenWrite (const char  *_filename, int32 filetype)
     FixFilePath(filename);
 
 #if (defined PLATFORM_WIN32)
-    handle = open(filename,O_RDWR | O_BINARY | O_CREAT | O_TRUNC );
+    handle = plat_open(filename,O_RDWR | O_BINARY | O_CREAT | O_TRUNC );
 #else
-	handle = open(filename,O_RDWR | O_BINARY | O_CREAT | O_TRUNC
+	handle = plat_open(filename,O_RDWR | O_BINARY | O_CREAT | O_TRUNC
 	, S_IREAD | S_IWRITE);
 #endif
 
@@ -628,7 +629,7 @@ int32 SafeOpenRead (const char  *_filename, int32 filetype)
     filename[sizeof (filename) - 1] = '\0';
     FixFilePath(filename);
 
-	handle = open(filename,O_RDONLY | O_BINARY);
+	handle = plat_open(filename,O_RDONLY | O_BINARY);
 
 	if (handle == -1)
 		Error (EXIT_FAILURE, "Error opening %s: %s",filename,strerror(errno));
@@ -644,7 +645,7 @@ void SafeRead (int32 handle, void *buffer, int32 count)
 	while (count)
 	{
 		iocount = count > 0x8000 ? 0x8000 : count;
-		if (read (handle,buffer,iocount) != (int)iocount)
+		if (plat_read (handle,buffer,iocount) != (int)iocount)
 			Error (EXIT_FAILURE, "File read failure reading %ld bytes",count);
 		buffer = (void *)( (byte *)buffer + iocount );
 		count -= iocount;
@@ -659,7 +660,7 @@ void SafeWrite (int32 handle, void *buffer, int32 count)
 	while (count)
 	{
 		iocount = count > 0x8000 ? 0x8000 : count;
-		if (write (handle,buffer,iocount) != (int)iocount)
+		if (plat_write (handle,buffer,iocount) != (int)iocount)
 			Error (EXIT_FAILURE, "File write failure writing %ld bytes",count);
 		buffer = (void *)( (byte *)buffer + iocount );
 		count -= iocount;
@@ -671,7 +672,7 @@ void SafeWriteString (int handle, char  * buffer)
 	unsigned	iocount;
 
    iocount=strlen(buffer);
-	if (write (handle,buffer,iocount) != (int)iocount)
+	if (plat_write (handle,buffer,iocount) != (int)iocount)
 			Error (EXIT_FAILURE, "File write string failure writing %s\n",buffer);
 }
 
@@ -879,7 +880,7 @@ int setup_homedir (void)
 	snprintf (ApogeePath, sizeof (ApogeePath), "%s/.duke3d/", getenv ("HOME"));
 
 	//err = mkdir (ApogeePath, S_IRWXU);
-	err = mkdir (ApogeePath);
+	err = plat_mkdir (ApogeePath);
 	if (err == -1 && errno != EEXIST)
 	{
 		fprintf (stderr, "Couldn't create preferences directory: %s\n", 

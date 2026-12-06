@@ -24,6 +24,7 @@ Prepared for public release: 03/21/2003 - Charlie Wiederhold, 3D Realms
 */
 //-------------------------------------------------------------------------
 
+#include "plat_file.h"
 #if PLATFORM_DOS
 #include <conio.h>
 #include <dos.h>
@@ -108,9 +109,9 @@ void CONFIG_GetSetupFilename( void )
 		sprintf(setupfilename, "%s\\%s", getGameDir(), SETUPFILENAME);
 		
 		// let's make sure it's actually there
-		fp = fopen(setupfilename, "r");
+		fp = plat_fopen(setupfilename, "r");
 		if(fp)
-			fclose(fp);
+			plat_fclose(fp);
         else{
 			// It doesn't exist, so revert to the main one.
 			printf("Config file: %s does not exist, using main config.\n", setupfilename);
@@ -564,7 +565,7 @@ void readsavenames(void)
 			sprintf(fullpathsavefilename, "%s", fn);
 		}
 
-        if ((fil = fopen(fullpathsavefilename,"rb")) == NULL ) continue;
+        if ((fil = plat_fopen(fullpathsavefilename,"rb")) == NULL ) continue;
         dfread(&dummy,4,1,fil);
 
 		//	FIX_00015: Backward compliance with older demos (down to demos v27, 28, 116 and 117 only)
@@ -576,7 +577,7 @@ void readsavenames(void)
         // FIX_00092: corrupted saved files making the following saved files invisible (Bryzian)
 		dfread(&dummy,4,1,fil);
         dfread(&ud.savegame[i][0],19,1,fil);
-        fclose(fil);
+        plat_fclose(fil);
     }
 }
 
@@ -603,9 +604,9 @@ void CONFIG_ReadSetup( void )
 		// FIX_00011: duke3d.cfg not needed anymore to start the game. Will create a default one
 		//            if not found and use default keys.
       printf("%s does not exist. Don't forget to set it up!\n" ,setupfilename);
-	  setup_file_hdl = fopen (setupfilename, "w"); // create it...
+	  setup_file_hdl = plat_fopen (setupfilename, "w"); // create it...
 	  if(setup_file_hdl)
-		  fclose(setup_file_hdl);
+		  plat_fclose(setup_file_hdl);
       }
 
    CONFIG_SetDefaults();

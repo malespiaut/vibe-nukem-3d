@@ -6,6 +6,7 @@
 //  Copyright (c) 2012 fabien sanglard. All rights reserved.
 //
 
+#include "plat_file.h"
 #include "filesystem.h"
 
 #include "platform.h"
@@ -388,7 +389,7 @@ int32_t klseek(int32_t handle, int32_t offset, int whence){
     
     // FILESYSTEM ? OS will take care of it.
     if (openFiles[handle].type == SYSTEM_FILE){
-        return lseek(openFiles[handle].fd,offset,whence);
+        return plat_lseek(openFiles[handle].fd,offset,whence);
     }
     
     
@@ -628,8 +629,8 @@ void dfread(void *buffer, size_t dasizeof, size_t count, FILE *fil)
     
 	ptr = (uint8_t  *)buffer;
     
-	fread(&leng,2,1,fil);
-    fread(lzwbuf5,(int32_t )leng,1,fil);
+	plat_fread(&leng,2,1,fil);
+    plat_fread(lzwbuf5,(int32_t )leng,1,fil);
     
 	k = 0;
     kgoal = uncompress(lzwbuf5,(int32_t )leng,lzwbuf4);
@@ -641,7 +642,7 @@ void dfread(void *buffer, size_t dasizeof, size_t count, FILE *fil)
 	{
 		if (k >= kgoal)
 		{
-			fread(&leng,2,1,fil); fread(lzwbuf5,(int32_t )leng,1,fil);
+			plat_fread(&leng,2,1,fil); plat_fread(lzwbuf5,(int32_t )leng,1,fil);
 			k = 0; kgoal = uncompress(lzwbuf5,(int32_t )leng,lzwbuf4);
 		}
 		for(j=0;j<dasizeof;j++) ptr[j+dasizeof] = (uint8_t ) ((ptr[j]+lzwbuf4[j+k])&255);
@@ -673,7 +674,7 @@ void dfwrite(void *buffer, size_t dasizeof, size_t count, FILE *fil)
 	if (k > LZWSIZE-dasizeof)
 	{
 		leng = (short)compress(lzwbuf4,k,lzwbuf5); k = 0;
-		fwrite(&leng,2,1,fil); fwrite(lzwbuf5,(int32_t )leng,1,fil);
+		plat_fwrite(&leng,2,1,fil); plat_fwrite(lzwbuf5,(int32_t )leng,1,fil);
 	}
     
 	for(i=1;i<count;i++)
@@ -683,14 +684,14 @@ void dfwrite(void *buffer, size_t dasizeof, size_t count, FILE *fil)
 		if (k > LZWSIZE-dasizeof)
 		{
 			leng = (short)compress(lzwbuf4,k,lzwbuf5); k = 0;
-			fwrite(&leng,2,1,fil); fwrite(lzwbuf5,(int32_t )leng,1,fil);
+			plat_fwrite(&leng,2,1,fil); plat_fwrite(lzwbuf5,(int32_t )leng,1,fil);
 		}
 		ptr += dasizeof;
 	}
 	if (k > 0)
 	{
 		leng = (short)compress(lzwbuf4,k,lzwbuf5);
-		fwrite(&leng,2,1,fil); fwrite(lzwbuf5,(int32_t )leng,1,fil);
+		plat_fwrite(&leng,2,1,fil); plat_fwrite(lzwbuf5,(int32_t )leng,1,fil);
 	}
 	lzwbuflock[0] = lzwbuflock[1] = lzwbuflock[2] = lzwbuflock[3] = lzwbuflock[4] = 1;
 }
