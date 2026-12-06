@@ -211,6 +211,7 @@ one fresh skeptic per round.
 | M1-10 CTest gate and workflows | 166 | accept | nothing; three points the author raised were settled in the issue before the review |
 | M2-01 types header | 167 | accept | nothing; three changes to the header that its tests let through, and `<assert.h>` after it, are listed in the issue |
 | M2-03 remove ENet | 168 | accept | nothing; four small departures and a miscounted list of symbols were settled in the issue and the text before the review |
+| M2-14 baseline.py own flags | 173 | accept | nothing; the review made ten cases of its own for the ends the self-test does not reach, and they hold. The tree of M2-05 was only simulated: its pull request is the first real run |
 | M2-13 trace types | 169 | accept | nothing; `<stdint.h>` left `trace.h`, which the issue did not say; `master` moved twice under the review, in `docs/` only, and each move cost it a merged tree |
 | M1-25 regen.sh on signals | 156 | reject four times, accept | twice a moment where a shell trap fails; once the exit status while Python ends; once the pull request's text alone. Each time the issue was the cause or shared it |
 

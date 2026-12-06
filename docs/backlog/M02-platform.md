@@ -840,6 +840,21 @@ The change:
 - Tested by the acceptance command: a path under `build/` moved; no second measurement; a
   file of `BASE` that fails counted as 0; such a file left out of the comparison.
 
+Seen by its review, left as it is (pull request 173):
+
+- An include directory that is `build/` itself is still moved: the tool looks for
+  `ROOT/build/` in the argument. The file of `BASE` then fails with the tree's line and is
+  measured with its own.
+- When `BASE` does not configure, CMake's own error comes before the message of the first
+  failure.
+- No step of the self-test reaches the four ends of the second measurement, nor "once in a
+  run", nor "both counts". The review's own cases did, and they hold.
+- The worktree of `BASE` is made under the resolved temporary directory: with `TMPDIR`
+  through a symbolic link the tool otherwise does not find its own lines.
+- Read, not run: the worktree of `BASE` is configured with CMake's defaults and `CC`. A
+  `build/` whose cache names another compiler would have two compilers counting.
+- The tree of M2-05 was simulated. Its pull request is the first real run.
+
 ## M2-15 Video through the platform layer
 
 - Kind: non-simulation
