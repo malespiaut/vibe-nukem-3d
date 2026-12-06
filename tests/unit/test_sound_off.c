@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Game/src/sound_off.c: the result of each function that has one, and the outputs of
 // FX_SetupSoundBlaster left as they were.
-#include "plat_types.h"
-
 #include <string.h>
 
 #include <audiolib/fx_man.h>
 #include <audiolib/music.h>
+
+// Last: the game headers music.h includes bring in <assert.h>, whose assert this one replaces.
+#include "plat_types.h"
 
 // Values no function returns, so that a write shows.
 enum { UNSET = 0x5a5a };
