@@ -25,6 +25,7 @@ Prepared for public release: 03/21/2003 - Charlie Wiederhold, 3D Realms
 //-------------------------------------------------------------------------
 
 #include "plat_file.h"
+#include "plat_clock.h"
 #ifdef _WIN32
   #include <windows.h>
 #endif
@@ -10597,8 +10598,8 @@ void takescreenshot(void)
     char text[512];
 
 	// xduke: Build a nice name w/ date and players name if in multi mode.
-	time(&time4file);
-	tmHMS = localtime(&time4file);
+	plat_time(&time4file);
+	tmHMS = plat_localtime(&time4file);
 
 	sprintf(text, "Chocolate DukeNukem3D(v%d.%d) %.4d.%.2d.%.2d %.2dh%.2dm%.2ds", 
 			CHOCOLATE_DUKE_REV_X,

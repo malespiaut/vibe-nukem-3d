@@ -432,28 +432,6 @@ int _dos_findnext(struct find_t *f)
 #endif
 
 
-#if !PLATFORM_DOS
-void _dos_getdate(struct dosdate_t *date)
-{
-	time_t curtime = time(NULL);
-	struct tm *tm;
-	
-	if (date == NULL) {
-		return;
-	}
-	
-	memset(date, 0, sizeof(struct dosdate_t));
-	
-	if ((tm = localtime(&curtime)) != NULL) {
-		date->day = tm->tm_mday;
-		date->month = tm->tm_mon + 1;
-		date->year = tm->tm_year + 1900;
-		date->dayofweek = tm->tm_wday + 1;
-	}
-}
-#endif
-
-
 int FindDistance2D(int ix, int iy)
 {
   int   t;

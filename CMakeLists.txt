@@ -46,8 +46,13 @@ add_library(trace STATIC Game/src/trace.c)
 set_target_properties(trace PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
 target_include_directories(trace SYSTEM PRIVATE ${NEW_C_INCLUDES})
 # The platform layer names nothing of the engine or the game.
-add_library(plat STATIC Platform/src/plat_frame.c Platform/src/plat_file.c)
+add_library(plat STATIC Platform/src/plat_frame.c Platform/src/plat_file.c
+            Platform/src/plat_clock.c)
 set_target_properties(plat PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
+# The platform layer's calls of SDL. plat names no SDL.
+add_library(plat_sdl STATIC Platform/src/plat_host_sdl.c)
+set_target_properties(plat_sdl PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
+target_link_libraries(plat_sdl PRIVATE SDL3::SDL3-static)
 
 # The calls the game makes into the audio library, each doing nothing. Platform/src is not
 # SYSTEM, so that a warning in plat_types.h stops the build.
@@ -64,7 +69,7 @@ if(NOT EXISTS ${CMAKE_BINARY_DIR}/main.c)
 endif()
 add_executable(duke3d ${CMAKE_BINARY_DIR}/main.c)
 target_link_options(duke3d PRIVATE -no-pie -Wl,-u,main)
-target_link_libraries(duke3d PRIVATE Game trace sound_off Engine Game plat m)
+target_link_libraries(duke3d PRIVATE Game trace sound_off Engine Game plat plat_sdl m)
 
 enable_testing()
 add_executable(test_trace tests/unit/test_trace.c)
@@ -85,6 +90,15 @@ set_target_properties(test_plat_file PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS
 target_link_libraries(test_plat_file PRIVATE plat)
 add_test(NAME plat_file COMMAND test_plat_file)
 set_tests_properties(plat_file PROPERTIES LABELS unit)
+
+# The test defines the two host functions itself: plat without plat_sdl.
+add_executable(test_plat_clock tests/unit/test_plat_clock.c)
+set_target_properties(test_plat_clock PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
+target_link_libraries(test_plat_clock PRIVATE plat)
+add_test(NAME plat_clock COMMAND test_plat_clock)
+add_test(NAME plat_clock_untimed COMMAND test_plat_clock untimed)
+set_tests_properties(plat_clock PROPERTIES LABELS unit ENVIRONMENT "DN3D_UNTIMED=0")
+set_tests_properties(plat_clock_untimed PROPERTIES LABELS unit ENVIRONMENT "DN3D_UNTIMED=1")
 
 add_executable(test_sound_off tests/unit/test_sound_off.c)
 set_target_properties(test_sound_off PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")

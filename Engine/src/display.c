@@ -46,18 +46,6 @@
 #include "network.h"
 #include "icon.h"
 
-// NATIVE TIMER FUNCTION DECLARATION
-/*
- FCS: The timer section sadly uses Native high precision calls to implement timer functions.
- QueryPerformanceFrequency and QueryPerformanceCounter
- it seems SDL precision was not good enough (or rather using unaccurate OS functions) to replicate
- a DOS timer.
- */
-
-int TIMER_GetPlatformTicksInOneSecond(int64_t* t);
-void TIMER_GetPlatformTicks(int64_t* t);
-
-//END // NATIVE TIMER FUNCTION DECLARATION
 
 
 
@@ -72,6 +60,7 @@ void TIMER_GetPlatformTicks(int64_t* t);
 #include "cache.h"
 #include <plat_frame.h>
 #include "plat_file.h"
+#include "plat_clock.h"
 
 
 /*
@@ -113,9 +102,6 @@ static uint8_t  drawpixel_color=0;
 
 static uint32_t scancodes[SDL_SCANCODE_COUNT];
 
-static int32_t last_render_ticks = 0;
-int32_t total_render_time = 1;
-int32_t total_rendered_frames = 0;
 
 static char *titleNameLong = NULL;
 static char *titleNameShort = NULL;
@@ -696,11 +682,8 @@ static char  *string_dupe(const char  *str)
 
 void _platform_init(int argc, char  **argv, const char  *title, const char  *iconName)
 {
-	int64_t timeElapsed;
-
 	// FIX_00061: "ERROR: Two players have the same random ID" too frequent cuz of internet windows times
-    TIMER_GetPlatformTicks(&timeElapsed);
-	srand(timeElapsed&0xFFFFFFFF);
+	srand(plat_clock_ms());
 
 	(void)argc;
 	(void)argv;
@@ -914,7 +897,6 @@ int _setgamemode(uint8_t  davidoption, int32_t daxdim, int32_t daydim)
 #endif
 
     qsetmode = 200;
-    last_render_ticks = getticks();
 
     return(0);
 } /* setgamemode */
@@ -1394,8 +1376,6 @@ void _updateScreenRect(int32_t x, int32_t y, int32_t w, int32_t h)
 void _nextpage(void)
 
 {
-    Uint32 ticks;
-
     _handle_events();
 
     
@@ -1408,15 +1388,6 @@ void _nextpage(void)
     
     //if (CLEAR_FRAMEBUFFER)
     //    SDL_FillRect(surface,NULL,0);
-
-    ticks = getticks();
-    total_render_time = (ticks - last_render_ticks);
-    if (total_render_time > 1000){
-        total_rendered_frames = 0;
-        total_render_time = 1;
-        last_render_ticks = ticks;
-    } 
-    total_rendered_frames++;
 } 
 
 
@@ -1691,7 +1662,7 @@ void _idle(void)
 {
     if (surface != NULL)
         _handle_events();
-    SDL_Delay(1);
+    plat_clock_wait_ms(1);
 } /* _idle */
 
 void *_getVideoBase(void)
@@ -1707,33 +1678,6 @@ void *_getVideoBase(void)
 
 
 
-// FIX_00007: game speed corrected. The game speed is now as the real
-// DOS duke3d. Unloading a full 200 bullet pistol must take 45.1 sec.
-// SDL timer was not fast/accurate enough and was slowing down the gameplay,
-// so bad
-
-
-static int64_t timerfreq=0;
-static int32_t timerlastsample=0;
-static int timerticspersec=0;
-static void (*usertimercallback)(void) = NULL;
-
-//  This timer stuff is all Ken's idea.
-
-//
-// installusertimercallback() -- set up a callback function to be called when the timer is fired
-//
-void (*installusertimercallback(void (*callback)(void)))(void)
-{
-	void (*oldtimercallback)(void);
-
-	oldtimercallback = usertimercallback;
-	usertimercallback = callback;
-
-	return oldtimercallback;
-}
-
-
 /*
  inittimer() -- initialise timer
  FCS: The tickspersecond parameter is a ratio value that helps replicating
@@ -1746,27 +1690,7 @@ void (*installusertimercallback(void (*callback)(void)))(void)
 
 int inittimer(int tickspersecond)
 {
-	int64_t t;
-	
-    
-	if (timerfreq) return 0;	// already installed
-
-	//printf("Initialising timer, with tickPerSecond=%d\n",tickspersecond);
-
-	// OpenWatcom seems to want us to query the value into a local variable
-	// instead of the global 'timerfreq' or else it gets pissed with an
-	// access violation
-	if (!TIMER_GetPlatformTicksInOneSecond(&t)) {
-		printf("Failed fetching timer frequency\n");
-		return -1;
-	}
-	timerfreq = t;
-	timerticspersec = tickspersecond;
-	TIMER_GetPlatformTicks(&t);
-	timerlastsample = (int32_t)(t*timerticspersec / timerfreq);
-
-	usertimercallback = NULL;
-    
+	plat_clock_start(tickspersecond);
 	return 0;
 }
 
@@ -1775,67 +1699,15 @@ int inittimer(int tickspersecond)
 //
 void uninittimer(void)
 {
-	if (!timerfreq) return;
-
-	timerfreq=0;
-	timerticspersec = 0;
+	plat_clock_stop();
 }
-
-// One game tic in totalclock units: TICSPERFRAME, TICRATE/g_iTicksPerFrame, 120/26 in integer
-// division (Game/src/duke3d.h:190, Game/src/game.c:83 and 84).
-#define UNTIMED_TIC_CLOCK 4
 
 //
 // sampletimer() -- update totalclock
 //
 void sampletimer(void)
 {
-	int64_t i;
-	int32_t n;
-	const char *untimed = getenv("DN3D_UNTIMED");
-	
-	// DN3D_UNTIMED=1: each call adds one tic and reads no host clock.
-	if (untimed == NULL) {
-		untimed = "";
-	}
-	if (strcmp(untimed, "1") == 0) {
-		totalclock += UNTIMED_TIC_CLOCK;
-		return;
-	}
-
-	if (!timerfreq) return;
-
-	TIMER_GetPlatformTicks(&i);
-    
-    
-	n = (int32_t)(i*timerticspersec / timerfreq) - timerlastsample;
-	if (n>0) {
-		totalclock += n;
-		timerlastsample += n;
-	}
-
-	if (usertimercallback) for (; n>0; n--) usertimercallback();
-}
-
-
-/*
-   getticks() -- returns the windows ticks count
-   FCS: This seeems to be only used in the multiplayer code
-*/
-uint32_t getticks(void)
-{
-	int64_t i;
-	TIMER_GetPlatformTicks(&i);
-	return (uint32_t)(i*(int32_t)(1000)/timerfreq);
-}
-
-
-//
-// gettimerfreq() -- returns the number of ticks per second the timer is configured to generate
-//
-int gettimerfreq(void)
-{
-	return timerticspersec;
+	totalclock += plat_clock_sample();
 }
 
 
@@ -1858,32 +1730,5 @@ void uninitkeys(void)
 //} /* getticks */
 
 
-//Timer on windows 98 used to be really poor but now it is very accurate
-// We can just use what SDL uses, no need for QueryPerformanceFrequency or QueryPerformanceCounter
-// (which I bet SDL is using anyway).
-#if 0//PLATFORM_WIN32 
-int TIMER_GetPlatformTicksInOneSecond(int64_t* t)
-{
-    QueryPerformanceFrequency((LARGE_INTEGER*)t);
-    return 1;
-}
-
-void TIMER_GetPlatformTicks(int64_t* t)
-{
-    QueryPerformanceCounter((LARGE_INTEGER*)t);
-}
-#else
-//FCS: Let's try to use SDL again: Maybe SDL library is accurate enough now.
-int TIMER_GetPlatformTicksInOneSecond(int64_t* t)
-{
-    *t = 1000;
-    return 1;
-}
-    
-void TIMER_GetPlatformTicks(int64_t* t)
-{
-    *t = (i64)SDL_GetTicks();
-}
-#endif
 /* end of sdl_driver.c ... */
 
