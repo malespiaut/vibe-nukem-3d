@@ -960,7 +960,9 @@ equal, and one comparison that its self-test no longer guards. The proof of a re
   line of a dynamic symbol, only the case of `opterr` prints `FAIL`.
 - Not tested: `.tbss*`, and the value, type and section index of a symbol. A thread-local array
   that grows changes the size of its symbol, which is compared. The review showed the other
-  three with file-scope assembly. Read them in the code.
+  three with file-scope assembly. Read them in the code. Not tested either: a `readelf` that
+  fails on a program, and a program that only one build has. The review of this issue showed
+  both by hand.
 - `sh tools/check/bincmp.sh BASE HEAD` on two commits of the game that differ by a comment
   prints `bincmp: N objects equal` as before, exit 0.
 - Not compared, still: the order of the objects in a link, sections other than those named, the
