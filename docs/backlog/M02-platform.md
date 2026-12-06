@@ -482,11 +482,14 @@ the reason `M2-01`: 83, 3 and 27 on `7fd5c42`.
   `G/game.c:57` includes `trace.h` and so the new header; an include directory of the two
   trace targets alone stops the build of `game.c` (measured).
 - Nothing else changes: `COUNT` stays (`countof` has another type), and no `assert` is added.
-- The three rows leave `style-allow.txt`, and `style.py --print` has no `type` line for the
-  three files: `--check` alone passes on any count that did not rise.
+- The three rows leave `style-allow.txt`, which stays, empty, and `style.py --print` has no
+  `type` line for the three files: `--check` alone passes on any count that did not rise.
+- Where the header's include goes in each file is free. After `duke3d.h`, the `assert` of
+  the header is the one the file has (M2-01, seen by its review).
 - The two checks compare with the commit the branch left `master` at, not with
   `origin/master`: another pull request merged meanwhile changes other objects and counts.
 - Before the change the acceptance command exits 1 at `grep`.
 - Measured on 2026-12-06 on the head of M2-01's pull request, with the include line alone in
   the three files and the directory added: `bincmp.sh` exits 0, `44 objects equal`. `game.c`
-  then sees the header's names and its `assert`, and compiles to the same code.
+  then sees the header's names and its `assert`, and compiles to the same code. On `33ffd8a`,
+  after M2-03, the tree has 43 objects.
