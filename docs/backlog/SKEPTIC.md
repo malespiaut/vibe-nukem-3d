@@ -69,7 +69,8 @@ citation contradicts is row 13; the others are ignored.
      `gitenv_test.sh`, `regen_test.sh`, `tools/oracle/selftest.sh`, `tools/trace/test_*.py`) is
      run when the diff touches that tool or a file it runs. `CMakeLists.txt` is such a file for
      no tool.
-   - Once the list of step 2 is written, the diff may be read while a long run goes on.
+   - Once the list of step 2 is written, the diff may be read while a long run goes on. The
+     text of step 7 may be read once the breaks of row 10 are chosen and started.
    - A scratch tree keeps what a break built. After a break is undone, build again before the
      tree is used for anything else. A file put back with its old date (`cp -p`) is not built
      again: `touch` it.
@@ -151,7 +152,7 @@ it writes, or loses data. Otherwise it is a note, and the coordinator decides wh
 gets a sentence. A false sentence of the author's text about something other than the acceptance
 command is a note too, and so is one about what the command printed beside its result (a
 warning, a duration). A comment is read in its place: one inside a test speaks of that test's
-run.
+run. A comment reworded, or a blank line dropped, beside a line the issue changes is a note.
 
 ## Verdict
 

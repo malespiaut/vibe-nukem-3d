@@ -545,6 +545,28 @@ Settled from what its author raised (pull request 180):
 - The directories of SDL3's headers reach the original files as plain include directories,
   not `SYSTEM`. The build prints warnings since M2-02; no count of `baseline.py` rose.
 
+Seen by its review, left as it is (pull request 180):
+
+- `Engine/src/cache.c.o` imports `abort` where it imported `__assert_fail`: `display.h`
+  brings `plat_types.h` in after `<assert.h>` has reached `cache.c`, so its one assertion
+  (line 201) is the project's now.
+- SDL3 is compiled with no optimisation level: the tree sets no `CMAKE_BUILD_TYPE`, and its
+  `-O2` comes after the fetch, where this text puts it (M2-12).
+- The 120 replays, played on the base and on the head: each trace equal, byte for byte.
+- A debugger under the dummy driver: `SDL_RenderPresent`, `SDL_UpdateTexture`,
+  `SDL_RenderTexture`, `_nextpage` and `plat_frame_show` are each reached 1218 times in
+  `1.5/demo1`, `SDL_SetPaletteColors` 208 times. Called by hand there,
+  `fullscreen_toggle_and_change_driver()` makes a second window and the demo goes on,
+  `mouse_grab_toggle()` turns `mouse_grabbed()` from 1 to 0, and `_uninitengine()` leaves
+  `surface` at 0.
+- Left by the table as it is followed: `titleNameShort` is written and never read, and
+  `else if (button != 4 && button != 5)` of `sdl_mouse_button_filter` can no longer be
+  false (M2-06 replaces that code).
+- The comment `// Install icon` gained ", once the window exists", and `G/dukewin.h` lost
+  the blank line after its three removed lines.
+- On the review machine SDL configures the video drivers `dummy`, `kmsdrm`, `offscreen`,
+  `wayland` and `x11`. No window was opened and no pixel read back from a renderer.
+
 ## M2-06 Input through the platform layer
 
 - Kind: non-simulation
@@ -615,8 +637,8 @@ No object of `Engine/src` or `Game/src` imports SDL's timer or the C library's c
 second (`RECON: GAME.C:179-182`; `TICRATE`, `RECON: DUKE3D.H:105`) and `timerhandler` adds 1
 to `totalclock` (`RECON: GAME.C:174-177`): the clock moves under the program, between any two
 instructions. The tree has no interrupt. Its `sampletimer` adds what has passed since it was
-last called, and three places call it: `getpackets` (`G/game.c:467`), the main loop
-(`G/game.c:8495`) and the bonus screen (`G/game.c:10113`), as numbered at `11378b4`. Between
+last called, and three places call it: `getpackets` (`G/game.c:466`), the main loop
+(`G/game.c:8494`) and the bonus screen (`G/game.c:10112`), as numbered at `9930ac8`. Between
 two calls the clock stands still. This issue changes neither the three places nor that
 mechanism: it moves the arithmetic and the host's clock out of the engine.
 
@@ -650,36 +672,38 @@ mechanism: it moves the arithmetic and the host's clock out of the engine.
 - The three functions of the C library are a seam as M2-08's: argument for argument, no
   behaviour of their own.
 
-**`Engine/src/display.c`.** Functions by name; the numbers are those of a scratch tree,
-`9e2002d` with M2-05's change, and are checked before they are relied on.
+**`Engine/src/display.c`.** Functions by name; the numbers are those of `9930ac8`, where
+M2-05 landed.
 
-- `inittimer` (1742) calls `plat_clock_start(tickspersecond)` and returns 0. `uninittimer`
-  (1771) calls `plat_clock_stop()`. `sampletimer` (1786) is
+- `inittimer` (1747) calls `plat_clock_start(tickspersecond)` and returns 0. `uninittimer`
+  (1776) calls `plat_clock_stop()`. `sampletimer` (1791) is
   `totalclock += plat_clock_sample();`.
 - These go, with their comments: `timerfreq`, `timerlastsample`, `timerticspersec`,
-  `usertimercallback` (1711 to 1714), `installusertimercallback` (1721), `gettimerfreq`
-  (1831), `UNTIMED_TIC_CLOCK` (1781), the two declarations and the four definitions of
-  `TIMER_GetPlatformTicksInOneSecond` and `TIMER_GetPlatformTicks` (58, 59, 1860 to 1880),
+  `usertimercallback` (1716 to 1719), `installusertimercallback` (1726), `gettimerfreq`
+  (1836), `UNTIMED_TIC_CLOCK` (1786), the two declarations and the four definitions of
+  `TIMER_GetPlatformTicksInOneSecond` and `TIMER_GetPlatformTicks` (57, 58, 1865 to 1885),
   and the comment "FIX_00007" above the block. Measured with `grep`: nothing outside the
   block names them.
-- `getticks` (1820) goes with what it feeds: `last_render_ticks`, `total_render_time` and
-  `total_rendered_frames` (115 to 117) and the lines of `_setgamemode` (930) and `_nextpage`
-  (1407 to 1414) that set them. Measured: no file but `display.c` names the two counters.
+- `getticks` (1825) goes with what it feeds: `last_render_ticks`, `total_render_time` and
+  `total_rendered_frames` (116 to 118) and the lines of `_setgamemode` (917) and `_nextpage`
+  (1412 to 1419) that set them. Measured: no file but `display.c` names the two counters.
   The declaration of `getticks` leaves `E/display.h`.
-- `_platform_init` (707) seeds the host's `rand` with `srand(plat_clock_ms())`, where it took
-  SDL's milliseconds. What `rand` is, is M3-10's subject.
-- `_idle` (1685) waits with `plat_clock_wait_ms(1)`.
-- `#include "plat_clock.h"` follows the include of `"plat_types.h"`.
+- `_platform_init` (697; the call at 703) seeds the host's `rand` with
+  `srand(plat_clock_ms())`, where it took SDL's milliseconds. What `rand` is, is M3-10's
+  subject.
+- `_idle` (1690) waits with `plat_clock_wait_ms(1)`.
+- `#include "plat_clock.h"` is the line after `#include "plat_file.h"` (74), which stands
+  after `<assert.h>`: the file's assertions stay the project's (M2-08).
 
-**`Game/src`**, as numbered at `11378b4`.
+**`Game/src`**, as numbered at `9930ac8`.
 
-- `G/config.c:126` and `127`: the two `clock()` become `plat_clock()`. It is the wait of
+- `G/config.c:127` and `128`: the two `clock()` become `plat_clock()`. It is the wait of
   `RECON: CONFIG.C:181-182`, which stays a loop.
-- `G/console.c:418`: `plat_time(NULL)`. `G/game.c:10601` and `10602`: `plat_time` and
+- `G/console.c:419`: `plat_time(NULL)`. `G/game.c:10600` and `10601`: `plat_time` and
   `plat_localtime`.
-- `_dos_getdate` (`G/global.c:435`) has no caller, and the 1.5 source has no such function
+- `_dos_getdate` (`G/global.c:436`) has no caller, and the 1.5 source has no such function
   (`grep` over `build/refs/recon`). It goes, with `struct dosdate_t` and the prototype in
-  `G/dukeunix.h:50-58` and, while that file exists, in `G/dukewin.h:36-44`.
+  `G/dukeunix.h:50-58` and, while that file exists, in `G/dukewin.h:32-40`.
   `Game/src/global.c` then has 38 hunks where 39 are committed: run
   `python3 tools/check/converge.py --count` and commit `tools/check/converge.json`.
 - `#include "plat_clock.h"` is the first directive of `config.c`, `console.c` and `game.c`,
@@ -705,16 +729,17 @@ not C17 and MinGW-w64 does not declare it. Its `main` is `i32 main(i32 argc, cha
 - `plat_time(&t)` returns `t`, above 0. `plat_localtime` of one year after the epoch has
   `tm_year` 71, in every time zone. `plat_clock()` is not `(clock_t)-1`.
 
-**Measured** on 2026-12-06 in that scratch tree with this change, GCC 16.2:
+**Measured** on 2026-12-06 with this change in a scratch tree, `9e2002d` with M2-05's
+change as it then stood, GCC 16.2:
 
 - Before the change the acceptance command exits 8: no test is named `plat_clock`. On
-  `9dafa50` its `nm` part lists 8 imports: `clock` in `config.c.o`; `time` in `console.c.o`;
+  `9930ac8` its `nm` part lists 8 imports: `clock` in `config.c.o`; `time` in `console.c.o`;
   `time` and `localtime` in `game.c.o` and in `global.c.o`; `SDL_Delay` and `SDL_GetTicks`
   in `display.c.o`.
-- After it: the two clock tests pass, the 16 tests of `unit` and `retail` pass with the three
-  traces identical, and `nm` lists nothing. `libplat.a` imports `abort clock fprintf getenv
-  localtime time` and the two host functions; `libplat_sdl.a` imports `SDL_DelayNS` and
-  `SDL_GetTicksNS`.
+- After it: the two clock tests pass, the 16 tests of `unit` and `retail` (17 since M2-08)
+  pass with the three traces identical, and `nm` lists nothing. `libplat.a` imports `abort
+  clock fprintf getenv localtime time` and the two host functions; `libplat_sdl.a` imports
+  `SDL_DelayNS` and `SDL_GetTicksNS`.
 - A timed playback of DEMO2, without `DN3D_UNTIMED`, under the dummy drivers: 1200 tics in
   40.01 seconds, 29.99 a second. A tic is 4 units of 120 a second: 30.
 - `tools/check/baseline.py --check` is not worse. `tools/check/style.py --check` is not
@@ -1068,8 +1093,10 @@ Goal: CMake is the only build system, the three licence texts are in the tree, e
 file carries Ken Silverman's notice, each new source file its SPDX line, and a check holds it
 so (AGENTS.md, section 12).
 
-Measured on 2026-12-06 on `cb19921`. M2-05 comes first: count again before relying on a
-number.
+Measured on 2026-12-06 on `cb19921`, and counted again on `9930ac8`, where M2-05 landed:
+the 26 files of `Engine/src` and their three groups, the nine headers, the 28 files to
+delete, the 20 files without SPDX line and the lines of `README.md` are as below. The run of
+`bincmp.sh` in a scratch tree was not made again; the build has more objects now.
 
 - The tree has no licence text. Ken Silverman's is `build/refs/ken/BUILDLIC.TXT` (71 lines,
   3087 bytes, CRLF, sha256 `54856ef1e01f294f2aef48c2e094deceac489e9533be55f1c946da8a44808519`),
@@ -1243,7 +1270,10 @@ repositories (`SKEPTIC.md`, row 16).
 
 Known before it starts: `tests/unit/test_plat_frame.c` (M2-04) uses `setenv` and `unsetenv`,
 which MinGW-w64 does not declare. `plat_fseek` (M2-08) gives an `i64` to `fseek`, whose
-`long` has 32 bits there.
+`long` has 32 bits there. SDL3 is compiled with no optimisation level (M2-05, seen by its
+review): the tree sets no `CMAKE_BUILD_TYPE` and gives its `-O2` after the fetch. A build
+type would also define `NDEBUG`, which turns off the library's `assert` in the original
+files that still use it: the level is given to SDL3 without one.
 
 Measured on 2026-12-06 on `989f110`, to be used when this issue is brought to standard. Each
 compile line of `build/compile_commands.json` was given to the other compiler with
