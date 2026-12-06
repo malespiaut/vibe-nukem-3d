@@ -60,3 +60,21 @@ target_include_directories(test_trace SYSTEM PRIVATE ${NEW_C_INCLUDES})
 target_link_libraries(test_trace PRIVATE trace)
 add_test(NAME test_trace COMMAND test_trace)
 set_tests_properties(test_trace PROPERTIES LABELS unit)
+
+# The gate rests on port.py and tracediff.py, and on regen.sh, whose tests these are.
+add_test(NAME regen_test COMMAND sh tools/oracle/regen_test.sh
+         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+add_test(NAME trace_tools COMMAND python3 -m unittest discover -s tools/trace -p test_*.py
+         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+set_tests_properties(regen_test trace_tools PROPERTIES LABELS unit)
+
+# One trace test per 1.5 line of the corpus, playing the duke3d of this build directory.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS tests/corpus.txt)
+file(STRINGS tests/corpus.txt CORPUS REGEX "^[^# ]+ 1\\.5 ")
+foreach(LINE IN LISTS CORPUS)
+    string(REGEX MATCH "^[^ ]+" NAME "${LINE}")
+    add_test(NAME trace_${NAME}
+             COMMAND python3 tools/trace/port.py ${NAME} --exe $<TARGET_FILE:duke3d>
+             WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+    set_tests_properties(trace_${NAME} PROPERTIES LABELS retail)
+endforeach()

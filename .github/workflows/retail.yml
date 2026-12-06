@@ -1,0 +1,22 @@
+# The gate: the port plays the 1.5 corpus lines on the local runner that holds the game files
+# (tools/ci-runner/README.md). No pull_request trigger: code from outside must never reach that
+# runner unreviewed. No cache and no upload: build/ holds whatever a test leaves.
+name: retail
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+permissions:
+  contents: read
+jobs:
+  retail:
+    runs-on: [self-hosted, dn3d-data]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sh tools/ci-runner/preflight.sh
+      - run: cmake -B build -S . && cmake --build build -j8
+      - run: ctest --test-dir build -L unit --no-tests=error --output-on-failure
+      - run: ctest --test-dir build -L retail --no-tests=error --output-on-failure

@@ -1,0 +1,21 @@
+# The oracle: the DOS EXEs regenerate the committed traces, on the local runner that holds the
+# game files (tools/ci-runner/README.md). No pull_request trigger: code from outside must never
+# reach that runner unreviewed. No cache and no upload.
+name: oracle
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 3 * * 1"
+permissions:
+  contents: read
+jobs:
+  oracle:
+    runs-on: [self-hosted, dn3d-data]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sh tools/ci-runner/preflight.sh
+      - run: sh tools/oracle/mkboot.sh build/boot.img
+      - run: sh tools/oracle/regen.sh --check

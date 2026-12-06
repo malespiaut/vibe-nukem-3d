@@ -2,9 +2,10 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Trace of the port playing a 1.5 line of tests/corpus.txt, compared with its committed trace.
 
-Usage: port.py NAME [--equal-tics N] [--columns LIST] [--seed-tics N]
+Usage: port.py NAME [--exe PATH] [--equal-tics N] [--columns LIST] [--seed-tics N]
 
-Runs build/duke3d with DN3D_TRACE, and with DN3D_UNTIMED=1: each call of the port's sampletimer
+Runs the port, build/duke3d of the tree or the PATH of --exe read from the directory port.py
+was started in, with DN3D_TRACE, and with DN3D_UNTIMED=1: each call of the port's sampletimer
 then adds one tic to its clock and reads no host clock. It runs in a temporary directory that
 holds links to the GRP and to the demo of $DN3D_GAMEFILES/1.5/c-drive/DUKE3D and a copy of
 tools/oracle/duke3d.cfg; a relative DN3D_GAMEFILES is read from the directory port.py was
@@ -12,11 +13,12 @@ started in. Stops the port when its trace has the corpus line's TICS lines, when
 600 seconds, or on TERM, HUP or INT, and removes the directory. Compares the first TICS lines
 with tests/traces/NAME.trace; a tic the port did not reach differs.
 
-Without options: exit 0 when every tic is equal, else 1 with the first line tracediff.py prints.
+Without --equal-tics and --seed-tics: exit 0 when every tic is equal, else 1 with the first line
+tracediff.py prints.
 --equal-tics N: tics 0 to N-1 equal, in the columns of --columns LIST (comma-separated) if given.
 --seed-tics N: the seed column of tics 0 to N-1 equal. Both options given: both must hold.
 Exit 2 with one line on stderr on a usage error, a name that is no 1.5 line of the corpus,
-DN3D_GAMEFILES not set or build/duke3d missing.
+DN3D_GAMEFILES not set or the port missing.
 TERM, HUP or INT from the start of main until main checks for one, after the port has been
 stopped and its trace read: exit 1 with nothing on stdout, after the port is stopped and the
 directory removed; with a usage error found as well, exit 2. Just before that check they are
@@ -67,6 +69,7 @@ def parse(argv):
     """The options; a usage error exits 2."""
     ap = Parser(add_help=False)
     ap.add_argument("name")
+    ap.add_argument("--exe")
     ap.add_argument("--equal-tics", type=int)
     ap.add_argument("--columns")
     ap.add_argument("--seed-tics", type=int)
@@ -193,9 +196,9 @@ def main(argv):
     if not gamefiles:
         usage_error("DN3D_GAMEFILES is not set")
     gamefiles = os.path.abspath(gamefiles)
-    exe = os.path.join(ROOT, "build", "duke3d")
+    exe = os.path.abspath(a.exe) if a.exe else os.path.join(ROOT, "build", "duke3d")
     if not os.path.isfile(exe):
-        usage_error("build/duke3d is missing")
+        usage_error("%s is missing" % (a.exe or "build/duke3d"))
     with open(os.path.join(ROOT, "tests", "traces", a.name + ".trace")) as f:
         ref = f.read().splitlines()[:tics]
     tmp = tempfile.mkdtemp(prefix="port-")
