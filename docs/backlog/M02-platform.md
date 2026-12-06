@@ -1044,8 +1044,9 @@ change as it then stood, GCC 16.2:
   pass with the three traces identical, and `nm` lists nothing. `libplat.a` imports `abort
   clock fprintf getenv localtime time` and the two host functions; `libplat_sdl.a` imports
   `SDL_DelayNS` and `SDL_GetTicksNS`.
-- A timed playback of DEMO2, without `DN3D_UNTIMED`, under the dummy drivers: 1200 tics in
-  40.01 seconds, 29.99 a second. A tic is 4 units of 120 a second: 30.
+- A timed playback of DEMO2, without `DN3D_UNTIMED`, under the dummy drivers: 30 tics a
+  second once the demo plays. A tic is 4 units of 120 a second: 30. The logos take about 20
+  seconds before the first tic.
 - `tools/check/baseline.py --check` is not worse. `tools/check/style.py --check` is not
   worse; with `int main(int argc, char **argv)` it counts 2 of the rule `type`.
 - `tools/check/converge.py --check` exits 1 until the count is committed:
@@ -1059,6 +1060,32 @@ change as it then stood, GCC 16.2:
 - Not tested by it: the three places that call `sampletimer`; the speed of a timed game,
   which the author measures once as above and gives in the pull request; the wait of
   `_idle`; the seed.
+
+Settled from what its author raised (pull request 183):
+
+- The speed of a timed game is counted from the first tic. An earlier text here gave 1200
+  tics for 40 seconds from the port's start, which does not hold: measured by the author, no
+  trace line for the first 20 seconds, then 542 lines in 18 seconds, 30.1 a second, and the
+  same on the base built and run the same way.
+- The comment that moves with the constant 4 cited lines of an older tree. It cites
+  `Game/src/duke3d.h:185` and `Game/src/game.c:82 and 83`, as numbered at `9930ac8`.
+- Untimed, `plat_clock_start` reads no host either: the case "no read of the host" counts
+  the reads of the start and of the samples.
+- "With their comments": the header "NATIVE TIMER FUNCTION DECLARATION" and the comment under
+  it, "This timer stuff is all Ken's idea", the comment on OpenWatcom and the two comments
+  above the four definitions go. The comment above `inittimer`, the one of "FIX_00061" above
+  `srand` and the copy of `getticks` in a comment at the end of the file stay.
+- `libplat.a` imports `stderr` too: the project's `assert` prints there.
+- An assertion of `plat_clock_sample` (the units counted are never fewer than those given)
+  is what stops two breaks, a host clock that goes back without the clamp and a start that
+  keeps the old count: a test that aborts fails.
+- No line of the change is simulation code: `sampletimer` runs in the loop, outside
+  `domovethings`, and the other lines are the config wait, the console, the screen capture
+  and a function nothing calls. No coverage is asked.
+- Measured by the author on the head: 22 tests of `unit`, `retail` and `selfframes` (the 20
+  of `master` and the two), the acceptance command in 98 to 133 seconds, `bincmp.sh` against
+  the base exit 1 with `display.c.o` and `global.c.o` changed and the renamed imports in
+  `config.c.o`, `console.c.o` and `game.c.o`.
 
 Not here: where the loop samples the clock; `rand` (M3-10); the busy loop of `config.c`.
 
