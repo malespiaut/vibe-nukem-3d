@@ -43,8 +43,6 @@
 #include "engine.h"
 #include "network.h"
 
-#include "mmulti_unstable.h"
-#include "mmulti_stable.h"
 #include "network.h"
 #include "icon.h"
 
@@ -733,7 +731,6 @@ static char  *string_dupe(const char  *str)
 
 void _platform_init(int argc, char  **argv, const char  *title, const char  *iconName)
 {
-    int i;
 	int64_t timeElapsed;
 	char  dummyString[4096];
 
@@ -741,23 +738,8 @@ void _platform_init(int argc, char  **argv, const char  *title, const char  *ico
     TIMER_GetPlatformTicks(&timeElapsed);
 	srand(timeElapsed&0xFFFFFFFF);
 
-	Setup_UnstableNetworking();
-
-    // Look through the command line args
-    for(i = 0; i < argc; i++)
-    {
-        if(argv[i][0] == '-' )
-        {
-            if(strcmpi(argv[i], "-netmode_stable") == 0)
-            {
-                //fullscreen = 1;
-				//TODO:
-//TODO ( "[Todo: handle -netmode <int>]" )
-				Setup_StableNetworking();
-					
-            }
-        }
-    }
+	(void)argc;
+	(void)argv;
     
     
 
