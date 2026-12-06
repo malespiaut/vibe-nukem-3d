@@ -1174,11 +1174,12 @@ rounds where the signal came before the handler was set, up to 33 ms after the s
 script by default.
 
 - `tools/oracle/regen.py` is new and does what `regen.sh` did: the same options, output, files and
-  exit statuses. `regen.sh` keeps its header comment and is otherwise one command, `exec python3 -B
-  "$(dirname "$0")/regen.py" "$@"`, so every command that names it still holds. Where that header
-  speaks of a signal it points to the limits in `regen.py` and states none itself: the docstring is
-  where each is said. A failure the shell left to a command has the script's own line, or Python's
-  traceback, and exit 1: a temporary directory that cannot be made, a trace that cannot be moved.
+  exit statuses. `regen.sh` keeps its header comment and is otherwise one command,
+  `exec python3 -B "$(dirname "$0")/regen.py" "$@"`, so every command that names it still holds.
+  Where that header speaks of a signal it points to the limits in `regen.py` and states none
+  itself: the docstring is where each is said. A failure the shell left to a command has the
+  script's own line, or Python's traceback, and exit 1: a temporary directory that cannot be
+  made, a trace that cannot be moved.
 - `main` first sets one handler for `HUP`, `INT` and `TERM`. The handler notes the signal and
   does nothing else, and it stays set until the script ends. The main line looks at the note
   before it starts a run, at least every 0.2 s while it waits for a run, and after each command
