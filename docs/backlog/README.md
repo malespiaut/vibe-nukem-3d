@@ -199,8 +199,9 @@ one fresh skeptic per round.
 | M11-01 style checker | 146 | accept | a C file with unbalanced braces is counted short; filed as M11-11 |
 | M11-11 | 149 | accept | four things its self-test does not guard, listed in the issue |
 | M1-22 git's variables | 150 | reject, accept | a false comment; the test itself ran git under the variables |
-| M1-23 | 153 | accept | two sentences of the issue that no case reaches, shown by hand; now under "Not tested" |
 | M1-04 reference traces | 151 | reject, accept | the issue said more of a failing run than the script does; a second signal leaves copies of game files in the temporary directory: M1-25 |
+| M1-23 | 153 | accept | two sentences of the issue that no case reaches, shown by hand; now under "Not tested" |
+| M1-06 port trace | 155 | accept | `port.py` killed by `TERM` leaves the port running; a relative `DN3D_GAMEFILES` fails: M1-26 |
 
 - A change can be accepted and still be wrong, when its issue is. M1-14 does what its issue says,
   and the issue said that a call sent to another function always shows in the object file. The

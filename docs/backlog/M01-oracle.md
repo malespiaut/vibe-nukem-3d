@@ -347,6 +347,12 @@ Goal: the port writes the same trace line as the oracle at every entry of `domov
 
 If another column than `hit` differs at tic 0, stop and report it. Do not add a mask.
 
+Choices of its author, seen in the review. The new C files are also compiled with `-O2` and the
+definitions SDL asks for. The file is opened at the first call, whatever `ud.recstat` is, and
+is appended to. The game ends with one line on stderr when the file cannot be opened or
+written. `ps` covers `ud.multimode` players. `port.py` also stops waiting when the port exits.
+The review found two ends of `port.py` that are wrong: M1-26.
+
 ## M1-07 Restore the demo cameras
 
 - Kind: fix
@@ -1000,6 +1006,10 @@ The tree steps back first (`scriptptr--`, `G/gamedef.c:1371`) and does not step 
   is not in the original either; it goes when the file converges (M3).
 - Show first that the acceptance command fails on the tree, with
   `first divergence at tic 0: hit differ`.
+- `tools/check/converge.json` changes too. Measured on 2026-12-06 with the two lines changed:
+  `python3 tools/check/converge.py --check` exits 1 and prints
+  `Game/src/gamedef.c: 77 not allowed, committed 78`. Commit the count with
+  `python3 tools/check/converge.py --count` (AGENTS.md, section 5); `--check` then exits 0.
 - Measured on 2026-12-06 with these two lines changed in a scratch copy, for `1.5/demo1`: tic 0
   is equal in every column, and each column first differs at tic `spr` 1, `hit` 2, `wal` 2230,
   `seed` 2232, `sec` 2233, `nspr` 2247, `ps` 2313, `pos` 2391. After this issue
@@ -1076,3 +1086,46 @@ the runner sends more than one signal.
   once by hand on the data and paste its eleven lines and exit status.
 
 Not here: a script that learns of a failure at once, the test's place in CI (M1-10).
+
+## M1-26 port.py stops the port on a signal and takes a relative path
+
+- Kind: non-simulation
+- Depends: M1-06
+- Traces: unchanged
+- Acceptance: `python3 -m unittest discover -s tools/trace -p 'test_port.py'`
+- Runs on: any
+
+The review of M1-06 accepted `tools/trace/port.py` and showed two ends that are wrong. Both read
+in its code at `fe702de`:
+
+- `TERM` ends Python at once: the `finally` that kills the port and the one that removes the
+  temporary directory do not run. The port does not end with its demo, so it goes on for good
+  and appends to its trace. `timeout` sends `TERM`.
+- The links to the GRP and to the demo are made from `DN3D_GAMEFILES` as given. A relative path
+  gives links that lead nowhere from the temporary directory; the port exits at once and
+  `port.py` prints `first divergence at tic 0: not reached`, exit 1.
+
+Rules:
+
+- On `TERM` or `HUP`, `port.py` stops the port, removes its temporary directory and exits 1,
+  with nothing on stdout. `INT` already does the first two; it exits 1 as well, without a
+  traceback.
+- A relative `DN3D_GAMEFILES` is read from the directory `port.py` was started in.
+- `tools/trace/test_port.py` is new: `unittest`, standard library only, no game file and no
+  build of the port. It makes a tree in a temporary directory with copies of `tools/trace/`
+  and `tools/oracle/duke3d.cfg`, a corpus with one 1.5 line and its committed trace, an install
+  directory with an empty GRP and demo, and a stand-in for `build/duke3d`. It runs the copy of
+  `port.py` there, and leaves no process and no directory behind, whatever its result.
+- Tested by the acceptance command, one test each:
+  - `test_term`: the stand-in writes no line and does not end. `TERM` to `port.py` once the
+    stand-in runs: `port.py` exits 1 within 10 seconds with nothing on stdout, the stand-in is
+    gone, and the temporary directory `port.py` was given holds nothing;
+  - `test_relative`: `DN3D_GAMEFILES` is a relative path. The stand-in exits at once when it
+    cannot open `duke3d.grp` in its directory, else it writes the `TICS` lines of the committed
+    trace. `port.py` prints `equal` and exits 0.
+- Before the change both tests fail. The first commit holds the test alone; the pull request
+  shows its output. A test that passes there: stop and report it.
+- Not tested: `HUP` and `INT`. The acceptance command plays no demo: run the acceptance command
+  of M1-06 once by hand on the data and paste its output and exit status.
+
+Not here: the other tools' signals, `port.py` for 1.4 and 1.3D lines (M4, M8).

@@ -56,6 +56,11 @@ contradicts is row 13; the others are ignored.
      that no build file or script of `head` makes, are skipped and listed under "Not checked".
      That is not row 19. While no trace test exists, `build` is compiled only if the acceptance
      command or the issue needs it.
+   - The checkers are the ones named here. The test of a tool (`bincmp.sh --self-test`,
+     `gitenv_test.sh`, `regen_test.sh`, `tools/trace/test_*.py`) is run when the diff touches
+     that tool or a file it runs.
+   - A scratch tree keeps what a break built. After a break is undone, build again before the
+     tree is used for anything else.
    - Where the acceptance command cannot see what the issue fixes (a compiler flag), read the
      real command lines: `cmake --build build --clean-first --verbose`.
    - For every source file the diff adds (`git diff --diff-filter=A --name-only base...head`; C,
