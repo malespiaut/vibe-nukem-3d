@@ -208,6 +208,7 @@ one fresh skeptic per round.
 | M1-08 FindDistance2D | 161 | accept | the acceptance command sees the first return only; `1.5/demo3` shows the second |
 | M1-09 unset local | 162 | accept | nothing; an older comment of the tree now says the wrong value: M3-14 removes it |
 | M1-11 untimed playback | 163 | accept | nothing; the author measured what the issue had estimated, and the text was corrected before the review |
+| M1-25 regen.sh on signals | 156 | reject four times, accept | twice a moment where a shell trap fails; once the exit status while Python ends; once the pull request's text alone. Each time the issue was the cause or shared it |
 
 - A change can be accepted and still be wrong, when its issue is. M1-14 does what its issue says,
   and the issue said that a call sent to another function always shows in the object file. The

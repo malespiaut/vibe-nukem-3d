@@ -83,8 +83,9 @@ citation contradicts is row 13; the others are ignored.
    code does. A citation names the line that shows the claim, or a range that holds nothing
    else: one line off is row 13. `2003:` files are those of the release's `source/` directory.
 7. **Read the author's pull request text**, now. Compare the pasted exit statuses and results (a
-   count, a checksum, a tic; not the progress lines of a build) with its own, and compare what the
-   text says was done with the issue: rows 18 and 21.
+   count, a checksum, a tic; not the progress lines of a build, and not a value that differs
+   between two of the skeptic's own runs) with its own, and compare what the text says was done
+   with the issue: rows 18 and 21.
 8. **Verdict**, as a review on the pull request (`gh pr review N --comment`), whatever it is.
    `gh` needs a git repository: run it in one of the worktrees. The call of step 1 that reads
    the head sha may run in the main checkout: it changes nothing.
@@ -160,9 +161,12 @@ Notes: <observations that are not on the list>
   and its output, not with a commit; the next skeptic runs that command at step 7.
 - A rejection whose every reason is in the pull request's text, and which the author does not
   dispute, needs no commit: the author replaces the text. The skeptic that rejected is then
-  resumed, not replaced. The head it ran is still the head, so its runs stand. It is given the
-  commit of `master` that holds the rules by then, reads the new text as step 7 says, and goes
-  on with steps 8 and 9. If the head has moved, a new skeptic starts from step 1.
+  resumed, not replaced. The head it ran is still the head, so its runs stand, and so does what
+  it judged at steps 2 to 6. It is given the commit of `master` that holds the rules by then,
+  and is told that the author does not dispute. It reads the new text as step 7 says, runs
+  again what it needs to judge that text, and goes on with steps 8 and 9; when `origin/master`
+  has moved it makes `merged` again before the verdict. If the head has moved, a new skeptic
+  starts from step 1.
 - A rejection whose cause is the issue (a value left open, a sentence nothing says is tested, a
   rule the issue contradicts) is answered in the issue text first, by an agent of the skeptics'
   kind that reviewed none of the rounds. After three rejections of one pull request that agent

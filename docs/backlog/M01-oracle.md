@@ -1433,6 +1433,21 @@ script by default.
 Not here: `dostrace.py` run alone, which still leaves its emulator on two `TERM`, as under
 `timeout`; a script that learns of a failure at once; the test's place in CI (M1-10).
 
+Seen by its reviews, left as it is:
+
+- The fourth review ran 8300 signal rounds of its own on the head that was merged: none hung,
+  left a process or left a directory, and with the handler set every one ended with exit 1.
+  `INT` lost in Python's start was met once in 300 rounds of the third review and in none of
+  850 of the fourth.
+- `alive()` catches `ProcessLookupError` only. A group number that another user's group takes
+  in the milliseconds after its leader is reaped would give `PermissionError`, a traceback and
+  the temporary directory left. Read, not run.
+- `regen.py` acts on a `HUP` or `INT` that was ignored when it started (`nohup`, a background
+  job of a shell). The shell script could not trap those; `port.py` does the same (M1-26).
+- The docstring states the limit of a run that ended by itself without saying when a run is
+  reaped. The issue says the two cases apart.
+- The test takes 37 to 48 seconds.
+
 ## M1-26 port.py stops the port on a signal and takes a relative path
 
 - Kind: non-simulation
