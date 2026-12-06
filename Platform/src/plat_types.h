@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-or-later WITH AdditionRef-Build-linking-exception
 // The types, macros and refusals every new C file starts from (AGENTS.md sections 6 and 8).
-#ifndef TYPES_H
-#define TYPES_H
+#ifndef PLAT_TYPES_H
+#define PLAT_TYPES_H
 
 // The hosts AGENTS.md section 6 refuses, before any header can fail on them first.
 #ifdef _MSC_VER
-#error "types.h refuses MSVC: build with GCC or Clang"
+#error "plat_types.h refuses MSVC: build with GCC or Clang"
 #endif
-_Static_assert(__SIZEOF_POINTER__ == 8, "types.h refuses a pointer size other than 8 bytes");
-_Static_assert(__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__, "types.h refuses a big-endian target");
+_Static_assert(__SIZEOF_POINTER__ == 8,
+               "plat_types.h refuses a pointer size other than 8 bytes");
+_Static_assert(__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__,
+               "plat_types.h refuses a big-endian target");
 
 #include <stddef.h>
 #include <stdint.h>

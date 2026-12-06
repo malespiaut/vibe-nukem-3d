@@ -61,12 +61,12 @@ target_link_libraries(test_trace PRIVATE trace)
 add_test(NAME test_trace COMMAND test_trace)
 set_tests_properties(test_trace PROPERTIES LABELS unit)
 
-# Platform/src/types.h, before Game/src, which has a types.h of its own. Not SYSTEM, so that
-# a warning in the header stops the build. NDEBUG shows that assert ignores it.
+# Platform/src/plat_types.h. Not SYSTEM, so that a warning in the header stops the build.
+# NDEBUG shows that assert ignores it.
 add_executable(test_types tests/unit/test_types.c)
 set_target_properties(test_types PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
 target_compile_definitions(test_types PRIVATE NDEBUG)
-target_include_directories(test_types BEFORE PRIVATE Platform/src)
+target_include_directories(test_types PRIVATE Platform/src)
 add_test(NAME types_sizes COMMAND test_types)
 add_test(NAME types_assert COMMAND test_types assert)
 set_tests_properties(types_assert PROPERTIES PASS_REGULAR_EXPRESSION
@@ -85,11 +85,11 @@ add_test(NAME types_must_use COMMAND ${TYPES_CC} -c -Wall -Wextra -DTYPES_TEST_D
          ${TYPES_C} -o ${CMAKE_BINARY_DIR}/types_must_use.o)
 add_test(NAME types_printf COMMAND ${TYPES_CC} -c -Wall -Wextra -DTYPES_TEST_BAD_FORMAT
          ${TYPES_C} -o ${CMAKE_BINARY_DIR}/types_printf.o)
-set_tests_properties(types_msvc PROPERTIES PASS_REGULAR_EXPRESSION "types.h refuses MSVC")
+set_tests_properties(types_msvc PROPERTIES PASS_REGULAR_EXPRESSION "plat_types\\.h refuses MSVC")
 set_tests_properties(types_32bit PROPERTIES PASS_REGULAR_EXPRESSION
-    "types.h refuses a pointer size other than 8 bytes")
+    "plat_types\\.h refuses a pointer size other than 8 bytes")
 set_tests_properties(types_big_endian PROPERTIES PASS_REGULAR_EXPRESSION
-    "types.h refuses a big-endian target")
+    "plat_types\\.h refuses a big-endian target")
 set_tests_properties(types_must_use PROPERTIES PASS_REGULAR_EXPRESSION "-Wunused-result")
 set_tests_properties(types_printf PROPERTIES PASS_REGULAR_EXPRESSION "-Wformat")
 set_tests_properties(types_sizes types_assert types_msvc types_32bit types_big_endian

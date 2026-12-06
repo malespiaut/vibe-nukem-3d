@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Platform/src/types.h: sizes and signs, countof, assert, and the two attribute macros.
-#include <types.h>
+// Platform/src/plat_types.h: sizes and signs, countof, assert, and the two attribute macros.
+#include "plat_types.h"
 
 #include <signal.h>
 #include <stdarg.h>
