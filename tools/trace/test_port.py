@@ -49,6 +49,12 @@ if os.environ.get("DN3D_UNTIMED") != "1":
     sys.exit(1)
 """ + PLAY
 
+# PLAY, but exits at once unless DN3D_TRACE_TICS is TICS in decimal in its environment.
+TRACE_TICS = """
+import os, sys
+if os.environ.get("DN3D_TRACE_TICS") != str(TICS):
+    sys.exit(1)
+""" + PLAY
 
 # Exits at once unless the demo named by /dFILE is a regular file, no link, whose bytes are
 # DEMO's with 1 and 2 at 5 and 6 (E2L3); else PLAY.
@@ -129,6 +135,7 @@ class Port(unittest.TestCase):
     def start(self, gamefiles, *options, name=NAME):
         env = dict(os.environ, DN3D_GAMEFILES=gamefiles, TMPDIR=self.tmp)
         env.pop("DN3D_UNTIMED", None)  # test_untimed shows port.py sets it itself
+        env.pop("DN3D_TRACE_TICS", None)  # and test_trace_tics this one
         port = os.path.join(self.tree, "tools", "trace", "port.py")
         self.proc = subprocess.Popen([sys.executable, port, name, *options], cwd=self.cwd, env=env,
                                      stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
@@ -161,6 +168,13 @@ class Port(unittest.TestCase):
 
     def test_untimed(self):
         self.standin(UNTIMED)
+        self.start(os.path.join(self.cwd, "gamefiles"), "--equal-tics", str(self.tics))
+        out, _ = self.proc.communicate(timeout=WAIT_S)
+        self.assertEqual(out, "equal\n")
+        self.assertEqual(self.proc.returncode, 0)
+
+    def test_trace_tics(self):
+        self.standin(TRACE_TICS)
         self.start(os.path.join(self.cwd, "gamefiles"), "--equal-tics", str(self.tics))
         out, _ = self.proc.communicate(timeout=WAIT_S)
         self.assertEqual(out, "equal\n")
