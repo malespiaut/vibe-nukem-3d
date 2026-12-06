@@ -1176,24 +1176,31 @@ script by default.
 - `tools/oracle/regen.py` is new and does what `regen.sh` did: the same options, output, files
   and exit statuses. `regen.sh` keeps its header comment and is otherwise one command,
   `exec python3 -B "$(dirname "$0")/regen.py" "$@"`, so every command that names it still holds.
+  Where that header speaks of a signal it points to the limits in `regen.py`. A failure the
+  shell left to a command has the script's own line, or Python's traceback, and exit 1: a
+  temporary directory that cannot be made, a trace that cannot be moved.
 - `main` first sets one handler for `HUP`, `INT` and `TERM`. The handler notes the signal and
   does nothing else, and it stays set until the script ends. The main line looks at the note
   before it starts a run, at least every 0.2 s while it waits for a run, and after each command
   it runs in the foreground (`mkboot.sh`, the comparison) before it uses what that command
-  returned. Once a signal is noted the script exits 1, whatever else happened.
+  returned. A signal noted before the clean-up starts: the script exits 1, whatever else
+  happened.
 - Each run is started in a session of its own (`start_new_session=True`), with its `TMPDIR`
   inside the script's temporary directory as before.
 - Every way out of `main` once the temporary directory exists, an exception included, goes
   through one clean-up: `KILL` to the process group of each run not yet reaped; reap those runs;
   wait until each of those groups is empty, for at most 10 s in all (the emulator is a member
   of the group, not a child of the script); remove the temporary directory. No other signal is
-  sent to a run. A signal that arrives during the clean-up is noted and changes nothing.
+  sent to a run. A signal that arrives during the clean-up is noted and changes nothing, the
+  exit status included: it is decided before the clean-up.
 - Limits, which the docstring of `regen.py` states and nothing in it contradicts. Before `main`
   has set the handler, during the shell's `exec` and Python's start, a signal ends the script as
   the shell and Python do by default: nothing is started yet and nothing is left, and the status
   is not 1. `KILL` to the script leaves its runs and its directory. A signal while a command
   runs in the foreground is acted on when that command ends. A group that is not empty after
-  the 10 s is left, and the directory is removed all the same.
+  the 10 s is left, and the directory is removed all the same. A run that ended by itself is
+  not signalled: once it is reaped its group's number can be another's, so a process it left
+  in its group stays. `dostrace.py` kills its emulator before it ends (`dostrace.py:290-292`).
 - A failing run that wrote nothing on stderr: exit 2, and the one line on stderr is the
   script's own, starts with `regen.sh: ` and holds the name of the corpus line. A failing run
   that wrote something: its last line, as before. The other runs are stopped by the clean-up.
@@ -1207,7 +1214,9 @@ script by default.
   `tools/oracle/regen.py` and `tools/trace/`, a stand-in for `tools/oracle/dostrace.py` and for
   `tools/oracle/mkboot.sh`, and a corpus of its own, and runs `regen.sh` there, under the shell
   that runs the test, with `DN3D_GAMEFILES` naming an empty directory. How the stand-in is told
-  to sleep, fail or write a trace is the author's choice.
+  to sleep, fail or write a trace is the author's choice. A `regen.py` that does not exist is
+  no failed step of the set-up: the test says so on stderr and goes on, so that it can run
+  against the script of `a63cdcd`.
 - The stand-in puts a file in its `TMPDIR` and starts a child that stands for the emulator. The
   child stays in the stand-in's process group, as the emulator stays in that of `dostrace.py`.
   In the cases `signal` and `early signal` the stand-in and its child ignore `HUP`, `INT` and
@@ -1222,13 +1231,13 @@ script by default.
     apart, while it waits for the first run. The script exits 1 within 10 s, no stand-in and no
     child of one is left, and its temporary directory is gone. Broken by a clean-up that sends
     `TERM`, or that signals the run and not its group;
-  - `early signal`: 100 rounds of four runs that would last 60 s. In each round one `TERM` to
-    the script a time D after it is started, D spread over 0 to 100 ms. Each round ends within
-    10 s with no stand-in, no child and no directory left, and with exit 1 or, when the signal
-    came before the handler was set, ended by `TERM`. One round that ends otherwise fails the
-    case. This is a case of chance: it guards against a handler that does more than note, which
-    can lose a run that is started and not yet known to the clean-up. A break of that is judged
-    by up to three runs of the test: one that fails is enough;
+  - `early signal`: 100 rounds of four runs that would last 60 s. In each round one `TERM` to the
+    script a time D after it is started, D spread over 0 to 100 ms. Each round ends within 10 s with
+    no stand-in, no child and no directory left, and with exit 1 or ended by `TERM`, as it is when
+    the signal comes before the handler is set; the test cannot tell when that was and takes either.
+    One round that ends otherwise fails the case. This is a case of chance: it guards against a
+    handler that does more than note, which can lose a run that is started and not yet known to the
+    clean-up. A break of that is judged by up to three runs of the test: one that fails is enough;
   - `failing run`: the first of three runs fails after 1 s with two lines on stderr, the others
     would last 60 s. Exit 2 within 10 s, stderr is the second line and nothing else, stdout has
     no `NAME:` line, no stand-in and no child is left, `tests/` is as before;
