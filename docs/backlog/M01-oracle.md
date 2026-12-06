@@ -1,6 +1,6 @@
 # M1 Oracle and trace test
 
-Exit test: `ctest --test-dir build -L retail --output-on-failure && sh tools/oracle/regen.sh --check`
+Exit test: `ctest --test-dir build -L retail --no-tests=error --output-on-failure && sh tools/oracle/regen.sh --check`
 Trace gate: M1-10
 
 The port plays the three shipped 1.5 demos (9,879 tics) with traces equal to committed traces of the
@@ -477,10 +477,14 @@ on DOS for one, rests on the reference traces and on no disassembly. The older c
 - Kind: non-simulation
 - Depends: M1-11, M1-25
 - Traces: unchanged
-- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L retail --output-on-failure'`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L retail --no-tests=error --output-on-failure'`
 - Runs on: data
 
 Goal: the gate. From here on a pull request is checked by one command.
+
+- `ctest` exits 0 when no test has the label (`No tests were found!!!`): without
+  `--no-tests=error` the acceptance command passes on the tree before the change. With it the
+  command exits 8 there.
 
 - CMake adds one test per 1.5 line of `tests/corpus.txt`, named `trace_NAME` with the name as the
   corpus has it (`trace_1.5/demo1`: CTest takes the slash), label `retail`, each running
@@ -565,7 +569,7 @@ variable turns the mode on. The constant holds for the initial values of two con
 - Kind: non-simulation
 - Depends: M1-10
 - Traces: unchanged
-- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L "unit|retail" --output-on-failure && sh tools/oracle/regen.sh --check --only 1.5/demo1@E1L1 && python3 tools/trace/port.py 1.5/demo1@E1L1'`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L "unit|retail" --no-tests=error --output-on-failure && sh tools/oracle/regen.sh --check --only 1.5/demo1@E1L1 && python3 tools/trace/port.py 1.5/demo1@E1L1'`
 - Runs on: data
 
 Goal: the corpus holds each 1.5 input stream on every map of the game, with its DOS trace.
@@ -1494,7 +1498,7 @@ Not here: the other tools' signals, `port.py` for 1.4 and 1.3D lines (M4, M8).
 - Kind: non-simulation
 - Depends: M1-12
 - Traces: unchanged
-- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L "unit|retail|replay" -j8 --output-on-failure && python3 tools/trace/status.py --check'`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L replay -j8 --no-tests=error --output-on-failure && ctest --test-dir build -L "unit|retail" --no-tests=error --output-on-failure && python3 tools/trace/status.py --check'`
 - Runs on: data
 
 Goal: one file says where the port stands on each replay, and one test for each replay shows
@@ -1525,8 +1529,8 @@ that the file is true.
 - `status.py --all-equal` plays nothing. Exit 0 when `--check` holds and every line says
   `equal`.
 - CMake: for each replay a test `trace_NAME`, label `replay`, that runs
-  `status.py NAME --exe $<TARGET_FILE:duke3d>`. 120 tests; with `-j8` about two minutes,
-  estimated from the 853 seconds.
+  `status.py NAME --exe $<TARGET_FILE:duke3d>`. `ctest --test-dir build -L replay -N` lists
+  120 tests; with `-j8` they take about two minutes, estimated from the 853 seconds.
 - That the file is true is shown by `ctest -L replay` and by nothing else: `--check`,
   `--improved` and `--all-equal` read text. An acceptance command that calls one of them runs
   the tests of label `replay` as well.
