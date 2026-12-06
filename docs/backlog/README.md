@@ -205,6 +205,7 @@ one fresh skeptic per round.
 | M1-24 gamestartup | 159 | reject, accept | a comment cited the line after the one it meant; the issue gave only ranges |
 | M1-26 port.py signals | 158 | reject, accept | a docstring and a test comment said more than the code; limits noted in the issue |
 | M1-07 demo cameras | 160 | accept | nothing; author and skeptic each wrote a script to keep a port trace and compare it by column, until M1-12 brings `status.py` |
+| M1-08 FindDistance2D | 161 | accept | the acceptance command sees the first return only; `1.5/demo3` shows the second |
 
 - A change can be accepted and still be wrong, when its issue is. M1-14 does what its issue says,
   and the issue said that a call sent to another function always shows in the object file. The

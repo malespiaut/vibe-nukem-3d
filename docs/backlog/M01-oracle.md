@@ -411,6 +411,12 @@ the two early returns: `1.5/demo1` is identical, `1.5/demo2` gives
 exits 0: the counts hold. If yours counts a hunk more, the hunk goes on
 `tools/check/allowlist/global.c.txt` with the reason `bug` and the EXE address.
 
+Seen by its review: after the change `1.5/demo3` is identical too, and `1.5/demo2` differs in
+`spr` alone. The acceptance command shows the first return only: with the second one taken out,
+`1.5/demo1` and `1.5/demo2` stay as the command wants them and `1.5/demo3` first differs at tic
+842 again. The value 273 of the header cannot be read from a trace, which holds checksums; the
+routine of the EXE returns 273 for (273, 0) where the tree returned 263.
+
 ## M1-09 Reproduce the unset local of movestandables
 
 - Kind: fix
@@ -444,6 +450,10 @@ Read in the 1.5 EXE on 2026-12-06:
   ran at least once, else whatever the high word of `eax` was at 0x38b2b.
 - 0x2c598 reads one byte, so SIDEBOLT1 finds bit 0 set whenever no tripbomb and no BOLT1 wrote
   `l` earlier in the call, whatever the high word is.
+
+Before the change, with M1-08 in: `1.5/demo1` and `1.5/demo3` are identical, and `1.5/demo2`
+differs in the `spr` column alone, first at tic 1075 (measured by the author and the review of
+M1-08).
 
 Write the value as explicit, named code with a comment citing 0x38baf and 0x2c598: `l` starts at
 -1 on entry for 1.5. That is the low word the EXE has; the comment says that nothing reads more
