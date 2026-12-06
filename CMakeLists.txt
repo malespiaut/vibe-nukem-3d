@@ -153,3 +153,14 @@ foreach(LINE IN LISTS CORPUS)
              WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
     set_tests_properties(frames_${NAME} PROPERTIES LABELS selfframes)
 endforeach()
+
+# One test per 1.5 replay of the corpus (an @ in its name): status.py plays it with the duke3d
+# of this build directory and fails unless tests/corpus-status.txt has the line it gives.
+file(STRINGS tests/corpus.txt REPLAYS REGEX "^[^# ]*@[^# ]* 1\\.5 ")
+foreach(LINE IN LISTS REPLAYS)
+    string(REGEX MATCH "^[^ ]+" NAME "${LINE}")
+    add_test(NAME trace_${NAME}
+             COMMAND python3 tools/trace/status.py ${NAME} --exe $<TARGET_FILE:duke3d>
+             WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+    set_tests_properties(trace_${NAME} PROPERTIES LABELS replay)
+endforeach()
