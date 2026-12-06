@@ -366,6 +366,11 @@ The review found two ends of `port.py` that are wrong: M1-26.
 DEMO1 is equal up to tic 1816, where the next issue starts. Measured on 2026-12-06 in a scratch
 copy with M1-24 in: `first divergence at tic 1816: spr differ`.
 
+`tools/check/converge.json` changes too. Measured with the condition restored:
+`python3 tools/check/converge.py --check` exits 1 and prints
+`Game/src/actors.c: 26 not allowed, committed 27`. Commit the count with
+`python3 tools/check/converge.py --count` (AGENTS.md, section 5); `--check` then exits 0.
+
 ## M1-08 Give FindDistance2D its early returns
 
 - Kind: fix
@@ -379,7 +384,9 @@ to 0xa41d5. MACT has no source: put the disassembly of the whole routine in the 
 write the C from it. Read `FindDistance3D` in the EXE the same way and report what you find; change
 it only if the disassembly differs from the tree. Measured on 2026-12-06 in a scratch copy with
 the two early returns: `1.5/demo1` is identical, `1.5/demo2` gives
-`first divergence at tic 1075: spr differ`.
+`first divergence at tic 1075: spr differ`. In that copy `python3 tools/check/converge.py --check`
+exits 0: the counts hold. If yours counts a hunk more, the hunk goes on
+`tools/check/allowlist/global.c.txt` with the reason `bug` and the EXE address.
 
 ## M1-09 Reproduce the unset local of movestandables
 
@@ -398,7 +405,10 @@ Write the value as explicit, named code with a comment citing both addresses: `l
 entry for 1.5. Do not rely on an uninitialised variable. Not proven and to be stated in the pull
 request: that no call between the two functions leaves another value in that slot. 1.3D has another
 frame (`sub esp,0x34`) and is not part of this issue. Measured on 2026-12-06 in a scratch copy
-with `l` starting at -1: the three 1.5 demos are identical, 2706, 3936 and 3237 tics.
+with `l` starting at -1: the three 1.5 demos are identical, 2706, 3936 and 3237 tics. In that
+copy `python3 tools/check/converge.py --check` exits 0: the counts hold, since the line was a
+hunk before. If yours counts a hunk more, the hunk goes on `tools/check/allowlist/actors.c.txt`
+with the reason `bug` and both addresses.
 
 ## M1-10 Trace test in CTest and on the runner
 
