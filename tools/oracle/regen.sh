@@ -13,9 +13,62 @@ CORPUS=tests/corpus.txt
 BOOT=build/boot.img
 JOBS=4   # seven at once missed boot timeouts
 
+# The script leaves through quit, die (which calls quit) or an exit of set -e. On HUP, INT or
+# TERM the trap only sets $sig and sends TERM to the runs; it never exits, so a further signal,
+# however soon, finds the same trap. The main line acts on $sig at its next check (after each
+# wait for a run, before each start and each result, in die and quit) and leaves with exit 1.
+# A wait for a run returns at once on a signal; mkboot.sh and tracediff.py run in the
+# foreground, and a signal during one of them is acted on once it has ended. Before the traps
+# are set, a signal does what the shell does by default. cleanup ignores the three signals
+# from its first line on, sends TERM to every run not yet reaped, waits for all of them to end
+# and removes the temporary directory. quit runs it before its exit. The EXIT trap runs it on
+# every exit, with nothing left to do after quit, and makes the exit status 1 after a signal.
+sig=0
+queue=
+TMP=
+last=
 die() {
+    [ "$sig" -eq 0 ] || quit 1
     echo "regen.sh: $*" >&2
-    exit 2
+    quit 2
+}
+
+# stop: TERM to every run not yet reaped: those in $queue, and the newest, $!, which a signal
+# can find started and not yet in $queue. $last is the pid of the last run reaped.
+stop() {
+    for job in $queue; do
+        kill "${job#*:}" 2>/dev/null || true
+    done
+    if [ -n "${!:-}" ] && [ "$!" != "$last" ]; then
+        kill "$!" 2>/dev/null || true
+    fi
+}
+
+cleanup() {
+    trap '' HUP INT TERM
+    stop
+    wait
+    queue=
+    last=${!:-}
+    [ -z "$TMP" ] || rm -rf "$TMP"
+    TMP=
+}
+
+# quit STATUS: clean up and exit, with 1 after a signal.
+quit() {
+    cleanup
+    [ "$sig" -eq 0 ] || exit 1
+    exit "$1"
+}
+
+# shellcheck disable=SC2329   # called by the traps
+on_signal() {
+    sig=1
+    stop
+}
+
+check_sig() {
+    [ "$sig" -eq 0 ] || quit 1
 }
 
 check=0
@@ -33,25 +86,10 @@ cd "$(dirname "$0")/../.."
 [ -n "${DN3D_GAMEFILES:-}" ] || die "DN3D_GAMEFILES is not set"
 
 # The temporary directory holds a copy of the corpus, the new traces, the logs and each run's
-# TMPDIR. On HUP, INT or TERM the script exits 1 without waiting for a run to end by itself:
-# at once while it waits for a run, else once its command in the foreground (mkboot.sh,
-# tracediff.py) has ended. On every exit, cleanup ignores these signals from then on, sends
-# TERM to each run still in $queue, the one being waited for included, waits for them to end
-# and removes the directory.
-queue=
-TMP=
-# shellcheck disable=SC2329   # called by the EXIT trap
-cleanup() {
-    trap '' HUP INT TERM
-    for job in $queue; do
-        kill "${job#*:}" 2>/dev/null || true
-    done
-    wait
-    [ -z "$TMP" ] || rm -rf "$TMP"
-}
-trap cleanup EXIT
-trap 'exit 1' HUP INT TERM
-TMP=$(mktemp -d)
+# TMPDIR.
+trap 'cleanup; [ "$sig" -eq 0 ] || exit 1' EXIT
+trap on_signal HUP INT TERM
+TMP=$(mktemp -d) || quit 1
 set -f
 
 # Every line of the corpus has five fields; the lines kept are numbered in $TMP/list.
@@ -70,22 +108,30 @@ while IFS= read -r line || [ -n "$line" ]; do
 done < "$TMP/corpus"
 [ "$n" -gt 0 ] || die "no line of $CORPUS starts with: $prefix"
 
-[ -f "$BOOT" ] || sh tools/oracle/mkboot.sh "$BOOT"
-sh tools/oracle/mkboot.sh --check "$BOOT"
+st=0
+[ -f "$BOOT" ] || sh tools/oracle/mkboot.sh "$BOOT" || st=$?
+[ "$st" -eq 0 ] || quit "$st"
+sh tools/oracle/mkboot.sh --check "$BOOT" || quit $?
 
 # reap: wait for the oldest run; remember the first failure seen, in the order the runs started.
-# The run stays in $queue until it has ended, so that cleanup stops it too.
+# The run stays in $queue until it has ended, so that a signal stops it too. A run that a signal
+# ended is not a failed one: the check comes first.
 failed=
 running=0
 reap() {
     job=${queue%% *}
-    wait "${job#*:}" || failed=${failed:-${job%%:*}}
+    st=0
+    wait "${job#*:}" || st=$?
+    check_sig
+    last=${job#*:}
+    [ "$st" -eq 0 ] || failed=${failed:-${job%%:*}}
     queue=${queue#"$job"}
     queue=${queue# }
     running=$((running - 1))
 }
 
 while read -r i name version demo map tics; do
+    check_sig
     [ -z "$failed" ] || break
     set --
     case $name in *+grpcon) set -- --grpcon ;; esac
@@ -105,8 +151,9 @@ done
 # A failed run: the last line of its stderr, or the script's own line naming it.
 if [ -n "$failed" ]; then
     if [ -s "$TMP/$failed.log" ]; then
+        check_sig
         tail -n 1 "$TMP/$failed.log" >&2
-        exit 2
+        quit 2
     fi
     # shellcheck disable=SC2046   # the fields of its line in $TMP/list
     set -- $(sed -n "${failed}p" "$TMP/list")
@@ -116,6 +163,7 @@ fi
 # Results in the corpus's order.
 status=0
 while read -r i name version demo map tics; do
+    check_sig
     trace=tests/traces/$name.trace
     if [ "$check" -eq 0 ]; then
         mkdir -p "$(dirname "$trace")"
@@ -133,4 +181,4 @@ while read -r i name version demo map tics; do
     echo "$name: $first"
     case $first in identical:*) ;; *) status=1 ;; esac
 done < "$TMP/list"
-exit "$status"
+quit "$status"
