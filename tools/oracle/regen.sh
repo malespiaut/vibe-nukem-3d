@@ -21,8 +21,8 @@ JOBS=4   # seven at once missed boot timeouts
 # foreground, and a signal during one of them is acted on once it has ended. Before the traps
 # are set, a signal does what the shell does by default. cleanup ignores the three signals
 # from its first line on, sends TERM to every run not yet reaped, waits for all of them to end
-# and removes the temporary directory. quit runs it before its exit. The EXIT trap runs it on
-# every exit, with nothing left to do after quit, and makes the exit status 1 after a signal.
+# and removes the temporary directory. quit runs it, removes the EXIT trap and exits. The EXIT
+# trap runs it after an exit of set -e, and then makes the exit status 1 after a signal.
 sig=0
 queue=
 TMP=
@@ -57,6 +57,7 @@ cleanup() {
 # quit STATUS: clean up and exit, with 1 after a signal.
 quit() {
     cleanup
+    trap - EXIT
     [ "$sig" -eq 0 ] || exit 1
     exit "$1"
 }
