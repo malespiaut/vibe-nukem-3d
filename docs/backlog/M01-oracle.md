@@ -209,10 +209,15 @@ stays. Each `+grpcon` trace differs from the trace without it at tic 0, in the `
 - Exit 2 with one line on stderr: an unknown option, `--only` without its `PREFIX`,
   `DN3D_GAMEFILES` not set, a line of the corpus that has not five fields (whether `--only`
   keeps it or not), a `dostrace.py` that fails (the last line of its stderr is the message).
-  After a `dostrace.py` that fails no run is started, the others are stopped, and no `NAME:`
-  line is printed.
+  The script waits for its runs in the order it started them, and learns that one failed when
+  it waits for that one. From then on no run is started, the others are stopped, and no
+  `NAME:` line is printed. Until then the older runs go on and new ones may start: POSIX `sh`
+  cannot wait for whichever run ends first.
+- The lines `mkboot.sh` prints come first, on stdout. A boot floppy that fails
+  `mkboot.sh --check` ends the script before any run, with the status of `mkboot.sh`.
 - The temporary directory is removed when the script ends, whatever its exit status, and no
-  emulator is left running. A signal ends it the same way, with exit 1.
+  emulator is left running. A signal stops the other runs at once and ends the script with
+  exit 1 when the run it is waiting for has ended; that can take minutes.
 - Measured: the whole corpus takes 14 minutes with four emulators.
 - Measured: one emulator does about 20 tics a second, 90 seconds for the 1657 tics of
   `1.4/demo3` and 180 for the 3237 of `1.5/demo3`. The corpus has 43433 tics.
@@ -231,7 +236,8 @@ runs two lines of the corpus in about 90 seconds, instead of the whole acceptanc
 Checked once, by hand: `sha256sum` of the eleven committed traces gives the values of the table,
 and `tests/corpus.txt` holds its eleven lines.
 
-Not here: replays on other maps (M1-12), the port's trace (M1-06), shareware 1.3D (M9).
+Not here: replays on other maps (M1-12), the port's trace (M1-06), shareware 1.3D (M9), a script
+that stops at once on a failure or a signal.
 
 ## M1-05 CMake build of the tree as it stands
 

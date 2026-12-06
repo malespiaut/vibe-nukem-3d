@@ -213,6 +213,12 @@ one fresh skeptic per round.
   exported `GIT_DIR`, a submodule's git directory. Each fresh skeptic found another one. It ended
   when the issue stated the rule they share (nothing is written, and nothing runs, outside the
   copy) and asked the tool to check that rule itself; and when rows 13 and 21 got a bound.
+- A sentence the coordinator takes from an author's report is a claim like any other. M1-04 got
+  one about a failing run ("no run is started, the others are stopped") that the script only
+  keeps when the failing run is the oldest; the review found it, and the pull request was
+  rejected for a sentence its code never promised. Read the code before the issue says it.
+- While a review runs an acceptance command of many minutes, the coordinator holds its pushes:
+  step 9 repeats that command when `origin/master` has moved.
 - A check that no input can reach alone cannot be broken for row 10. The issue says so, and the
   skeptic reads the code instead.
 - Row 10 breaks one thing for each tested case. Which change is picked still decides some
