@@ -502,7 +502,8 @@ Goal: the gate. From here on a pull request is checked by one command.
   trace changed it fails and names that tic.
 - `.github/workflows/retail.yml` on `[self-hosted, dn3d-data]`: push to `master` and
   `workflow_dispatch` only, no `pull_request` trigger, actions pinned by commit as in
-  `oracle-preflight.yml`. Steps: preflight, build, `ctest -L unit`, `ctest -L retail`.
+  `oracle-preflight.yml`. Steps: preflight, build, `ctest -L unit`, `ctest -L retail`, each
+  `ctest` with `--no-tests=error`.
 - `.github/workflows/oracle.yml`, same runner: weekly and `workflow_dispatch`. Steps: preflight,
   `mkboot.sh`, `regen.sh --check`. A cancelled job sends the script more than one signal; since
   M1-25 it then leaves no copy of a game file and no emulator.
