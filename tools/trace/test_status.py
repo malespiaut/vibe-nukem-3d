@@ -136,13 +136,16 @@ class Status(unittest.TestCase):
     def test_check(self):
         self.write_status(FIRST + " equal", SECOND + " 9")
         self.assert_exit(0, "--check")
-        for lines in ([FIRST + " equal"],
-                      [FIRST + " equal", SECOND + " 9", SECOND + " 9"],
-                      [SECOND + " 9", FIRST + " equal"],
-                      [FIRST + " x", SECOND + " 9"],
-                      [FIRST + " equal", SECOND + " 10"]):
+        # Each wrong file, and what the one line on stderr names.
+        for lines, named in (([FIRST + " equal"], SECOND),
+                             ([FIRST + " equal", SECOND + " 9", SECOND + " 9"], ":3: "),
+                             ([SECOND + " 9", FIRST + " equal"], SECOND + " 9"),
+                             ([FIRST + " x", SECOND + " 9"], FIRST + " x"),
+                             ([FIRST + " equal", SECOND + " 10"], SECOND + " 10")):
             self.write_status(*lines)
-            self.assert_exit(1, "--check")
+            err = self.assert_exit(1, "--check").stderr
+            self.assertEqual(len(err.splitlines()), 1, err)
+            self.assertIn(named, err)
 
     def test_improved(self):
         def git(*args):
