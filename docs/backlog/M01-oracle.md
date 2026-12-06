@@ -527,8 +527,9 @@ Goal: the gate. From here on a pull request is checked by one command.
 - Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && for d in demo1 demo2 demo3; do timeout 60 python3 tools/trace/port.py 1.5/$d || exit 1; done'`
 - Runs on: data
 
-Demo playback follows the wall clock: the 3936 tics of DEMO2 take 131 seconds and the three 1.5
-demos five and a half minutes. Every author and every review plays them several times.
+Demo playback follows the wall clock: the 3936 tics of DEMO2 take 131 seconds, the start of the
+port about 20 more, and the three 1.5 demos six and a half minutes together. Every author and
+every review plays them several times.
 
 - With `DN3D_UNTIMED=1` in the environment each call of `sampletimer` (`E/display.c:1853`) adds
   one tic to `totalclock` and does not read the host's clock. Without the variable nothing
@@ -544,11 +545,13 @@ demos five and a half minutes. Every author and every review plays them several 
   while `totalclock` is at least `lockclock+TICSPERFRAME` (`G/game.c:8892`, `domovethings` at
   8909, which adds `TICSPERFRAME` to `lockclock` at `G/game.c:9564`), and it calls
   `sampletimer` once in each pass, through `getpackets` (`G/game.c:8980`, `G/game.c:467`),
-  before `nextpage`. So a pass moves one tic and draws one frame.
+  before `nextpage`. So a pass moves one tic and draws one frame. A second call of
+  `getpackets`, at `G/game.c:8926`, is made only when `ud.multimode` is over 1; the three demos
+  have one player.
 - Measured on 2026-12-06 in a scratch copy of `9ffba9d` whose `sampletimer` adds 4 when the
   variable is set: the three demos identical, in 5, 11 and 7 seconds.
 - Checked: when `port.py` does not set the variable the acceptance command exits 1: `timeout`
-  ends `port.py` on DEMO1, which takes 90 seconds. The pull request shows that run.
+  ends `port.py` on DEMO1, which takes about 110 seconds. The pull request shows that run.
 
 ## M1-12 Replays of the shipped inputs on other maps
 
