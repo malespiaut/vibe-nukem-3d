@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""port.py in a copied tree with a stand-in for build/duke3d: no game file, no build."""
+"""port.py in a copied tree with a stand-in for the port: no game file, no build."""
 import os
 import shutil
 import signal
@@ -11,7 +11,11 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, HERE)
+from tracelib import short_line  # noqa: E402
 NAME = "1.5/demo1"
+REPLAY = "1.5/demo1@E2L3"
+DEMO = bytes(range(16))  # the install's demo: made up, not a shipped one
 WAIT_S = 120
 TERM_S = 10
 
@@ -46,6 +50,21 @@ if os.environ.get("DN3D_UNTIMED") != "1":
 """ + PLAY
 
 
+# Exits at once unless the demo named by /dFILE is a regular file, no link, whose bytes are
+# DEMO's with 1 and 2 at 5 and 6 (E2L3); else PLAY.
+REPLAYED = """
+import os, sys
+demo = sys.argv[1][2:]
+want = bytearray(DEMO)
+want[5:7] = bytes([1, 2])
+if os.path.islink(demo) or not os.path.isfile(demo):
+    sys.exit(1)
+with open(demo, "rb") as f:
+    if f.read() != bytes(want):
+        sys.exit(1)
+""" + PLAY
+
+
 def alive(pid):
     try:
         os.kill(pid, 0)
@@ -77,8 +96,9 @@ class Port(unittest.TestCase):
         self.cwd = os.path.join(top.name, "cwd")
         install = os.path.join(self.cwd, "gamefiles", "1.5", "c-drive", "DUKE3D")
         os.makedirs(install)
-        for name in ("DUKE3D.GRP", "DEMO1.DMO"):
-            open(os.path.join(install, name), "wb").close()
+        open(os.path.join(install, "DUKE3D.GRP"), "wb").close()
+        with open(os.path.join(install, "DEMO1.DMO"), "wb") as f:
+            f.write(DEMO)
         self.tmp = os.path.join(top.name, "tmp")
         os.mkdir(self.tmp)
         self.pidfile = os.path.join(top.name, "standin.pid")
@@ -100,17 +120,17 @@ class Port(unittest.TestCase):
         if exe is None:
             os.makedirs(os.path.join(self.tree, "build"))
             exe = os.path.join(self.tree, "build", "duke3d")
-        head = "#!%s\nPIDFILE = %r\nTRACE = %r\nTICS = %d\n" % (
-            sys.executable, self.pidfile, self.trace, self.tics)
+        head = "#!%s\nPIDFILE = %r\nTRACE = %r\nTICS = %d\nDEMO = %r\n" % (
+            sys.executable, self.pidfile, self.trace, self.tics, DEMO)
         with open(exe, "w") as f:
             f.write(head + body)
         os.chmod(exe, 0o755)
 
-    def start(self, gamefiles, *options):
+    def start(self, gamefiles, *options, name=NAME):
         env = dict(os.environ, DN3D_GAMEFILES=gamefiles, TMPDIR=self.tmp)
         env.pop("DN3D_UNTIMED", None)  # test_untimed shows port.py sets it itself
         port = os.path.join(self.tree, "tools", "trace", "port.py")
-        self.proc = subprocess.Popen([sys.executable, port, NAME, *options], cwd=self.cwd, env=env,
+        self.proc = subprocess.Popen([sys.executable, port, name, *options], cwd=self.cwd, env=env,
                                      stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                      stderr=subprocess.PIPE, text=True)
 
@@ -157,6 +177,30 @@ class Port(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.tree, "build", "duke3d")))
         self.assertEqual(out, "equal\n")
         self.assertEqual(self.proc.returncode, 0)
+
+    def test_replay(self):
+        # A replay on E2L3 whose committed trace is the short form of NAME's.
+        with open(self.trace) as f:
+            short = [short_line(x) for x in f.read().splitlines()[:self.tics]]
+        with open(os.path.join(self.tree, "tests", "traces", REPLAY + ".trace"), "w") as f:
+            f.write("".join(x + "\n" for x in short))
+        with open(os.path.join(self.tree, "tests", "corpus.txt"), "a") as f:
+            f.write("%s 1.5 DEMO1.DMO E2L3 %d\n" % (REPLAY, self.tics))
+        self.standin(REPLAYED)
+        gamefiles = os.path.join(self.cwd, "gamefiles")
+        self.start(gamefiles, name=REPLAY)
+        out, _ = self.proc.communicate(timeout=WAIT_S)
+        self.assertEqual(out, "identical: %d tics\n" % self.tics)
+        self.assertEqual(self.proc.returncode, 0)
+
+        # --equal-tics compares columns, which a short trace has not: no stand-in starts.
+        self.standin(HANG, os.path.join(self.tree, "build", "duke3d"))
+        self.start(gamefiles, "--equal-tics", "1", name=REPLAY)
+        out, err = self.proc.communicate(timeout=WAIT_S)
+        self.assertEqual(self.proc.returncode, 2)
+        self.assertEqual(out, "")
+        self.assertEqual(len(err.splitlines()), 1)
+        self.assertFalse(os.path.exists(self.pidfile), "the stand-in started")
 
 
 if __name__ == "__main__":
