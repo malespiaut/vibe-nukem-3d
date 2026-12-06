@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Debug helper: boot the DOS VM, let it run, and at each listed second dump the
 screen, key registers and where the krand signature sits in guest RAM.
 Usage: dospeek.py BOOT.IMG CDRIVE_DIR 10,25,45 OUT_PREFIX"""

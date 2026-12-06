@@ -1,41 +1,42 @@
-Chocolate Duke3D
-================
+vibe-nukem-3d
+=============
 
-Chocolate Duke Nukem 3D is the equivalent of [Chocolate Doom](http://www.chocolate-doom.org/wiki/index.php/Chocolate_Doom).
+A source port of Duke Nukem 3D whose behaviour is to be identical to the original DOS game, bugs
+included, for registered v1.3D, shareware v1.3D, v1.4 and Atomic v1.5. It is 64-bit C17, builds
+with CMake and uses SDL3 alone. It is not finished.
 
-A **port** that:
-
-1. Remains as faithful as possible to the original source code.
-2. Portable and compiling in one click on Windows, OS X and Linux.
-3. Aimed at education, with lots of comments and documentation added in order to help programmers to understand and learn.
-
-
-Requirements
-============
-
-[SDL](http://libsdl.org) and [SDL_mixer](http://www.libsdl.org/projects/SDL_mixer) to compile and run the code.
-
-An original copy of [Duke Nukem 3D](https://3drealms.com/catalog/duke-nukem-3d_27/) (specifically the DUKE3D.GRP file from the original CD in binary working directory (and with rw permissions?)).
+It ships no game data. To play, use the game files of a copy you own.
 
 Build
 =====
 
-* **Linux**: Use [Autoconf/Automake](https://www.gnu.org/software/autoconf/manual/autoconf.html#Basic-Installation)
-* **Windows**: Use Visual Studio 2005 or Visual Studio 2012 or [Autoconf/Automake](https://www.gnu.org/software/autoconf/manual/autoconf.html#Basic-Installation)
-* **OS X**: Use Xcode 4.0
+A C compiler (GCC or Clang), CMake 3.24 or later, and network access at the first configure,
+which fetches SDL3. On Linux, SDL3 also needs these packages (Ubuntu names): `libx11-dev
+libxext-dev libxcursor-dev libxi-dev libxfixes-dev libxrandr-dev libxss-dev libxtst-dev`.
 
+```
+cmake -B build -S .
+cmake --build build
+```
 
-Contributors
-============
+Licences
+========
 
-* **Project Initiator:** [Fabien Sanglard](https://github.com/fabiensanglard)
-* **Linux Integration:** [Juan Manuel Borges Caño](https://github.com/juanmabc)
-* **Autoconf/Automake Build System:** [darealshinji](https://github.com/darealshinji)
+* `Engine/`: Ken Silverman's Build licence, `Engine/BUILDLIC.TXT`:
 
+  ```
+         // "Build Engine & Tools" Copyright (c) 1993-1997 Ken Silverman
+         // Ken Silverman's official web site: "http://www.advsys.net/ken"
+         // See the included license file "BUILDLIC.TXT" for license info.
+  ```
 
-More Information
-================
+  Works derived from it may be distributed over the Internet only, and free of charge.
+* `Game/`: GPL v2 or later, `LICENSES/GPL-2.0-or-later.txt`.
+* `Platform/`: GPL v2 or later with the exception of `LICENSES/Build-linking-exception.txt`.
+* `tools/` and `tests/`: GPL v2 or later.
 
-* **[Review of the Duke 3D source code](http://fabiensanglard.net/duke3d/)**
-* [Simple DirectMedia Layer](https://wiki.libsdl.org/FrontPage), [SDL_Mixer](http://www.libsdl.org/projects/SDL_mixer/)
-* [Duke Nukem 3D](https://3drealms.com/catalog/duke-nukem-3d_27/)
+Origin
+======
+
+The tree started from Chocolate Duke3D, by Fabien Sanglard (project initiator), Juan Manuel
+Borges Caño (Linux integration) and darealshinji (Autoconf build system).

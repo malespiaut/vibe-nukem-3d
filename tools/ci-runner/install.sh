@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Build the runner image, install it as a systemd user service and start it.
 # Usage: install.sh OWNER/REPO /absolute/path/to/gamefiles
 set -eu

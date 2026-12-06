@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Carry the harness's link addresses from one EXE to another built from nearly the same source.
 # A data address is found through the code that refers to it: take each fixup site in the known EXE, the code around
 # it with every fixup field zeroed, find that pattern in the other EXE, read the fixup target there. Majority wins.

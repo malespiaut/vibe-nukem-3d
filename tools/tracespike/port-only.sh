@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Re-run only the port side of a demo and diff against the saved DOS trace. Usage: port-only.sh N
 HERE=$(dirname "$(readlink -f "$0")")
 S=${DN3D_WORK:?set DN3D_WORK to the scratch directory described in README.md}; N=$1

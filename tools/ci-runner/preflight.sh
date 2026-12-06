@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Run on the local runner before any job that needs the original game files:
 # the files are the expected ones, they cannot be modified, and the emulator is present.
 set -eu

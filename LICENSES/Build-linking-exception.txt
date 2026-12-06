@@ -1,0 +1,14 @@
+Build linking exception
+
+As a special exception, the copyright holders of a file that names this exception give
+you permission to combine that file with the Build engine of Ken Silverman, as he released
+it under the terms of BUILDLIC.TXT, and with modified versions of that engine under the
+same terms. You may copy and distribute the combined work following the terms of the GNU
+General Public License for the file and the terms of BUILDLIC.TXT for the engine, provided
+that you include the source code of the engine when and as the GNU General Public License
+requires distribution of source code.
+
+Those who modify the file are not obliged to grant this exception for their version. The
+GNU General Public License gives permission to release a modified version without this
+exception; this exception also makes it possible to release a modified version which
+carries it forward.
