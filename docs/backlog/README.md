@@ -209,6 +209,7 @@ one fresh skeptic per round.
 | M1-09 unset local | 162 | accept | nothing; an older comment of the tree now says the wrong value: M3-14 removes it |
 | M1-11 untimed playback | 163 | accept | nothing; the author measured what the issue had estimated, and the text was corrected before the review |
 | M1-10 CTest gate and workflows | 166 | accept | nothing; three points the author raised were settled in the issue before the review |
+| M2-01 types header | 167 | accept | nothing; three changes to the header that its tests let through, and `<assert.h>` after it, are listed in the issue |
 | M2-03 remove ENet | 168 | accept | nothing; four small departures and a miscounted list of symbols were settled in the issue and the text before the review |
 | M1-25 regen.sh on signals | 156 | reject four times, accept | twice a moment where a shell trap fails; once the exit status while Python ends; once the pull request's text alone. Each time the issue was the cause or shared it |
 

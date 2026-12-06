@@ -73,6 +73,21 @@ includes it yet; M2-13 gives the trace files its types.
   `NDEBUG`, without file, line or text, or ending without `abort`; each refusal removed; each
   attribute macro defined empty.
 
+Seen by its review, left as it is (#167):
+
+- Three changes to the header pass the seven tests: `countof` without its division (the
+  array of the test has elements of one byte), an `assert` that fails whatever its condition
+  (no test passes a true one through it), and `printf` for `gnu_printf` (only MinGW-w64 shows
+  it, as said above). The next change to the header adds the first two cases to the test.
+- `<assert.h>` included after the header puts the library's macro back, which `NDEBUG` turns
+  off. `G/duke3d.h:71` includes `G/dukeunix.h`, which includes it (line 39): a new file that
+  includes `duke3d.h` after `plat_types.h` asserts with the library's macro. M2-08 takes the
+  include out of the headers.
+- The five compile tests pass `-std=c17` and `-I` for `Platform/src` besides the options of
+  the table.
+- `CMakeLists.txt` holds the number of the line of `test_types.c` that asserts, 108. A line
+  added above it changes both.
+
 ## M2-02 Strict C17 build
 
 - Kind: refactor
@@ -300,6 +315,10 @@ time source: 1 second gives 120, a long stall gives the right total, the count n
 `Engine/src/filesystem.c`, `Game/src/config.c` and the demo and savegame code call it and nothing
 else. Delete `unix_compat.h`, `win32_compat.h`, `macos_compat.h`, `DbgHelp.h` and what only they
 needed. `tests/unit/test_file.c` works in a temporary directory.
+
+No header that other files include keeps `#include <assert.h>` (`G/dukeunix.h:39`,
+`G/dukewin.h:25` and the three `_compat.h`): it replaces the `assert` of `plat_types.h` in a
+new file (M2-01, seen by its review). A file that asserts includes it itself.
 
 ## M2-09 Sound off: a silent audio library, no SDL_mixer
 
