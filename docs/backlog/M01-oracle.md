@@ -1626,4 +1626,24 @@ with a replay whose committed trace is short.
 - `test_write`: with two replays, the file holds their two lines in the corpus's order; when
   the stand-in of the second cannot be started, exit 2 and the file is as before.
 
+Settled from what its author raised (pull request 181):
+
+- "The replays of the corpus" are the lines of version 1.5 with an `@` in their name: every
+  replay today. The CMake loop and `--check` read them so; M8-01 widens both.
+- `--improved` looks at the file as `--check` does before it asks git: a file that fails
+  `--check` gives exit 1 also where `BASE` has none.
+- `--write` prints each line as its replay ends. `main` of `port.py` leaves TERM, HUP and
+  INT blocked when it returns, which a process that ends there never sees: `--write`, which
+  calls it once for each replay, puts the mask back after each call.
+- `test_write`, "cannot be started": the port's file is missing, which is the one case
+  where `port.py` exits 2. The stand-in of the test removes its own file. A file that is
+  there and cannot be run ends `port.py` with a traceback and exit 1 (M1-10), not here.
+- The label is `replay`. `ctest -L` takes a pattern, so a label `replays` would be found
+  too: no check tells them apart.
+- Not tested: a line of `BASE` that is gone, for `--improved`; that git runs without its
+  variables; the usage errors of `status.py`; a signal during `--write`.
+- Measured by the author on the port of `a9e4896`: `--write` takes about 650 seconds, the
+  120 tests with `-j8` about 110, the acceptance command about 185 from a clean tree. 72
+  lines are not `equal`, the 72 the review of M1-12 counted.
+
 Not here: the 1.4 and 1.3D lines (M4, M8); a line for a demo of the project's own (M3-02).

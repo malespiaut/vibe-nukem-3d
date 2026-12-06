@@ -45,7 +45,8 @@ citation contradicts is row 13; the others are ignored.
 3. **Run on `base`:** the acceptance command and the trace tests that exist
    (`ctest -L "retail|retail14|retail13|replay|own|selfframes"`). Keep the port's trace files.
    A command whose tool the change itself adds fails on `base` by construction: record it and
-   conclude nothing.
+   conclude nothing. The tests of label `replay` may be run apart with `-j8`, as M1-27 runs
+   them: one after the other the 120 take about eleven minutes.
 4. **Run on `head`:** the acceptance command twice, the same trace tests, every build directory
    the tree knows (`build`, `build-clang`, `build-uchar`, `build-mingw`), and every checker that
    exists: `tools/backlog/check.py`, `tools/check/baseline.py --check`, `converge.py --check` (after
