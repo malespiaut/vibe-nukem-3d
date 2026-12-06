@@ -187,6 +187,10 @@ Notes: <observations that are not on the list>
   run again after `df` shows room; it is not a result. Builds and tools are run with
   `LC_ALL=C`: the machine's messages are translated otherwise, and a log is compared with the
   author's.
+- `regen_test` times processes of its own. Under the load of other agents one of its cases
+  can fail (`still running after 10 s`, seen once with a load of 7). When the diff touches
+  neither `tools/oracle/` nor a file that test runs, the test is run again alone, and the
+  verdict reports both runs. A second failure is a result.
 - The rules do not change under a running skeptic: it reads them at the commit it was given.
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.
