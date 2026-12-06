@@ -73,39 +73,38 @@ if [ "$1" != --check ]; then
 fi
 EOF
 
-# dostrace.py: --demo says what it does. SLEEP lasts 60 s; FAIL fails after 1 s with two lines
-# on stderr; SILENT fails after 1 s with none; TRACE writes TICS lines to --out. On TERM it
-# takes 1 s to end, as the real one does while it stops its emulator. QUICK lasts 60 s and ends
-# at once on TERM.
+# dostrace.py: first makes a file named by its pid in $UP. It reads its options in pairs, as
+# regen.sh passes them; --demo says what it does. SLEEP lasts 60 s; FAIL fails after 1 s with
+# two lines on stderr; SILENT fails after 1 s with none; TRACE writes TICS lines to --out. On
+# TERM it takes 1 s to end, as the real one does while it stops its emulator. QUICK lasts 60 s
+# and ends at once on TERM.
 cat >"$tree/tools/oracle/dostrace.py" <<'EOF'
-import argparse, signal, sys, time
-p = argparse.ArgumentParser()
-p.add_argument('--demo')
-p.add_argument('--tics', type=int)
-p.add_argument('--out')
-a, _ = p.parse_known_args()
+import os, signal, sys, time
+open(os.path.join(os.environ['UP'], str(os.getpid())), 'w').close()
+arg = dict(zip(sys.argv[1::2], sys.argv[2::2]))
+demo = arg['--demo']
 def term(*_):
     time.sleep(1)
     sys.exit('dostrace: terminated')
-if a.demo != 'QUICK':
+if demo != 'QUICK':
     signal.signal(signal.SIGTERM, term)
-if a.demo in ('SLEEP', 'QUICK'):
+if demo in ('SLEEP', 'QUICK'):
     time.sleep(60)
-elif a.demo == 'FAIL':
+elif demo == 'FAIL':
     time.sleep(1)
     sys.exit('dostrace: first line\ndostrace: second line')
-elif a.demo == 'SILENT':
+elif demo == 'SILENT':
     time.sleep(1)
     sys.exit(1)
-elif a.demo == 'TRACE':
-    with open(a.out, 'w') as f:
-        for i in range(a.tics):
+elif demo == 'TRACE':
+    with open(arg['--out'], 'w') as f:
+        for i in range(int(arg['--tics'])):
             f.write('%d seed=%08x\n' % (i, i * 7))
 EOF
 
 # The committed traces of the case `check`.
 for t in b:7 a:5; do
-    python3 "$tree/tools/oracle/dostrace.py" --demo TRACE --tics "${t#*:}" \
+    UP=$tmp python3 "$tree/tools/oracle/dostrace.py" --demo TRACE --tics "${t#*:}" \
         --out "$tree/tests/traces/check/${t%:*}.trace" || exit 2
 done
 
@@ -144,10 +143,11 @@ snap() {
 # start ARGS...: run the copy of regen.sh in the background, its pid in $tmp/pid, its exit
 # status in $tmp/status once it has ended.
 start() {
-    rm -f "$tmp/pid" "$tmp/status"
+    rm -rf "$tmp/pid" "$tmp/status" "$tmp/up"
+    mkdir "$tmp/up"
     (
-        TMPDIR=$tmp/rtmp DN3D_GAMEFILES=$tmp/gamefiles "$SH" "$tree/tools/oracle/regen.sh" "$@" \
-            >"$tmp/out" 2>"$tmp/err" &
+        UP=$tmp/up TMPDIR=$tmp/rtmp DN3D_GAMEFILES=$tmp/gamefiles \
+            "$SH" "$tree/tools/oracle/regen.sh" "$@" >"$tmp/out" 2>"$tmp/err" &
         echo $! >"$tmp/pid.new"
         mv "$tmp/pid.new" "$tmp/pid"
         wait $!
@@ -185,11 +185,11 @@ finish() {
     fi
 }
 
-# await N SECONDS: wait up to 10 s until N stand-ins run, then SECONDS more, so that the script
-# waits for the first run.
+# await N SECONDS: wait up to 10 s until N stand-ins have started, then SECONDS more, so that
+# the script waits for the first run.
 await() {
     n=0
-    while [ "$(scan | grep -c dostrace.py)" -lt "$1" ] && [ "$n" -lt 500 ]; do
+    while [ "$(find "$tmp/up" -type f | wc -l)" -lt "$1" ] && [ "$n" -lt 500 ]; do
         sleep 0.02
         n=$((n + 1))
     done
@@ -244,7 +244,7 @@ while [ "$r" -lt 204 ]; do
     corpus "q/1 1.5 QUICK E1L1 10" "q/2 1.5 QUICK E1L1 10" "q/3 1.5 QUICK E1L1 10" \
         "q/4 1.5 QUICK E1L1 10"
     start
-    await 4 0.1
+    await 4 0.05
     python3 -c 'import os, sys, time
 pid, gap = int(sys.argv[1]), int(sys.argv[2]) / 1e6
 os.kill(pid, 15)
