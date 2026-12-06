@@ -1105,6 +1105,21 @@ the cause of both:
   for every value but `0`, pass the tests, which give the variable 0 and 1 and cannot set a
   time zone. The count `(now - start) * rate` wraps after about 4.9 years of one run.
 
+Seen by its second review, left as it is (pull request 183, accepted):
+
+- The two tests run 40 of the 41 lines of `plat_clock.c`: both set `DN3D_UNTIMED`, so the
+  return for an unset variable is never run.
+- Three breaks survive: the two named above, and the assertion of a rate above 0 removed
+  from `plat_clock_start` (no test starts the clock with a rate of 0).
+- `inittimer` returned at once on a second call; it now starts a new count. The game calls
+  it once.
+- `test_plat_clock` passes under each of the 599 zones of the machine's zone files.
+- Timed playback of DEMO2 of 1.5, measured by the review: no trace line for 21 seconds,
+  then 29.99 lines a second on the head and 30.04 on its base.
+- The traces of the port on the 123 lines of 1.5 are the same bytes before and after.
+- On the merged `master` (`b4376dd`) the acceptance command exits 0 in 103 seconds: 2 of 2,
+  22 of 22, `baseline: not worse` against the commit before the merge.
+
 Not here: where the loop samples the clock; `rand` (M5-02); the busy loop of `config.c`.
 
 ## M2-08 File calls through the platform layer

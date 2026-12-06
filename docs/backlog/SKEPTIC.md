@@ -78,10 +78,11 @@ citation contradicts is row 13; the others are ignored.
    - Row 5 is judged by `tools/trace/status.py --improved base` for the replays and by the
      trace tests for the other lines. Row 3 is judged by the diff when it touches no file the
      build compiles or the port reads; by the port itself when `.text` and `.data` of
-     `build/duke3d` are the same bytes on `base` and `head` (`objcopy -O binary -j`);
-     otherwise by one trace of the port per corpus line and tree. `port.py` and `status.py`
-     remove the port's trace with its directory: to keep one, a script of the skeptic's own
-     plays the port as `run_port` does.
+     `build/duke3d` are the same bytes on `base` and `head` (`objcopy -O binary -j`), the
+     two built in one path, one after the other: the bytes differ between two directories
+     of one commit; otherwise by one trace of the port per corpus line and tree. `port.py`
+     and `status.py` remove the port's trace with its directory: to keep one, a script of
+     the skeptic's own plays the port as `run_port` does.
    - Where the acceptance command cannot see what the issue fixes (a compiler flag), read the
      real command lines: `cmake --build build --clean-first --verbose`.
    - For every source file the diff adds (`git diff --diff-filter=A --name-only base...head`; C,
@@ -195,7 +196,8 @@ Notes: <observations that are not on the list>
   reads all the verdicts before a fourth round.
 - A run the text shows on an earlier commit of the branch counts as shown when the text names
   that commit and the commits after it change no file the run reads (`git diff --stat` of the
-  two).
+  two). A run of the port counts too when `.text` and `.data` of `build/duke3d`, built in
+  one path, are the same bytes on that commit and on `head`.
 - `tools/ci-runner/preflight.sh` is run on the runner only. Where the game files can be written
   it finds that out by making a file among them. The other steps of a workflow that cannot
   start before the merge are run by hand, in its order.
