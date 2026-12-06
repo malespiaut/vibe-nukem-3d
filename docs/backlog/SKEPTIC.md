@@ -106,11 +106,13 @@ citation contradicts is row 13; the others are ignored.
 9. **Merge**, only after `ACCEPT`:
    - `git fetch origin`. If `origin/master` is no longer the commit `merged` was made from, make
      `merged` again and run the acceptance command and the trace tests in it. A failure is row 22,
-     and a second review says so. A pass needs no second review. When every file the new commits
-     of `origin/master` change is under `docs/` (`git diff --name-only`) and the acceptance
-     command reads none of them, `merged` stands as it is. `tools/backlog/check.py` reads
-     `docs/backlog/` and does not count here: it judges the backlog, not the change. A move
-     seen before the verdict is handled the same way, and the verdict names both commits.
+     and a second review says so. A pass needs no second review; when the verdict was posted
+     before the move, the final message names the commit `merged` was made again from. When
+     every file the new commits of `origin/master` change is under `docs/`
+     (`git diff --name-only`) and the acceptance command reads none of them, `merged` stands
+     as it is. `tools/backlog/check.py` reads `docs/backlog/` and does not count here: it
+     judges the backlog, not the change. A move seen before the verdict is handled the same
+     way, and the verdict names both commits.
    - Squash: `gh pr merge N --squash --match-head-commit <head sha>`, with the pull request's title
      and number as the subject, and as the body the issue's id and title, `Closes` and the issue
      number, and each distinct `Co-Authored-By:` line of the branch's commits
@@ -155,11 +157,13 @@ read-only file, a path through a link), rejects when the change then writes outs
 it writes, or loses data. Otherwise it is a note, and the coordinator decides whether the issue
 gets a sentence. Ground that the sentence names itself (a compiler, a system, a version) is
 described: a sentence that is false there rejects. So is an event it names (a signal), at
-every moment it can come, unless the sentence gives the limit. A false sentence of the
-author's text about something other than the acceptance command is a note too, and so is
-one about what the command printed beside its result (a warning, a duration). A comment is
-read in its place: one inside a test speaks of that test's run. A comment reworded, or a
-blank line dropped, beside a line the issue changes is a note.
+every moment it can come, unless the sentence gives the limit. A sentence the issue gives
+word for word, true in one plain reading and false in another, is a note: the coordinator
+makes the issue say which. A false sentence of the author's text about something other
+than the acceptance command is a note too, and so is one about what the command printed
+beside its result (a warning, a duration). A comment is read in its place: one inside a
+test speaks of that test's run. A comment reworded, or a blank line dropped, beside a line
+the issue changes is a note.
 
 ## Verdict
 
