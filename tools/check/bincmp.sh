@@ -16,6 +16,12 @@
 LC_ALL=C
 export LC_ALL
 
+# Remove what `git rev-parse --local-env-vars` lists, such as GIT_DIR: git exports them to hooks,
+# and a git command that inherits them works on the repository they name.
+git_vars=$(env -i PATH="$PATH" git rev-parse --local-env-vars) || exit 2
+# shellcheck disable=SC2086 # one name per field
+unset $git_vars
+
 usage() {
     echo "usage: sh tools/check/bincmp.sh BASE HEAD | --self-test" >&2
     exit 2

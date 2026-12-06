@@ -21,6 +21,19 @@ JOBS = 8
 MARKER = re.compile(r'#\s*(\d+)\s+"((?:[^"\\]|\\.)*)"')
 
 
+def drop_git_variables():
+    """Remove from os.environ what `git rev-parse --local-env-vars` lists, such as GIT_DIR:
+    git exports them to hooks, and a git command that inherits them works on the repository
+    they name."""
+    env = {"PATH": os.environ.get("PATH", os.defpath)}
+    done = subprocess.run(["git", "rev-parse", "--local-env-vars"], env=env,
+                          capture_output=True, text=True)
+    if done.returncode != 0:
+        sys.exit("git rev-parse --local-env-vars: " + done.stderr.strip())
+    for name in done.stdout.split():
+        os.environ.pop(name, None)
+
+
 def git(root, *args):
     """Run git in root and return its stripped output; a failure ends the program."""
     done = subprocess.run(["git", "-C", root, *args], capture_output=True, text=True)
@@ -292,6 +305,7 @@ def self_test_in(root):
 
 
 def main(argv):
+    drop_git_variables()
     if argv == ["--self-test"]:
         return self_test()
     root = git(os.getcwd(), "rev-parse", "--show-toplevel")
