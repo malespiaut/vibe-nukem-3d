@@ -128,7 +128,8 @@ the issue describes, and fails only on ground it does not describe (an exported 
 read-only file, a path through a link), rejects when the change then writes outside what it says
 it writes, or loses data. Otherwise it is a note, and the coordinator decides whether the issue
 gets a sentence. A false sentence of the author's text about something other than the acceptance
-command is a note too.
+command is a note too. A comment is read in its place: one inside a test speaks of that test's
+run.
 
 ## Verdict
 

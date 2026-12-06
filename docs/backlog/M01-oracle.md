@@ -396,10 +396,18 @@ exits 0: the counts hold. If yours counts a hunk more, the hunk goes on
 - Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && for d in demo1 demo2 demo3; do python3 tools/trace/port.py 1.5/$d || exit 1; done'`
 - Runs on: data
 
-The original reads the local `l` before writing it (2003: `ACTORS.C`, SIDEBOLT1 case,
-`if(l&1) s->cstat ^= 2`). In the 1.5 EXE `l` is `[esp+8]` of `movestandables`, read at 0x2c598;
-that stack slot is the loop index of `moveeffectors`, last written at 0x38baf with a negative
-value. The tree forces `l=0` at `G/actors.c:1519`.
+The original reads the local `l` without writing it first: 2003: `ACTORS.C:2170`, in the
+SIDEBOLT1 case, is `if(l&1) s->cstat ^= 2;`, and that case writes no `l`. The BOLT1 case has the
+same line at 2215, after `l = global_random&7;` at 2212. In the 1.5 EXE `l` is `[esp+8]` of
+`movestandables`, read at 0x2c598; on entry that stack slot is the loop index of
+`moveeffectors`, last written at 0x38baf with a negative value. The tree forces `l=0` at
+`G/actors.c:1519`.
+
+Read in the 1.5 EXE on 2026-12-06: every other use of `l` in the function is that same slot.
+The tripbomb code writes it at 0x2b71b and 0x2b7c6 (2003: `ACTORS.C:1794` and `1808`,
+`l = s->ang;`), BOLT1 at 0x2c6b9. So a tripbomb or a BOLT1 moved earlier in the same call
+leaves its value for a later SIDEBOLT1, in the EXE as in C with one variable: only the value
+on entry needs code.
 
 Write the value as explicit, named code with a comment citing both addresses: `l` starts at -1 on
 entry for 1.5. Do not rely on an uninitialised variable. Not proven and to be stated in the pull
