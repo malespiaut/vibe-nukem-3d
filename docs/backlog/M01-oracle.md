@@ -181,8 +181,9 @@ The coordinator made these traces with the oracle of M1-03 on 2026-12-05; `1.4/d
 1.3D lines were made twice, with equal results. A trace of yours with another hash is not
 committed: stop and report the line and the hash you get in two runs.
 
-**The GRP's own CON files.** The 1.4 install has the 1.5 `GAME.CON` and `USER.CON` beside the
-EXE, the EXE reads those before the GRP's, and the GRP holds older ones (evidence 1e). A line
+**The GRP's own CON files.** The 1.4 install has the 1.5 `USER.CON` beside the EXE, and a
+`GAME.CON` that is the 1.5 file plus one empty line. The EXE reads those before the GRP's, and
+the GRP holds older ones (evidence 1e). A line
 whose name ends with `+grpcon` plays with the GRP's own. `tools/oracle/dostrace.py` gains the
 option `--grpcon`: in its copy of the install, `GAME.CON` and `USER.CON` are replaced by the
 files of those names inside the copy's `DUKE3D.GRP`, which `grp_file()` reads. In the 1.4 GRP
@@ -237,7 +238,8 @@ Checked once, by hand: `sha256sum` of the eleven committed traces gives the valu
 and `tests/corpus.txt` holds its eleven lines.
 
 Not here: replays on other maps (M1-12), the port's trace (M1-06), shareware 1.3D (M9), a script
-that stops at once on a failure or a signal.
+that stops at once on a failure or a signal. Its review found three ends of the script that are
+wrong: M1-25.
 
 ## M1-05 CMake build of the tree as it stands
 
@@ -988,3 +990,66 @@ The tree steps back first (`scriptptr--`, `G/gamedef.c:1371`) and does not step 
   `seed` 2232, `sec` 2233, `nspr` 2247, `ps` 2313, `pos` 2391. After this issue
   `port.py 1.5/demo1 --equal-tics 2` exits 1 and prints `first divergence at tic 1: spr differ`.
 
+
+## M1-25 regen.sh stops at once and leaves nothing
+
+- Kind: non-simulation
+- Depends: M1-04
+- Traces: unchanged
+- Acceptance: `sh tools/oracle/regen_test.sh`
+- Runs on: any
+
+The review of M1-04 accepted `tools/oracle/regen.sh` and showed three ends that are wrong.
+Measured on 2026-12-06 with the script of `f0ca990` in a scratch tree, where a stand-in for
+`dostrace.py` sleeps and no emulator runs:
+
+| Case | Seen |
+|---|---|
+| two runs of 8 s, `TERM` to the script after 1.5 s | exit 1 after 8 s, nothing left |
+| the same, and a second `TERM` 0.4 s later | exit 1 after 2 s, the temporary directory left, one run still going |
+| a run that fails and writes nothing on stderr | exit 2, nothing on stderr |
+| no `tests/corpus.txt` | exit 1 under bash, exit 2 under dash, the shell's own message |
+
+With the real oracle the temporary directory holds copies of game files, and a cancelled job of
+the runner sends more than one signal.
+
+- On `HUP`, `INT` or `TERM` the script stops every run, the one it is waiting for included,
+  removes its temporary directory and exits 1. It does not wait for a run to end by itself. A
+  signal that arrives during that clean-up changes nothing.
+- A failing run that wrote nothing on stderr: exit 2, and the one line on stderr is the
+  script's own, starts with `regen.sh: ` and holds the name of the corpus line. A failing run
+  that wrote something: its last line, as before.
+- A `tests/corpus.txt` that is missing or cannot be read: exit 2 and one line on stderr that
+  starts with `regen.sh: `, under any shell.
+- Unchanged: the script still learns that a run failed when it waits for that run, in the order
+  of the starts. Every other sentence of M1-04 holds, and `sh tools/oracle/regen.sh --check`
+  prints the same eleven lines. The comments of the script are true after the change.
+- `tools/oracle/regen_test.sh` is new. It needs no game file, no emulator and no network. It
+  makes a tree in a temporary directory with copies of `tools/oracle/regen.sh` and `tools/trace/`,
+  a stand-in for `tools/oracle/dostrace.py` and for `tools/oracle/mkboot.sh`, and a corpus of its
+  own, and runs the copy there with `DN3D_GAMEFILES` naming an empty directory. How the stand-in
+  is told to sleep, fail or write a trace is the author's choice.
+- It prints one line for each case, `ok NAME` or `FAIL NAME: ` and what it saw, and exits 1 when
+  a case failed. Without a temporary directory it exits 2 with one line on stderr. It removes
+  its temporary directory and leaves no process, whatever its exit status. A case that waits
+  for the script gives it 10 seconds and then stops what is left itself.
+- Tested by the acceptance command, one case each:
+  - `signal`: two runs that would last 60 s, `TERM` to the script while it waits for the first.
+    The script exits 1 within 10 s, no stand-in is left, its temporary directory is gone;
+  - `second signal`: the same, with a second `TERM` 0.2 s after the first. The same result;
+  - `failing run`: the first of three runs fails after 1 s with two lines on stderr, the others
+    would last 60 s. Exit 2 within 10 s, stderr is the second line and nothing else, stdout has
+    no `NAME:` line, no stand-in is left, `tests/` is as before;
+  - `silent run`: the same with a failing run that writes nothing. Exit 2, one line on stderr
+    that starts with `regen.sh: ` and holds the line's name;
+  - `no corpus`: exit 2, one line on stderr that starts with `regen.sh: `;
+  - `check`: two runs that write a trace equal to the committed one, with `--check`. Exit 0 and
+    two lines `NAME: identical: N tics` in the corpus's order.
+- Before the change, from the table above: `FAIL signal`, `FAIL second signal`,
+  `ok failing run`, `FAIL silent run`, `FAIL no corpus`, `ok check`. The first commit holds the
+  test alone; the pull request shows its six lines. Other lines there: stop and report them.
+- Not tested: `HUP` and `INT`, a signal during the comparison, a corpus that exists and cannot
+  be read. The acceptance command starts no emulator: run `sh tools/oracle/regen.sh --check`
+  once by hand on the data and paste its eleven lines and exit status.
+
+Not here: a script that learns of a failure at once, the test's place in CI (M1-10).
