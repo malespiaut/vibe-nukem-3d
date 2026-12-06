@@ -572,55 +572,359 @@ Seen by its review, left as it is (pull request 180):
 - Kind: non-simulation
 - Depends: M2-05, M2-07
 - Traces: unchanged
-- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L "unit|retail" --no-tests=error --output-on-failure'`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -R "^input" --no-tests=error --output-on-failure && ctest --test-dir build -L "unit|retail|selfframes" --no-tests=error --output-on-failure && ! nm -A -u build/libGame.a build/libEngine.a build/libtrace.a build/libsound_off.a | grep -E " U (SDL_PollEvent|SDL_SetModState|SDL_free|SDL_UpdateJoysticks|SDL_OpenJoystick|SDL_CloseJoystick|SDL_GetJoysticks|SDL_GetJoystick(NameForID|Axis|Hat|Button)|SDL_GetNumJoystick(Axes|Buttons|Hats|Balls))$" && ! nm -u build/libplat.a | grep -E " U SDL_" && python3 tools/check/baseline.py --check "$(git merge-base origin/master HEAD)"'`
 - Runs on: data
 
-M2-05 left the event, mouse and joystick code of `Engine/src/display.c` translated to SDL3
-where it stood, and untested. This issue replaces it.
+Goal: the calls that read the keyboard, the mouse and the joystick go into the library
+`plat_sdl`; what the port makes of an event (the scan codes, the key filter, the mouse counters)
+goes into the library `plat`, which names no SDL, and gets a test. `Engine/src/display.c` keeps no
+SDL input call: it asks `plat` for the next event and does with it what the tree did. This issue
+moves code and changes no behaviour. M2-05 left this code as it stood, translated to SDL3 and
+untested.
 
-Its calls of SDL go into the library `plat_sdl` that M2-07 makes; what the unit test checks
-is in `plat`, which names no SDL.
+M2-07 has made the library `plat_sdl` (`Platform/src/plat_host_sdl.c`, linking
+`SDL3::SDL3-static`; `duke3d` links it after `plat`). This issue adds to that file. M2-15 adds its
+video calls to it later.
 
-`plat_input.c`: SDL events become DOS scan codes in `KB_KeyDown[]`, mouse and joystick deltas.
-Sampled once per tic at a fixed point of the loop; no callback writes game state.
-`tests/unit/test_input.c` feeds synthetic SDL key events and checks the scan codes for the 101-key
-set, including the extended ones. Scaling of mouse and joystick stays as the tree has it; M6-10
-reads MACT's from the EXE.
+Known before it starts: every number below is of `d189218`, before M2-07. M2-07 changes
+`Engine/src/display.c`, `CMakeLists.txt` and the count of tests; the numbers are counted again
+once it has landed, before this issue's author starts.
 
-From an inventory read on 2026-12-06 on `cb19921`, each to be checked when this issue is
-brought to standard (the numbers move with M2-05):
+**What the tree does.** Measured on 2026-12-06 at `d189218`; `E/` is `Engine/src/display.c`
+unless a file is named, `G/` is `Game/src`.
 
-- One place reads SDL events, the loop of `handle_events` (`E/display.c:563`). It is reached
-  from `CONTROL_GetInput` (`G/control.c:490`), `KB_KeyWaiting` (`G/keyboard.c:109`),
-  `KB_FlushKeyboardQueue` (`:134`), `_nextpage` (`E/display.c:1451`), `_idle` (`:1744`) and
-  seven screens of `G/menues.c`. Its filter writes `KB_KeyDown`, `KB_LastScan` and
-  `keyIsWaiting` through `keyhandler` (`G/keyboard.c:92-97`), switches the video mode on
-  Alt and Enter (`E/display.c:487`) and ends the program on `SDL_QUIT` (`:549`). So keys
-  change within `menus`, `cheats` and a frame.
-- `getinput` is called from `faketimerhandler` alone (`G/game.c:820`), once for each tic it
-  admits, and reads events there through `CONTROL_GetInput`. In playback it is not called;
-  events are then read by `nonsharedkeys`, `probe` and `nextpage`.
-- The DOS keyboard is an interrupt: `KB_KeyDown` is `volatile` there
-  (`RECON: KEYBOARD.H:150`) and not in the tree.
-- `ACTION()` reads `KB_KeyDown` (`G/control.c:66`) where the original's `BUTTON()` reads
-  the button state `CONTROL_GetInput` left (`RECON: MACT/CONTROL.H:49`, `146-149`).
-- The table of `E/display.c` gives every `sc_` constant of `RECON: KEYBOARD.H` and has
-  no entry without one. An extended key goes through a prefix of 0xE0 to
-  `KB_KeyDown[0x5A]` and up; the release of Pause is dropped (`E/display.c:527-528`).
-- The tree has no queue of characters: `KB_Getch` gives the last scan code behind one flag
-  (`G/keyboard.c:113-125`), where `RECON: KEYBOARD.H:182-185` describes a queue.
-  `KB_FlushKeyboardQueue` clears `KB_KeyDown` as well (`G/keyboard.c:136`).
-- The mouse delta is multiplied by 4 (`E/display.c:1417`); the release of a mouse button
-  flips its bit; the joystick path uses floating point.
-- MACT has no source. Only the EXE decides: how its keyboard handler maps the 0xE0 and
-  0xE1 sequences and Pause; the size of the character queue and what a full one does;
-  whether `KB_FlushKeyboardQueue` and `CONTROL_ClearButton` clear `KB_KeyDown`; when
-  `CONTROL_GetInput` updates the button states; how mouse and joystick deltas are scaled.
+- Two loops call `SDL_PollEvent`: `handle_events` (E/display.c:535, the call at 539), and
+  `setupmouse` (:1313, the call at 1332), which drops what is pending after it holds the mouse.
+  `_handle_events` (:545) calls `handle_events`. It is called from `CONTROL_GetInput`
+  (G/control.c:490), `KB_KeyWaiting` (G/keyboard.c:109), `KB_FlushKeyboardQueue` (:134) and seven
+  places of `G/menues.c` (1527, 1706, 1777, 1790, 1842, 3559, 3585), and from `_nextpage`
+  (E/display.c:1399) and `_idle` (:1693). `KB_Getch` calls `_idle` in a loop
+  (G/keyboard.c:116).
+- `root_sdl_event_filter` (:496) sends a key to `sdl_key_filter` (:431), a mouse or joystick-ball
+  motion to `sdl_mouse_motion_filter` (:338), a button to `sdl_mouse_button_filter` (:286) and the
+  wheel to `sdl_mouse_wheel_filter` (:327). A joystick button is ignored. `SDL_EVENT_QUIT` calls
+  `Error(EXIT_SUCCESS, ...)` (:525).
+- `sdl_key_filter` drops a repeat (:436); on Ctrl and M calls `mouse_grab_toggle` (:449); on Alt
+  and Return or keypad Enter calls `fullscreen_toggle_and_change_driver` (:458, defined at 409),
+  then `keyhandler` three times with 0xE0, 0xB8 and 0xB8, then `SDL_SetModState` (:461-467);
+  otherwise looks the key up in `scancodes[]` (:114, filled in `_platform_init`, lines 741-844) and
+  gives `keyhandler` (G/keyboard.c:53) 0xE0 first for an extended key, then the low byte, plus 128
+  for a release. `keyhandler` reads each byte through `_readlastkeyhit` (:671, of `lastkey`, :110)
+  and writes `KB_KeyDown`, `KB_LastScan` and `keyIsWaiting` (G/keyboard.c:92-97).
+- The release of Pause is dropped (:502). Return pressed with Shift held is the keypad's Enter
+  until Return goes up (`handle_keypad_enter_hack`, :378).
+- The mouse: a button's number 3 and 2 swap, so that bit 1 is the right button; a press sets the
+  bit, a release flips it (:311, 313), a button above the right one is dropped (:301); the wheel
+  sets bit 3 (up) or 4 (down) (:330, 332), which `readmousebstatus` (:1351) clears after the read.
+  A motion adds to `mouse_relative_x` and `mouse_relative_y` when the window holds the mouse, clears
+  them when it does not, and does nothing with no `surface` (:340-350). A joystick ball replaces
+  them with its movement divided by 100 (:345-346), whatever the grab. `readmousexy` (:1340) gives
+  them shifted left by 2 and clears them. `setupmouse` is called from `init_new_res_vars` (:150).
+- The joystick: `_joystick_init` (:552, reads `BUILD_SDLJOYSTICK`), `_joystick_deinit` (:618),
+  `_joystick_update` (:632), `_joystick_axis` (:642), `_joystick_hat` (:652), `_joystick_button`
+  (:662). Their callers are `G/control.c` (582, 616, 627, 638, 652, 668, 753, 773, 849, 927) and
+  `G/cvar_defs.c` (78, 84, 97). All six are also declared in `E/display.h` (59-64) and
+  `G/joystick.h` (8-13).
+- The table has 102 keys with a code, 101 different codes: Print Screen and SysRq both give 0xE037.
+  The codes are those of `RECON: KEYBOARD.H:17-129` (106 `sc_` constants; Game/src/keyboard.h has
+  the same 106 names and values, `diff` of their `#define` lines prints nothing), but `sc_None`,
+  `sc_Bad`, `sc_LastScanCode` and the aliases `sc_Enter` and `sc_Plus`: every other constant is
+  made by a key. An extended key goes through 0xE0 and `extscanToSC` (G/keyboard.c:418-432), which
+  gives the constants 0x5A to 0x69.
 
-Not this issue's, seen by the same inventory: `getinput` puts `ud.auto_aim` and
-`ud.weaponautoswitch` in bits 6 and 7 of the input (`G/player.c:1874-1875`), where the
-original has Look_Left and Look_Right (`RECON: PLAYER.C:2553-2554`), and `processinput`
-reads those two keys itself (`G/player.c:2711`, `2725`). It goes with `player.c` in M3.
+**New files.** `Platform/src/plat_input.h` and `plat_input.c`, in the library `plat`, with the
+options of new code. Neither includes an SDL header or names an SDL function; `libplat.a` imports
+no `SDL_` symbol. `plat_input.h` includes `<plat_types.h>` alone; `plat_input.c` includes
+`<plat_input.h>` alone.
+
+The host, defined in `Platform/src/plat_host_sdl.c` (a test of `plat` defines them itself):
+
+| Declaration | What it does |
+|---|---|
+| `struct plat_host_event` | `u8 kind, down, repeat, button; u16 usage, mods; i32 x, y` |
+| `b32 plat_host_poll(struct plat_host_event *out)` | One `SDL_PollEvent`. 1 and `*out` set; 0 and `*out` not written when no event waits |
+| `void plat_host_clear_mods(void)` | `SDL_SetModState(SDL_KMOD_NONE)` |
+| `void plat_joystick_init(void)` | `_joystick_init`, with the same messages |
+| `void plat_joystick_deinit(void)` | `_joystick_deinit`, with the same messages |
+| `b32 plat_joystick_update(void)` | 0 with no stick open; else `SDL_UpdateJoysticks()` and 1 |
+| `i32 plat_joystick_axis(i32 axis)` | `SDL_GetJoystickAxis`; 0 with no stick open |
+| `i32 plat_joystick_hat(i32 hat)` | `SDL_GetJoystickHat`; -1 with no stick open |
+| `b32 plat_joystick_button(i32 button)` | `SDL_GetJoystickButton(...) != 0`; 0 with no stick open |
+
+`plat_host_poll` fills the struct, all of it set, from the SDL event:
+
+| `kind` | SDL event | Other fields |
+|---|---|---|
+| `PLAT_HOST_KEY` (1) | `SDL_EVENT_KEY_DOWN`, `SDL_EVENT_KEY_UP` | `down`, `repeat`; `usage` is `(u16)key.scancode`; `mods` is `PLAT_MOD_SHIFT` (1), `PLAT_MOD_CTRL` (2) and `PLAT_MOD_ALT` (4) for each of `key.mod & SDL_KMOD_SHIFT`, `SDL_KMOD_CTRL`, `SDL_KMOD_ALT` that is set |
+| `PLAT_HOST_MOUSE_MOTION` (2) | `SDL_EVENT_MOUSE_MOTION` | `x`, `y` are `(i32)motion.xrel` and `yrel` |
+| `PLAT_HOST_MOUSE_BUTTON` (3) | `SDL_EVENT_MOUSE_BUTTON_DOWN`, `_UP` | `button` is `button.button`; `down` |
+| `PLAT_HOST_MOUSE_WHEEL` (4) | `SDL_EVENT_MOUSE_WHEEL` | `y` is 1, -1 or 0 for `wheel.y` above, below or equal to 0 |
+| `PLAT_HOST_JOY_BALL` (5) | `SDL_EVENT_JOYSTICK_BALL_MOTION` | `x`, `y` are `jball.xrel` and `yrel` |
+| `PLAT_HOST_QUIT` (6) | `SDL_EVENT_QUIT` | none |
+| `PLAT_HOST_OTHER` (0) | every other event, joystick buttons among them | none |
+
+The usage numbers are the USB keyboard page's, and SDL's scan codes are those numbers: Return is
+0x28, A is 0x04, Right Alt is 0xE6 (`SDL_scancode.h` of SDL 3.4.22).
+
+The library `plat`:
+
+| Function | What it does |
+|---|---|
+| `u16 plat_input_key_code(u16 usage)` | The table: the DOS code of a usage, 0xNN or 0xE0NN for an extended key, 0 for a usage with none or past the table (231 entries). 102 usages have a code, those of the old `scancodes[]` |
+| `b32 plat_input_next(struct plat_input_event *out, enum plat_mouse_mode mode)` | Takes one event from `plat_host_poll`. 0 when none waits, `*out` not written. Else 1 and `*out` set: `kind`, `count`, `bytes` |
+| `void plat_input_clear_mods(void)` | Calls `plat_host_clear_mods` |
+| `void plat_input_drain(void)` | Calls `plat_host_poll` until it gives 0, at most `PLAT_INPUT_DRAIN_MAX` (65536) times |
+| `void plat_mouse_clear(void)` | The motion count becomes 0, 0. The buttons stay |
+| `void plat_mouse_take(i32 *x, i32 *y)` | The count into `*x`, `*y`, then 0, 0 |
+| `i32 plat_mouse_buttons(void)` | The button bits, then bits 3 and 4 cleared |
+
+`struct plat_input_event` is `u8 kind, count, bytes[3]`. `kind` and `mode` are enums:
+
+| Name | Value | Meaning |
+|---|---|---|
+| `PLAT_INPUT_NONE` | 0 | nothing for the engine: the event was dropped, or changed the mouse only |
+| `PLAT_INPUT_KEYS` | 1 | give `bytes[0]` to `bytes[count - 1]` to `keyhandler` |
+| `PLAT_INPUT_FULLSCREEN` | 2 | switch the video mode, give the bytes, then call `plat_input_clear_mods` |
+| `PLAT_INPUT_GRAB_TOGGLE` | 3 | free the mouse if it is held, hold it if it is free |
+| `PLAT_INPUT_QUIT` | 4 | leave the game |
+| `PLAT_MOUSE_NO_VIDEO` | 0 | there is no window: a motion is dropped |
+| `PLAT_MOUSE_FREE` | 1 | a window that does not hold the mouse: a mouse motion clears the count |
+| `PLAT_MOUSE_GRABBED` | 2 | the window holds the mouse: a mouse motion adds to the count |
+
+`plat_input_next` does for a host event what the tree did, in the tree's order:
+
+- A key, on release of Pause: nothing. A repeat: nothing.
+- Ctrl and M, pressed: `PLAT_INPUT_GRAB_TOGGLE`, no bytes.
+- Alt and Return, or Alt and keypad Enter, pressed: `PLAT_INPUT_FULLSCREEN`, 3 bytes 0xE0, 0xB8,
+  0xB8.
+- Otherwise the code is the table's, except for Return: pressed with Shift held it takes the code
+  of keypad Enter and sets a flag; released with the flag set it takes that code and clears the
+  flag. A usage with no code: nothing. Else `PLAT_INPUT_KEYS`: for an extended code 0xE0, then
+  the table's low byte for the usage (not the keypad's: for Return it is 0x1C, the same), plus
+  0x80 on a release. One byte or two.
+- A button: only 1 (left), 2 (middle) and 3 (right) count. 3 becomes 2 and 2 becomes 3. A press
+  sets bit `button - 1` of the button bits, a release flips it.
+- The wheel: `y` above 0 sets bit 3, below 0 bit 4.
+- A mouse motion: dropped with `PLAT_MOUSE_NO_VIDEO`; with `PLAT_MOUSE_GRABBED` it adds `x` and
+  `y` to the count; with `PLAT_MOUSE_FREE` it sets the count to 0, 0. A ball: dropped with
+  `PLAT_MOUSE_NO_VIDEO`, else the count becomes `x / 100` and `y / 100`, towards 0.
+- `PLAT_HOST_QUIT`: `PLAT_INPUT_QUIT`. Any other event: `PLAT_INPUT_NONE`.
+- `count` is 0 and `kind` `PLAT_INPUT_NONE` unless one of the lines above says otherwise.
+
+Where the original or the tree does what no code of ours needs to say aloud: the table is indexed
+by the host's number, so an `SDL_Scancode` past 511 or a usage past 230 is dropped where the tree
+read `scancodes[]` out of range (undefined); a button numbered 0 is dropped where the tree shifted
+by -1 (undefined). SDL sends neither.
+
+**`Engine/src/display.c`.** Functions by name; the numbers are those of `d189218`.
+
+- These go, with their comments: `BUILD_SDLJOYSTICK` (37); `mouse_relative_x`, `mouse_relative_y`
+  and `mouse_buttons` (107-109); `scancodes` (114) and its `memset` and 102 assignments in
+  `_platform_init` (741-844); `sdl_mouse_button_filter` (286), `sdl_mouse_wheel_filter` (327),
+  `sdl_mouse_motion_filter` (338), `handle_keypad_enter_hack` (378), `sdl_key_filter` (431),
+  `root_sdl_event_filter` (496); `joystick` (551) and the six `_joystick_` functions (552-668); the
+  local `event` of `setupmouse`.
+- `handle_events` (535) becomes: `while (plat_input_next(&event, mouse_mode()))`, and for each
+  event a `switch` on `event.kind`. `PLAT_INPUT_KEYS` calls `feed_keys`. `PLAT_INPUT_FULLSCREEN`
+  calls `fullscreen_toggle_and_change_driver()`, `feed_keys`, then `plat_input_clear_mods()`.
+  `PLAT_INPUT_GRAB_TOGGLE` calls `mouse_grab_toggle()`. `PLAT_INPUT_QUIT` calls
+  `Error(EXIT_SUCCESS, "Exit through SDL\n")`. Two static functions join: `feed_keys(const struct
+  plat_input_event *)` sets `lastkey` to each byte and calls `keyhandler()`; `mouse_mode()` gives
+  `PLAT_MOUSE_NO_VIDEO` when `surface` is NULL, else `PLAT_MOUSE_GRABBED` when
+  `SDL_GetWindowRelativeMouseMode(window)` is true, else `PLAT_MOUSE_FREE`. It is asked before each
+  event, so that a Ctrl and M in the middle of a poll counts for the events after it, as it did.
+- `setupmouse` calls `plat_mouse_clear()` where it cleared the two counts, and `plat_input_drain()`
+  where it looped on `SDL_PollEvent`. `readmousexy` takes the counts with `plat_mouse_take` and
+  gives them shifted left by 2 as before. `readmousebstatus` gives `plat_mouse_buttons()`.
+- Stay as they are: `lastkey` and `_readlastkeyhit`, `fullscreen_toggle_and_change_driver`,
+  `mouse_grabbed`, `mouse_grab_toggle`, `_handle_events`, `_nextpage`, `_idle` (with its
+  `SDL_Delay`, M2-07's), the calls of `setupmouse` and of `getmousevalues`.
+- `#include "plat_input.h"` is the line after `#include "plat_file.h"` (74), outside every `#if`.
+  `<SDL3/SDL.h>` stays: the video code needs it.
+- `E/display.h` loses the six `_joystick_` declarations (59-64). `G/joystick.h` loses its six
+  (8-13) and keeps `JOYSTICK_UpdateHats`.
+
+**`Game/src`.** `G/control.c` and `G/cvar_defs.c` call `plat_joystick_init`, `_deinit`,
+`_update`, `_axis`, `_hat` and `_button` where they called the `_joystick_` functions: the 10 and
+the 3 lines above, and the comment `//SETBUTTON based on _joystick_button().` (G/control.c:665).
+Nothing else on those lines changes. Each file gets `#include "plat_input.h"` as the line after
+its `#include "joystick.h"` (29 and 19), before which no `#if` stands. `G/keyboard.c` is untouched.
+
+**CMake.** `plat` gains `plat_input.c`. `duke3d` keeps linking `plat` and `plat_sdl`, `plat` first.
+Two programs, both with the options of new files and no `SYSTEM` include of `Platform/src`:
+
+| Program | Links | Tests |
+|---|---|---|
+| `tests/unit/test_input.c` | `plat` alone | `input`, label `unit` |
+| `tests/unit/test_input_sdl.c` | `plat`, `plat_sdl` | `input_sdl` with `ENVIRONMENT "BUILD_SDLJOYSTICK=plat test stick"`, and `input_sdl_no_stick` (the argument `no_stick`) with `ENVIRONMENT "BUILD_SDLJOYSTICK=none"`, both label `unit` |
+
+`test_input.c` includes `<plat_types.h>`, then `<keyboard.h>` (`Game/src` is a `SYSTEM` include
+directory, as for `test_trace`) for the `sc_` constants. `test_input_sdl.c` includes
+`<SDL3/SDL.h>`, which it gets from `plat_sdl`. It is a test of `plat_sdl` and names SDL:
+M2-11's check does not read `tests/` for it. Each program's `main` is `i32 main(i32 argc,
+char **argv)` and sets no variable itself.
+
+**Cases of `input`.** The test's host is a queue of events it fills and a count of the calls of
+`plat_host_clear_mods`. After each push the queue is empty again.
+
+- The table: 102 rows of usage and `sc_` constant, taken from the old `scancodes[]` and written
+  with the names of `RECON: KEYBOARD.H`. A row without an extended key has that code. A row with
+  one has the code 0xE0 and the low byte, and the low byte, through the 15 pairs of
+  `G/keyboard.c:418-432`, gives that constant. 16 rows are extended. Of 65,536 usages 102 have a
+  code. The constants made are 0x01-0x53, 0x57-0x59, 0x5A, 0x5E, 0x5F and 0x61-0x6C: 101.
+  Usage 0x46 (Print Screen) and 0x9A (SysRq) give 0xE037; Pause (0x48) gives 0x59.
+- Keys, with no modifier: A down gives 1 byte 0x1E, up 0x9E. Right down gives 0xE0 0x4D, up
+  0xE0 0xCD. Keypad Enter down gives 0xE0 0x1C. Left Ctrl down gives 0x1D, Left Shift up 0xAA.
+  Pause down gives 0x59; Pause up gives `PLAT_INPUT_NONE` with `count` 0. A repeat of A, usage 3,
+  usage 0x1FF down and up: the same.
+- Return, no modifier: down 0x1C, up 0x9C. Return with Shift: down 0xE0 0x1C; then up with no
+  modifier 0xE0 0x9C; then up again 0x9C. Return up with Shift and no press before: 0x9C.
+- Ctrl and M down, and with Shift too: `PLAT_INPUT_GRAB_TOGGLE`, `count` 0. M down with no
+  modifier: 0x32. M up with Ctrl: 0xB2. A repeat of Ctrl and M: `PLAT_INPUT_NONE`.
+- Alt and Return down: `PLAT_INPUT_FULLSCREEN`, `count` 3, bytes 0xE0 0xB8 0xB8. Alt and keypad
+  Enter down: the same kind and count. Alt and Return up: 0x9C. `plat_host_clear_mods` has been
+  called 0 times; after `plat_input_clear_mods()`, once.
+- Buttons: 3 down gives bit 1 (2), then up 0. 2 down gives 4, up 0. 1 down gives 1; with 3 and 2
+  down 7; 1 up 6; 1 up again 7 (the flip); then 1, 2 and 3 up give 0. Buttons 4, 5, 6 and 0 down:
+  the bits stay 0.
+- The wheel: `y` 1 gives 8 and the next read 0; `y` -1 gives 16; both and button 1 give 25, then 1;
+  `y` 0 changes nothing.
+- Motion: held, (3, -2) and (4, 5) give (7, 3) at the take and (0, 0) at the next. Held (3, 3)
+  then no video (9, 9): (3, 3). Held (3, 3) then free (9, 9): (0, 0). Ball (250, -250) after
+  held (3, 3): (2, -2) with the mode held, free or no video, except that no video drops it and
+  leaves (3, 3). Ball (100, -199): (1, -1); (99, -99): (0, 0). `plat_mouse_clear` after held (3, 3)
+  gives (0, 0) and leaves button 1 set.
+- `PLAT_HOST_QUIT`: `PLAT_INPUT_QUIT`. `PLAT_HOST_OTHER`: `PLAT_INPUT_NONE`. With no event
+  waiting `plat_input_next` gives 0 and does not write `*out`. After 8 key events,
+  `plat_input_drain()` has taken all 8.
+
+**Cases of `input_sdl`.** The test runs `SDL_Init(SDL_INIT_EVENTS | SDL_INIT_JOYSTICK)` only: no
+window, no sound, no video driver.
+
+- The table by SDL's names: the 102 pairs of `SDL_SCANCODE_` constant and old code, each
+  `plat_input_key_code((u16)scancode)` equal; and of the 512 scan codes 102 have a code.
+- Pushed with `SDL_PushEvent` and polled with `plat_host_poll`, with nothing left after it:
+  A down, no modifier: `kind` 1, `down` 1, `repeat` 0, `usage` 4, `mods` 0, `x` and `y` 0. Keypad
+  Enter up, repeat, with `SDL_KMOD_LSHIFT | SDL_KMOD_RCTRL`: `down` 0, `repeat` 1, `usage` 88,
+  `mods` 3. A key with `SDL_KMOD_RSHIFT`: `mods` 1; `LCTRL`: 2; `LALT` or `RALT`: 4;
+  `SDL_KMOD_CAPS | SDL_KMOD_NUM`: 0.
+- Motion with `xrel` -2.9 and `yrel` 2.9: `x` -2, `y` 2. A right-button press: `kind` 3, `button`
+  3, `down` 1; the release of `SDL_BUTTON_X2`: `button` 5, `down` 0. Wheel `y` 1.5: 1; -0.25: -1;
+  0 with `x` 3: 0.
+- Ball `xrel` -300, `yrel` 7: `kind` 5, `x` -300, `y` 7. A joystick button press, and
+  `SDL_EVENT_WINDOW_SHOWN`: `kind` 0 and `down`, `x`, `y` 0. `SDL_EVENT_QUIT`: `kind` 6.
+- `SDL_SetModState(SDL_KMOD_LALT | SDL_KMOD_LSHIFT)` makes `SDL_GetModState()` non-zero;
+  after `plat_host_clear_mods()` it is 0.
+- A virtual joystick of 2 axes, 3 buttons and 1 hat, named `plat test stick`, made with
+  `SDL_AttachVirtualJoystick`. With `BUILD_SDLJOYSTICK` its name, after `plat_joystick_init()`:
+  `plat_joystick_update()` is 1; with axis 1 at -1234 `plat_joystick_axis(0)` is 0 and `(1)` is
+  -1234; with button 2 down `plat_joystick_button(0)` is 0 and `(2)` is 1, and 0 again with it
+  up; with the hat at `SDL_HAT_RIGHTUP` `plat_joystick_hat(0)` is `SDL_HAT_RIGHTUP`. After
+  `plat_joystick_deinit()`, with axis 1 at 777 and button 2 down: update 0, axis 0, button 0,
+  hat -1. With `BUILD_SDLJOYSTICK=none` (`input_sdl_no_stick`) the same four values hold right
+  after `plat_joystick_init()`.
+
+**Measured** on 2026-12-06 with this change in a scratch tree at `d189218`, GCC 16.2.1, SDL
+3.4.22. `Platform/src/plat_host_sdl.c` and the library `plat_sdl` were made as M2-07 says, no
+more than this change needs.
+
+- Before the change the acceptance command exits 8 at its first `ctest`: `No tests were found!!!`
+  for `^input`. The `nm` part alone, run on `d189218`, lists 15 imports, all in `display.c.o`:
+  `SDL_PollEvent`, `SDL_SetModState`, `SDL_free`, `SDL_UpdateJoysticks`, `SDL_OpenJoystick`,
+  `SDL_CloseJoystick`, `SDL_GetJoysticks`, `SDL_GetJoystickNameForID`, `SDL_GetJoystickAxis`,
+  `SDL_GetJoystickHat`, `SDL_GetJoystickButton` and the four `SDL_GetNumJoystick` names. The four
+  libraries import 49 `SDL_` names then and 34 after the change.
+- After it the command exits 0: the 23 tests of the three labels pass (the 20 of `d189218` and
+  `input`, `input_sdl`, `input_sdl_no_stick`), and the three traces are identical to DOS. The
+  three frame tests pass too: no frame moves. `baseline.py --check` prints `not worse`;
+  `Engine/src/display.c` has 42 warnings before and after, and the functions longer than 70 lines
+  of the whole tree fall from 127 to 126 (`_platform_init`, 153 lines, is short now).
+  `tools/check/style.py --check d189218` passes: the `brace` count of `display.c` falls from 82 to
+  60 and its `type` from 187 to 165, `display.h` 70 to 63, `joystick.h` 7 to 0.
+  `converge.py --check` still holds.
+- `libplat.a` imports no `SDL_` symbol; `plat_input.c.o` imports `abort`, `fprintf`, `stderr`,
+  `__stack_chk_fail` and the two host functions. `libplat_sdl.a` imports the 15 names above and
+  `SDL_Init`, `SDL_GetError`, `SDL_QuitSubSystem`.
+- A gdb session on the built port under the dummy drivers, stopped at tic 60 of `1.5/demo1`,
+  pushed 36 events with `SDL_PushEvent` and called `_handle_events()` after each: keys A, Right,
+  keypad Enter, Return with and without Shift, Pause, Print Screen, SysRq, Ctrl, Alt, a repeat, an
+  unknown usage; mouse motion, three buttons, the side buttons, the wheel; Ctrl and M held and
+  free; a joystick ball held and free and a joystick button; Alt and Return, Alt and keypad
+  Enter. After each it read `KB_KeyDown`, `KB_LastScan`, `mouse_grabbed()` and
+  `getmousevalues`. `d189218` and the change gave the same 36 lines, and the same exit after
+  `SDL_EVENT_QUIT`. Their standard output of 4 seconds of `1.5/demo1` is the same too, the
+  joystick lines included.
+- Polls, with gdb breakpoints counting calls up to the last tic of the corpus line, under
+  `DN3D_UNTIMED=1`: in `1.5/demo1` (2706 tics) `_nextpage` 1218, `CONTROL_GetInput` 902,
+  `KB_KeyWaiting` 603, `KB_FlushKeyboardQueue` 6, `_idle` 0, `getinput` 0: 2729 polls. In
+  `1.5/demo2` (3936 tics) 1628, 1312, 603, 6, 0, 0; in `1.5/demo3` (3237 tics) 1395, 1079, 603,
+  6, 0, 0. Not measured: a recorded game, which needs a player.
+- Breaks: 66 single changes of `plat_input.c` and `plat_host_sdl.c` (a code of the table, the
+  release bit, the repeat, Pause, each of the chords, the keypad hack and its flag, the button
+  swap, the flip, the wheel bits and their clear, each mode of the motion, the ball's divisor
+  and its replace, the take and the clear, the drain, the host's modifier bits, usage, truncation,
+  wheel sign, button, ball and quit, the stick's axis, hat, button, update and its handle, the
+  `none` and the name) each fail at least one of the three tests. One does not: leaving out
+  `SDL_CloseJoystick` in `plat_joystick_deinit`.
+
+- Tested by the acceptance command: each case above, so that a change of one code of the table,
+  of a byte, a bit, a mode or a sign of the filters, of a field the host fills, of one of the
+  six joystick functions or of the choice by `BUILD_SDLJOYSTICK` fails it; an object of the
+  engine or the game that still imports one of the 15 names; an SDL symbol in `libplat.a`; a port
+  that does not build, whose traces differ from DOS or whose frames differ from its own.
+- Not tested by it: that `handle_events` does what the dispatch above says (it needs the whole
+  engine; the gdb session above is how it was judged, and the diff is read against that list);
+  `mouse_mode()`; the shift by 2 in `readmousexy`; that `setupmouse` still drops what is pending;
+  that `plat_joystick_deinit` closes the device (a refcount no test reads); the joystick's
+  messages; a real keyboard, mouse or joystick; the number and the places of the polls; that
+  Game/src/keyboard.h and `RECON: KEYBOARD.H` agree (the test takes its constants from the first;
+  the 106 `#define` lines are equal today: `sh tools/check/fetch_refs.sh`, then `diff` of
+  `grep -E '^#define +sc_'` of the two files).
+
+**Sampled once per tic.** AGENTS.md section 9 asks for input sampled once per tic and for no
+callback that touches game state. The second holds before and after: no SDL event filter or
+callback is set, `plat_input_next` is pulled by `handle_events` and nothing in `plat` calls the
+engine or the game. The first is not made here, and the places stay as they are:
+
+- A recorded game: `getinput` runs from `faketimerhandler` once for each tic it admits
+  (G/game.c:819, after the test at 800), and `CONTROL_GetInput` polls before it reads. The other
+  polls decide what `menus`, `cheats`, the Escape of `checksectors` and the Look keys of
+  `processinput` (G/player.c:2711, 2725) see in between; one poll per tic would move them by up
+  to a frame.
+- A played demo: `ready2send` is 0 (G/game.c:8881), `faketimerhandler` returns at 800 and
+  `getinput` never runs: the measured polls above come from `nonsharedkeys` (G/game.c:6615),
+  `probe` (G/menues.c:809), `_nextpage` and `KB_KeyWaiting`. A fixed point would be a new call in
+  the loop of `playback` (G/game.c:8808), and `KB_KeyWaiting` there (:8874) is what leaves the demo.
+- The menus and the screens that wait for a key: 13 loops of `G/game.c` are `while(
+  !KB_KeyWaiting() ...)` (2370, 2383, 2405, 8286, 9709, 9716, 9723, 9730, 9833, 9860, 9904, 9913,
+  9966), three with an empty body: the poll is the only thing in them. `KB_Getch` loops on `_idle`.
+  No tic passes there.
+- On DOS the keyboard is an interrupt: `KB_KeyDown` is `volatile` (`RECON: KEYBOARD.H:150`) and
+  changes between any two instructions. Many polls are closer to that than one.
+- What only the EXE decides (MACT has no source): when `CONTROL_GetInput` updates the button
+  states, how the handler maps the 0xE0 and 0xE1 sequences and Pause, the size of the character
+  queue and what a full one does, whether `KB_FlushKeyboardQueue` and `CONTROL_ClearButton` clear
+  `KB_KeyDown`. M6-10 reads `CONTROL_GetInput`; nothing owns the keyboard handler and the queue.
+
+**Scaling stays.** The shift by 2 of `readmousexy` (E/display.c:1342, 1344) stays in `display.c`.
+The division of a ball by 100 moves with the filter into `plat_input.c`. The multiplications by
+the sensitivities (`G/control.c:500`, 526, 530), the float scale and the dead zone of the joystick
+(`JoyAnalogScale`, 84, 614-655, 814, 847) stay where they are. M6-10 owns all of them.
+
+Where the original does something else, left to the issue that owns it: the tree reads
+`KB_KeyDown` through `ACTION()` (`G/control.c:89`) where the original reads the button states
+(`RECON: MACT/CONTROL.H:49`, `146-149`); `KB_Getch` gives the last scan code behind one flag
+(`G/keyboard.c:113-125`) where `RECON: KEYBOARD.H:182-185` describes a queue;
+`KB_FlushKeyboardQueue` clears `KB_KeyDown` as well (`G/keyboard.c:136`); `getinput` puts
+`ud.auto_aim` and `ud.weaponautoswitch` in bits 6 and 7 (`G/player.c:1874-1875`) where the
+original has Look_Left and Look_Right (`RECON: PLAYER.C:2553-2554`), and `processinput` reads those
+keys itself (`G/player.c:2711`, `2725`): M3-15 with `player.c`.
+
+Not here: the window, the grab (`mouse_grabbed`, `mouse_grab_toggle`), the video switch and
+`fullscreen_toggle_and_change_driver` (M2-15); `SDL_Delay` in `_idle` (M2-07); `SDL_Init`,
+`SDL_QuitSubSystem` and `SDL_GetWindowRelativeMouseMode`, which the video code keeps; the scaling,
+the button states and the keyboard queue (M6-10 and what it leaves); the layer check (M2-11); the
+headers `G/joystick.h` and `E/display.h` stay, short of the lines above (M2-17).
 
 ## M2-07 Clock through the platform layer
 
@@ -1263,7 +1567,8 @@ what `README.md` says of `Game/`); `Engine/src/unix_compat.h` (M2-17); the entri
 - Acceptance: `python3 tools/check/layers.py`
 - Runs on: any
 
-`tools/check/layers.py` exits 1 when a file outside `Platform/` includes an SDL header or calls
+`tools/check/layers.py` exits 1 when a file outside `Platform/` and `tests/` includes an SDL
+header (the tests of `plat_sdl` name SDL: M2-06, M2-15), or when a file outside `Platform/` calls
 `fopen`, `open`, `socket`, `time`, `clock_gettime` or their kin (AGENTS.md, section 11). It must
 pass on the tree as M2-06 to M2-09, M2-15 and M2-16 leave it. `--self-test` with two small
 made-up files.

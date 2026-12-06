@@ -148,6 +148,14 @@ the routine's entry the harness writes 20 seeded sets of mouse and joystick coun
 memory and reads `ControlInfo` at its return; a small test program calls the port's routine on the
 same 20 sets; the results are equal.
 
+Found by M2-06, owned by nothing yet, settled when this issue is brought to standard (here or
+in an issue of its own): the keyboard handler of MACT. How it maps the 0xE0 and 0xE1 sequences
+and Pause, the size of the character queue and what a full one does, when `CONTROL_GetInput`
+updates the button states, and whether `KB_FlushKeyboardQueue` and `CONTROL_ClearButton`
+clear `KB_KeyDown`. The tree reads `KB_KeyDown` through `ACTION()` (`G/control.c:89`) where
+the original reads the button states (`RECON: MACT/CONTROL.H:49`), and `KB_Getch` gives the
+last scan code behind one flag where `RECON: KEYBOARD.H:182-185` describes a queue.
+
 ## M6-11 Damaged and hostile files
 
 - Kind: non-simulation
