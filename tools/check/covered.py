@@ -153,8 +153,8 @@ def gcov():
     return parse_gcov(done.stdout, ROOT)
 
 
-def parse_diff(text, files):
-    """{file: [line of HEAD]} of the changed lines of files in a `git diff -U0` text."""
+def parse_diff(text):
+    """{file: [line of HEAD]} of the changed lines in a `git diff -U0` text."""
     changed = {}
     cur = None
     header = False
@@ -163,7 +163,7 @@ def parse_diff(text, files):
             header, cur = True, None
         elif header and line.startswith("+++ "):
             path = line[4:]
-            cur = path[2:] if path.startswith("b/") and path[2:] in files else None
+            cur = path[2:] if path.startswith("b/") else None
         elif line.startswith("@@"):
             header = False
             m = HUNK.match(line)
@@ -232,7 +232,7 @@ SELF_WANT = ["Game/src/game.c:11"]
 def self_test():
     """uncovered() of SELF_DIFF and SELF_GCOV is SELF_WANT: exit 0, else 1."""
     counts = parse_gcov(SELF_GCOV, SELF_ROOT)
-    got = uncovered(parse_diff(SELF_DIFF, SELF_FILES), counts, SELF_FILES)
+    got = uncovered(parse_diff(SELF_DIFF), counts, SELF_FILES)
     for line in got:
         print(line)
     print("\n".join(table(counts, SELF_FILES)))
@@ -259,7 +259,7 @@ def main(argv):
         if rel not in counts:
             fail("no coverage data for " + rel)
     print("\n".join(table(counts, files)))
-    missed = uncovered(parse_diff(diff, files), counts, files)
+    missed = uncovered(parse_diff(diff), counts, files)
     for line in missed:
         print(line)
     return 1 if missed else 0
