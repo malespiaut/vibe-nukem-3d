@@ -5,11 +5,10 @@ project(duke3d C)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(SDL12 REQUIRED sdl)
 
-# -no-pie: CON code keeps pointers in 32-bit slots. -fpermissive: HEAD has 143 errors under
-# GCC 14. M3-09 removes -no-pie, M2-02 removes -fpermissive.
-add_compile_options(-std=gnu17 -O2 -w -fwrapv -fno-strict-aliasing
+# -no-pie: CON code keeps pointers in 32-bit slots. M3-09 removes it.
+add_compile_options(-std=c17 -Wpedantic -D_DEFAULT_SOURCE -O2 -fwrapv -fno-strict-aliasing
                     -fno-aggressive-loop-optimizations
-                    -fcommon -no-pie -fpermissive)
+                    -fcommon -no-pie)
 add_compile_definitions(PLATFORM_UNIX)
 add_compile_options(${SDL12_CFLAGS_OTHER})
 include_directories(Engine/src Game/src Platform/src ${SDL12_INCLUDE_DIRS})
