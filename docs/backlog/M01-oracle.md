@@ -278,7 +278,7 @@ Goal: one build command on Linux, with no change to any file under `Engine/` or 
 - Kind: non-simulation
 - Depends: M1-01, M1-04, M1-05
 - Traces: unchanged
-- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L unit --output-on-failure && python3 tools/trace/port.py 1.5/demo1 --equal-tics 1 --seed-tics 2232'`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L unit --output-on-failure && python3 tools/trace/port.py 1.5/demo1 --equal-tics 1 --columns seed,pos,ang,ps,nspr,spr,sec,wal --seed-tics 2232'`
 - Runs on: data
 
 Goal: the port writes the same trace line as the oracle at every entry of `domovethings()`.
@@ -303,7 +303,7 @@ Goal: the port writes the same trace line as the oracle at every entry of `domov
   `cursectnum` 650, `ammo_amount` 658 (12 values of 2 bytes), `frag` 684, `gotweapon` 881 (12
   bytes) and `return_to_center` 910; a change of `visibility` (616), `scream_voice` (828) or
   `palette` (894) leaves the `ps` column equal; a change of `posx` does not.
-- `tools/trace/port.py NAME [--equal-tics N] [--seed-tics N]`, for the 1.5 lines of
+- `tools/trace/port.py NAME [--equal-tics N] [--columns LIST] [--seed-tics N]`, for the 1.5 lines of
   `tests/corpus.txt`: run `build/duke3d` with `SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy` and
   `DN3D_TRACE` in a temporary directory that holds links to the GRP and to the demo file of the
   1.5 install under `$DN3D_GAMEFILES`, and a copy of `tools/oracle/duke3d.cfg`. Stop the port when
@@ -311,27 +311,36 @@ Goal: the port writes the same trace line as the oracle at every entry of `domov
   `TICS` lines with `tests/traces/NAME.trace`; a tic the port did not reach differs.
 - Without options: exit 0 when every tic is equal, else exit 1 with the line `tracediff.py`
   prints for the first divergence. `--equal-tics N`: exit 0 when tics 0 to N-1 are equal.
-  `--seed-tics N`: exit 0 when the `seed` column of tics 0 to N-1 is equal. With both, both
-  must hold. Exit 2 with one line on stderr: a name that is no line of the corpus, a line of
-  another version (until M4 and M8), `DN3D_GAMEFILES` not set, `build/duke3d` missing.
-- The numbers: the tree as it stands leaves tic 0 equal, diverges at tic 1 (demo cameras) and keeps
-  the seed until tic 2232 (evidence 1c).
-- Checked on this tree: `port.py 1.5/demo1 --equal-tics 2` exits 1 and names tic 1;
-  `--seed-tics 2233` exits 1; `port.py` with no option exits 1.
+  `--columns LIST` makes `--equal-tics` compare only the columns it names, separated by commas,
+  of `seed pos ang ps nspr spr sec wal hit`. `--seed-tics N`: exit 0 when the `seed` column of
+  tics 0 to N-1 is equal. With `--equal-tics` and `--seed-tics`, both must hold. Exit 2 with
+  one line on stderr: a name that is no line of the corpus, a line of another version (until M4
+  and M8), a name in `LIST` that is no column, `--columns` without `--equal-tics`,
+  `DN3D_GAMEFILES` not set, `build/duke3d` missing.
+- The numbers, measured on 2026-12-06 with the spike's hook alone on this tree, for
+  `1.5/demo1`: each column first differs at tic `hit` 0, `spr` 1, `wal` 2230, `seed` 2232, `sec`
+  2233, `nspr` 2247, `ps` 2313, `pos` 2391; `ang` never does. `spr` is the demo cameras
+  (M1-07). `hit` holds addresses into the compiled script, and the tree compiles it two words
+  shorter than the EXE (M1-24): that is why the acceptance command leaves `hit` out.
+- Checked on this tree: `port.py 1.5/demo1 --equal-tics 1` exits 1 and prints
+  `first divergence at tic 0: hit differ`; with the `--columns` of the acceptance command,
+  `--equal-tics 2` exits 1; `--seed-tics 2233` exits 1; `port.py 1.5/demo1` with no option
+  exits 1.
 
-If tic 0 is not equal, stop and report which column differs. Do not add a mask.
+If another column than `hit` differs at tic 0, stop and report it. Do not add a mask.
 
 ## M1-07 Restore the demo cameras
 
 - Kind: fix
-- Depends: M1-06, M1-17
+- Depends: M1-24, M1-17
 - Traces: may change: sector effector 27 turns again, so sprite fields differ from tic 1
 - Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && python3 tools/trace/port.py 1.5/demo1 --equal-tics 1816'`
 - Runs on: data
 
 `G/actors.c:6728-6730` has the condition of the camera code replaced by `0` (`FIX_00013`). Restore
 2003: `ACTORS.C:6709`. Show first that `port.py 1.5/demo1 --equal-tics 2` fails. After the change
-DEMO1 is equal up to tic 1816, where the next issue starts.
+DEMO1 is equal up to tic 1816, where the next issue starts. Measured on 2026-12-06 in a scratch
+copy with M1-24 in: `first divergence at tic 1816: spr differ`.
 
 ## M1-08 Give FindDistance2D its early returns
 
@@ -344,7 +353,9 @@ DEMO1 is equal up to tic 1816, where the next issue starts.
 `G/global.c:456`: the original MACT routine returns early when a component is zero, EXE 1.5 0xa41c9
 to 0xa41d5. MACT has no source: put the disassembly of the whole routine in the pull request and
 write the C from it. Read `FindDistance3D` in the EXE the same way and report what you find; change
-it only if the disassembly differs from the tree.
+it only if the disassembly differs from the tree. Measured on 2026-12-06 in a scratch copy with
+the two early returns: `1.5/demo1` is identical, `1.5/demo2` gives
+`first divergence at tic 1075: spr differ`.
 
 ## M1-09 Reproduce the unset local of movestandables
 
@@ -362,7 +373,8 @@ value. The tree forces `l=0` at `G/actors.c:1519`.
 Write the value as explicit, named code with a comment citing both addresses: `l` starts at -1 on
 entry for 1.5. Do not rely on an uninitialised variable. Not proven and to be stated in the pull
 request: that no call between the two functions leaves another value in that slot. 1.3D has another
-frame (`sub esp,0x34`) and is not part of this issue.
+frame (`sub esp,0x34`) and is not part of this issue. Measured on 2026-12-06 in a scratch copy
+with `l` starting at -1: the three 1.5 demos are identical, 2706, 3936 and 3237 tics.
 
 ## M1-10 Trace test in CTest and on the runner
 
@@ -927,4 +939,28 @@ equal, and one comparison that its self-test no longer guards. The proof of a re
   prints `bincmp: N objects equal` as before, exit 0.
 - Not compared, still: the order of the objects in a link, sections other than those named, the
   bytes of a program.
+
+## M1-24 CON compiler keeps the two words of gamestartup
+
+- Kind: fix
+- Depends: M1-06
+- Traces: may change: the script is two words longer, so `hit` becomes equal at tic 0
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && python3 tools/trace/port.py 1.5/demo1 --equal-tics 1'`
+- Runs on: data
+
+`hittype[]` holds addresses into the compiled script, and the `hit` column of the port differs
+from DOS at tic 0 (M1-06). The cause is one keyword. For `gamestartup`, the original leaves the
+keyword and the last of its 30 parameters in `script[]`: it does not step back before the loop
+and steps forward after it, 2003: `GAMEDEF.C:1328` to `1400`, RECON: `GAMEDEF.C:7591` to `7663`.
+The tree steps back first (`scriptptr--`, `G/gamedef.c:1371`) and does not step forward
+(`G/gamedef.c:1480`), so every address after `gamestartup` is two words lower.
+
+- Change those two places and nothing else of the case. Its reading of shorter parameter lists
+  is not in the original either; it goes when the file converges (M3).
+- Show first that the acceptance command fails on the tree, with
+  `first divergence at tic 0: hit differ`.
+- Measured on 2026-12-06 with these two lines changed in a scratch copy, for `1.5/demo1`: tic 0
+  is equal in every column, and each column first differs at tic `spr` 1, `hit` 2, `wal` 2230,
+  `seed` 2232, `sec` 2233, `nspr` 2247, `ps` 2313, `pos` 2391. After this issue
+  `port.py 1.5/demo1 --equal-tics 2` exits 1 and prints `first divergence at tic 1: spr differ`.
 
