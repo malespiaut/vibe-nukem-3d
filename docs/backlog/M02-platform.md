@@ -809,6 +809,20 @@ The calls renamed, 111 in 13 files:
   these are judged by the diff: with the prefix taken off the 20 names, the 13 files and
   `dukeunix.h` differ from the base by what is said above and nothing else.
 
+Settled from what its author raised (pull request 178):
+
+- `duke3d` and `test_trace` link `plat` since M2-04, so no link line changes and none
+  passes 100 columns.
+- "One file of the platform layer" speaks of the files outside `Platform/`:
+  `Platform/src/plat_frame.c` (M2-04) calls `fopen`, `fputs`, `fclose` and `fprintf` itself
+  and stays. The platform layer is where the library is called (AGENTS.md, section 11),
+  and the acceptance command reads the four libraries outside it.
+- The `fprintf` to `stderr` of `G/trace.c` is at line 377 since M2-04.
+- Of the 18 calls left for M2-16, 14 bear one of the 20 names. The other four are the
+  `fstat` of `E/filesystem.c:411` and the `access` of `G/global.c:238`, `592` and `594`.
+- `plat_fseek` gives its `i64` to `fseek` and `plat_lseek` casts to `off_t`. Where `long`
+  has 32 bits, under MinGW-w64, the first is a conversion `-Wconversion` names: M2-12.
+
 Not here:
 
 - The 18 calls beneath loading (M2-16).
@@ -1119,7 +1133,8 @@ every job; it exits 1 when there is no run. No step caches or uploads `build/`: 
 repositories (`SKEPTIC.md`, row 16).
 
 Known before it starts: `tests/unit/test_plat_frame.c` (M2-04) uses `setenv` and `unsetenv`,
-which MinGW-w64 does not declare.
+which MinGW-w64 does not declare. `plat_fseek` (M2-08) gives an `i64` to `fseek`, whose
+`long` has 32 bits there.
 
 Measured on 2026-12-06 on `989f110`, to be used when this issue is brought to standard. Each
 compile line of `build/compile_commands.json` was given to the other compiler with
