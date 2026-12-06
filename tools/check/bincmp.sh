@@ -1,15 +1,21 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# bincmp.sh BASE HEAD: exit 0 when the two commits compile to the same code, object by object.
+# bincmp.sh BASE HEAD: exit 0 when the two commits compile to the same code, object by object
+# and program by program.
 # bincmp.sh --self-test: check this script on throwaway commits in a temporary clone.
 #
-# Two objects of the same path are equal when their .text*, .rodata*, .data* and .bss* sections
-# have the same sizes, the first three the same bytes, their relocations the same offset, type,
-# symbol index and addend, and their symbols, paired by index, the same value, size, type,
-# binding, visibility and section index. Names of GLOBAL and WEAK symbols, paired over all
+# Two objects of the same path are equal when their .text*, .rodata*, .data*, .tdata*, .bss* and
+# .tbss* sections have the same sizes, the first four the same bytes, their relocations the same
+# offset, type, symbol index and addend, and their symbols, paired by index, the same value, size,
+# type, binding, visibility and section index. Names of GLOBAL and WEAK symbols, paired over all
 # objects whose symbol tables match, must be a one-to-one renaming, and a name no object of its
 # build defines keeps its name. LOCAL names are not compared.
+#
+# Programs are the executable ELF files of the build outside CMakeFiles directories. Two programs
+# of the same path are equal when their dynamic symbols have the same type, binding, visibility,
+# name with version and UND or not, in any order: a rename onto a name that a shared library
+# defines binds the two. The bytes of a program are not compared.
 #
 # Exit status: 0 equal, 1 different, 2 usage, build or tool error.
 
@@ -80,11 +86,12 @@ read_obj() {
 # relocations and symbols are in $tmp/readelf.
 describe() {
     sed -n 's/^ *\[ *[0-9]*\] //p' "$tmp/readelf" |
-        awk '$1 ~ /^\.(text|rodata|data|bss)/ { print $1, $5 }' >"$tmp/sections" || return 2
+        awk '$1 ~ /^\.(text|rodata|data|bss|tdata|tbss)/ { print $1, $5 }' >"$tmp/sections" ||
+        return 2
     while read -r sec size; do
         echo "section $sec size 0x$size"
         case $sec in
-        .bss*) continue ;;
+        .bss* | .tbss*) continue ;;
         esac
         objcopy -O binary --only-section="$sec" "$1" "$tmp/bytes" || return 2
         od -A x -v -t x1 "$tmp/bytes" >"$tmp/od" || return 2
@@ -104,6 +111,71 @@ describe() {
 
     # Index, value, size, type, binding, visibility and section index; no name.
     awk '$1 ~ /^[0-9]+:$/ { print "symbol", $1, $2, $3, $4, $5, $6, $7 }' "$tmp/readelf"
+}
+
+# programs DIR: each file under DIR, outside directories named CMakeFiles, that is executable
+# and starts with the four bytes of an ELF file.
+programs() {
+    (cd "$1" && find . -name CMakeFiles -prune -o -type f -perm -u+x -print) >"$tmp/exe" ||
+        return 2
+    sed 's|^\./||' "$tmp/exe" | sort >"$tmp/exe.sorted" || return 2
+    while read -r f; do
+        od -A n -t x1 -N 4 "$1/$f" >"$tmp/magic" || return 2
+        if [ "$(tr -d ' \n' <"$tmp/magic")" = 7f454c46 ]; then
+            echo "$f"
+        fi
+    done <"$tmp/exe.sorted"
+}
+
+# dynsyms PROG: type, binding, visibility, UND or defined, and name with version of each
+# dynamic symbol of PROG, sorted.
+dynsyms() {
+    readelf --dyn-syms -W "$1" >"$tmp/readelf" || return 2
+    awk '$1 ~ /^[0-9]+:$/ { print "dynsym", $4, $5, $6, ($7 == "UND" ? "UND" : "defined"), $8 }' \
+        "$tmp/readelf" >"$tmp/dynsyms" || return 2
+    sort "$tmp/dynsyms"
+}
+
+# print_diff NAME: print NAME and the lines in which $tmp/desc.base and $tmp/desc.head differ.
+print_diff() {
+    echo "$1: differs (< BASE, > HEAD)"
+    diff "$tmp/desc.base" "$tmp/desc.head" | grep '^[<>]' >"$tmp/diff"
+    head -n 20 "$tmp/diff" | sed 's/^/    /'
+    n=$(wc -l <"$tmp/diff")
+    if [ "$n" -gt 20 ]; then
+        echo "    ... $((n - 20)) more lines"
+    fi
+}
+
+# compare_progs BASE_DIR HEAD_DIR: print each program that differs. Return 1 when one does, 2
+# when a tool fails.
+compare_progs() {
+    programs "$1/build" >"$tmp/progs.base" || return 2
+    programs "$2/build" >"$tmp/progs.head" || return 2
+    sort -u "$tmp/progs.base" "$tmp/progs.head" >"$tmp/progs.all" || return 2
+    pdiffer=0
+    while read -r prog; do
+        if ! grep -qxF "$prog" "$tmp/progs.head"; then
+            echo "$prog: only in BASE"
+            pdiffer=1
+            continue
+        fi
+        if ! grep -qxF "$prog" "$tmp/progs.base"; then
+            echo "$prog: only in HEAD"
+            pdiffer=1
+            continue
+        fi
+        if ! dynsyms "$1/build/$prog" >"$tmp/desc.base" ||
+            ! dynsyms "$2/build/$prog" >"$tmp/desc.head"; then
+            echo "bincmp: cannot read $prog" >&2
+            return 2
+        fi
+        if ! cmp -s "$tmp/desc.base" "$tmp/desc.head"; then
+            print_diff "$prog"
+            pdiffer=1
+        fi
+    done <"$tmp/progs.all"
+    return "$pdiffer"
 }
 
 # globals: index, section index and name of each GLOBAL or WEAK symbol in $tmp/readelf.
@@ -137,7 +209,8 @@ bad_names() {
     sort "$tmp/names.raw"
 }
 
-# compare REPO BASE_SHA HEAD_SHA BASE_DIR HEAD_DIR: build both, print each object that differs.
+# compare REPO BASE_SHA HEAD_SHA BASE_DIR HEAD_DIR: build both, print each object and program
+# that differs.
 compare() {
     build_commit "$1" "$2" "$4" || return 2
     build_commit "$1" "$3" "$5" || return 2
@@ -176,15 +249,15 @@ compare() {
         if cmp -s "$tmp/desc.base" "$tmp/desc.head"; then
             continue
         fi
-        echo "$obj: differs (< BASE, > HEAD)"
-        diff "$tmp/desc.base" "$tmp/desc.head" | grep '^[<>]' >"$tmp/diff"
-        head -n 20 "$tmp/diff" | sed 's/^/    /'
-        n=$(wc -l <"$tmp/diff")
-        if [ "$n" -gt 20 ]; then
-            echo "    ... $((n - 20)) more lines"
-        fi
+        print_diff "$obj"
         differ=1
     done <"$tmp/objs.all"
+    compare_progs "$4" "$5"
+    case $? in
+    0) ;;
+    1) differ=1 ;;
+    *) return 2 ;;
+    esac
     bad_names >"$tmp/names" || return 2
     if [ -s "$tmp/names" ]; then
         cat "$tmp/names"
