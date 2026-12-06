@@ -1358,9 +1358,9 @@ script by default.
   not come: the third review saw each, the last in 1 round of 300. `KILL` to the script leaves
   its runs and its directory. A signal while a command
   runs in the foreground is acted on when that command ends. A group that is not empty after
-  the 10 s is left, and the directory is removed all the same. A run that ended by itself is
-  not signalled: once it is reaped its group's number can be another's, so a process it left
-  in its group stays. `dostrace.py` kills its emulator before it ends (`dostrace.py:290-292`).
+  the 10 s is left, and the directory is removed all the same. A run that ended by itself and
+  is reaped is not signalled: its group's number can be another's by then, so a process it
+  left in its group stays. One that ended and is not yet reaped is killed with its group. `dostrace.py` kills its emulator before it ends (`dostrace.py:290-292`).
 - A failing run that wrote nothing on stderr: exit 2, and the one line on stderr is the
   script's own, starts with `regen.sh: ` and holds the name of the corpus line. A failing run
   that wrote something: its last line, as before. The other runs are stopped by the clean-up.
@@ -1386,7 +1386,7 @@ script by default.
   other step of its set-up that fails is exit 2 as well, the writing of each stand-in included,
   and a signal to the test is exit 130.
   It removes its temporary directory and leaves no process, whatever its exit status. A case
-  that waits for the script gives it 10 seconds and then stops what is left itself.
+  that waits for the script gives it about 10 seconds and then stops what is left itself.
 - Tested by the acceptance command, one case each:
   - `signal`: two runs that would last 60 s. `TERM` twice to the script, 200 microseconds
     apart, while it waits for the first run. The script exits 1 within 10 s, no stand-in and no
@@ -1415,10 +1415,12 @@ script by default.
     two lines `NAME: identical: N tics` in the corpus's order.
 - The cases `second signal` and `quick signals` of the earlier hand-ins are gone: they timed a
   second signal against a clean-up that took a second, and this one takes milliseconds and
-  keeps its handler.
-- Before the change: the test of this hand-in, run in a tree that has `regen.sh` of `a63cdcd`
-  and no `regen.py`, prints `FAIL signal`, since that script sends `TERM` and waits. The pull
-  request shows that run and its other lines.
+  runs with the signals blocked.
+- Before the change: the test as it is at the head under review, run in a tree that has
+  `regen.sh` of `a63cdcd` and no `regen.py`, prints `FAIL signal`, since that script sends
+  `TERM` and waits. The pull request shows that run, each of its lines and its exit status. The
+  fourth review ran it: seven lines, four of them `FAIL` (`signal`, `early signal`,
+  `failing run`, `silent run`), exit 1.
 - Not tested: `HUP` and `INT`, a signal during the comparison, a corpus that exists and cannot
   be read. The acceptance command starts no emulator. Run by hand on the data and paste, with
   the exit status: `sh tools/oracle/regen.sh --check`, its eleven lines, about 14 minutes; and

@@ -246,6 +246,13 @@ one fresh skeptic per round.
 - Many short runs go to CTest, one test each, under `-j8`: M1-27 has 120 and no tool of its
   own that supervises processes. Commands of later issues that play the replays get `-j8` when
   their milestone is brought to standard: one after the other the 120 take about 16 minutes.
+- A pull request's text is reviewed like its code. The fourth review of M1-25 passed the code
+  on 8300 signal rounds and rejected the text: it showed the run "before the change" with an
+  older test. The coordinator's message to the author had asked for another run and for the
+  history of the hand-ins, which `SKEPTIC.md` keeps out of the text. A message to an author
+  repeats each run the issue asks the pull request to show, and asks for no history.
+- A skeptic's own reproducer started as a background job of its shell has `INT` ignored from
+  the start. The brief says so.
 - An author can stop without handing in. One did, with three commits and no push; it was resumed.
 - A squash merge can land between a skeptic's last fetch and its merge. The commits in between
   were rule and backlog commits only; the coordinator runs the acceptance command on the merged

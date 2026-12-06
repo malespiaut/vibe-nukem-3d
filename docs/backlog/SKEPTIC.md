@@ -121,7 +121,7 @@ citation contradicts is row 13; the others are ignored.
 | 15 | all | A changed file the issue does not call for, unless the acceptance command or a rule of AGENTS.md needs it and the author's text says so. |
 | 16 | all | A workflow that uses the `dn3d-data` runner and has a `pull_request` trigger, an action not pinned by commit, or a cache or upload step that can see game data. |
 | 17 | all | New code breaks a rule of AGENTS.md sections 6 to 12 that a command can show. Always: a new source file without the SPDX line of its kind in its first two lines, a line over 100 columns in a new source file, a function or class that a new Python or shell file defines under a name of 30 characters or more (`grep -En '^ *(def\|class) +[A-Za-z_0-9]{30,}'`), a Python import outside the standard library. Also whatever `tools/check/` checks, once it exists. Sections 8 and 9 are otherwise checked for C only, by `style.py`. |
-| 18 | all | The author's text carries no output and exit status of the acceptance command, or they differ from the skeptic's own. |
+| 18 | all | The author's text carries no output and exit status of the acceptance command, or of a run its issue asks the pull request to show, or they differ from the skeptic's own. |
 | 19 | all | The skeptic could not run a command the issue or this file requires and that exists in `head`. The verdict is then `REJECT: not verified`. |
 | 20 | all | `head` does not merge into the current `origin/master` without conflict. The author merges `master` into the branch; pushed history is not rewritten. |
 | 21 | all | The change departs from what the issue states (a value, a flag, a file) and the author's text does not say so. A stated departure is a note, and the verdict asks for the issue text to be corrected. |
@@ -158,6 +158,11 @@ Notes: <observations that are not on the list>
   history of its reviews. A new skeptic starts again from step 1 with a fresh context.
 - A skeptic can be wrong. The author answers a false reason in the pull request text with a command
   and its output, not with a commit; the next skeptic runs that command at step 7.
+- A rejection whose every reason is in the pull request's text, and which the author does not
+  dispute, needs no commit: the author replaces the text. The skeptic that rejected is then
+  resumed, not replaced. The head it ran is still the head, so its runs stand. It is given the
+  commit of `master` that holds the rules by then, reads the new text as step 7 says, and goes
+  on with steps 8 and 9. If the head has moved, a new skeptic starts from step 1.
 - A rejection whose cause is the issue (a value left open, a sentence nothing says is tested, a
   rule the issue contradicts) is answered in the issue text first, by an agent of the skeptics'
   kind that reviewed none of the rounds. After three rejections of one pull request that agent
