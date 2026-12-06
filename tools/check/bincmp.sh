@@ -275,11 +275,14 @@ compare() {
 # symbol of its own; b.c calls fixture_one twice and fixture_two once. d.c calls fixture_three
 # and only declares fixture_four, so its object holds no symbol of the second; it names no
 # variable of another file; it declares two functions that no object defines. main.c is a
-# program that calls into the library, so that b.c and a.c are linked into a program.
+# program that calls into the library, so that b.c and a.c are linked into a program. a.c
+# defines opterr, a variable of the C library: renamed to optopt, another, only a name of the
+# program's dynamic symbols changes.
 write_fixture() {
     mkdir -p "$1/bincmp-fixture" || return 1
     cat >"$1/bincmp-fixture/a.c" <<'EOF'
 int fixture_count;
+int opterr;
 int fixture_data = 7;
 _Thread_local int fixture_tls = 1;
 static const int fixture_table[4] = { 11, 22, 33, 44 };
@@ -414,6 +417,7 @@ self_test() {
     run_case "hide a function" 1 \
         's/^int fixture_three(int x) {/__attribute__((visibility("hidden"))) &/' $a || return 2
     run_case "rename a variable to optind" 1 's/fixture_count/optind/g' $a $b || return 2
+    run_case "rename a variable from opterr to optopt" 1 's/opterr/optopt/g' $a || return 2
 
     # A readelf that fails, first in PATH, on two commits already built.
     mkdir "$tmp/bin" && printf '#!/bin/sh\nexit 1\n' >"$tmp/bin/readelf" || return 2
