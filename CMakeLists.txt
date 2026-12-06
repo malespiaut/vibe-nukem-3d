@@ -28,7 +28,7 @@ list(TRANSFORM G_SRC APPEND .c)
 list(TRANSFORM E PREPEND Engine/src/ OUTPUT_VARIABLE E_SRC)
 list(TRANSFORM E_SRC APPEND .c)
 
-# Game/src/Makefile.am builds premap.c at -O0: a new game crashes when it is optimised.
+# The build file the tree came with built premap.c at -O0: a new game crashes when it is optimised.
 set_source_files_properties(Game/src/premap.c PROPERTIES COMPILE_OPTIONS -O0)
 
 add_library(Game STATIC ${G_SRC} Game/src/premap.c)
