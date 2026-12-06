@@ -27,7 +27,9 @@ Limits. Before main has set the handler, during the shell's exec and Python's st
 ends the script as the shell and Python do by default: nothing is started yet and nothing is
 left, and the status is not 1. KILL to the script leaves its runs and its directory. A signal
 while a command runs in the foreground is acted on when that command ends. A group that is not
-empty after the 10 s is left, and the directory is removed all the same.
+empty after the 10 s is left, and the directory is removed all the same. A run that ended by
+itself is reaped and no longer among the runs the clean-up kills, so a process it left in its
+group stays.
 """
 import os
 import shutil
