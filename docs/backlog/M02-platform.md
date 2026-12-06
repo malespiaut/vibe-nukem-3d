@@ -646,21 +646,24 @@ The change:
   in a run and only when a file needs it, and takes the line from there. Both counts of that
   file, warnings and long functions, come from that line. For each such file it prints
   `FILE: base measured with its own flags`.
-- When that line fails too, or `BASE` has no line for the file or no `CMakeLists.txt`, the
-  tool ends as today, with the message of the first failure. A file of the working tree
+- When that line fails too, or `BASE` has no line for the file, no `CMakeLists.txt`, or
+  one that does not configure, the tool ends as today, with the message of the first
+  failure. A file of the working tree
   that does not compile ends it as today.
 - `--self-test`: the first commit of its repository gains three things. A header that its
   `CMakeLists.txt` writes into the build directory at configure time, on an include
   directory there, and `Game/src/g.c`, which includes it. A directory `inc_a` with `h.h`,
   `include_directories(inc_a)`, and `Game/src/h.c`, which includes `h.h` and has one warning.
   Three steps follow the others, each a commit checked against the first, and each prints
-  its line with the number of files the run named as measured with their own flags:
+  its line with the number of files the run named as measured with their own flags. The
+  steps before them leave files with a warning that the first commit does not have: a
+  commit takes those files out before the three.
   - `header in build/`: `g.c` gains a comment. Exit 0, and no file is named.
   - `base needs its own flags`: `inc_a` becomes `inc_b`, in the tree and in
     `CMakeLists.txt`. Exit 0, one file named.
   - `base needs its own flags, added warning`: `h.c` gains a second warning. Exit 1, one
     file named.
-- The steps before them keep their results.
+- The steps before them keep their results and the form of their lines.
 - Before the change the acceptance command exits 1: the self-test prints none of the lines.
 - A bug fix starts with a failing test (AGENTS.md, section 13): add the three steps first,
   paste their failing lines in the pull request, then change the tool.
