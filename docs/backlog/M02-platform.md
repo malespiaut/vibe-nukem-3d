@@ -691,6 +691,26 @@ The SPDX lines are those of AGENTS.md section 12, and `licences.py` requires the
 `GPL-2.0-or-later` in tools and tests. `AdditionRef-` is the SPDX 3.0 form for an exception that
 is not on the SPDX list. The exception's text goes to `LICENSES/Build-linking-exception.txt`.
 
+Measured on 2026-12-06 on `3d832bc`, to be used when this issue is brought to standard:
+
+- The tree has no licence text at all. Ken Silverman's is `build/refs/ken/BUILDLIC.TXT`, the
+  GPL's `build/refs/2003/GNU.TXT` (`tools/check/fetch_refs.sh`). His term 4 asks for three
+  comment lines somewhere in what is distributed, his file beside them, and a fourth line
+  in each source file that was modified.
+- The files of the other build systems: `Makefile.am`, `configure.ac`, `autogen.sh`,
+  `duke3d_vs2012.sln`, `vs2005/duke3d_vs2005.sln`, the nine files of `xcode/`,
+  `Engine/Engine.vcproj`, `Engine/Engine.vcxproj` and its `.filters`, `Engine/src/Makefile.am`,
+  the same three project files under `Game/`, `Game/Makefile.am`, `Game/src/Makefile.am`,
+  and `Game/chocolateDukeResources.rc`.
+- Of the 26 C files and headers of `Engine/src`, 7 have his three lines and the fourth
+  (`build.h cache.c cache.h draw.c engine.c fixedPoint_math.h multi.c`), 5 the three alone
+  (`display.c display.h draw.h engine.h win32_compat.h`) and 14 none (`dummy_multi.c
+  filesystem.c filesystem.h fixedPoint_math.c icon.h macos_compat.h network.c network.h
+  platform.h tiles.c tiles.h unix_compat.h windows/inttypes.h windows/stdint.h`).
+  `filesystem.c` holds his `CACHE1D.C` under another author's copyright line.
+- Of the 52 C files and headers of `Game/src`, 17 do not name the GNU General Public
+  License, the two trace files among them.
+
 ## M2-11 Layer check
 
 - Kind: non-simulation
