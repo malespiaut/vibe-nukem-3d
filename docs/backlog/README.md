@@ -209,6 +209,7 @@ one fresh skeptic per round.
 | M1-09 unset local | 162 | accept | nothing; an older comment of the tree now says the wrong value: M3-14 removes it |
 | M1-11 untimed playback | 163 | accept | nothing; the author measured what the issue had estimated, and the text was corrected before the review |
 | M1-10 CTest gate and workflows | 166 | accept | nothing; three points the author raised were settled in the issue before the review |
+| M2-03 remove ENet | 168 | accept | nothing; four small departures and a miscounted list of symbols were settled in the issue and the text before the review |
 | M1-25 regen.sh on signals | 156 | reject four times, accept | twice a moment where a shell trap fails; once the exit status while Python ends; once the pull request's text alone. Each time the issue was the cause or shared it |
 
 - A change can be accepted and still be wrong, when its issue is. M1-14 does what its issue says,
@@ -258,6 +259,11 @@ one fresh skeptic per round.
   briefs for M1-10 asked for every workflow step by hand: its author and its review each ran
   it on this machine. No game file changed and nothing was left. A brief names the steps to
   run, and leaves that one out.
+- The temporary volume (a 32 GB tmpfs, shared with the owner's other sessions) ran full while
+  two reviews, an author's four emulators and a trial build worked. Dumps and copies the
+  coordinator had left from the first measurements held 4.5 GB of it; they are deleted. The
+  coordinator deletes a scratch copy or dump when its measurement is written down, and looks
+  at `df` before it starts an agent.
 - A skeptic's own reproducer started as a background job of its shell has `INT` ignored from
   the start. The brief says so.
 - An author can stop without handing in. One did, with three commits and no push; it was resumed.

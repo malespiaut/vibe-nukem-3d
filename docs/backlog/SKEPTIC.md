@@ -34,7 +34,8 @@ citation contradicts is row 13; the others are ignored.
    `git merge -q --no-stat --no-commit --no-ff` of `head` is run: row 20. Where the acceptance
    command reads the commit `HEAD` and not the files (a tool that clones or checks out `HEAD`,
    as `bincmp.sh --self-test` does), commit that merge there, `git commit -q -m merged`, or the
-   command tests `origin/master` without the change. The commit is never pushed.
+   command tests `origin/master` without the change. The commit is never pushed. A command
+   that reads the index (`git ls-files`) sees the staged merge: no commit is needed for it.
 2. **Write the rejection list before reading the diff.** From the issue alone: its kind, its
    acceptance command, its trace statement. Take every line of the table below that applies and add
    what the issue itself makes checkable ("DEMO1 equal up to tic 1816": tic 1815 differs). The list
@@ -64,7 +65,8 @@ citation contradicts is row 13; the others are ignored.
      that tool or a file it runs.
    - Once the list of step 2 is written, the diff may be read while a long run goes on.
    - A scratch tree keeps what a break built. After a break is undone, build again before the
-     tree is used for anything else.
+     tree is used for anything else. A file put back with its old date (`cp -p`) is not built
+     again: `touch` it.
    - Until `tools/trace/status.py` exists, row 5 is judged on the 1.5 lines of the corpus with
      `tools/trace/port.py`: no column first differs at a lower tic on `head` than on `base`.
      One trace of the port per line and tree, kept and compared by column, is enough. Row 3
@@ -179,6 +181,10 @@ Notes: <observations that are not on the list>
 - `tools/ci-runner/preflight.sh` is run on the runner only. Where the game files can be written
   it finds that out by making a file among them. The other steps of a workflow that cannot
   start before the merge are run by hand, in its order.
+- The temporary volume is shared by every agent and can run full. A run that fails then is
+  run again after `df` shows room; it is not a result. Builds and tools are run with
+  `LC_ALL=C`: the machine's messages are translated otherwise, and a log is compared with the
+  author's.
 - The rules do not change under a running skeptic: it reads them at the commit it was given.
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.

@@ -153,6 +153,12 @@ The change:
   file that names what was removed; a port that does not build, or whose three traces differ
   from DOS.
 
+Seen by its review, left as it is (#168): the `grep` of the acceptance command knows six
+names. A prototype of one of the four functions without a caller left in `network.h`, or
+`mmulti.c` named in a comment, passes it; the diff removes all of them. The blank line 745 of
+`display.c`, between the call and the loop, went with them. No macOS or Windows build was
+made: on Windows the ten functions did the transport's work before and now do nothing.
+
 ## M2-04 Frame hashes of the port itself
 
 - Kind: non-simulation
