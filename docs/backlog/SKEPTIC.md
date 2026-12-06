@@ -61,6 +61,8 @@ contradicts is row 13; the others are ignored.
      that tool or a file it runs.
    - A scratch tree keeps what a break built. After a break is undone, build again before the
      tree is used for anything else.
+   - Until `tools/trace/status.py` exists, row 5 is judged on the 1.5 lines of the corpus with
+     `tools/trace/port.py`: no column first differs at a lower tic on `head` than on `base`.
    - Where the acceptance command cannot see what the issue fixes (a compiler flag), read the
      real command lines: `cmake --build build --clean-first --verbose`.
    - For every source file the diff adds (`git diff --diff-filter=A --name-only base...head`; C,
@@ -72,7 +74,8 @@ contradicts is row 13; the others are ignored.
    changes behaviour, and the first ten of the other citations it adds, in the diff's order. Open
    the source at that line (`sh tools/check/fetch_refs.sh` puts the sources under `build/refs/`), or
    disassemble the EXE at that address (`tools/tracespike/ledis.py`), and compare with what the
-   code does.
+   code does. A citation names the line that shows the claim, or a range that holds nothing
+   else: one line off is row 13. `2003:` files are those of the release's `source/` directory.
 7. **Read the author's pull request text**, now. Compare the pasted exit statuses and results (a
    count, a checksum, a tic; not the progress lines of a build) with its own, and compare what the
    text says was done with the issue: rows 18 and 21.

@@ -36,7 +36,7 @@ Higher decides. Cite one of these for every claim about original behaviour.
 | Source | How to cite |
 |---|---|
 | The DOS EXE of that version | `EXE 1.5 0x2c598`, `EXE 1.4 0x248a0`, `EXE 1.3D 0x47770`: link-time address, LE object 1 based at 0x10000 |
-| 3D Realms source release, 2003 | `2003: ACTORS.C:1455` |
+| 3D Realms source release, 2003, its `source/` directory | `2003: ACTORS.C:1455` |
 | Ken Silverman's Build release | `KEN: ENGINE.C:4210` |
 | gamesrc-ver-recreation (rebuilds the 1.4 and 1.5 EXEs) | `RECON: path:line` |
 

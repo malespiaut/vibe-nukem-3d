@@ -1009,8 +1009,11 @@ equal, and one comparison that its self-test no longer guards. The proof of a re
 from DOS at tic 0 (M1-06). The cause is one keyword. For `gamestartup`, the original leaves the
 keyword and the last of its 30 parameters in `script[]`: it does not step back before the loop
 and steps forward after it, 2003: `GAMEDEF.C:1328` to `1400`, RECON: `GAMEDEF.C:7591` to `7663`.
-The tree steps back first (`scriptptr--`, `G/gamedef.c:1371`) and does not step forward
-(`G/gamedef.c:1480`), so every address after `gamestartup` is two words lower.
+Those ranges are the whole case, from `case 60:` to its `return 0;`. The loop starts at 2003:
+`GAMEDEF.C:1330`, RECON: `GAMEDEF.C:7593`; the step forward, `scriptptr++;`, is 2003:
+`GAMEDEF.C:1399`, RECON: `GAMEDEF.C:7662`.
+The tree steps back first (`scriptptr--`, `G/gamedef.c:1371`) and has no step forward before
+the `return 0;` of `G/gamedef.c:1480`, so every address after `gamestartup` is two words lower.
 
 - Change those two places and nothing else of the case. Its reading of shorter parameter lists
   is not in the original either; it goes when the file converges (M3).
