@@ -1,13 +1,15 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# regen_test.sh: tools/oracle/regen.sh stops every run on a signal, reports a failing run and a
-# missing corpus, and compares traces, in a tree of its own made in a temporary directory, with
-# stand-ins for dostrace.py and mkboot.sh. No emulator, no game file, no network. The copy of
-# regen.sh runs under the shell that runs this script. Prints one line per case, `ok NAME` or
-# `FAIL NAME: what it saw`.
+# regen_test.sh: tools/oracle/regen.sh stops every run on a signal, also on two signals in
+# quick succession, reports a failing run and a missing corpus, and compares traces, in a tree
+# of its own made in a temporary directory, with stand-ins for dostrace.py and mkboot.sh. No
+# emulator, no game file, no network. The copy of regen.sh runs under the shell that runs this
+# script. Prints one line per case, `ok NAME` or `FAIL NAME: what it saw`.
 #
-# Exit status: 0 every case ok, 1 a case failed, 2 no temporary directory, 130 on a signal.
+# Exit status: 0 every case ok, 1 a case failed, 2 the set-up failed (the top of the tree not
+# found; no temporary directory, with one line on stderr; a directory, a copy or a committed
+# trace not made), 130 on a signal.
 
 LC_ALL=C
 export LC_ALL
@@ -73,7 +75,8 @@ EOF
 
 # dostrace.py: --demo says what it does. SLEEP lasts 60 s; FAIL fails after 1 s with two lines
 # on stderr; SILENT fails after 1 s with none; TRACE writes TICS lines to --out. On TERM it
-# takes 1 s to end, as the real one does while it stops its emulator.
+# takes 1 s to end, as the real one does while it stops its emulator. QUICK lasts 60 s and ends
+# at once on TERM.
 cat >"$tree/tools/oracle/dostrace.py" <<'EOF'
 import argparse, signal, sys, time
 p = argparse.ArgumentParser()
@@ -84,8 +87,9 @@ a, _ = p.parse_known_args()
 def term(*_):
     time.sleep(1)
     sys.exit('dostrace: terminated')
-signal.signal(signal.SIGTERM, term)
-if a.demo == 'SLEEP':
+if a.demo != 'QUICK':
+    signal.signal(signal.SIGTERM, term)
+if a.demo in ('SLEEP', 'QUICK'):
     time.sleep(60)
 elif a.demo == 'FAIL':
     time.sleep(1)
@@ -157,8 +161,8 @@ start() {
 # exit status WANT, no stand-in left, the script's temporary directory gone.
 finish() {
     n=0
-    while [ ! -f "$tmp/status" ] && [ "$n" -lt 100 ]; do
-        sleep 0.1
+    while [ ! -f "$tmp/status" ] && [ "$n" -lt 500 ]; do
+        sleep 0.02
         n=$((n + 1))
     done
     ended=$(cat "$tmp/status" 2>/dev/null)
@@ -181,17 +185,23 @@ finish() {
     fi
 }
 
+# await N SECONDS: wait up to 10 s until N stand-ins run, then SECONDS more, so that the script
+# waits for the first run.
+await() {
+    n=0
+    while [ "$(scan | grep -c dostrace.py)" -lt "$1" ] && [ "$n" -lt 500 ]; do
+        sleep 0.02
+        n=$((n + 1))
+    done
+    sleep "$2"
+}
+
 # signal_case NAME TERMS: two runs of 60 s; TERMS signals, 0.2 s apart, while the script waits
 # for the first run.
 signal_case() {
     corpus "sig/one 1.5 SLEEP E1L1 10" "sig/two 1.5 SLEEP E1L1 10"
     start
-    n=0
-    while [ "$(scan | grep -c dostrace.py)" -lt 2 ] && [ "$n" -lt 100 ]; do
-        sleep 0.1
-        n=$((n + 1))
-    done
-    sleep 0.5
+    await 2 0.5
     i=0
     while [ "$i" -lt "$2" ]; do
         if [ "$i" -gt 0 ]; then
@@ -222,6 +232,33 @@ failing_case() {
 
 signal_case signal 1
 signal_case "second signal" 2
+
+# quick signals: 204 rounds of four runs of 60 s that end at once on TERM; two TERM to the
+# script while it waits for the first run, GAP microseconds apart, 50 to 300 in steps of 5, four
+# times. The first round that ends wrong fails the case.
+seen=
+r=0
+while [ "$r" -lt 204 ]; do
+    gap=$((50 + r % 51 * 5))
+    r=$((r + 1))
+    corpus "q/1 1.5 QUICK E1L1 10" "q/2 1.5 QUICK E1L1 10" "q/3 1.5 QUICK E1L1 10" \
+        "q/4 1.5 QUICK E1L1 10"
+    start
+    await 4 0.1
+    python3 -c 'import os, sys, time
+pid, gap = int(sys.argv[1]), int(sys.argv[2]) / 1e6
+os.kill(pid, 15)
+t = time.perf_counter()
+while time.perf_counter() - t < gap:
+    pass
+os.kill(pid, 15)' "$(cat "$tmp/pid")" "$gap" 2>/dev/null
+    finish 1
+    if [ -n "$seen" ]; then
+        seen=" $gap us:${seen#;}"
+        break
+    fi
+done
+report "quick signals" "$seen"
 
 failing_case failing FAIL
 if [ "$(cat "$tmp/err")" != "dostrace: second line" ]; then
