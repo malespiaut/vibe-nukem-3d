@@ -50,7 +50,8 @@ citation contradicts is row 13; the others are ignored.
 4. **Run on `head`:** the acceptance command twice, the same trace tests, every build directory
    the tree knows (`build`, `build-clang`, `build-uchar`, `build-mingw`), and every checker that
    exists: `tools/backlog/check.py`, `tools/check/baseline.py --check`, `converge.py --check` (after
-   `sh tools/check/fetch_refs.sh`: it reads `build/refs/`),
+   `sh tools/check/fetch_refs.sh`: it reads `build/refs/`; `--count` writes `converge.json`
+   and is the author's, not a check),
    `layers.py`, `licences.py`, `style.py --check`, `tools/trace/status.py --check`,
    `tools/frame/status.py --check`. Keep the port's trace files. Then the acceptance command and
    the trace tests once in `merged`: row 22.

@@ -993,7 +993,7 @@ M2-05 landed.
   (1412 to 1419) that set them. Measured: no file but `display.c` names the two counters.
   The declaration of `getticks` leaves `E/display.h`.
 - `_platform_init` (697; the call at 703) seeds the host's `rand` with
-  `srand(plat_clock_ms())`, where it took SDL's milliseconds. What `rand` is, is M3-10's
+  `srand(plat_clock_ms())`, where it took SDL's milliseconds. What `rand` is, is M5-02's
   subject.
 - `_idle` (1690) waits with `plat_clock_wait_ms(1)`.
 - `#include "plat_clock.h"` is the line after `#include "plat_file.h"` (74), which stands
@@ -1030,8 +1030,9 @@ not C17 and MinGW-w64 does not declare it. Its `main` is `i32 main(i32 argc, cha
 - Untimed: 4 before a start, 4 and 4 after one with a second gone, and no read of the host.
 - `plat_clock_ms()` at 5,000,999,999 ns: 5000. `plat_clock_wait_ms(3)`: the host is asked
   for 3,000,000 ns.
-- `plat_time(&t)` returns `t`, above 0. `plat_localtime` of one year after the epoch has
-  `tm_year` 71, in every time zone. `plat_clock()` is not `(clock_t)-1`.
+- `plat_time(&t)` returns `t`, above 0. `plat_localtime` of 400 days after the epoch
+  (34,560,000 seconds, 5 February 1971 in UTC) has `tm_year` 71, in every time zone: none
+  lies further than 14 hours from UTC. `plat_clock()` is not `(clock_t)-1`.
 
 **Measured** on 2026-12-06 with this change in a scratch tree, `9e2002d` with M2-05's
 change as it then stood, GCC 16.2:
@@ -1067,8 +1068,8 @@ Settled from what its author raised (pull request 183):
   tics for 40 seconds from the port's start, which does not hold: measured by the author, no
   trace line for the first 20 seconds, then 542 lines in 18 seconds, 30.1 a second, and the
   same on the base built and run the same way.
-- The comment that moves with the constant 4 cited lines of an older tree. It cites
-  `Game/src/duke3d.h:185` and `Game/src/game.c:82 and 83`, as numbered at `9930ac8`.
+- The comment that moves with the constant 4 cited lines of an older tree. It names what
+  it derives the 4 from and no line (after the first review, below).
 - Untimed, `plat_clock_start` reads no host either: the case "no read of the host" counts
   the reads of the start and of the samples.
 - "With their comments": the header "NATIVE TIMER FUNCTION DECLARATION" and the comment under
@@ -1087,7 +1088,24 @@ Settled from what its author raised (pull request 183):
   the base exit 1 with `display.c.o` and `global.c.o` changed and the renamed imports in
   `config.c.o`, `console.c.o` and `game.c.o`.
 
-Not here: where the loop samples the clock; `rand` (M3-10); the busy loop of `config.c`.
+Settled after the first review (pull request 183, rejected on rows 21 and 13). The issue was
+the cause of both:
+
+- "One year after the epoch" gave no value, and the 365 days the test took are 1970 in
+  every zone west of Greenwich: with `TZ=America/New_York` the acceptance command exits 8.
+  The case names its value now, 400 days. The pull request shows the two clock tests under
+  `TZ=Etc/GMT+12` and `TZ=Pacific/Kiritimati`, the two ends.
+- The comment of the constant 4 cited `Game/src/game.c:82 and 83`, as an earlier text here
+  told it to, and this change adds an include above those lines: on the head they are 83
+  and 84. A line number of the tree in a comment is stale with the next line added above
+  it. The comment names `TICSPERFRAME` of `Game/src/duke3d.h` and `g_iTickRate` and
+  `g_iTicksPerFrame` of `Game/src/game.c`, and no line.
+- `plat_clock_start` asserts a rate above 0: its one caller gives `TICRATE`. It stays.
+- Seen there and left: `plat_localtime` through `gmtime`, and a `DN3D_UNTIMED` taken as set
+  for every value but `0`, pass the tests, which give the variable 0 and 1 and cannot set a
+  time zone. The count `(now - start) * rate` wraps after about 4.9 years of one run.
+
+Not here: where the loop samples the clock; `rand` (M5-02); the busy loop of `config.c`.
 
 ## M2-08 File calls through the platform layer
 
