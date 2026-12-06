@@ -246,7 +246,7 @@ The tool:
 ## M2-05 SDL3 and video through the platform layer
 
 - Kind: non-simulation
-- Depends: M2-01, M2-04
+- Depends: M2-01, M2-04, M2-09
 - Traces: unchanged
 - Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L "unit|retail|selfframes" --no-tests=error --output-on-failure'`
 - Runs on: data
@@ -295,17 +295,99 @@ time source: 1 second gives 120, a long stall gives the right total, the count n
 else. Delete `unix_compat.h`, `win32_compat.h`, `macos_compat.h`, `DbgHelp.h` and what only they
 needed. `tests/unit/test_file.c` works in a temporary directory.
 
-## M2-09 Sound off behind the platform interface
+## M2-09 Sound off: a silent audio library, no SDL_mixer
 
 - Kind: non-simulation
-- Depends: M2-05
+- Depends: M1-10, M2-01
 - Traces: unchanged
-- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L retail --no-tests=error --output-on-failure && ! grep -rIl SDL_mixer Engine Game Platform CMakeLists.txt'`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -R "^sound_off$" --no-tests=error --output-on-failure && ctest --test-dir build -L "unit|retail" --no-tests=error --output-on-failure && ! git ls-files | grep -E "^(Game/src/midi/|tools/tracespike/mixstub/|Game/src/dummy_audiolib\.c)" && ! git ls-files Game/src/audiolib | grep -v -E "/(fx_man|music|sndcards|usrhooks)\.h$" && ! grep -rIl -E "SDL_mixer\.h|mixstub|\bMix_" --include="*.[ch]" --include=CMakeLists.txt Engine/src Game/src CMakeLists.txt && ! nm build/duke3d | grep -E " [TtDdBb] (MV_|DSL_)"'`
 - Runs on: data
 
-Remove the SDL_mixer stub and `Game/src/midi`. The game links a silent implementation of the calls
-`Game/src/sounds.c` makes. What the simulation reads of the sound state keeps the values it has
-today with sound off. M6 brings the real mixer.
+Goal: the port links no sound code and no stand-in for SDL_mixer. The calls the game makes into
+the audio library reach one new file that plays nothing. M6-07 and M6-08 bring the original
+library back from the 2003 release.
+
+Measured on 2026-12-06 on `e9dbff2`:
+
+- The port holds every symbol of the ten files of `Game/src/audiolib/` the build compiles
+  (`fx_man dsl ll_man multivoc mv_mix mvreverb nodpmi pitch user usrhooks`) and of
+  `Game/src/midi/sdl_midi.c`. `dsl.c` and `sdl_midi.c` call SDL_mixer, whose header is the
+  stand-in `tools/tracespike/mixstub/SDL_mixer.h`; `multivoc.c`, `multivoc.h` and `mvreverb.c`
+  call SDL. `Game/src/dummy_audiolib.c` defines no symbol: its functions are inside two
+  comments (lines 16 to 76 and 81 to 214).
+- The objects of `Game/src` refer to 26 functions of those files (`nm -u` of each member of
+  `build/libGame.a`): the 25 of the table below and `PlayMusic` (`G/sounds.c:264`,
+  `G/cvar_defs.c:325`; `G/audiolib/music.h:97`).
+- With sound off (`FXDevice = 13` and `MusicDevice = 13` in `tools/oracle/duke3d.cfg`, which
+  is `NumSoundCards`) the three 1.5 demos call five of them: `MUSIC_RegisterTimbreBank`,
+  `FX_StopAllSounds`, `MUSIC_StopSong`, `FX_SetReverb` and `FX_VoiceAvailable`.
+- `FX_VoiceAvailable` is the one whose result simulation code reads (`G/actors.c:1372`, in
+  `movefx`). With sound off it returns 1 today: the library was never started, `VoicePool`
+  is all zero and so is not an empty list (a debugger at its first call in DEMO1:
+  `MV_Installed` 0, the two pointers of `VoicePool` 0, result 1). The original has the same
+  code: `2003:` `audiolib/SOURCE/FX_MAN.C:753`, `MULTIVOC.C:1265`, `LINKLIST.H:100`. The
+  result decides whether `T1` of a `MUSICANDSFX` sprite becomes 1, a field the trace masks
+  (`docs/trace-format.md`): no trace test sees it, the unit test does.
+- Before the change the acceptance command exits 8: no test is named `sound_off`. On that
+  tree the first `git ls-files` lists 4 files, the second 73, the `grep` 4, and `nm` 129
+  symbols.
+
+The change:
+
+- `Game/src/sound_off.c`, a new file under the rules of new files: the 26 functions, each
+  doing nothing.
+
+| Result | Functions |
+|---|---|
+| `FX_Ok` | `FX_Init`, `FX_SetupSoundBlaster` (it writes none of its three outputs), `FX_Shutdown`, `FX_SetCallBack`, `FX_StopSound`, `FX_StopAllSounds`, `FX_Pan3D`, `FX_PlayVOC3D`, `FX_PlayWAV3D`, `FX_PlayLoopedVOC`, `FX_PlayLoopedWAV` |
+| 1 | `FX_VoiceAvailable` |
+| 0 | `FX_GetReverseStereo` |
+| an empty string | `FX_ErrorString` |
+| `MUSIC_Ok` | `MUSIC_Init`, `MUSIC_Shutdown`, `MUSIC_StopSong` |
+| none | `FX_SetVolume`, `FX_SetReverseStereo`, `FX_SetReverb`, `FX_SetReverbDelay`, `MUSIC_SetVolume`, `MUSIC_Continue`, `MUSIC_Pause`, `MUSIC_RegisterTimbreBank`, `PlayMusic` |
+
+- A play function returns `FX_Ok`, which `G/sounds.c` takes as no voice (`voice > FX_Ok`,
+  lines 425 and 490): `Sound[].num` stays 0, as it does with sound off.
+- The file includes `plat_types.h` (M2-01), then `<audiolib/fx_man.h>` and
+  `<audiolib/music.h>`, in the angle form, as `G/trace.c` includes `<duke3d.h>`: the quote
+  form finds them beside the file and not through the `SYSTEM` directory, and a warning of
+  `fixedPoint_math.h` then stops the build (measured). The prototypes stay as the two headers
+  have them; each definition spells `int` as `i32`, `unsigned` as `u32` and `unsigned char`
+  as `u8`, which are the same types on every host the project accepts, and the compiler
+  refuses a definition that does not agree with its prototype (measured on the six of
+  `dummy_audiolib.c` that did not).
+- `tests/unit/test_sound_off.c`, test `sound_off`, label `unit`: it links the new file and
+  nothing else of the game, and checks the result of each function of the table that has
+  one, and that `FX_SetupSoundBlaster` leaves its three outputs as they were.
+- `CMakeLists.txt`: a library of the new file, built as `trace` is, takes the place of
+  `audio` and `midi` on the link line. The lists `A` and `A_SRC` and the two libraries go;
+  `dummy_audiolib` leaves the list `G`; `tools/tracespike/mixstub` leaves the two lists of
+  include directories. The comment above the link line names `usrhooks.c`, which is no
+  longer built: it is made true of what is left.
+- `Game/src/duke3d.h`: the line `#include "SDL_mixer.h"` goes. Nothing else under `Game/src`
+  changes but the deletions.
+- Deleted: `Game/src/midi/`, `tools/tracespike/mixstub/`, `Game/src/dummy_audiolib.c`, and
+  the 73 files of `Game/src/audiolib/` other than the four headers game files include
+  (`fx_man.h`, `music.h`, `sndcards.h`, `usrhooks.h`). Those 73 are another port's edit of the
+  Apogee code (SDL mutexes, a layer over SDL_mixer) and DOS drivers no build compiles. M6-08
+  starts from the text of record, `audiolib/SOURCE` of the 2003 release, which
+  `tools/check/fetch_refs.sh` fetches.
+- Other build files name deleted files and are not changed: the autotools and Visual Studio
+  files go in M2-10. `tools/tracespike/build-port.sh` and its `README.md` name `mixstub` and
+  are not changed either (AGENTS.md, section 5).
+- Measured in a scratch tree built to this text, with GCC 16.2: the acceptance command's
+  parts pass (the tests of the labels `unit` and `retail`, the two lists empty, no file
+  found by `grep`, no symbol found by `nm`); `tools/check/baseline.py --check` is not worse;
+  `tools/check/style.py --check` counts no `type` in the new file.
+- Tested by the acceptance command: a result other than the table's; an output of
+  `FX_SetupSoundBlaster` written; a listed file left in the tree; a kept source file that
+  names SDL_mixer; a port that still holds the library, does not build, or whose three traces
+  differ from DOS.
+
+Seen, not part of this issue: with `FXDevice = 0` and `MusicDevice = 0` in a scratch copy of
+the config the scratch build starts and its three traces are still identical. What the
+simulation reads with sound on is M6-07's subject. `playmusic` (`G/sounds.c:258`) calls
+`PlayMusic`, which the original does not have; it stays until `sounds.c` converges.
 
 ## M2-10 One build system, licence files in place
 
