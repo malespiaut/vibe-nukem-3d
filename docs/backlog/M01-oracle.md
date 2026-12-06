@@ -421,19 +421,33 @@ exits 0: the counts hold. If yours counts a hunk more, the hunk goes on
 The original reads the local `l` without writing it first: 2003: `ACTORS.C:2170`, in the
 SIDEBOLT1 case, is `if(l&1) s->cstat ^= 2;`, and that case writes no `l`. The BOLT1 case has the
 same line at 2215, after `l = global_random&7;` at 2212. In the 1.5 EXE `l` is `[esp+8]` of
-`movestandables`, read at 0x2c598; on entry that stack slot is the loop index of
-`moveeffectors`, last written at 0x38baf with a negative value. The tree forces `l=0` at
-`G/actors.c:1519`.
+`movestandables`, and 0x2c598 reads its low byte; on entry that stack slot holds what
+`moveeffectors` left there at 0x38baf. The tree forces `l=0` at `G/actors.c:1519`.
 
-Read in the 1.5 EXE on 2026-12-06: every other use of `l` in the function is that same slot.
-The tripbomb code writes it at 0x2b71b and 0x2b7c6 (2003: `ACTORS.C:1794` and `1808`,
-`l = s->ang;`), BOLT1 at 0x2c6b9. So a tripbomb or a BOLT1 moved earlier in the same call
-leaves its value for a later SIDEBOLT1, in the EXE as in C with one variable: only the value
-on entry needs code.
+Read in the 1.5 EXE on 2026-12-06:
 
-Write the value as explicit, named code with a comment citing both addresses: `l` starts at -1 on
-entry for 1.5. Do not rely on an uninitialised variable. Not proven and to be stated in the pull
-request: that no call between the two functions leaves another value in that slot. 1.3D has another
+- Every other use of `l` in the function is that same slot. The tripbomb code writes it at
+  0x2b71b and 0x2b7c6 (2003: `ACTORS.C:1794` and `1808`, `l = s->ang;`), BOLT1 at 0x2c6b9. So a
+  tripbomb or a BOLT1 moved earlier in the same call leaves its value for a later SIDEBOLT1, in
+  the EXE as in C with one variable: only the value on entry needs code.
+- `moveeffectors` is called at 0x25356 and `movestandables` at 0x2535b, the next instruction:
+  nothing runs between them. Both save six registers; the first takes 0x58 bytes for its
+  locals (0x332f6), the second 0x24 (0x2acc6). So `[esp+0x3c]` of the first is the address of
+  `[esp+8]` of the second.
+- `[esp+0x3c]` is the index of the last loop of `moveeffectors`, and every write of it in that
+  loop is at 0x38baf: first the head of the list, loaded as a word at 0x38b2b, then the next
+  sprite of the list, a word again (0x38ba2 to 0x38baf). The loop ends when that word is
+  negative (0x38bb7, 0x38bba); a list ends with -1 (KEN: `ENGINE.C:4278` for an empty one). So
+  on entry of `movestandables` the low word of `l` is 0xFFFF. Its high word is 0 when the loop
+  ran at least once, else whatever the high word of `eax` was at 0x38b2b.
+- 0x2c598 reads one byte, so SIDEBOLT1 finds bit 0 set whenever no tripbomb and no BOLT1 wrote
+  `l` earlier in the call, whatever the high word is.
+
+Write the value as explicit, named code with a comment citing 0x38baf and 0x2c598: `l` starts at
+-1 on entry for 1.5. That is the low word the EXE has; the comment says that nothing reads more
+than the low byte before a write. Do not rely on an uninitialised variable. Read the addresses
+above yourself first, with the disassembly in the pull request; if your reading differs, stop
+and report it. 1.3D has another
 frame (`sub esp,0x34`) and is not part of this issue. Measured on 2026-12-06 in a scratch copy
 with `l` starting at -1: the three 1.5 demos are identical, 2706, 3936 and 3237 tics. In that
 copy `python3 tools/check/converge.py --check` exits 0: the counts hold, since the line was a
