@@ -565,6 +565,11 @@ timeout, and so they are when the host's clock is read as well. Only the value `
 variable turns the mode on. The constant holds for the initial values of two console variables
 (`G/cvar_defs.c:55` and `56`), which `port.py` does not change.
 
+Seen later, while M2-04 was measured: with the variable a pass of the playback loop moves
+three tics and draws one frame, not one tic: DEMO1 shows 901 frames in its 2706 tics. The
+sentence above that counts one call of `sampletimer` in each pass is wrong; the traces do not
+depend on it.
+
 ## M1-12 Replays of the shipped inputs on other maps
 
 - Kind: non-simulation

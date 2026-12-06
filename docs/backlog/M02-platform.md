@@ -15,7 +15,7 @@ is gone until M10.
 - Runs on: any
 
 Goal: the header every new C file starts from (AGENTS.md, sections 6 and 8). No existing file
-includes it yet.
+includes it yet; M2-13 gives the trace files its types.
 
 - Before the change the acceptance command exits 8: no test is named `types_`.
 - `Platform/src/types.h`, in this order:
@@ -145,17 +145,90 @@ The change:
 ## M2-04 Frame hashes of the port itself
 
 - Kind: non-simulation
-- Depends: M1-10, M1-11
+- Depends: M1-10, M1-11, M2-13
 - Traces: unchanged
-- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L selfframes --no-tests=error --output-on-failure'`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L selfframes --no-tests=error --output-on-failure && ctest --test-dir build -L "unit|retail" --no-tests=error --output-on-failure'`
 - Runs on: data
 
-A net under the platform work: the video change must not move a pixel. `DN3D_FRAME=FILE:TIC,...`
-makes the port append `NAME TIC crc32(64000 indexes) crc32(768 palette bytes)` for the frame drawn
-after each of those tics, with the clock held as `tools/tracespike/port-trace.patch` does
-(`dn3dtrace.c`: `frame_arm`, `dn3d_frame_done`). `tests/selfframes.txt` holds the lines for the 27
-frames of evidence 1c, taken from the port as it is. CTest label `selfframes`. These are the port
-against itself, not against DOS; M5 replaces them.
+Goal: a net under the platform work: the video change of M2-05 must not move a pixel. It is
+the port against itself, not against DOS; M5 replaces it.
+
+Measured on 2026-12-06 in a scratch copy of `7fd5c42` that writes one line for each frame it
+hands to the screen:
+
+- Under `DN3D_UNTIMED=1` a pass of the playback loop moves three tics and shows one frame, in
+  every pass of the three 1.5 demos: frames after 3, 6, 9 and so on tics. Below the TICS of
+  the corpus that is 901, 1311 and 1078 frames.
+- Two runs of each demo write the same lines. So does a run that calls `srand(1)` before the
+  first line: the checksums of these demos do not depend on the host's `rand()`, which
+  `_platform_init` seeds from a clock (`E/display.c:742`) and `displayweapon` calls
+  (`G/player.c:1536`).
+- The trace of each of these runs is identical to DOS.
+- The frame is whole in `_nextpage` (`E/display.c:1461`). Once that returns, `nextpage` draws
+  on the buffer again (`E/engine.c:4352`).
+- `E/display.c` compiles with a header written to M2-01's text included after its own.
+- Before the change the acceptance command exits 8: no test has the label `selfframes`.
+
+The port:
+
+- `Platform/src/plat_frame.c` and `plat_frame.h`, new code, the first files of the platform
+  layer. They name no variable of the engine or the game, so `test_trace` links them without
+  either: code of `trace.c` that names `frameplace` breaks that link (measured).
+  - `plat_crc32(u32 crc, const u8 *bytes, usize n)`: `crc_add` of `G/trace.c:226` moves here,
+    and `trace.c` calls it.
+  - `plat_frame_tic(i32 tic)`: how many tics of a demo have begun. `trace_tic` calls it at
+    each tic of a demo with the number of the line it writes, or would write: its count no
+    longer waits for `DN3D_TRACE`.
+  - `plat_frame_palette(const u8 *bgr0)`: keeps the 1024 bytes handed to `VBE_setPalette`
+    (`E/display.c:1330`), which calls it.
+  - `plat_frame_show(const u8 *indexes, i32 pitch)`: `_nextpage` calls it with `frameplace`
+    and `bytesperline` before it updates the screen. With `DN3D_FRAME=FILE` in the
+    environment, and once a tic has begun, it appends `TIC INDEXES PALETTE` and a line end to
+    FILE and flushes it. Without the variable it does nothing.
+- TIC is the number last given. INDEXES is the CRC32 of 200 rows of 320 bytes, `pitch` apart.
+  PALETTE is the CRC32 of 768 bytes: blue, green and red of each of the 256 entries kept, in
+  that order, without the fourth byte. Both are 8 hex digits. For a frame and a palette of
+  zeros they are `7dc291ab` and `f5a0f415`.
+- A FILE that cannot be opened or written: one line on stderr and exit 1, as `trace_tic` does.
+- The three calls are the whole change of the original files. `display.c` gets no variable:
+  its count of the style rule `type` may not rise (`tools/check/style.py`).
+- `tests/unit/test_plat_frame.c`, CMake test `plat_frame`, label `unit`: no line without the
+  variable; no line before the first tic; the two values above; a pitch of 324 with other
+  bytes in the padding gives the same INDEXES; another fourth byte gives the same PALETTE; one
+  changed index or colour changes its checksum and not the other.
+
+The tool:
+
+- `tools/frame/selfframes.py NAME [--exe PATH] [--write]` runs `tools/trace/port.py NAME` in
+  a process of its own, hands `--exe` on, and sets `DN3D_FRAME` to a file in a temporary
+  directory of its own, which it removes on every way out. `port.py` gives its environment
+  to the port (`tools/trace/port.py:110`).
+- When `port.py` does not exit 0 it prints what `port.py` printed and exits with that status:
+  the frames of a port whose trace differs are not judged.
+- It keeps the lines whose TIC is below the TICS of NAME in `tests/corpus.txt`. `port.py`
+  stops the port some time after the last tic, so the lines from TICS on differ from run to
+  run; each line below TICS is written before the trace line that makes `port.py` stop.
+- It compares them with `tests/selfframes/NAME.txt`: `NAME: identical: N frames` and exit 0;
+  `NAME: first difference at frame F, tic T: indexes` (or `palette`, or `indexes and
+  palette`), or `NAME: equal for N frames, then lengths differ: A vs B`, and exit 1. A name
+  the corpus does not have, or no file to compare with: one line on stderr and exit 2.
+- `--write` writes that file and compares nothing.
+- `tests/selfframes/1.5/demo1.txt`, `demo2.txt` and `demo3.txt` are written by `--write`:
+  901, 1311 and 1078 lines, 20 to 30 KB each. Checksums are not game data.
+- CMake: a test `frames_NAME` for each 1.5 line of the corpus, label `selfframes`, running
+  `selfframes.py NAME --exe $<TARGET_FILE:duke3d>`; and the test `frame_tools`, label `unit`,
+  running `python3 -m unittest discover -s tools/frame -p 'test_*.py'`.
+- `tools/frame/test_selfframes.py` runs the tool in a copied tree with a stand-in for
+  `port.py`, as `tools/trace/test_port.py` does for the port. Cases: `test_identical`,
+  `test_indexes`, `test_palette`, `test_lengths`, `test_beyond_tics` (lines from TICS on are
+  dropped), `test_port_fails` (the status is handed on and nothing is compared),
+  `test_no_file`, `test_write`, `test_cleans` (no temporary directory left, also when
+  `port.py` fails).
+- Tested by the acceptance command: a port that changes one index or one colour of one frame;
+  a line written before the first tic; each case of the two unit tests.
+- Not here: a clock held at a tic boundary, the state earlier frames leave, the state of
+  `rand()`. Those belong to the frame test against DOS (M5). The lines depend on three tics
+  a frame: an issue that changes how untimed playback counts says so and writes them again.
 
 ## M2-05 SDL3 and video through the platform layer
 
@@ -268,3 +341,22 @@ commit. Trigger: pull requests and pushes to `master`. `tools/check/ci_green.sh 
 every job; it exits 1 when there is no run. No step caches or uploads `build/`: once a job runs
 `tools/check/fetch_refs.sh`, `build/refs/` holds CON, MAP and EXE files of the reference
 repositories (`SKEPTIC.md`, row 16).
+
+## M2-13 Project types in the trace files
+
+- Kind: rename
+- Depends: M2-01
+- Traces: unchanged
+- Acceptance: `sh -c 'sh tools/check/bincmp.sh origin/master HEAD && python3 tools/check/style.py --check origin/master && ! grep -q M2-01 tools/check/style-allow.txt'`
+- Runs on: any
+
+`G/trace.c`, `G/trace.h` and `tests/unit/test_trace.c` were written before the project had
+its types (M1-06). Each has a row in `tools/check/style-allow.txt` for the rule `type`, with
+the reason `M2-01`: 83, 3 and 27 on `7fd5c42`.
+
+- The three files include `Platform/src/types.h` and spell every type the rule counts as the
+  project's: `u8` for `uint8_t`, `i32` for `int`, `usize` for `size_t`, and so on. Each is
+  the same type on the hosts the header accepts, so the compiled code does not change.
+- Nothing else changes: `COUNT` stays (`countof` has another type), and no `assert` is added.
+- The three rows leave `style-allow.txt`.
+- Before the change the acceptance command exits 1 at `grep`.
