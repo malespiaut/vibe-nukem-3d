@@ -342,6 +342,22 @@ Settled from what its author raised (pull request 177):
   declare: M2-12 has it.
 - No test runs `trace_tic` without `DN3D_TRACE`, nor the two failures of `plat_frame.c`.
 
+Seen by its review, left as it is (pull request 177):
+
+- `trace_tic` counts the tics of a demo in an `i32` and `plat_frame_tic` asserts a tic
+  above 0: after 2^31 tics of playback, over two years at 30 a second, the port aborts.
+- Run by hand, the port without `DN3D_TRACE` writes the committed frames, and a file that
+  cannot be opened or written ends it with one line and exit 1.
+- Two older comments of `CMakeLists.txt` say less than the lines under them: the one above
+  the link line does not name `plat`, and "The gate rests on port.py and tracediff.py"
+  stands above `frame_tools` too.
+- No test reads the line `NAME: wrote N frames`.
+- INT ends `selfframes.py` with Python's traceback; its directory is removed and `port.py`
+  stopped, as on TERM and HUP.
+- A break of `plat_frame.c` that changes every frame fails the frame tests first, and the
+  unit test is then not run by the command. Run alone it fails for each such break.
+- The frames were compared with GCC 16.2 on one machine.
+
 ## M2-05 SDL3 in place of SDL 1.2
 
 - Kind: non-simulation
@@ -613,7 +629,7 @@ Not here: where the loop samples the clock; `rand` (M3-10); the busy loop of `co
 - Kind: non-simulation
 - Depends: M2-04, M2-09
 - Traces: unchanged
-- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -R "^plat_file$" --no-tests=error --output-on-failure && ctest --test-dir build -L "unit|retail" --no-tests=error --output-on-failure && ! nm -A -u build/libGame.a build/libEngine.a build/libtrace.a build/libsound_off.a | grep -E " U (open|read|write|close|lseek|stat|mkdir|unlink|fopen|fclose|fread|fwrite|fseek|fgets|fputs|fflush|opendir|readdir|closedir)$" | grep -v -E "filesystem\.c\.o: +U (open|read|lseek|close)$|global\.c\.o: +U (opendir|readdir|closedir)$" && python3 tools/check/baseline.py --check "$(git merge-base origin/master HEAD)"'`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -R "^plat_file$" --no-tests=error --output-on-failure && ctest --test-dir build -L "unit|retail|selfframes" --no-tests=error --output-on-failure && ! nm -A -u build/libGame.a build/libEngine.a build/libtrace.a build/libsound_off.a | grep -E " U (open|read|write|close|lseek|stat|mkdir|unlink|fopen|fclose|fread|fwrite|fseek|fgets|fputs|fflush|opendir|readdir|closedir)$" | grep -v -E "filesystem\.c\.o: +U (open|read|lseek|close)$|global\.c\.o: +U (opendir|readdir|closedir)$" && python3 tools/check/baseline.py --check "$(git merge-base origin/master HEAD)"'`
 - Runs on: data
 
 Goal: the file and directory functions of the C library are called in one file of the
@@ -633,9 +649,10 @@ changed as below:
   readdir stat unlink write`. `fprintf` is imported too, and five objects print to `stderr`
   with it (`STUBBED`, `G/dukeunix.h:20`): `nm` does not tell its file calls from those.
 - After, the tree builds and the 14 tests of `unit` and `retail` pass, the three traces
-  identical. Of the 19 names of the acceptance command the objects import only what
-  loading keeps: `open read lseek close` in `filesystem.c.o` and `opendir readdir closedir`
-  in `global.c.o`.
+  identical. The scratch tree had no frame tests: the command runs the three of M2-04 as
+  well, and no frame may move. Of the 19 names of the acceptance command the objects import
+  only what loading keeps: `open read lseek close` in `filesystem.c.o` and `opendir readdir
+  closedir` in `global.c.o`.
 - With `plat_` taken off the 20 names again, the 13 files differ from their old text by
   the include line alone, and `G/dukeunix.h` by its macro.
 - `tools/check/baseline.py --check` is not worse. `tools/check/style.py --check` counts one
@@ -722,8 +739,8 @@ The calls renamed, 111 in 13 files:
   original file, before every `#if`, and `<plat_file.h>` after `<plat_types.h>` in
   `G/trace.c`. An original file then keeps the `assert` it has: a later header brings
   `<assert.h>` in (M2-01, seen by its review).
-- `CMakeLists.txt`: `plat_file.c` is built with the options of new code, in the library of
-  the platform layer where M2-04 put `plat_frame.c`. `duke3d` and `test_trace` link it:
+- `CMakeLists.txt`: `plat_file.c` is built with the options of new code, in the library
+  `plat`, where M2-04 put `plat_frame.c`. `duke3d` and `test_trace` link it:
   `G/trace.c` calls it now. A line that passes 100 columns is wrapped.
 - `tests/unit/test_plat_file.c`, CMake test `plat_file`, label `unit`. It works in a
   directory it makes under `TMPDIR` (`/tmp` without it) and removes, with the file mask
