@@ -792,14 +792,30 @@ A total that differs under the same compiler: stop and report it.
   with a count passes; one with count 0 fails and is printed; one that is not executable is
   ignored; a changed line of a file outside `simfiles.txt` is ignored.
 - On the data, each in a scratch copy with one commit on top of `head`, by
-  `python3 tools/check/covered.py HEAD~1 HEAD`. Lines as numbered at `de6afeb`:
-  - a commit that changes `G/game.c:9506` (`if( sync[i].bits&(1<<17) )` in `domovethings`,
+  `python3 tools/check/covered.py HEAD~1 HEAD`. Lines as numbered at `df4c3fd`:
+  - a commit that changes `G/game.c:9505` (`if( sync[i].bits&(1<<17) )` in `domovethings`,
     run 9876 times by the three demos): exit 0;
-  - a commit that changes `G/game.c:8760` (`totalreccnt = 0;` in `opendemowrite`, which no
-    playback calls): exit 1 and `Game/src/game.c:8760`;
+  - a commit that changes `G/game.c:8759` (`totalreccnt = 0;` in `opendemowrite`, which no
+    playback calls): exit 1 and `Game/src/game.c:8759`;
   - with the `exit` taken out of `trace_tic`: exit 2, no coverage data.
 - The second command of the acceptance line changes no line of a simulation file: it shows
   the build, the plays and the table, and exits 0.
+
+Known before it starts, from what landed since this was measured:
+
+- The build fetches SDL3 and compiles it before the tree's options are given (M2-05).
+  `DN3D_COVERAGE` stands with the tree's options: SDL3's files are not instrumented, and
+  the link of `duke3d` gets `--coverage`. A `build-cov` costs the 115 MB and the 30 seconds
+  of SDL3 once more.
+- Read, not measured: since `de6afeb` the files of `simfiles.txt` changed line for line, by
+  casts (M2-02) and by the names of the file calls (M2-08), but for include and
+  preprocessor lines (`git diff --numstat de6afeb`: `E/engine.c` 108 added and 107 removed,
+  `G/game.c` 33 and 34, `G/gamedef.c` 5 and 4, `G/global.c` 18 and 17, the others none).
+  The table above is expected as it is. Where a number differs, the pull request names the
+  changed lines that account for it; it is a stop only when none does. The numbers of the
+  two lines of `G/game.c` under "Tested" are those of `df4c3fd`.
+- `tests/corpus-status.txt` (M1-27) calls 48 of the 120 replays `equal`: with the three
+  shipped demos, 51 plays.
 
 Not here: `--reached` (M3-03), `--report` (M11-05), coverage of the 1.4 and 1.3D lines.
 
@@ -1645,5 +1661,23 @@ Settled from what its author raised (pull request 181):
 - Measured by the author on the port of `a9e4896`: `--write` takes about 650 seconds, the
   120 tests with `-j8` about 110, the acceptance command about 185 from a clean tree. 72
   lines are not `equal`, the 72 the review of M1-12 counted.
+
+Seen by its review, left as it is (pull request 181):
+
+- The file holds for the SDL3 port too: `--write` with the port of the merged tree gives
+  the committed bytes, 48 lines `equal` and 72 not.
+- Two breaks no test sees: `status.py` no longer hands `--exe` to `port.py`, and a tic
+  taken by `isdigit` where the code asks for decimal digits without a leading zero. The
+  acceptance command configures in `build`, where the port `port.py` takes by itself is
+  the same file: the first shows only once a second build directory stands beside it (M3).
+- The count of 120 tests and the `--exe` of the CMake line are held by no check: read with
+  `ctest -N` and `ctest --show-only=json-v1`.
+- `--check` takes a file with CRLF line ends or without its last newline. `--write` writes
+  neither.
+- `status.py NAME` with a 1.5 line that is no replay plays it and exits 1 for want of a
+  line.
+- No workflow runs the label `replay`: the file is held true by the acceptance commands
+  that name the label.
+- Durations beside other runs: the acceptance command 182 to 193 seconds, `--write` 849.
 
 Not here: the 1.4 and 1.3D lines (M4, M8); a line for a demo of the project's own (M3-02).

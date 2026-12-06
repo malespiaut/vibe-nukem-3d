@@ -136,6 +136,13 @@ The options menu is xDuke's (27869 pixels). Restore the original options, sound,
 save menus from 2003 `MENUES.C` and add a frame of each to `tests/frames.txt`. Delete the console,
 the cvars and the built-in key and video menus.
 
+Found by M2-15, settled when this issue is brought to standard: the video size feeds the
+simulation (`ps[p].loogiex[x] = TRAND%xdim;`, `RECON: ACTORS.C:2743-2744`, and both fields are in
+the trace), and the video menu (`G/menues.c:3173`) is what changes it in a running game. Which
+sizes are vanilla's no source decides: `RECON: GAMEDEFS.H:130-156` names 7 screen-buffer sizes and
+13 VESA sizes that nothing else of RECON reads; what the 1.5 EXE takes from `DUKE3D.CFG` is read
+from the EXE. Until then the port's list is the five sizes of M2-15.
+
 ## M5-10 The pixel counter
 
 - Kind: drawing
@@ -163,6 +170,13 @@ Two things stay out. `getpackets()` and the network menus are left as they are; 
 The CD check (`RECON: GAME.C:7950-7954`, `testcd`) asks the platform layer, which answers that the
 disc is present: an allowlisted hunk with the reason "a call into the platform layer".
 
+Found by M2-15 in `Engine/src`, owned by nothing yet, settled when this issue is brought to
+standard: mode setting is not the engine's (`getvalidvesamodes` sets `vidoption = 1`,
+`_setgamemode` returns 0 always, so the fallback of `G/game.c:8333-8341` never runs, and there is
+no early return for an unchanged mode, `KEN: ENGINE.C:2080-2081`); `printext256` shows a frame in
+the middle of drawing (`_updateScreenRect`, `E/engine.c:7725`, where `KEN: ENGINE.C:6165-6192`
+has no such call).
+
 ## M5-12 Start-up palettes and fades
 
 - Kind: non-simulation
@@ -176,6 +190,12 @@ start-up through the logos into DEMO1, 200 tics; `tests/palettes/1.5.txt` holds 
 palette, repeats dropped. The port logs the palettes it sets (`DN3D_PALLOG`). CTest label
 `palettes`: the two lists are equal from the first shared palette on. Known: 1.5 writes no palette
 before its first frame, the tree writes one (evidence 1a); remove that for 1.5.
+
+Found by M2-15, owned by nothing yet, settled when this issue is brought to standard: on DOS a
+palette shows when it is written to the DAC (`KEN: VES2.H:706-732`), in the port with the next
+shown frame; and `palto` (`G/menues.c:4142`) lacks the wait of one retrace before each step
+(`RECON: MENUES.C:3179-3180`, `limitrate`). So a loop of fades shows no steps. This issue compares
+the lists of palettes, not when they show.
 
 ## M5-13 The 2D screens not compared yet
 

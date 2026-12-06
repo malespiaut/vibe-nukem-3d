@@ -148,6 +148,14 @@ the routine's entry the harness writes 20 seeded sets of mouse and joystick coun
 memory and reads `ControlInfo` at its return; a small test program calls the port's routine on the
 same 20 sets; the results are equal.
 
+Found by M2-06, owned by nothing yet, settled when this issue is brought to standard (here or
+in an issue of its own): the keyboard handler of MACT. How it maps the 0xE0 and 0xE1 sequences
+and Pause, the size of the character queue and what a full one does, when `CONTROL_GetInput`
+updates the button states, and whether `KB_FlushKeyboardQueue` and `CONTROL_ClearButton`
+clear `KB_KeyDown`. The tree reads `KB_KeyDown` through `ACTION()` (`G/control.c:89`) where
+the original reads the button states (`RECON: MACT/CONTROL.H:49`), and `KB_Getch` gives the
+last scan code behind one flag where `RECON: KEYBOARD.H:182-185` describes a queue.
+
 ## M6-11 Damaged and hostile files
 
 - Kind: non-simulation
@@ -173,3 +181,19 @@ such a file.
   room, format version 7 (`KEN: BUILDINF.TXT`).
 - CON files: run the same mutations on a small project-made CON. If the original compiler faults,
   list the places in the pull request; do not change it here.
+
+## M6-12 Screen capture as the original writes it
+
+- Kind: fix
+- Depends: M2-15, M5-02
+- Traces: unchanged: a capture writes a file and no simulation state
+- Acceptance: `ctest --test-dir build -L capture --no-tests=error --output-on-failure`
+- Runs on: data
+
+Found by M2-15. F12 in the original writes a PCX file, `duke0000.pcx` and up
+(`RECON: GAME.C:6654-6666`; `KEN: ENGINE.C:2607-2731` is a later engine's `screencapture`). The
+tree writes a BMP, under a name `takescreenshot` (`G/game.c:10590`) takes from `tempbuf` and not
+from the string it builds (10645, 10651). Whether the 1.5 EXE's routine is the one of `KEN:` is
+read from the EXE. CTest label `capture`: the port and the EXE under the oracle capture the same
+frame at a tic boundary, as the frame test holds it, and the two files have the same sha256. A
+capture is game data: only its checksum is committed.
