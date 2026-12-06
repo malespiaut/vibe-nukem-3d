@@ -366,8 +366,8 @@ and the end of that line are comments of the port about it (`FIX_00013`). The th
 the one line of 2003: `ACTORS.C:6709`, RECON: `ACTORS.C:6837`, without those comments: after the
 change they describe nothing. Nothing else of the file changes. Show first that
 `port.py 1.5/demo1 --equal-tics 2` fails, with `first divergence at tic 1: spr differ`. After the
-change DEMO1 is equal up to tic 1816, where the next issue starts. Measured on 2026-12-06 in a
-scratch copy with M1-24 in: `first divergence at tic 1816: spr differ`.
+change tics 0 to 1815 of DEMO1 are equal; tic 1816 is where the next issue starts. Measured on
+2026-12-06 in a scratch copy with M1-24 in: `first divergence at tic 1816: spr differ`.
 
 `tools/check/converge.json` changes too. Measured with the condition restored:
 `python3 tools/check/converge.py --check` exits 1 and prints
@@ -394,6 +394,15 @@ order, with a comment citing the addresses.
 `G/global.c:475` to `500` compute: it does not change. Put its disassembly in the pull request
 too and say what you read. If your reading of either routine differs from these two paragraphs,
 stop and report it.
+
+Before the change, with M1-07 in, the first differing tic of each column, as the author and the
+review of M1-07 both measured it (`ang` of `1.5/demo1` never differs):
+
+| Line | seed | pos | ang | ps | nspr | spr | sec | wal | hit |
+|---|---|---|---|---|---|---|---|---|---|
+| `1.5/demo1` | 2232 | 2391 | | 2313 | 2247 | 1816 | 2233 | 2230 | 1817 |
+| `1.5/demo2` | 2230 | 2255 | 2444 | 2254 | 2234 | 1075 | 2233 | 2230 | 1905 |
+| `1.5/demo3` | 1574 | 1779 | 1799 | 1644 | 1590 | 842 | 1610 | 1608 | 842 |
 
 Measured on 2026-12-06 in a scratch copy with
 the two early returns: `1.5/demo1` is identical, `1.5/demo2` gives
