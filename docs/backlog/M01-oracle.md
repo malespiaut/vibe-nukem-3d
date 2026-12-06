@@ -1053,6 +1053,22 @@ the runner sends more than one signal.
   signal that arrives during that clean-up changes nothing. A signal that arrives while
   `mkboot.sh` or `tracediff.py` runs is acted on when that command ends: a shell runs a trap
   after the command in the foreground.
+- That holds for a signal at any moment once the traps are set, also between the start of a
+  run and the script's next line, and for a further signal however soon it follows: `timeout`
+  signals its child and then the child's group. So the script may not count on a command that
+  runs after a signal to shield it from the next one.
+- Measured on 2026-12-06 with the script of the first hand-in, `a9ed5cb`, four stand-ins that
+  end at once on `TERM`, and two `TERM` to the script while it waits for the first run. Rounds
+  of 12 that did not end with exit 1, no run and no directory left, by the time between the
+  two signals:
+
+  | Shell | 0 µs | 50 µs | 100 µs | 150 µs | 200 µs | 300 µs | 500 µs | 0.2 s |
+  |---|---|---|---|---|---|---|---|---|
+  | bash 5.3 | 0 | 2 | 10 | 9 | 1 | 0 | 0 | 0 |
+  | dash 0.5.13 | 0 | 0 | 4 | 6 | 1 | 0 | 0 | 0 |
+
+  A scratch version whose traps only note the signal and stop the runs, and which exits from
+  its main line, ended all 168 rounds of the same measurement right.
 - A failing run that wrote nothing on stderr: exit 2, and the one line on stderr is the
   script's own, starts with `regen.sh: ` and holds the name of the corpus line. A failing run
   that wrote something: its last line, as before.
@@ -1069,7 +1085,8 @@ the runner sends more than one signal.
   that runs the test, so that `dash tools/oracle/regen_test.sh` tests the script under dash.
   The stand-in takes a second to end on `TERM`, so that the second signal of the case below
   arrives during the clean-up: with a stand-in that ends at once the case would pass without
-  the rule.
+  the rule. In `quick signals` it ends at once. The test may call `sleep` with a fraction of
+  a second, and `python3` to send two signals a set time apart.
 - It prints one line for each case, `ok NAME` or `FAIL NAME: ` and what it saw, and exits 1 when
   a case failed. Without a temporary directory it exits 2 with one line on stderr. It removes
   its temporary directory and leaves no process, whatever its exit status. A case that waits
@@ -1078,6 +1095,14 @@ the runner sends more than one signal.
   - `signal`: two runs that would last 60 s, `TERM` to the script while it waits for the first.
     The script exits 1 within 10 s, no stand-in is left, its temporary directory is gone;
   - `second signal`: the same, with a second `TERM` 0.2 s after the first. The same result;
+  - `quick signals`: rounds of four runs that would last 60 s. In each round `TERM` twice to
+    the script while it waits for the first run, the second 50 to 300 microseconds after the
+    first, the times spread over that range. In every round the script exits 1 within 10 s,
+    no stand-in is left and its temporary directory is gone; one round that ends otherwise
+    fails the case. This is a case of chance. It has as many rounds as it takes for the script
+    of `a9ed5cb` to fail it in at least 9 of 10 runs of the test, under `sh` and under `dash`:
+    the pull request gives both counts. A break of what it guards is judged by up to three
+    runs of the test: one that fails is enough;
   - `failing run`: the first of three runs fails after 1 s with two lines on stderr, the others
     would last 60 s. Exit 2 within 10 s, stderr is the second line and nothing else, stdout has
     no `NAME:` line, no stand-in is left, `tests/` is as before;
@@ -1090,7 +1115,8 @@ the runner sends more than one signal.
   `ok failing run`, `FAIL silent run`, `FAIL no corpus`, `ok check`. The first commit holds the
   test alone; the pull request shows its six lines. Other lines there: stop and report them.
   What follows `FAIL NAME: ` is not fixed: `second signal` can count more than one stand-in,
-  since one that was sent `TERM` is still ending.
+  since one that was sent `TERM` is still ending. `quick signals` came with the first review
+  and is not in that commit: it is judged against the script of `a9ed5cb`, as its case says.
 - Not tested: `HUP` and `INT`, a signal during the comparison, a corpus that exists and cannot
   be read. The acceptance command starts no emulator: run `sh tools/oracle/regen.sh --check`
   once by hand on the data and paste its eleven lines and exit status.
