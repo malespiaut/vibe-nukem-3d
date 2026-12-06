@@ -81,7 +81,7 @@ Seen by its review, left as it is (pull request 167):
   it, as said above). The next change to the header adds the first two cases to the test.
 - `<assert.h>` included after the header puts the library's macro back, which `NDEBUG` turns
   off. `G/duke3d.h:71` includes `G/dukeunix.h`, which includes it (line 39): a new file that
-  includes `duke3d.h` after `plat_types.h` asserts with the library's macro. M2-08 takes the
+  includes `duke3d.h` after `plat_types.h` asserts with the library's macro. M2-17 takes the
   include out of the headers.
 - The five compile tests pass `-std=c17` and `-I` for `Platform/src` besides the options of
   the table.
@@ -406,22 +406,169 @@ reads MACT's from the EXE.
 of the loop. `DN3D_UNTIMED` (M1-11) moves here. `tests/unit/test_clock.c` drives it with a fake
 time source: 1 second gives 120, a long stall gives the right total, the count never goes back.
 
-## M2-08 Files through the platform layer
+Also the library's clock, which M2-08 left: `clock` (`G/config.c:126-127`, the wait of
+`RECON: CONFIG.C:181-182`), `time` and `localtime` (`G/console.c:418`, `G/game.c:10601-10602`,
+`G/global.c:437` and `446`).
+
+## M2-08 File calls through the platform layer
 
 - Kind: non-simulation
-- Depends: M2-01
+- Depends: M2-04, M2-09
 - Traces: unchanged
-- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L "unit|retail" --no-tests=error --output-on-failure'`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -R "^plat_file$" --no-tests=error --output-on-failure && ctest --test-dir build -L "unit|retail" --no-tests=error --output-on-failure && ! nm -A -u build/libGame.a build/libEngine.a build/libtrace.a build/libsound_off.a | grep -E " U (open|read|write|close|lseek|stat|mkdir|unlink|fopen|fclose|fread|fwrite|fseek|fgets|fputs|fflush|opendir|readdir|closedir)$" | grep -v -E "filesystem\.c\.o: +U (open|read|lseek|close)$|global\.c\.o: +U (opendir|readdir|closedir)$" && python3 tools/check/baseline.py --check "$(git merge-base origin/master HEAD)"'`
 - Runs on: data
 
-`plat_file.c`: open, read, write, seek, size, and finding a file whatever the case of its name.
-`Engine/src/filesystem.c`, `Game/src/config.c` and the demo and savegame code call it and nothing
-else. Delete `unix_compat.h`, `win32_compat.h`, `macos_compat.h`, `DbgHelp.h` and what only they
-needed. `tests/unit/test_file.c` works in a temporary directory.
+Goal: the file and directory functions of the C library are called in one file of the
+platform layer (AGENTS.md, section 11). This issue is a seam and nothing more: each call
+outside that file keeps its arguments and gains a prefix. It adds no behaviour and no
+interface of its own; the calls take their shape when their files converge (M3) and when the
+formats get their issues (M3-11, M6-02, M6-05). The calls that run beneath map, demo and CON
+loading are simulation code (AGENTS.md, section 5): M2-16 moves them, with the proof a
+refactor owes.
 
-No header that other files include keeps `#include <assert.h>` (`G/dukeunix.h:39`,
-`G/dukewin.h:25` and the three `_compat.h`): it replaces the `assert` of `plat_types.h` in a
-new file (M2-01, seen by its review). A file that asserts includes it itself.
+Measured on 2026-12-06 in a scratch tree, `27e2b97` with the branch of M2-09 merged and
+changed as below:
+
+- Before, the objects of `libGame.a`, `libEngine.a` and `libtrace.a` import 21 file and
+  directory functions of the C library, 59 imports in all (`nm -u`): `access close closedir
+  fclose fflush fgets fopen fputs fread fseek fstat fwrite lseek mkdir open opendir read
+  readdir stat unlink write`. `fprintf` is imported too, and five objects print to `stderr`
+  with it (`STUBBED`, `G/dukeunix.h:20`): `nm` does not tell its file calls from those.
+- After, the tree builds and the 14 tests of `unit` and `retail` pass, the three traces
+  identical. Of the 19 names of the acceptance command the objects import only what
+  loading keeps: `open read lseek close` in `filesystem.c.o` and `opendir readdir closedir`
+  in `global.c.o`.
+- With `plat_` taken off the 20 names again, the 13 files differ from their old text by
+  the include line alone, and `G/dukeunix.h` by its macro.
+- `tools/check/baseline.py --check` is not worse. `tools/check/style.py --check` counts one
+  line over 100 columns: the link line of `duke3d` with one more library on it.
+  `tools/check/converge.py --check` exits 1, `Game/src/gamedef.c: 79 not allowed, committed
+  77`.
+- The first directive of `G/sounds.c`, `G/config.c` and `G/game.c` opens an `#if` that the
+  build leaves out. With the new include inside it the tree still builds and its tests
+  pass: the tree compiles a call of an undeclared function without a word (`-w`,
+  `-fpermissive`), and a `FILE *` then comes back as an `int`. `baseline.py --check` is what
+  shows it: `Game/src/config.c: warnings 14 -> 19`, `Game/src/game.c: warnings 390 -> 404`,
+  `Game/src/sounds.c: warnings 23 -> 24`.
+- Before the change the acceptance command exits 8: no test is named `plat_file`.
+
+`Platform/src/plat_file.c` and `plat_file.h`, new code. Each function calls the library
+function of its name with the arguments it got and returns its result:
+
+| Prototype |
+|---|
+| `i32 plat_open(const char *name, i32 flags, ...);` |
+| `size plat_read(i32 fd, void *buffer, usize count);` |
+| `size plat_write(i32 fd, const void *buffer, usize count);` |
+| `i32 plat_close(i32 fd);` |
+| `i64 plat_lseek(i32 fd, i64 offset, i32 whence);` |
+| `i32 plat_stat(const char *name, struct stat *out);` |
+| `i32 plat_mkdir(const char *name);` |
+| `i32 plat_unlink(const char *name);` |
+| `FILE *plat_fopen(const char *name, const char *mode);` |
+| `i32 plat_fclose(FILE *file);` |
+| `usize plat_fread(void *buffer, usize item_size, usize count, FILE *file);` |
+| `usize plat_fwrite(const void *buffer, usize item_size, usize count, FILE *file);` |
+| `i32 plat_fseek(FILE *file, i64 offset, i32 whence);` |
+| `char *plat_fgets(char *line, i32 line_size, FILE *file);` |
+| `i32 plat_fputs(const char *text, FILE *file);` |
+| `i32 plat_fprintf(FILE *file, const char *format, ...) ATTR_PRINTF(2, 3);` |
+| `i32 plat_fflush(FILE *file);` |
+| `DIR *plat_opendir(const char *name);` |
+| `struct dirent *plat_readdir(DIR *dir);` |
+| `i32 plat_closedir(DIR *dir);` |
+
+- `plat_open` reads its third argument only when `flags` has `O_CREAT`: the calls have two
+  arguments or three. `plat_fprintf` goes through `vfprintf`.
+- `plat_mkdir` takes the name alone and gives the mode `0777`: the macro of
+  `G/dukeunix.h:96` did that for the three calls, and goes with its two comment lines.
+- `size` and `usize` stand where the library has `ssize_t` and `size_t`, `i64` where it has
+  `off_t` and `long`. The handles stay the library's (`FILE *`, `DIR *`, a descriptor, and
+  `struct stat` and `struct dirent`): the header includes `<dirent.h>` and `<sys/stat.h>`.
+- No function is `ATTR_MUST_USE` and none handles an error. The callers do with a result
+  what the 1.5 source does, which includes dropping it (`RECON: GAME.C:8634-8635`), and a
+  must-use result would add a warning to an original file at each such call.
+
+The calls renamed, 111 in 13 files:
+
+| File | Calls |
+|---|---|
+| `E/display.c` | `fopen` 2, `fwrite` 4, `fclose` 2 |
+| `E/engine.c` | `open` 1, `write` 3, `close` 1 |
+| `E/filesystem.c` | `fread` 4, `fwrite` 6, `lseek` 1 (line 391) |
+| `G/config.c` | `fopen` 3, `fclose` 3 |
+| `G/console.c` | `fopen` 1, `fgets` 1, `fclose` 1 |
+| `G/game.c` | `open` 1, `read` 1, `close` 1, `fopen` 1, `fwrite` 20, `fseek` 1, `fclose` 2, `opendir` 1, `readdir` 1, `mkdir` 2, `unlink` 1 |
+| `G/gamedef.c` | `fopen` 1, `fwrite` 1, `fclose` 2 |
+| `G/global.c` | `open` 5, `read` 1, `write` 2, `fopen` 1, `fprintf` 1, `fclose` 1, `opendir` 2, `readdir` 1, `closedir` 1, `mkdir` 1 |
+| `G/menues.c` | `open` 1, `write` 1, `close` 1, `fopen` 1, `fclose` 1, `opendir` 1, `readdir` 1, `closedir` 1, `stat` 1 |
+| `G/rts.c` | `lseek` 2 |
+| `G/scriplib.c` | `fopen` 2, `fgets` 1, `fprintf` 6, `fclose` 2 |
+| `G/sounds.c` | `unlink` 1 |
+| `G/trace.c` | `fopen` 1, `fputs` 1, `fflush` 1 |
+
+- A call is one of the 20 names followed by `(`, outside comments and strings, in a `.c`
+  file the build compiles or a header of `Engine/src` or `Game/src`. It is renamed in every
+  branch of the preprocessor, also one the build leaves out (`G/global.c:573` and `608`).
+  Nothing else on the line changes.
+- A call whose stream is `stderr` or `stdout` stays: it prints, it reads no file. They are
+  `G/global.c:885`, `E/engine.c:7469`, `G/trace.c:390` and the two forms of `STUBBED`.
+- These stay for M2-16, beneath loading: in `E/filesystem.c` lines 74, 83, 114, 134 and 140
+  (`initgroupfile`), 287 (`kopen4load`), 335, 341 and 348 (`kread`), 411 (the `fstat` of
+  `filelength`) and 452 (`kclose`); in `G/global.c` lines 238, 260, 269, 280 and 290
+  (`FixFilePath`), 592 and 594 (`SafeFileExists`). `klseek` (line 391) is renamed here: the
+  tile loader alone calls it (`E/tiles.c:152`). The port's own `filelength`
+  (`E/filesystem.c:409`) and its calls keep their name.
+- Functions nothing calls are renamed like the rest. None is deleted.
+- Each of the 13 files includes the header: `"plat_file.h"` as the first directive of an
+  original file, before every `#if`, and `<plat_file.h>` after `<plat_types.h>` in
+  `G/trace.c`. An original file then keeps the `assert` it has: a later header brings
+  `<assert.h>` in (M2-01, seen by its review).
+- `CMakeLists.txt`: `plat_file.c` is built with the options of new code, in the library of
+  the platform layer where M2-04 put `plat_frame.c`. `duke3d` and `test_trace` link it:
+  `G/trace.c` calls it now. A line that passes 100 columns is wrapped.
+- `tests/unit/test_plat_file.c`, CMake test `plat_file`, label `unit`. It works in a
+  directory it makes under `TMPDIR` (`/tmp` without it) and removes, with the file mask
+  set to 0, and checks each of the 20 functions against what it left on disk:
+  - `plat_mkdir` makes a directory that `plat_stat` shows as one, with the mode `0777`.
+  - `plat_open` with `O_CREAT` and a mode makes a file of that mode; without `O_CREAT` and
+    with two arguments it opens it; a missing name gives -1. Bytes written with
+    `plat_write` come back through `plat_read` from the offset `plat_lseek` set, and
+    `plat_lseek` to the end gives the size. `plat_close` gives 0, then -1 for the same
+    descriptor.
+  - `plat_fopen`, `plat_fwrite`, `plat_fputs`, `plat_fprintf` with a conversion,
+    `plat_fflush` and `plat_fclose` write a file whose bytes `plat_fread`, `plat_fseek` and
+    `plat_fgets` then give back; a missing name gives `NULL`.
+  - `plat_opendir`, `plat_readdir` and `plat_closedir` list the names made, and no other
+    but `.` and `..`.
+  - `plat_unlink` removes a file: 0, then -1.
+- `tools/check/allowlist/gamedef.c.txt`, a new file: the two hunks the rename adds in
+  `copydefaultcons`, each with the reason `platform`: the `fwrite` (`RECON: GAMEDEF.C:7739`,
+  hash `933b05ce6d122ec0` in the scratch tree) and the last `fclose` (`RECON:
+  GAMEDEF.C:7742`, `6287cc6f2d0f92c3`). The count of `converge.json` stays 77. The two other
+  renamed lines of that function are in hunks that differ already.
+- Tested by the acceptance command: a function of the seam that does not do what the
+  library function does (a result dropped, an argument not passed on, the third argument of
+  `plat_open`, the mode of `plat_mkdir`); one of the 19 names still imported by an object
+  that has no call of it beneath loading; the include of an original file where the build
+  does not read it; a trace that differs from DOS.
+- Not tested by it: that a renamed call does what it did. No test saves a game, records a
+  demo, writes the config file, lists user maps or makes the screenshot directory. And
+  `nm` does not see the seven calls of `fprintf`, the `lseek` of `E/filesystem.c:391`, nor
+  the four directory calls of `_dos_findfirst` and `_dos_findnext` in `G/global.c`. All of
+  these are judged by the diff: with the prefix taken off the 20 names, the 13 files and
+  `dukeunix.h` differ from the base by what is said above and nothing else.
+
+Not here:
+
+- The 18 calls beneath loading (M2-16).
+- `printf`, `puts`, `getchar` and `exit`: the console and the process.
+- `clock`, `time` and `localtime` (M2-07). `getenv` and `putenv` in `E/display.c` (M2-05,
+  M2-06, M2-07, M2-15). `SDL_SaveBMP` (M2-15).
+- The Win32 calls of the branches under `#ifdef _WIN32` (`G/game.c:7990-8043`), which no
+  build here compiles (M2-12).
+- Finding a file whatever the case of its name: `FixFilePath` stays where it is.
+- The compat headers (M2-17).
 
 ## M2-09 Sound off: a silent audio library, no SDL_mixer
 
@@ -491,7 +638,9 @@ The change:
   the `assert` a file has is that of the last of the two it included (M2-01).
 - `CMakeLists.txt`: a library of the new file, built as `trace` is and with `Platform/src`
   as an ordinary include directory, as `test_types` has it (the test likewise), takes the
-  place of `audio` and `midi` on the link line. The lists `A` and `A_SRC` and the two libraries go;
+  place of `audio` and `midi` on the link line. Since M2-13 that directory is also one of
+  every target; the two targets name it all the same, as `test_types` still does. The lists
+  `A` and `A_SRC` and the two libraries go;
   `dummy_audiolib` leaves the list `G`; `tools/tracespike/mixstub` leaves the two lists of
   include directories. The comment above the link line names `usrhooks.c`, which is no
   longer built: it is made true of what is left.
@@ -542,17 +691,38 @@ The SPDX lines are those of AGENTS.md section 12, and `licences.py` requires the
 `GPL-2.0-or-later` in tools and tests. `AdditionRef-` is the SPDX 3.0 form for an exception that
 is not on the SPDX list. The exception's text goes to `LICENSES/Build-linking-exception.txt`.
 
+Measured on 2026-12-06 on `3d832bc`, to be used when this issue is brought to standard:
+
+- The tree has no licence text at all. Ken Silverman's is `build/refs/ken/BUILDLIC.TXT`, the
+  GPL's `build/refs/2003/GNU.TXT` (`tools/check/fetch_refs.sh`). His term 4 asks for three
+  comment lines somewhere in what is distributed, his file beside them, and a fourth line
+  in each source file that was modified.
+- The files of the other build systems: `Makefile.am`, `configure.ac`, `autogen.sh`,
+  `duke3d_vs2012.sln`, `vs2005/duke3d_vs2005.sln`, the nine files of `xcode/`,
+  `Engine/Engine.vcproj`, `Engine/Engine.vcxproj` and its `.filters`, `Engine/src/Makefile.am`,
+  the same three project files under `Game/`, `Game/Makefile.am`, `Game/src/Makefile.am`,
+  and `Game/chocolateDukeResources.rc`.
+- Of the 26 C files and headers of `Engine/src`, 7 have his three lines and the fourth
+  (`build.h cache.c cache.h draw.c engine.c fixedPoint_math.h multi.c`), 5 the three alone
+  (`display.c display.h draw.h engine.h win32_compat.h`) and 14 none (`dummy_multi.c
+  filesystem.c filesystem.h fixedPoint_math.c icon.h macos_compat.h network.c network.h
+  platform.h tiles.c tiles.h unix_compat.h windows/inttypes.h windows/stdint.h`).
+  `filesystem.c` holds his `CACHE1D.C` under another author's copyright line.
+- Of the 52 C files and headers of `Game/src`, 17 do not name the GNU General Public
+  License, the two trace files among them.
+
 ## M2-11 Layer check
 
 - Kind: non-simulation
-- Depends: M2-06, M2-07, M2-08, M2-09, M2-15
+- Depends: M2-06, M2-07, M2-08, M2-09, M2-15, M2-16
 - Traces: unchanged
 - Acceptance: `python3 tools/check/layers.py`
 - Runs on: any
 
 `tools/check/layers.py` exits 1 when a file outside `Platform/` includes an SDL header or calls
 `fopen`, `open`, `socket`, `time`, `clock_gettime` or their kin (AGENTS.md, section 11). It must
-pass on the tree as M2-06 to M2-09 and M2-15 leave it. `--self-test` with two small made-up files.
+pass on the tree as M2-06 to M2-09, M2-15 and M2-16 leave it. `--self-test` with two small
+made-up files.
 
 ## M2-12 Builds on three systems on GitHub
 
@@ -646,26 +816,44 @@ The change:
   in a run and only when a file needs it, and takes the line from there. Both counts of that
   file, warnings and long functions, come from that line. For each such file it prints
   `FILE: base measured with its own flags`.
-- When that line fails too, or `BASE` has no line for the file or no `CMakeLists.txt`, the
-  tool ends as today, with the message of the first failure. A file of the working tree
+- When that line fails too, or `BASE` has no line for the file, no `CMakeLists.txt`, or
+  one that does not configure, the tool ends as today, with the message of the first
+  failure. A file of the working tree
   that does not compile ends it as today.
 - `--self-test`: the first commit of its repository gains three things. A header that its
   `CMakeLists.txt` writes into the build directory at configure time, on an include
   directory there, and `Game/src/g.c`, which includes it. A directory `inc_a` with `h.h`,
   `include_directories(inc_a)`, and `Game/src/h.c`, which includes `h.h` and has one warning.
   Three steps follow the others, each a commit checked against the first, and each prints
-  its line with the number of files the run named as measured with their own flags:
+  its line with the number of files the run named as measured with their own flags. The
+  steps before them leave files with a warning that the first commit does not have: a
+  commit takes those files out before the three.
   - `header in build/`: `g.c` gains a comment. Exit 0, and no file is named.
   - `base needs its own flags`: `inc_a` becomes `inc_b`, in the tree and in
     `CMakeLists.txt`. Exit 0, one file named.
   - `base needs its own flags, added warning`: `h.c` gains a second warning. Exit 1, one
     file named.
-- The steps before them keep their results.
+- The steps before them keep their results and the form of their lines.
 - Before the change the acceptance command exits 1: the self-test prints none of the lines.
 - A bug fix starts with a failing test (AGENTS.md, section 13): add the three steps first,
   paste their failing lines in the pull request, then change the tool.
 - Tested by the acceptance command: a path under `build/` moved; no second measurement; a
   file of `BASE` that fails counted as 0; such a file left out of the comparison.
+
+Seen by its review, left as it is (pull request 173):
+
+- An include directory that is `build/` itself is still moved: the tool looks for
+  `ROOT/build/` in the argument. The file of `BASE` then fails with the tree's line and is
+  measured with its own.
+- When `BASE` does not configure, CMake's own error comes before the message of the first
+  failure.
+- No step of the self-test reaches the four ends of the second measurement, nor "once in a
+  run", nor "both counts". The review's own cases did, and they hold.
+- The worktree of `BASE` is made under the resolved temporary directory: with `TMPDIR`
+  through a symbolic link the tool otherwise does not find its own lines.
+- Read, not run: the worktree of `BASE` is configured with CMake's defaults and `CC`. A
+  `build/` whose cache names another compiler would have two compilers counting.
+- The tree of M2-05 was simulated. Its pull request is the first real run.
 
 ## M2-15 Video through the platform layer
 
@@ -689,3 +877,42 @@ and a palette of 6-bit values.
   palette, shows a frame and reads pixels back with `SDL_RenderReadPixels`. Measured in a
   trial program: with the software renderer that gives the palette's colours, and with a
   logical presentation it gives the letterboxed area alone.
+
+## M2-16 File calls beneath loading
+
+- Kind: refactor
+- Depends: M2-08, M1-13
+- Traces: unchanged
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L "unit|retail" --no-tests=error --output-on-failure && python3 tools/check/covered.py "$(git merge-base origin/master HEAD)" HEAD && ! nm -u build/libGame.a build/libEngine.a build/libtrace.a build/libsound_off.a | grep -E " U (open|read|write|close|lseek|fstat|stat|access|mkdir|unlink|fopen|fclose|fread|fwrite|fseek|fgets|fputs|fflush|opendir|readdir|closedir)$"'`
+- Runs on: data
+
+The 18 calls M2-08 left run beneath map, demo and CON loading, which is simulation code:
+`E/filesystem.c` lines 74, 83, 114, 134, 140, 287, 335, 341, 348, 411 and 452, `G/global.c`
+lines 238, 260, 269, 280, 290, 592 and 594 (line numbers of `27e2b97`). They are renamed as
+M2-08 renamed the others; `plat_fstat` and `plat_access` join `plat_file.c` and its test. The
+proof is a refactor's: traces identical, and `tools/check/covered.py` (M1-13) lists no changed
+line.
+
+Read, not measured: the trace tests play their demo from a file on disk
+(`tools/trace/port.py:107`), so the `open` of `kopen4load`, the first `read` of `kread` and the
+`close` of `kclose` run for it; `G/global.c:592` is in a branch no build compiles. Which of the
+18 lines the corpus runs is measured when this issue is brought to standard.
+
+## M2-17 Headers no build includes
+
+- Kind: rename
+- Depends: M2-05, M2-16
+- Traces: unchanged
+- Acceptance: `sh -c 'sh tools/check/bincmp.sh "$(git merge-base origin/master HEAD)" HEAD && ! git ls-files | grep -E "(win32_compat|macos_compat|dukewin|DbgHelp)\.h$"'`
+- Runs on: any
+
+`Engine/src/win32_compat.h`, `Engine/src/macos_compat.h`, `Game/src/dukewin.h` and
+`Game/src/DbgHelp.h` go, with the branches that include them (`E/platform.h:4-13`, which also
+names a `doscmpat.h` the tree does not have; `G/duke3d.h:75` and `79`). CMake defines
+`PLATFORM_UNIX` on every host, so no build reads them; `DbgHelp.h` is a Microsoft header no
+file includes.
+
+No header that other files include keeps `#include <assert.h>` (`G/dukeunix.h:39`,
+`E/unix_compat.h:56`): it replaces the `assert` of `plat_types.h` in a new file (M2-01, seen by
+its review). A file that asserts includes it itself. The compiled code stays the same, which
+`bincmp.sh` shows.
