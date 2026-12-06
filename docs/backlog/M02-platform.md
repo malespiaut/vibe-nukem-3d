@@ -399,13 +399,16 @@ The game's files:
 ## M2-06 Input through the platform layer
 
 - Kind: non-simulation
-- Depends: M2-05
+- Depends: M2-05, M2-07
 - Traces: unchanged
 - Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L "unit|retail" --no-tests=error --output-on-failure'`
 - Runs on: data
 
 M2-05 left the event, mouse and joystick code of `Engine/src/display.c` translated to SDL3
 where it stood, and untested. This issue replaces it.
+
+Its calls of SDL go into the library `plat_sdl` that M2-07 makes; what the unit test checks
+is in `plat`, which names no SDL.
 
 `plat_input.c`: SDL events become DOS scan codes in `KB_KeyDown[]`, mouse and joystick deltas.
 Sampled once per tic at a fixed point of the loop; no callback writes game state.
@@ -418,16 +421,133 @@ reads MACT's from the EXE.
 - Kind: non-simulation
 - Depends: M2-05
 - Traces: unchanged
-- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L "unit|retail" --no-tests=error --output-on-failure'`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -R "^plat_clock" --no-tests=error --output-on-failure && ctest --test-dir build -L "unit|retail|selfframes" --no-tests=error --output-on-failure && ! nm -A -u build/libGame.a build/libEngine.a build/libtrace.a build/libsound_off.a | grep -E " U (clock|time|localtime|SDL_GetTicks|SDL_GetTicksNS|SDL_Delay|SDL_DelayNS)$" && python3 tools/check/baseline.py --check "$(git merge-base origin/master HEAD)"'`
 - Runs on: data
 
-`plat_clock.c`: `totalclock` counts 120 per second from SDL's monotonic clock, read at fixed points
-of the loop. `DN3D_UNTIMED` (M1-11) moves here. `tests/unit/test_clock.c` drives it with a fake
-time source: 1 second gives 120, a long stall gives the right total, the count never goes back.
+Goal: the game's clock and every other reading of time go through `Platform/src/plat_clock.c`.
+No object of `Engine/src` or `Game/src` imports SDL's timer or the C library's clock.
 
-Also the library's clock, which M2-08 left: `clock` (`G/config.c:126-127`, the wait of
-`RECON: CONFIG.C:181-182`), `time` and `localtime` (`G/console.c:418`, `G/game.c:10601-10602`,
-`G/global.c:437` and `446`).
+**What DOS does, and what the tree does.** `inittimer` schedules `timerhandler` 120 times a
+second (`RECON: GAME.C:179-182`; `TICRATE`, `RECON: DUKE3D.H:105`) and `timerhandler` adds 1
+to `totalclock` (`RECON: GAME.C:174-177`): the clock moves under the program, between any two
+instructions. The tree has no interrupt. Its `sampletimer` adds what has passed since it was
+last called, and three places call it: `getpackets` (`G/game.c:467`), the main loop
+(`G/game.c:8495`) and the bonus screen (`G/game.c:10113`), as numbered at `11378b4`. Between
+two calls the clock stands still. This issue changes neither the three places nor that
+mechanism: it moves the arithmetic and the host's clock out of the engine.
+
+**New files.** `Platform/src/plat_clock.h` and `plat_clock.c`, in the library `plat` of M2-04:
+
+| Function | What it does |
+|---|---|
+| `void plat_clock_start(i32 rate)` | The clock counts `rate` units a second from now. A second call starts a new count. |
+| `void plat_clock_stop(void)` | Samples give 0 until the next start. |
+| `i32 plat_clock_sample(void)` | The whole units since the start, less those that earlier samples gave. 0 before a start. |
+| `u32 plat_clock_ms(void)` | The host's clock in milliseconds. |
+| `void plat_clock_wait_ms(u32 ms)` | Waits that long. |
+| `clock_t plat_clock(void)` | The C library's `clock`. |
+| `time_t plat_time(time_t *out)` | The C library's `time`. |
+| `struct tm *plat_localtime(const time_t *when)` | The C library's `localtime`. |
+| `u64 plat_host_ns(void)` | The host's monotonic clock in nanoseconds. |
+| `void plat_host_wait_ns(u64 ns)` | The host's wait. |
+
+- The units are counted from the start, not from the last sample:
+  `(now - start) * rate / 1000000000` in `u64`, so that no fraction is lost between two
+  samples. A host time below the last one read counts as the last one.
+- `DN3D_UNTIMED=1` (M1-11) moves here. With it `plat_clock_sample` gives 4 at each call,
+  started or not, and does not call `plat_host_ns`. Any other value is as no variable. The
+  constant 4 and the comment that derives it move from `E/display.c` to `plat_clock.c`.
+- The last two functions are declared in `plat_clock.h` and defined in
+  `Platform/src/plat_host_sdl.c`, as `SDL_GetTicksNS()` and `SDL_DelayNS(ns)`
+  (`SDL_timer.h:213` and `281` of SDL 3.4.22). That file is the only new one that includes an
+  SDL header. It is a library of its own, `plat_sdl`, which links `SDL3::SDL3-static`;
+  `duke3d` links `plat` and `plat_sdl`. `plat` names no SDL: a unit test links `plat` and
+  defines the two host functions itself. M2-06 and M2-15 add their SDL calls to `plat_sdl`.
+- The three functions of the C library are a seam as M2-08's: argument for argument, no
+  behaviour of their own.
+
+**`Engine/src/display.c`.** Functions by name; the numbers are those of a scratch tree,
+`9e2002d` with M2-05's change, and are checked before they are relied on.
+
+- `inittimer` (1742) calls `plat_clock_start(tickspersecond)` and returns 0. `uninittimer`
+  (1771) calls `plat_clock_stop()`. `sampletimer` (1786) is
+  `totalclock += plat_clock_sample();`.
+- These go, with their comments: `timerfreq`, `timerlastsample`, `timerticspersec`,
+  `usertimercallback` (1711 to 1714), `installusertimercallback` (1721), `gettimerfreq`
+  (1831), `UNTIMED_TIC_CLOCK` (1781), the two declarations and the four definitions of
+  `TIMER_GetPlatformTicksInOneSecond` and `TIMER_GetPlatformTicks` (58, 59, 1860 to 1880),
+  and the comment "FIX_00007" above the block. Measured with `grep`: nothing outside the
+  block names them.
+- `getticks` (1820) goes with what it feeds: `last_render_ticks`, `total_render_time` and
+  `total_rendered_frames` (115 to 117) and the lines of `_setgamemode` (930) and `_nextpage`
+  (1407 to 1414) that set them. Measured: no file but `display.c` names the two counters.
+  The declaration of `getticks` leaves `E/display.h`.
+- `_platform_init` (707) seeds the host's `rand` with `srand(plat_clock_ms())`, where it took
+  SDL's milliseconds. What `rand` is, is M3-10's subject.
+- `_idle` (1685) waits with `plat_clock_wait_ms(1)`.
+- `#include "plat_clock.h"` follows the include of `"plat_types.h"`.
+
+**`Game/src`**, as numbered at `11378b4`.
+
+- `G/config.c:126` and `127`: the two `clock()` become `plat_clock()`. It is the wait of
+  `RECON: CONFIG.C:181-182`, which stays a loop.
+- `G/console.c:418`: `plat_time(NULL)`. `G/game.c:10601` and `10602`: `plat_time` and
+  `plat_localtime`.
+- `_dos_getdate` (`G/global.c:435`) has no caller, and the 1.5 source has no such function
+  (`grep` over `build/refs/recon`). It goes, with `struct dosdate_t` and the prototype in
+  `G/dukeunix.h:50-58` and, while that file exists, in `G/dukewin.h:36-44`.
+  `Game/src/global.c` then has 38 hunks where 39 are committed: run
+  `python3 tools/check/converge.py --count` and commit `tools/check/converge.json`.
+- `#include "plat_clock.h"` is the first directive of `config.c`, `console.c` and `game.c`,
+  before every `#if`, or the second where `"plat_file.h"` is the first (M2-08 measured why).
+
+**CMake.** `plat` gains `plat_clock.c`. `plat_sdl` is built as `plat` is. One program,
+`tests/unit/test_plat_clock.c`, two tests of label `unit`: `plat_clock` with
+`ENVIRONMENT "DN3D_UNTIMED=0"`, and `plat_clock_untimed`, which gives it the argument
+`untimed`, with `ENVIRONMENT "DN3D_UNTIMED=1"`. The test sets no variable itself: `setenv` is
+not C17 and MinGW-w64 does not declare it. Its `main` is `i32 main(i32 argc, char **argv)`.
+
+**Cases.** The test's host is a time it sets, a sum of the waits and a count of the reads.
+
+- Before a start: 0.
+- After `plat_clock_start(120)`: 0 at the same time; 120 one second later; then 0.
+- 8,333,333 ns after that: 0. One nanosecond more: 1.
+- At 3600 seconds after the start: 431,879, the hour's 432,000 less the 121 given.
+- The host back at 3599 seconds: 0. At 3600 seconds and 8,333,334 ns: 1.
+- After `plat_clock_stop()`, one second later: 0. A new start, half a second later: 60.
+- Untimed: 4 before a start, 4 and 4 after one with a second gone, and no read of the host.
+- `plat_clock_ms()` at 5,000,999,999 ns: 5000. `plat_clock_wait_ms(3)`: the host is asked
+  for 3,000,000 ns.
+- `plat_time(&t)` returns `t`, above 0. `plat_localtime` of one year after the epoch has
+  `tm_year` 71, in every time zone. `plat_clock()` is not `(clock_t)-1`.
+
+**Measured** on 2026-12-06 in that scratch tree with this change, GCC 16.2:
+
+- Before the change the acceptance command exits 8: no test is named `plat_clock`. On
+  `9dafa50` its `nm` part lists 8 imports: `clock` in `config.c.o`; `time` in `console.c.o`;
+  `time` and `localtime` in `game.c.o` and in `global.c.o`; `SDL_Delay` and `SDL_GetTicks`
+  in `display.c.o`.
+- After it: the two clock tests pass, the 16 tests of `unit` and `retail` pass with the three
+  traces identical, and `nm` lists nothing. `libplat.a` imports `abort clock fprintf getenv
+  localtime time` and the two host functions; `libplat_sdl.a` imports `SDL_DelayNS` and
+  `SDL_GetTicksNS`.
+- A timed playback of DEMO2, without `DN3D_UNTIMED`, under the dummy drivers: 1200 tics in
+  40.01 seconds, 29.99 a second. A tic is 4 units of 120 a second: 30.
+- `tools/check/baseline.py --check` is not worse. `tools/check/style.py --check` is not
+  worse; with `int main(int argc, char **argv)` it counts 2 of the rule `type`.
+- `tools/check/converge.py --check` exits 1 until the count is committed:
+  `Game/src/global.c: 38 not allowed, committed 39`.
+- Not measured: the `selfframes` tests, which the scratch tree did not have. An untimed
+  sample gives 4 as before, so no frame of M2-04 may move. If one does, stop and report it.
+
+- Tested by the acceptance command: each case above; an object of the engine or the game
+  that still imports one of the seven names; a port that does not build, whose traces
+  differ from DOS or whose frames differ from its own.
+- Not tested by it: the three places that call `sampletimer`; the speed of a timed game,
+  which the author measures once as above and gives in the pull request; the wait of
+  `_idle`; the seed.
+
+Not here: where the loop samples the clock; `rand` (M3-10); the busy loop of `config.c`.
 
 ## M2-08 File calls through the platform layer
 
@@ -894,10 +1014,12 @@ Seen by its review, left as it is (pull request 173):
 ## M2-15 Video through the platform layer
 
 - Kind: non-simulation
-- Depends: M2-05
+- Depends: M2-05, M2-07
 - Traces: unchanged
 - Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L "unit|retail|selfframes" --no-tests=error --output-on-failure'`
 - Runs on: data
+
+Its calls of SDL go into the library `plat_sdl` that M2-07 makes.
 
 `Platform/src/plat_video.c` and `plat.h`: the window, the renderer, the 8-bit surface and its
 texture, the palette, the icon, full screen and the screen capture move out of
