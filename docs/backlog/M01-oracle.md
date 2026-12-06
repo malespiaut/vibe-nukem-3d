@@ -488,7 +488,12 @@ Goal: the gate. From here on a pull request is checked by one command.
   `mkboot.sh`, `regen.sh --check`. A cancelled job sends the script more than one signal; since
   M1-25 it then leaves no copy of a game file and no emulator.
 - CMake adds the test `regen_test`, label `unit`, which runs `sh tools/oracle/regen_test.sh`
-  (M1-25).
+  (M1-25), and the test `trace_tools`, label `unit`, which runs
+  `python3 -m unittest discover -s tools/trace -p 'test_*.py'`: the gate rests on `port.py` and
+  `tracediff.py`. Measured on 2026-12-06: about 40 and 4 seconds.
+- The tree builds with SDL 1.2 until M2 (`pkg_check_modules(SDL12 REQUIRED sdl)` in
+  `CMakeLists.txt`). Until M1-11 a `retail` test plays its demo in real time: the three take
+  about 7 minutes together.
 - No log or artefact of either workflow may hold a raw dump or a frame. Neither workflow has a
   cache or an upload step: `build/refs/` (M1-17) holds CON, MAP and EXE files of the reference
   repositories, and `build/` holds whatever a test leaves.
