@@ -2,15 +2,15 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
 # regen_test.sh: tools/oracle/regen.sh stops every run on a signal, reports a failing run and a
-# missing corpus, and compares traces, in a tree of its own made in a temporary directory, with
-# stand-ins for dostrace.py and mkboot.sh. No emulator, no game file, no network. The copy of
-# regen.sh runs under the shell that runs this script. Prints one line per case, `ok NAME` or
-# `FAIL NAME: what it saw`.
+# missing corpus, passes --replay for a replay and writes its trace in short form, and compares
+# traces, in a tree of its own made in a temporary directory, with stand-ins for dostrace.py and
+# mkboot.sh. No emulator, no game file, no network. The copy of regen.sh runs under the shell
+# that runs this script. Prints one line per case, `ok NAME` or `FAIL NAME: what it saw`.
 #
 # Exit status: 0 every case ok, 1 a case failed, 2 the set-up failed (the top of the tree not
-# found; no temporary directory, with one line on stderr; a directory, a copy, a stand-in or a
-# committed trace not made), 130 on a signal. A missing regen.py is said on stderr and is no
-# failure of the set-up.
+# found; no temporary directory, with one line on stderr; a directory, a copy, a stand-in, a
+# committed or an expected trace not made), 130 on a signal. A missing regen.py is said on
+# stderr and is no failure of the set-up.
 
 LC_ALL=C
 export LC_ALL
@@ -86,11 +86,11 @@ fi
 EOF
 
 # dostrace.py: puts a file in its TMPDIR, forks a child that stands for the emulator and stays
-# in its process group, then makes a file named by its pid in $UP. It reads its options in
-# pairs, as regen.sh passes them; --demo says what it does. SLEEP lasts 60 s, and it and its
-# child ignore HUP, INT and TERM; WAIT lasts 60 s; FAIL fails after 1 s with two lines on
-# stderr; SILENT fails after 1 s with none; TRACE writes TICS lines to --out. Like dostrace.py
-# with its emulator, it kills its child when it ends.
+# in its process group, then makes a file named by its pid in $UP that holds its arguments. It
+# reads its options in pairs, as regen.sh passes them, a last flag aside; --demo says what it
+# does. SLEEP lasts 60 s, and it and its child ignore HUP, INT and TERM; WAIT lasts 60 s; FAIL
+# fails after 1 s with two lines on stderr; SILENT fails after 1 s with none; TRACE writes TICS
+# lines to --out. Like dostrace.py with its emulator, it kills its child when it ends.
 cat >"$tree/tools/oracle/dostrace.py" <<'EOF' || exit 2
 import os, signal, sys, time
 arg = dict(zip(sys.argv[1::2], sys.argv[2::2]))
@@ -103,7 +103,8 @@ child = os.fork()
 if child == 0:
     time.sleep(60)
     os._exit(0)
-open(os.path.join(os.environ['UP'], str(os.getpid())), 'w').close()
+with open(os.path.join(os.environ['UP'], str(os.getpid())), 'w') as f:
+    f.write(' '.join(sys.argv[1:]) + '\n')
 try:
     if demo in ('SLEEP', 'WAIT'):
         time.sleep(60)
@@ -374,5 +375,44 @@ if ! cmp -s "$tmp/want" "$tmp/out"; then
     seen="$seen; stdout: $(excerpt "$tmp/out")"
 fi
 report check "$seen"
+
+# replay: a corpus of two lines, the second a replay. Without --check the replay's run gets
+# --replay and the other's does not; the replay's trace is the short form of what its stand-in
+# wrote, the other's is what it wrote. Then --check: two identical lines.
+corpus "rp/a 1.5 TRACE E1L1 5" "rp/a@E2L3 1.5 TRACE E2L3 7"
+start
+finish 0
+args_a=$(cat "$tmp"/up/* | grep -e '--map E1L1.MAP')
+args_r=$(cat "$tmp"/up/* | grep -e '--map E2L3.MAP')
+case $args_a in
+    *--replay*) seen="$seen; --replay passed to rp/a" ;;
+esac
+case $args_r in
+    *--replay) ;;
+    *) seen="$seen; no --replay passed to rp/a@E2L3" ;;
+esac
+mkdir "$tmp/want_rp" || exit 2
+UP=$tmp/want_rp TMPDIR=$tmp/want_rp python3 "$tree/tools/oracle/dostrace.py" --demo TRACE \
+    --tics 5 --out "$tmp/want_rp/a" || exit 2
+UP=$tmp/want_rp TMPDIR=$tmp/want_rp python3 "$tree/tools/oracle/dostrace.py" --demo TRACE \
+    --tics 7 --out "$tmp/want_rp/full" || exit 2
+python3 -c 'import sys, zlib
+for line in open(sys.argv[1]).read().splitlines():
+    print("%08x" % zlib.crc32(line.encode()))' "$tmp/want_rp/full" >"$tmp/want_rp/r" || exit 2
+if ! cmp -s "$tmp/want_rp/a" "$tree/tests/traces/rp/a.trace"; then
+    seen="$seen; rp/a.trace is not what its stand-in wrote"
+fi
+if ! cmp -s "$tmp/want_rp/r" "$tree/tests/traces/rp/a@E2L3.trace"; then
+    seen="$seen; rp/a@E2L3.trace is not the short form of what its stand-in wrote"
+fi
+written=$seen
+start --check
+finish 0
+seen="$written$seen"
+printf '%s\n' "rp/a: identical: 5 tics" "rp/a@E2L3: identical: 7 tics" >"$tmp/want"
+if ! cmp -s "$tmp/want" "$tmp/out"; then
+    seen="$seen; stdout: $(excerpt "$tmp/out")"
+fi
+report replay "$seen"
 
 exit "$failed"

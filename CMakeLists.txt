@@ -68,9 +68,10 @@ add_test(NAME trace_tools COMMAND python3 -m unittest discover -s tools/trace -p
          WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 set_tests_properties(regen_test trace_tools PROPERTIES LABELS unit)
 
-# One trace test per 1.5 line of the corpus, playing the duke3d of this build directory.
+# One trace test per 1.5 line of the corpus that is no replay (no @ in its name), playing the
+# duke3d of this build directory.
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS tests/corpus.txt)
-file(STRINGS tests/corpus.txt CORPUS REGEX "^[^# ]+ 1\\.5 ")
+file(STRINGS tests/corpus.txt CORPUS REGEX "^[^#@ ]+ 1\\.5 ")
 foreach(LINE IN LISTS CORPUS)
     string(REGEX MATCH "^[^ ]+" NAME "${LINE}")
     add_test(NAME trace_${NAME}
