@@ -199,14 +199,16 @@ compare() {
 
 # Self-test fixture: its own files and library, appended to the build, so that the test does not
 # depend on names of the game that renames will change. noinline keeps the static function a
-# symbol of its own; the call in b.c names one of two functions that b.c both calls. d.c calls
-# fixture_three and only declares fixture_four, so its object holds no symbol of the second; it
-# names no variable of another file; it declares two functions that no object defines.
+# symbol of its own; b.c calls fixture_one twice and fixture_two once. d.c calls fixture_three
+# and only declares fixture_four, so its object holds no symbol of the second; it names no
+# variable of another file; it declares two functions that no object defines. main.c is a
+# program that calls into the library, so that b.c and a.c are linked into a program.
 write_fixture() {
     mkdir -p "$1/bincmp-fixture" || return 1
     cat >"$1/bincmp-fixture/a.c" <<'EOF'
 int fixture_count;
 int fixture_data = 7;
+_Thread_local int fixture_tls = 1;
 static const int fixture_table[4] = { 11, 22, 33, 44 };
 static char fixture_buf[64];
 static __attribute__((noinline)) int fixture_helper(int x) { return x * 3 + fixture_buf[x]; }
@@ -221,6 +223,7 @@ int fixture_one(int x);
 int fixture_two(int x);
 int fixture_f(int x) { fixture_count++; return fixture_one(x); }
 int fixture_g(int x) { return fixture_two(x); }
+int fixture_m(int x) { return fixture_one(x + 1) - 1; }
 EOF
     cat >"$1/bincmp-fixture/d.c" <<'EOF'
 int fixture_mine;
@@ -235,6 +238,12 @@ EOF
     echo 'int fixture_c(int x) { return x; }' >"$1/bincmp-fixture/c.c"
     printf '%s %s\n' 'add_library(bincmp_fixture STATIC bincmp-fixture/a.c' \
         'bincmp-fixture/d.c bincmp-fixture/b.c)' >>"$1/CMakeLists.txt"
+    cat >"$1/bincmp-fixture/main.c" <<'EOF'
+int fixture_f(int x);
+int main(void) { return fixture_f(0); }
+EOF
+    printf '%s\n%s\n' 'add_executable(bincmp_fixture_prog bincmp-fixture/main.c)' \
+        'target_link_libraries(bincmp_fixture_prog bincmp_fixture)' >>"$1/CMakeLists.txt"
 }
 
 # commit_case NAME SED_SCRIPT FILE...: from the fixture commit, edit FILEs and commit. Prints the
@@ -323,6 +332,15 @@ self_test() {
         $a $b || return 2
     run_case "rename a function where it is defined, not where it is called" 1 \
         's/int fixture_three(int x) {/int fixture_tri(int x) {/' $a || return 2
+    run_case "change the initial value of a thread-local variable" 1 \
+        's/fixture_tls = 1/fixture_tls = 2/' $a || return 2
+    run_case "make the second of two calls go to the other function" 1 \
+        's/return fixture_one(x + 1)/return fixture_two(x + 1)/' $b || return 2
+    run_case "make a function weak" 1 \
+        's/^int fixture_four(int x) {/__attribute__((weak)) &/' $a || return 2
+    run_case "hide a function" 1 \
+        's/^int fixture_three(int x) {/__attribute__((visibility("hidden"))) &/' $a || return 2
+    run_case "rename a variable to optind" 1 's/fixture_count/optind/g' $a $b || return 2
 
     # A readelf that fails, first in PATH, on two commits already built.
     mkdir "$tmp/bin" && printf '#!/bin/sh\nexit 1\n' >"$tmp/bin/readelf" || return 2
