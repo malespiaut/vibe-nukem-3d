@@ -43,6 +43,10 @@ Higher decides. Cite one of these for every claim about original behaviour.
 `sh tools/check/fetch_refs.sh` puts the source releases and `R13:` under `build/refs/`. The EXEs
 are in `$DN3D_GAMEFILES`.
 
+For 1.4 and 1.5, read the `RECON:` source first: it rebuilds those EXEs. Disassemble only what
+no source shows: a library that comes without source (MACT), a result that depends on the
+compiled layout (an unset local, an alignment), and 1.3D.
+
 This tree is the running baseline, cited as `G/` (`Game/src/`) and `E/` (`Engine/src/`). What it
 does proves nothing.
 

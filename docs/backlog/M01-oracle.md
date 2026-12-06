@@ -386,9 +386,10 @@ change tics 0 to 1815 of DEMO1 are equal; tic 1816 is where the next issue start
 returns early when a component is zero. Read there on 2026-12-06: after both absolute values it
 tests `iy` at 0xa41c9 and, when it is zero, returns `ix` (0xa41cd to 0xa41d2); then it tests `ix`
 at 0xa41d3 and, when it is zero, jumps at 0xa41d5 to the exit at 0xa4207 with `iy` as the
-result. The rest computes what `G/global.c:463` to `472` compute. MACT has no source: put the
-disassembly of the whole routine in the pull request and write the two returns from it, in that
-order, with a comment citing the addresses.
+result. The rest computes what `G/global.c:463` to `472` compute. MACT has no source: the
+reconstruction has its headers and `MACT386.LIB` only (RECON: `MACT/`), so the routine is read in
+the EXE. Put the disassembly of the whole routine in the pull request and write the two returns
+from it, in that order, with a comment citing the addresses.
 
 `FindDistance3D`, EXE 1.5 0xa420c to 0xa4262, has no early return and computes what
 `G/global.c:475` to `500` compute: it does not change. Put its disassembly in the pull request
@@ -418,18 +419,19 @@ exits 0: the counts hold. If yours counts a hunk more, the hunk goes on
 - Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && for d in demo1 demo2 demo3; do python3 tools/trace/port.py 1.5/$d || exit 1; done'`
 - Runs on: data
 
-The original reads the local `l` without writing it first: 2003: `ACTORS.C:2170`, in the
-SIDEBOLT1 case, is `if(l&1) s->cstat ^= 2;`, and that case writes no `l`. The BOLT1 case has the
-same line at 2215, after `l = global_random&7;` at 2212. In the 1.5 EXE `l` is `[esp+8]` of
-`movestandables`, and 0x2c598 reads its low byte; on entry that stack slot holds what
+The original reads the local `l` without writing it first: 2003: `ACTORS.C:2170`, RECON:
+`ACTORS.C:2281`, in the SIDEBOLT1 case, is `if(l&1) s->cstat ^= 2;`, and that case writes no `l`.
+The BOLT1 case has the same line at 2215 (RECON: 2326), after `l = global_random&7;` at 2212 (RECON:
+2323). What `l` holds there is in no source: it is read in the EXE. In the 1.5 EXE `l` is `[esp+8]`
+of `movestandables`, and 0x2c598 reads its low byte; on entry that stack slot holds what
 `moveeffectors` left there at 0x38baf. The tree forces `l=0` at `G/actors.c:1519`.
 
 Read in the 1.5 EXE on 2026-12-06:
 
-- Every other use of `l` in the function is that same slot. The tripbomb code writes it at
-  0x2b71b and 0x2b7c6 (2003: `ACTORS.C:1794` and `1808`, `l = s->ang;`), BOLT1 at 0x2c6b9. So a
-  tripbomb or a BOLT1 moved earlier in the same call leaves its value for a later SIDEBOLT1, in
-  the EXE as in C with one variable: only the value on entry needs code.
+- Every other use of `l` in the function is that same slot. The tripbomb code writes it at 0x2b71b
+  and 0x2b7c6 (2003: `ACTORS.C:1794` and `1808`, RECON: `ACTORS.C:1889` and `1903`, `l = s->ang;`),
+  BOLT1 at 0x2c6b9. So a tripbomb or a BOLT1 moved earlier in the same call leaves its value for a
+  later SIDEBOLT1, in the EXE as in C with one variable: only the value on entry needs code.
 - `moveeffectors` is called at 0x25356 and `movestandables` at 0x2535b, the next instruction:
   nothing runs between them. Both save six registers; the first takes 0x58 bytes for its
   locals (0x332f6), the second 0x24 (0x2acc6). So `[esp+0x3c]` of the first is the address of
