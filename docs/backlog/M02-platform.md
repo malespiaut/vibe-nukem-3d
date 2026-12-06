@@ -90,17 +90,76 @@ Seen by its review, left as it is (pull request 167):
 
 ## M2-02 Strict C17 build
 
-- Kind: refactor
-- Depends: M1-13
+- Kind: non-simulation
+- Depends: M2-04
 - Traces: unchanged
-- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L retail --no-tests=error --output-on-failure && python3 tools/check/covered.py origin/master HEAD'`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L "unit|retail|selfframes" --no-tests=error --output-on-failure && ! grep -n -E "fpermissive|gnu17|[ (]-w[ )]" CMakeLists.txt && grep -q -F -e "-std=c17 -Wpedantic -D_DEFAULT_SOURCE" CMakeLists.txt'`
 - Runs on: data
 
-Remove `-fpermissive` and build with `-std=c17 -Wpedantic -D_DEFAULT_SOURCE`. HEAD has 130
-errors in `Engine/src/engine.c` and 13 in `Game/src/audiolib/multivoc.c` under GCC 14 (evidence
-1a, 64-bit). Fix each with the smallest change that keeps the value computed: a cast or a type,
-never a new expression. `G/scriplib.h:193` uses `bool` as an identifier, which newer C forbids;
-rename it. Lines of `engine.c` no demo runs get a demo first (AGENTS.md, section 5).
+Goal: the original files build as C17, without `-fpermissive` and without `-w` (AGENTS.md,
+section 6).
+
+Measured on 2026-12-06 on `99fd371`, GCC 16.2:
+
+- With `-std=c17 -D_DEFAULT_SOURCE` in place of `-std=gnu17` and without `-fpermissive`, 27
+  of the 28 original files compile. `Engine/src/engine.c` has 130 errors on 102 lines: 129
+  of `-Wint-conversion` and one of `-Wincompatible-pointer-types` (the first argument of
+  `allocache`). By function: `dorotatesprite` 62, `wallscan` 19, `maskwallscan` 19,
+  `transmaskvline2` 15, `transmaskvline` 5, `fillpolygon` 5, `grouscan` 2, `makepalookup`,
+  `clearview` and `completemirror` 1 each. A tree with M2-05's change has the same 130.
+- Each is a pointer where an integer is declared, or the reverse:
+  `bufplce[z] = tiles[globalpicnum].data+i;` gives a pointer to an `intptr_t`,
+  `prevlineasm1(..., bufplce[0], ...)` gives an `intptr_t` to a `uint8_t *`, and
+  `p = frameplace+ylookup[windowy1]+windowx1;` gives a pointer to an `int32_t`. 26 lines
+  are of the last sort: they cut a pointer to 32 bits, which holds while the program is
+  linked with `-no-pie`.
+- With a cast at each of the 102 lines and the flags as they are,
+  `sh tools/check/bincmp.sh` finds every object equal: `bincmp: 33 objects equal`.
+- With the flags changed as well, the tree builds, the 14 tests of `unit` and `retail`
+  pass and the three traces are identical. `bincmp.sh` then finds two objects changed,
+  `Game/src/config.c.o` and `Game/src/game.c.o`: under `-std=gnu17` each imports `stpcpy`,
+  which GCC puts in place of other string calls, and under `-std=c17` neither does.
+- Without `-w` and with `-Wpedantic` the 28 files print 155 warnings and no error.
+- `tools/check/baseline.py --check` is not worse and names `Engine/src/engine.c` as
+  measured with the base's own flags (M2-14).
+- `tools/check/style.py --check` exits 1 with the casts written as
+  `(uint8_t *)(intptr_t)(...)`: `Engine/src/engine.c column 297 was 286` and
+  `type 1272 was 1035`. Each cast adds one or two type names to a line that is long
+  already.
+- Before the change the acceptance command exits 1: `grep` finds lines 8 to 12 of
+  `CMakeLists.txt`.
+
+The change, in two commits:
+
+1. **The casts.** In `Engine/src/engine.c` each of the 130 conversions gets a cast that
+   keeps the value the compiler computed: `(TYPE)` where both sides have the width of a
+   pointer, `(TYPE)(intptr_t)` where an `int32_t` is on one side. No new expression, no
+   changed type of a variable or a parameter, no other line. The pull request shows
+   `sh tools/check/bincmp.sh PARENT CASTS` with its output, `CASTS` the commit of the casts
+   and `PARENT` its parent: every object equal.
+2. **The flags.** In `CMakeLists.txt` the options of the original files become
+   `-std=c17 -Wpedantic -D_DEFAULT_SOURCE` in place of `-std=gnu17`, and `-w` and
+   `-fpermissive` go. The comment above them (lines 8 and 9) says what is left: `-no-pie`
+   and why. No source file changes in this commit.
+
+- The casts use the names the file has (`intptr_t`, `uint8_t`, `int32_t`): `engine.c` does
+  not include `plat_types.h`, and its types are M11's.
+- `tools/check/style-allow.txt` gains two rows for `Engine/src/engine.c`, `type` and
+  `column`, with the counts `tools/check/style.py --print` gives after the casts and the
+  reason "casts of the strict build". AGENTS.md section 2 rule 3 asks for the why: a cast is
+  a type name on a line, and the 102 lines cannot lose a type or a column elsewhere without
+  a change this issue does not make. The pull request gives both counts before and after.
+- The 26 casts to `int32_t` are the renderer's pointers in 32 bits (evidence 1a). They stay
+  as they are, now visible: `grep -c "(int32_t)(intptr_t)" Engine/src/engine.c`.
+- The directories of the original headers stay `SYSTEM` for the new files.
+- Why the kind: the casts compile to the same bytes, so they are format-only and
+  `bincmp.sh` is their proof. The flags change no source line, so no line is left to be
+  covered; two objects change, and the traces and the frames of the port are the proof.
+
+- Tested by the acceptance command: a cast left out (the build stops); a flag left as it
+  was; a port whose traces differ from DOS or whose frames differ from its own.
+- Not tested by it: that each cast keeps the value, which `bincmp.sh` on the first commit
+  shows; Clang, which does not build this tree until M3-01.
 
 ## M2-03 Remove ENet and the network transport
 

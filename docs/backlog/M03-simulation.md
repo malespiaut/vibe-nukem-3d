@@ -131,6 +131,11 @@ The tree keeps host pointers in 32-bit script slots and so links only as a non-P
 EXE holds an address, with the flag array the savegame code already has (2003: `MENUES.C:586-599`).
 `hittype[].temp_data` follows. Remove `-no-pie`.
 
+Known before it starts: the renderer keeps pointers in 32 bits too (`FP_OFF`,
+`E/unix_compat.h:28`, and the 26 casts to `int32_t` that M2-02 made visible in
+`E/engine.c`; evidence 1a). No issue has them yet, and a program linked without `-no-pie`
+cannot run before they are gone.
+
 ## M3-10 Version from the data, not from guesses
 
 - Kind: non-simulation
