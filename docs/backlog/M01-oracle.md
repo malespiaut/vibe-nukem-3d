@@ -476,9 +476,18 @@ with the reason `bug` and both addresses.
 
 Goal: the gate. From here on a pull request is checked by one command.
 
-- CMake adds one test per 1.5 line of `tests/corpus.txt`, named `trace_NAME`, label `retail`, each
-  running `tools/trace/port.py NAME`.
-- With `DN3D_GAMEFILES` unset the tests fail with a message. They never skip.
+- CMake adds one test per 1.5 line of `tests/corpus.txt`, named `trace_NAME` with the name as the
+  corpus has it (`trace_1.5/demo1`: CTest takes the slash), label `retail`, each running
+  `tools/trace/port.py NAME`.
+- A test plays the port of its own build directory. `port.py` plays `build/duke3d` whatever
+  directory CMake configured, so `ctest --test-dir build-clang` (M3) would judge the wrong
+  program: `port.py` gains the option `--exe PATH`, default `build/duke3d`, and CMake passes
+  `$<TARGET_FILE:duke3d>`. Checked: a case of `tools/trace/test_port.py` where `--exe` names a
+  stand-in elsewhere and the tree has no `build/duke3d`; and, configured in a second directory,
+  `ctest --test-dir DIR --show-only=json-v1` names that directory's `duke3d` in the command of
+  each `retail` test.
+- With `DN3D_GAMEFILES` unset the tests fail with a message (`port.py` exits 2 with
+  `port.py: DN3D_GAMEFILES is not set`). They never skip.
 - Checked: with `DN3D_GAMEFILES` unset `ctest -L retail` fails; with one line of a committed 1.5
   trace changed it fails and names that tic.
 - `.github/workflows/retail.yml` on `[self-hosted, dn3d-data]`: push to `master` and
@@ -497,9 +506,12 @@ Goal: the gate. From here on a pull request is checked by one command.
 - No log or artefact of either workflow may hold a raw dump or a frame. Neither workflow has a
   cache or an upload step: `build/refs/` (M1-17) holds CON, MAP and EXE files of the reference
   repositories, and `build/` holds whatever a test leaves.
-- The runner image (`tools/ci-runner/Containerfile`) has no SDL 1.2 development package; add it.
-  The owner must run `tools/ci-runner/install.sh` again before `retail.yml` can pass: ask in the
-  pull request.
+- The runner image (`tools/ci-runner/Containerfile`) has no SDL 1.2 development package; add
+  `libsdl1.2-dev`. Seen on 2026-12-06 in the image's base, Ubuntu 24.04: version 1.2.68-2 of
+  sdl12-compat, the SDL 1.2 interface over SDL2. The runner runs a private copy of the image
+  (`tools/ci-runner/README.md`), so the owner must run `tools/ci-runner/install.sh` again before
+  `retail.yml` can pass: ask in the pull request. Until then its build step fails on each push
+  to `master`.
 
 ## M1-11 Untimed playback under test
 
