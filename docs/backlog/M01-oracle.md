@@ -1121,8 +1121,11 @@ Rules:
   with nothing on stdout. `INT` already does the first two; it exits 1 as well, without a
   traceback. This holds from the start of `main` until the port has been stopped. Before
   `main`, while Python starts, the signal does what Python does with it. With a usage error
-  found as well the exit status stays 2. Once the port has been stopped without a signal, the
-  three are blocked: the result is printed and its exit status kept.
+  found as well the exit status stays 2. Once the port has been stopped without a signal and
+  its trace read, the three are blocked: the result is printed and its exit status kept.
+- A host whose Python has no `signal.SIGHUP` or no `signal.pthread_sigmask` (Windows) still
+  runs `port.py`: a signal it lacks is left out, and without `pthread_sigmask` nothing is
+  blocked. Read in the code; this workflow has no such host.
 - A relative `DN3D_GAMEFILES` is read from the directory `port.py` was started in.
 - `tools/trace/test_port.py` is new: `unittest`, standard library only, no game file and no
   build of the port. It makes a tree in a temporary directory with copies of `tools/trace/`
