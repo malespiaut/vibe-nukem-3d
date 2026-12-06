@@ -323,6 +323,7 @@ def run_cases(tmp, texts):
         failed += not ok
     root = os.path.join(tmp, "usage")
     os.makedirs(root)
+    git(root, "init", "-q")
     done = subprocess.run([sys.executable, os.path.abspath(__file__), "--x"], cwd=root,
                           capture_output=True, text=True)
     lines = done.stderr.splitlines()
