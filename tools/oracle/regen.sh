@@ -47,7 +47,7 @@ stop() {
 cleanup() {
     trap '' HUP INT TERM
     stop
-    wait
+    wait || true   # nothing cuts it short: the three signals are ignored
     queue=
     last=${!:-}
     [ -z "$TMP" ] || rm -rf "$TMP"
