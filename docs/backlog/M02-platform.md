@@ -491,7 +491,9 @@ The change:
   the `assert` a file has is that of the last of the two it included (M2-01).
 - `CMakeLists.txt`: a library of the new file, built as `trace` is and with `Platform/src`
   as an ordinary include directory, as `test_types` has it (the test likewise), takes the
-  place of `audio` and `midi` on the link line. The lists `A` and `A_SRC` and the two libraries go;
+  place of `audio` and `midi` on the link line. Since M2-13 that directory is also one of
+  every target; the two targets name it all the same, as `test_types` still does. The lists
+  `A` and `A_SRC` and the two libraries go;
   `dummy_audiolib` leaves the list `G`; `tools/tracespike/mixstub` leaves the two lists of
   include directories. The comment above the link line names `usrhooks.c`, which is no
   longer built: it is made true of what is left.
