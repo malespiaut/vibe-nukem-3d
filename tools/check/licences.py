@@ -335,8 +335,9 @@ def run_cases(tmp, texts):
 
 
 def self_test():
-    """Run the cases in a temporary directory removed on every way out. The released texts
-    are read from the checkout that holds this script. Return 1 when a case failed, else 0."""
+    """Run the cases in a temporary directory, which a `finally` removes; a signal during
+    the removal leaves it. The released texts are read from the checkout that holds this
+    script. Return 1 when a case failed, else 0."""
     top = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     texts = {}
     for name in RELEASED:
