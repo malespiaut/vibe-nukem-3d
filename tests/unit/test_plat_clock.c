@@ -74,8 +74,9 @@ static void libc(void)
     assert(plat_time(&t) == t);
     assert(t > 0);
 
-    time_t year = 365 * 24 * 60 * 60;
-    const struct tm *tm = plat_localtime(&year);
+    // 5 February 1971 in UTC: 1971 in every zone, none further than 14 hours from UTC.
+    time_t days_400 = 400 * 24 * 60 * 60;
+    const struct tm *tm = plat_localtime(&days_400);
     assert(tm != NULL);
     assert(tm->tm_year == 71);
     assert(plat_clock() != (clock_t)-1);

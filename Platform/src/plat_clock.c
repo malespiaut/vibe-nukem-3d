@@ -10,8 +10,8 @@ enum { NS_PER_MS = 1000000 };
 
 static const u64 NS_PER_S = 1000000000u;
 
-// One game tic in totalclock units: TICSPERFRAME, TICRATE/g_iTicksPerFrame, 120/26 in integer
-// division (Game/src/duke3d.h:185, Game/src/game.c:82 and 83).
+// One game tic in totalclock units: TICSPERFRAME of Game/src/duke3d.h, TICRATE/g_iTicksPerFrame,
+// with g_iTickRate 120 and g_iTicksPerFrame 26 of Game/src/game.c: 120/26 in integer division.
 #define UNTIMED_TIC_CLOCK 4
 
 // rate is 0 while the clock is stopped. given: the units the samples since the start gave.
