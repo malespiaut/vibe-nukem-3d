@@ -82,12 +82,16 @@ def strip_outputs(args):
     return out
 
 
+class CompileFailed(Exception):
+    """A compile line that failed; the message holds the line and the compiler's errors."""
+
+
 def run(cwd, args):
-    """Run a compiler line under LC_ALL=C; a failed compile ends the program."""
+    """Run a compiler line under LC_ALL=C; raise CompileFailed when it fails."""
     env = dict(os.environ, LC_ALL="C")
     done = subprocess.run(args, cwd=cwd, env=env, capture_output=True, text=True)
     if done.returncode != 0:
-        sys.exit(f"compile failed: {shlex.join(args)}\n{done.stderr}")
+        raise CompileFailed(f"compile failed: {shlex.join(args)}\n{done.stderr}")
     return done
 
 
@@ -160,23 +164,68 @@ def long_functions(cwd, args, source):
 
 
 def measure_file(root, rel, cwd, args, src_root):
-    """(warnings, long functions) of rel in root, with src_root's paths moved to root.
+    """(warnings, long functions) of rel in root, with src_root's paths moved to root, but
+    those under src_root's build/, which only src_root has.
 
     None when root does not have rel.
     """
     path = os.path.join(root, rel)
     if not os.path.exists(path):
         return None
-    moved = [a.replace(src_root + "/", root + "/") for a in args]
+    build = src_root + "/build/"
+    moved = [a if build in a else a.replace(src_root + "/", root + "/") for a in args]
     return count_warnings(cwd, moved), long_functions(cwd, moved, path)
 
 
-def measure(root, lines, src_root):
-    """{rel: (warnings, long functions)} for every compile line, JOBS files at a time."""
+def measure_all(root, lines, src_root):
+    """{rel: (warnings, long functions), None, or the CompileFailed of rel} for every compile
+    line, JOBS files at a time."""
+    def one(rel, cwd, args):
+        try:
+            return measure_file(root, rel, cwd, args, src_root)
+        except CompileFailed as e:
+            return e
+
     with concurrent.futures.ThreadPoolExecutor(max_workers=JOBS) as pool:
-        jobs = {rel: pool.submit(measure_file, root, rel, cwd, args, src_root)
-                for rel, (cwd, args) in lines.items()}
+        jobs = {rel: pool.submit(one, rel, cwd, args) for rel, (cwd, args) in lines.items()}
         return {rel: job.result() for rel, job in sorted(jobs.items())}
+
+
+def measure(root, lines, src_root):
+    """{rel: (warnings, long functions) or None} for every compile line; raise the first
+    CompileFailed, in the order of the paths."""
+    counts = measure_all(root, lines, src_root)
+    for c in counts.values():
+        if isinstance(c, CompileFailed):
+            raise c
+    return counts
+
+
+def measure_base(tree, lines, root):
+    """measure() of the worktree tree with root's compile lines. A file that does not compile
+    with root's line is measured with the line tree's own build has for it; tree is
+    configured for that once. Without such a line, or when it fails too, raise the first
+    CompileFailed of root's lines."""
+    counts = measure_all(tree, lines, root)
+    failed = [rel for rel, c in counts.items() if isinstance(c, CompileFailed)]
+    if not failed:
+        return counts
+    first = counts[failed[0]]
+    if not os.path.exists(os.path.join(tree, "CMakeLists.txt")):
+        raise first
+    try:
+        own = load_entries(tree)
+    except (subprocess.CalledProcessError, OSError, ValueError):
+        raise first from None
+    if any(rel not in own for rel in failed):
+        raise first
+    try:
+        counts.update(measure(tree, {rel: own[rel] for rel in failed}, tree))
+    except CompileFailed:
+        raise first from None
+    for rel in failed:
+        print(f"{rel}: base measured with its own flags")
+    return counts
 
 
 def do_print(root):
@@ -198,10 +247,10 @@ def do_check(root, base):
     if base is None:
         base = git(root, "merge-base", "HEAD", "origin/master")
     tmp = tempfile.mkdtemp(prefix="baseline-")
-    tree = os.path.join(tmp, "base")
+    tree = os.path.join(os.path.realpath(tmp), "base")
     try:
         git(root, "worktree", "add", "-q", "--detach", tree, base)
-        old = measure(tree, lines, root)
+        old = measure_base(tree, lines, root)
     finally:
         subprocess.run(["git", "-C", root, "worktree", "remove", "--force", tree],
                        capture_output=True)
@@ -228,7 +277,8 @@ def do_check(root, base):
 ONE_WARNING = "int f(void) { int x; return 0; }\n"
 SELF_TEST_STEPS = [
     # (what the step tests, file, its text, expected exit status of --check against the first
-    # commit, which holds Game/src/a.c and Engine/src/e.c as ONE_WARNING, and LOUD_FILE).
+    # commit, which holds Game/src/a.c and Engine/src/e.c as ONE_WARNING, LOUD_FILE, GEN_FILE
+    # and H_FILE).
     # Steps follow each other.
     ("added warning", "Game/src/a.c", "int f(void) { int x; int y; return 0; }\n", 1),
     ("removed warning", "Game/src/a.c", "int f(void) { return 0; }\n", 0),
@@ -360,10 +410,13 @@ def main(argv):
     if argv == ["--self-test"]:
         return self_test()
     root = git(os.getcwd(), "rev-parse", "--show-toplevel")
-    if argv == ["--print"]:
-        return do_print(root)
-    if argv[:1] == ["--check"] and len(argv) <= 2:
-        return do_check(root, argv[1] if len(argv) == 2 else None)
+    try:
+        if argv == ["--print"]:
+            return do_print(root)
+        if argv[:1] == ["--check"] and len(argv) <= 2:
+            return do_check(root, argv[1] if len(argv) == 2 else None)
+    except CompileFailed as e:
+        sys.exit(str(e))
     sys.exit(__doc__.strip())
 
 
