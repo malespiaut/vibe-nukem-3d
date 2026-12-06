@@ -24,6 +24,7 @@ Prepared for public release: 03/21/2003 - Charlie Wiederhold, 3D Realms
 */
 //-------------------------------------------------------------------------
 
+#include "plat_file.h"
 #ifdef _WIN32
   #include <windows.h>
 #endif
@@ -2423,7 +2424,7 @@ void gameexit(char  *msg)
 
     if(frecfilep != NULL)
     {
-        fclose(frecfilep);
+        plat_fclose(frecfilep);
         frecfilep = NULL;
     }
 
@@ -2481,7 +2482,7 @@ void gameexit(char  *msg)
 
     uninitgroupfile();
 
-    unlink("duke3d.tmp");
+    plat_unlink("duke3d.tmp");
 	
     Error(EXIT_SUCCESS, "");
 
@@ -8073,9 +8074,9 @@ void findGRPToUse(char * groupfilefullpath){
     
     printf("Scanning directory '%s' for a GRP file like '%s'.\n",directoryToScan,baseDir);
     
-    DIR* dir =  opendir(directoryToScan);
+    DIR* dir =  plat_opendir(directoryToScan);
     
-    while ((dirEntry = readdir(dir)) != NULL)
+    while ((dirEntry = plat_readdir(dir)) != NULL)
     {
         
 #ifdef __linux__
@@ -8233,17 +8234,17 @@ int main(int argc,char  **argv)
 	// computing exe crc
 	ud.exeCRC[0] = 0;
 	exe = NULL;
-	filehandle = open(argv[0],O_BINARY|O_RDONLY);
+	filehandle = plat_open(argv[0],O_BINARY|O_RDONLY);
 	if(filehandle!=-1)
 	{
 		exe = malloc(filelength(filehandle));
 		if(exe)
 		{
-			read(filehandle, exe, filelength(filehandle));
+			plat_read(filehandle, exe, filelength(filehandle));
 			ud.exeCRC[0] = crc32_update(exe, filelength(filehandle), ud.exeCRC[0]);
 			free(exe);
 		}
-		close(filehandle);
+		plat_close(filehandle);
 	}
 
 
@@ -8727,32 +8728,32 @@ void opendemowrite(void)
 
 // CTW - MODIFICATION
 //  if ((frecfilep = fopen(d,"wb")) == -1) return;
-    if ((frecfilep = fopen(fullpathdemofilename,"wb")) == NULL) return;
+    if ((frecfilep = plat_fopen(fullpathdemofilename,"wb")) == NULL) return;
 // CTW END - MODIFICATION
-    fwrite(&dummylong,4,1,frecfilep);
-    fwrite(&ver,sizeof(uint8_t ),1,frecfilep);
+    plat_fwrite(&dummylong,4,1,frecfilep);
+    plat_fwrite(&ver,sizeof(uint8_t ),1,frecfilep);
 	// FIX_00062: Better support and identification for GRP and CON files for 1.3/1.3d/1.4/1.5
-	fwrite((int32_t *)groupefil_crc32,sizeof(groupefil_crc32),1,frecfilep);
-    fwrite((uint8_t  *)&ud.volume_number,sizeof(uint8_t ),1,frecfilep);
-    fwrite((uint8_t  *)&ud.level_number,sizeof(uint8_t ),1,frecfilep);
-    fwrite((uint8_t  *)&ud.player_skill,sizeof(uint8_t ),1,frecfilep);
-    fwrite((uint8_t  *)&ud.m_coop,sizeof(uint8_t ),1,frecfilep);
-    fwrite((uint8_t  *)&ud.m_ffire,sizeof(uint8_t ),1,frecfilep);
-    fwrite((short *)&ud.multimode,sizeof(short),1,frecfilep);
-    fwrite((short *)&ud.m_monsters_off,sizeof(short),1,frecfilep);
-    fwrite((int32 *)&ud.m_respawn_monsters,sizeof(int32),1,frecfilep);
-    fwrite((int32 *)&ud.m_respawn_items,sizeof(int32),1,frecfilep);
-    fwrite((int32 *)&ud.m_respawn_inventory,sizeof(int32),1,frecfilep);
-    fwrite((int32 *)&ud.playerai,sizeof(int32),1,frecfilep);
-    fwrite((uint8_t  *)&ud.user_name[0][0],sizeof(ud.user_name),1,frecfilep);
-    fwrite((int32 *)&ud.auto_run,sizeof(int32),1,frecfilep);
-    fwrite((uint8_t  *)boardfilename,sizeof(boardfilename),1,frecfilep);
+	plat_fwrite((int32_t *)groupefil_crc32,sizeof(groupefil_crc32),1,frecfilep);
+    plat_fwrite((uint8_t  *)&ud.volume_number,sizeof(uint8_t ),1,frecfilep);
+    plat_fwrite((uint8_t  *)&ud.level_number,sizeof(uint8_t ),1,frecfilep);
+    plat_fwrite((uint8_t  *)&ud.player_skill,sizeof(uint8_t ),1,frecfilep);
+    plat_fwrite((uint8_t  *)&ud.m_coop,sizeof(uint8_t ),1,frecfilep);
+    plat_fwrite((uint8_t  *)&ud.m_ffire,sizeof(uint8_t ),1,frecfilep);
+    plat_fwrite((short *)&ud.multimode,sizeof(short),1,frecfilep);
+    plat_fwrite((short *)&ud.m_monsters_off,sizeof(short),1,frecfilep);
+    plat_fwrite((int32 *)&ud.m_respawn_monsters,sizeof(int32),1,frecfilep);
+    plat_fwrite((int32 *)&ud.m_respawn_items,sizeof(int32),1,frecfilep);
+    plat_fwrite((int32 *)&ud.m_respawn_inventory,sizeof(int32),1,frecfilep);
+    plat_fwrite((int32 *)&ud.playerai,sizeof(int32),1,frecfilep);
+    plat_fwrite((uint8_t  *)&ud.user_name[0][0],sizeof(ud.user_name),1,frecfilep);
+    plat_fwrite((int32 *)&ud.auto_run,sizeof(int32),1,frecfilep);
+    plat_fwrite((uint8_t  *)boardfilename,sizeof(boardfilename),1,frecfilep);
 
     for(i=0;i<ud.multimode;i++)
 	{    
-		fwrite((int32 *)&ps[i].aim_mode,sizeof(uint8_t ),1,frecfilep); // seems wrong; prolly not needed anyway
+		plat_fwrite((int32 *)&ps[i].aim_mode,sizeof(uint8_t ),1,frecfilep); // seems wrong; prolly not needed anyway
 		// FIX_00080: Out Of Synch in demos. Tries recovering OOS in old demos v27/28/29/116/117/118. New: v30/v119.
-		fwrite(ud.wchoice[i],sizeof(ud.wchoice[0]),1,frecfilep);
+		plat_fwrite(ud.wchoice[i],sizeof(ud.wchoice[0]),1,frecfilep);
 	}
 
     totalreccnt = 0;
@@ -8783,11 +8784,11 @@ void closedemowrite(void)
         {
             dfwrite(recsync,sizeof(input)*ud.multimode,ud.reccnt/ud.multimode,frecfilep);
 
-            fseek(frecfilep,SEEK_SET,0L);
-            fwrite(&totalreccnt,sizeof(int32_t),1,frecfilep);
+            plat_fseek(frecfilep,SEEK_SET,0L);
+            plat_fwrite(&totalreccnt,sizeof(int32_t),1,frecfilep);
             ud.recstat = ud.m_recstat = 0;
         }
-        fclose(frecfilep);
+        plat_fclose(frecfilep);
         frecfilep = NULL;
     }
 }
@@ -10640,13 +10641,13 @@ void takescreenshot(void)
 	if(getGameDir()[0] != '\0')
 	{
 		sprintf(szFilename, "%s\\%s", getGameDir(), SCREENSHOTPATH);
-		mkdir(szFilename);
+		plat_mkdir(szFilename);
 		sprintf(szFilename, "%s\\%s\\%s", getGameDir(), SCREENSHOTPATH, tempbuf);
 	}
 	// otherwise let's save it to the root.
 	else
 	{
-		mkdir(SCREENSHOTPATH);
+		plat_mkdir(SCREENSHOTPATH);
 		sprintf(szFilename, "%s\\%s", SCREENSHOTPATH, tempbuf);
 	}
 

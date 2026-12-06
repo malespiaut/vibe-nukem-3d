@@ -8,17 +8,20 @@ Runs the port, build/duke3d of the tree or the PATH of --exe read from the direc
 was started in, with DN3D_TRACE, and with DN3D_UNTIMED=1: each call of the port's sampletimer
 then adds one tic to its clock and reads no host clock. It runs in a temporary directory that
 holds links to the GRP and to the demo of $DN3D_GAMEFILES/1.5/c-drive/DUKE3D and a copy of
-tools/oracle/duke3d.cfg; a relative DN3D_GAMEFILES is read from the directory port.py was
-started in. Stops the port when its trace has the corpus line's TICS lines, when it exits, after
-600 seconds, or on TERM, HUP or INT, and removes the directory. Compares the first TICS lines
-with tests/traces/NAME.trace; a tic the port did not reach differs.
+tools/oracle/duke3d.cfg. For a replay, a line whose name has an @, the demo there is a copy,
+not a link, whose bytes 5 and 6 are the volume and the level of the line's MAP less 1 (E2L3: 1
+and 2); its committed trace is short. A relative DN3D_GAMEFILES is read from the directory
+port.py was started in. Stops the port when its trace has the corpus line's TICS lines, when
+it exits, after 600 seconds, or on TERM, HUP or INT, and removes the directory. Compares the
+first TICS lines with tests/traces/NAME.trace; a tic the port did not reach differs.
 
 Without --equal-tics and --seed-tics: exit 0 when every tic is equal, else 1 with the first line
 tracediff.py prints.
 --equal-tics N: tics 0 to N-1 equal, in the columns of --columns LIST (comma-separated) if given.
 --seed-tics N: the seed column of tics 0 to N-1 equal. Both options given: both must hold.
-Exit 2 with one line on stderr on a usage error, a name that is no 1.5 line of the corpus,
-DN3D_GAMEFILES not set or the port missing.
+Exit 2 with one line on stderr on a usage error, a name that is no 1.5 line of the corpus, a
+replay with --equal-tics or --seed-tics (a short trace has no columns), a replay whose MAP is
+not ExLy, DN3D_GAMEFILES not set or the port missing.
 TERM, HUP or INT from the start of main until main checks for one, after the port has been
 stopped and its trace read: exit 1 with nothing on stdout, after the port is stopped and the
 directory removed; with a usage error found as well, exit 2. Just before that check they are
@@ -30,6 +33,7 @@ import argparse
 import contextlib
 import io
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -85,7 +89,7 @@ def parse(argv):
 
 
 def corpus_line(name):
-    """(DEMO, TICS) of the 1.5 line NAME of the corpus; anything else exits 2."""
+    """(DEMO, MAP, TICS) of the 1.5 line NAME of the corpus; anything else exits 2."""
     with open(os.path.join(ROOT, "tests", "corpus.txt")) as f:
         for line in f:
             fields = line.split()
@@ -93,18 +97,34 @@ def corpus_line(name):
                 continue
             if fields[1] != "1.5":
                 usage_error("%s is a line of version %s, not 1.5" % (name, fields[1]))
-            return fields[2], int(fields[4])
+            return fields[2], fields[3], int(fields[4])
     usage_error("no line of tests/corpus.txt: " + name)
 
 
-def run_port(exe, install, demo, tics, tmp):
+def copy_replay(src, dst, map_name):
+    """Copy the demo src to dst, made to play map_name, ExLy: bytes 5 and 6 become x-1 and y-1."""
+    m = re.fullmatch(r"E(\d+)L(\d+)", map_name)
+    if not m:
+        usage_error("a replay needs a map ExLy, not " + map_name)
+    with open(src, "rb") as f:
+        data = bytearray(f.read())
+    data[5:7] = bytes([int(m.group(1)) - 1, int(m.group(2)) - 1])
+    with open(dst, "wb") as f:
+        f.write(data)
+
+
+def run_port(exe, install, demo, replay_map, tics, tmp):
     """The complete lines the port wrote in tmp, at most tics of them.
 
+    replay_map is None, or the map the copy of the demo is made to play.
     [] without starting the port when a signal came before; a signal while it runs stops it.
     """
     demo_file = demo.lower()
     os.symlink(os.path.join(install, "DUKE3D.GRP"), os.path.join(tmp, "duke3d.grp"))
-    os.symlink(os.path.join(install, demo), os.path.join(tmp, demo_file))
+    if replay_map is None:
+        os.symlink(os.path.join(install, demo), os.path.join(tmp, demo_file))
+    else:
+        copy_replay(os.path.join(install, demo), os.path.join(tmp, demo_file), replay_map)
     shutil.copyfile(os.path.join(ROOT, "tools", "oracle", "duke3d.cfg"),
                     os.path.join(tmp, "duke3d.cfg"))
     trace = os.path.join(tmp, "port.trace")
@@ -191,7 +211,10 @@ def main(argv):
     for s in STOP_SIGNALS:
         signal.signal(s, on_signal)
     a = parse(argv)
-    demo, tics = corpus_line(a.name)
+    demo, map_name, tics = corpus_line(a.name)
+    replay_map = map_name if "@" in a.name else None
+    if replay_map and (a.equal_tics is not None or a.seed_tics is not None):
+        usage_error("%s is a replay: its short trace has no columns to compare" % a.name)
     gamefiles = os.environ.get("DN3D_GAMEFILES")
     if not gamefiles:
         usage_error("DN3D_GAMEFILES is not set")
@@ -204,7 +227,7 @@ def main(argv):
     tmp = tempfile.mkdtemp(prefix="port-")
     try:
         install = os.path.join(gamefiles, "1.5", "c-drive", "DUKE3D")
-        port = run_port(exe, install, demo, tics, tmp)
+        port = run_port(exe, install, demo, replay_map, tics, tmp)
         if hasattr(signal, "pthread_sigmask"):
             signal.pthread_sigmask(signal.SIG_BLOCK, STOP_SIGNALS)
         if stopped:

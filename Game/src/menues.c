@@ -24,6 +24,7 @@ Prepared for public release: 03/21/2003 - Charlie Wiederhold, 3D Realms
 */
 //-------------------------------------------------------------------------
 
+#include "plat_file.h"
 #include "duke3d.h"
 #include "mouse.h"
 #include "animlib.h"
@@ -152,11 +153,11 @@ void savetemp(char  *fn,uint8_t* daptr,int32_t dasiz)
 {
     int fp;
 
-    fp = open(fn,O_WRONLY|O_CREAT|O_TRUNC|O_BINARY,S_IRUSR|S_IWUSR|S_IRGRP|S_IWGRP);
+    fp = plat_open(fn,O_WRONLY|O_CREAT|O_TRUNC|O_BINARY,S_IRUSR|S_IWUSR|S_IRGRP|S_IWGRP);
 
-    write(fp,(uint8_t  *)daptr,dasiz);
+    plat_write(fp,(uint8_t  *)daptr,dasiz);
 
-    close(fp);
+    plat_close(fp);
 }
 
 void getangplayers(short snum)
@@ -597,7 +598,7 @@ int saveplayer(int8_t spot)
 		sprintf(fullpathsavefilename, "%s", fnptr);
 	}
 
-     if ((fil = fopen(fullpathsavefilename,"wb")) == 0) return(-1);
+     if ((fil = plat_fopen(fullpathsavefilename,"wb")) == 0) return(-1);
 
      ready2send = 0;
 
@@ -756,7 +757,7 @@ int saveplayer(int8_t spot)
      dfwrite(&global_random,sizeof(global_random),1,fil);
      dfwrite(&parallaxyscale,sizeof(parallaxyscale),1,fil);
 
-         fclose(fil);
+         plat_fclose(fil);
 
      if(ud.multimode < 2)
      {
@@ -1318,17 +1319,17 @@ int getfilenames(char  kind[6])
 	if (strcmp(kind,"SUBD") == 0)
         subdirs = 1;
 
-    dir = opendir(".");
+    dir = plat_opendir(".");
     if (dir == NULL)
         return(-1);
 
     do
     {
         add_this = 0;
-        dent = readdir(dir);
+        dent = plat_readdir(dir);
         if (dent != NULL)
         {
-            if (stat(dent->d_name, &statbuf) == 0)
+            if (plat_stat(dent->d_name, &statbuf) == 0)
             {
                 if (subdirs)
                 {
@@ -1359,7 +1360,7 @@ int getfilenames(char  kind[6])
         } /* if */
     } while (dent != NULL);
 
-    closedir(dir);
+    plat_closedir(dir);
 
 #endif
 	return(0);

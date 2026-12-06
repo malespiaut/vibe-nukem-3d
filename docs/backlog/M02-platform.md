@@ -161,6 +161,37 @@ The change, in two commits:
 - Not tested by it: that each cast keeps the value, which `bincmp.sh` on the first commit
   shows; Clang, which does not build this tree until M3-01.
 
+Settled from what its author raised (pull request 179):
+
+- The two rows of `tools/check/style-allow.txt` hold what `style.py --print` gives for the
+  casts as written, 1206 and 296; the 1272 and 297 above were a scratch spelling's. The
+  rows go into the commit of the casts, which raises the counts.
+- The casts to `int32_t` are 27 on 26 lines: line 3110 has two.
+- The argument of `allocache` keeps the cast it had and gains `(uint8_t **)` before it.
+- The tree has grown: `bincmp.sh` compares 35 objects, and the build prints 156 warnings,
+  one of them for the empty `build/main.c` the build makes.
+- `bincmp.sh` on the whole change names the program too: `duke3d` no longer imports
+  `stpcpy`.
+- Before the change the first `grep` prints lines 8, 9, 10 and 12 of `CMakeLists.txt`.
+
+Seen by its review, left as it is (pull request 179):
+
+- The build compiles 27 original files, not 28: the 28th line with those options is the
+  empty `build/main.c`. The 155 warnings come from the 27, and the tests of the three
+  labels are 19 now.
+- One warning of `engine.c` is on a line that got a cast (`1914`,
+  `-Wpointer-to-int-cast`). It comes from the older cast `(int32_t)nptr2` there; the new
+  one draws none.
+- The flags change eight functions: `checkcommandline`, `dobonus`, `domovethings`,
+  `findGRPToUse`, `getpackets`, `moveclouds` and `typemode` in `game.c.o`,
+  `CONFIG_ReadSetup` in `config.c.o`. Where their calls differ, `stpcpy` gives way to
+  `strcpy`, `strlen` and `strcat`. `domovethings` is among them: the traces and the frames
+  are its proof, and they are equal.
+- The first `grep` of the acceptance command misses a `-w` at the end of a line: its
+  pattern wants a space or `)` after it.
+- The comment of `CMakeLists.txt` gives one reason for `-no-pie`, CON code. The 27 casts to
+  `int32_t` need it too (M3-09).
+
 ## M2-03 Remove ENet and the network transport
 
 - Kind: non-simulation
@@ -390,6 +421,13 @@ says and changed as below:
   stops (`SDL could not find X11 or Wayland development libraries`). With
   `-DSDL_UNIX_CONSOLE_BUILD=ON` it configures and builds with the video drivers `dummy` and
   `offscreen`, and a window opens under `SDL_VIDEODRIVER=dummy`.
+- In the same image with `libx11-dev` and `libxext-dev` added it stops too (`Couldn't find
+  dependency package for XCURSOR`): once X11 is found, every extension SDL asks for must be
+  there. With `libx11-dev libxext-dev libxcursor-dev libxi-dev libxfixes-dev libxrandr-dev
+  libxss-dev libxtst-dev` it configures without that option, with the video drivers `dummy`,
+  `offscreen` and `x11(dynamic)`; a window opens under `SDL_VIDEODRIVER=dummy`, and `ldd` of
+  the program names `libm` and `libc` alone, since X11 is loaded at run time (measured on
+  2026-12-06).
 - `python3 tools/check/style.py --check` passes and `Engine/src/display.c` has 42 warnings
   where `e46238c` has 46 (`baseline.py --print`), once the new lines are written as said
   under "Counts".
@@ -407,8 +445,12 @@ says and changed as below:
   above, `FetchContent_MakeAvailable(SDL3)`.
 - `Game` and `Engine` link `SDL3::SDL3-static` as `PUBLIC`: their files get its include
   directory and `duke3d` its link line.
-- `.github/workflows/retail.yml` configures with `-DSDL_UNIX_CONSOLE_BUILD=ON`: the runner
-  shows nothing and its image stays as it is.
+- `tools/ci-runner/Containerfile` installs those eight packages in place of
+  `libsdl1.2-dev`: the runner builds SDL3 with its X11 driver and needs no option of its
+  own. No workflow changes. The
+  owner runs `tools/ci-runner/install.sh` again; until then the job `retail` fails at its
+  configure step, as it has on every push since its image was built
+  (`Package 'sdl' ... not found`: the image is older than that package's line).
 
 The game's files:
 
@@ -470,6 +512,22 @@ The game's files:
   headers (`build/_deps/sdl3-src/include/SDL3/`, and `SDL_oldnames.h` there for the
   renames), and by a debugger that reaches `SDL_RenderPresent` once for each frame of a
   demo. M2-06 and M2-15 replace this code and test what they write.
+
+Settled from what its author raised, before the pull request:
+
+- `G/game.c` has the two includes at lines 29 and 30.
+- `SDL_GetJoysticks` may give NULL: the count of joysticks is then 0. The surface owns its
+  palette, which is not destroyed apart. `SDL_SetModState` keeps its name.
+- `VBE_getPalette`, which nothing calls, reads `a` where it read `unused`.
+- The comment on SDL 1.2 above the removed `SDL_WM_SetIcon` goes with the call, and the
+  comment beside the fourth palette byte follows its new name.
+- The three cache variables are set without `FORCE`: a value given on the command line
+  stays, and so does one an older `build/CMakeCache.txt` holds.
+- The runner: this text first asked for `-DSDL_UNIX_CONSOLE_BUILD=ON` in
+  `.github/workflows/retail.yml`. The session's permission system refused the author's edit
+  of the workflow, and nobody made it another way. The image has to be built again in any
+  case, so the packages go there and the workflow stays as it is. The hosted jobs of M2-12
+  install these eight and four more, for Wayland.
 
 ## M2-06 Input through the platform layer
 
@@ -664,11 +722,12 @@ Not here: where the loop samples the clock; `rand` (M3-10); the busy loop of `co
 - Kind: non-simulation
 - Depends: M2-04, M2-09
 - Traces: unchanged
-- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -R "^plat_file$" --no-tests=error --output-on-failure && ctest --test-dir build -L "unit|retail|selfframes" --no-tests=error --output-on-failure && ! nm -A -u build/libGame.a build/libEngine.a build/libtrace.a build/libsound_off.a | grep -E " U (open|read|write|close|lseek|stat|mkdir|unlink|fopen|fclose|fread|fwrite|fseek|fgets|fputs|fflush|opendir|readdir|closedir)$" | grep -v -E "filesystem\.c\.o: +U (open|read|lseek|close)$|global\.c\.o: +U (opendir|readdir|closedir)$" && python3 tools/check/baseline.py --check "$(git merge-base origin/master HEAD)"'`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -R "^plat_file$" --no-tests=error --output-on-failure && ctest --test-dir build -L "unit|retail|selfframes" --no-tests=error --output-on-failure && ! nm -A -u build/libGame.a build/libEngine.a build/libtrace.a build/libsound_off.a | grep -E " U (open|read|write|close|lseek|stat|mkdir|unlink|fopen|fclose|fread|fwrite|fseek|fgets|fputs|fflush|opendir|readdir|closedir)$" | grep -v -E "filesystem\.c\.o: +U (open|read|lseek|close)$|global\.c\.o: +U (opendir|readdir|closedir)$" && ! nm -A -u build/libEngine.a | grep -E "display\.c\.o: +U __assert_fail$" && python3 tools/check/baseline.py --check "$(git merge-base origin/master HEAD)"'`
 - Runs on: data
 
-Goal: the file and directory functions of the C library are called in one file of the
-platform layer (AGENTS.md, section 11). This issue is a seam and nothing more: each call
+Goal: the files outside `Platform/` call the file and directory functions of the C library
+through one file of the platform layer (AGENTS.md, section 11), but for the calls beneath
+loading. This issue is a seam and nothing more: each call
 outside that file keeps its arguments and gains a prefix. It adds no behaviour and no
 interface of its own; the calls take their shape when their files converge (M3) and when the
 formats get their issues (M3-11, M6-02, M6-05). The calls that run beneath map, demo and CON
@@ -774,6 +833,11 @@ The calls renamed, 111 in 13 files:
   original file, before every `#if`, and `<plat_file.h>` after `<plat_types.h>` in
   `G/trace.c`. An original file then keeps the `assert` it has: a later header brings
   `<assert.h>` in (M2-01, seen by its review).
+- `Engine/src/display.c` is the exception: its three assertions are the project's since
+  M2-04, because `<plat_frame.h>` reads `plat_types.h` after `<assert.h>`. Its include of
+  `"plat_file.h"` is the line after `#include <plat_frame.h>`, outside every `#if`, and the
+  three stay the project's: `display.c.o` imports `abort` and no `__assert_fail`, which
+  the acceptance command reads.
 - `CMakeLists.txt`: `plat_file.c` is built with the options of new code, in the library
   `plat`, where M2-04 put `plat_frame.c`. `duke3d` and `test_trace` link it:
   `G/trace.c` calls it now. A line that passes 100 columns is wrapped.
@@ -808,6 +872,21 @@ The calls renamed, 111 in 13 files:
   the four directory calls of `_dos_findfirst` and `_dos_findnext` in `G/global.c`. All of
   these are judged by the diff: with the prefix taken off the 20 names, the 13 files and
   `dukeunix.h` differ from the base by what is said above and nothing else.
+
+Settled after the first review (pull request 178, rejected on rows 13 and 21):
+
+- The cause of row 21 was this text: since M2-04 its two sentences on the include could
+  not both hold for `Engine/src/display.c`. The exception above and the new part of the
+  acceptance command settle it. The rename check cannot see what an include line changes;
+  `nm` and the preprocessor can.
+- The comment at the head of `Platform/src/plat_file.c` says what the file is and claims no
+  more than holds: the file and directory functions of the C library for the code outside
+  the platform layer. `plat_frame.c` and the calls beneath loading call the library too.
+- Seen by that review, left as it is: `plat_file.c` compiles here without its
+  `_POSIX_C_SOURCE` line (glibc 2.44); the test sees `plat_fclose`, `plat_fflush`,
+  `plat_fputs`, `plat_fseek`, `plat_closedir` and `plat_mkdir` succeed only; under
+  `PLATFORM_WIN32`, which no build compiles, `G/global.c:574` and `609` give `plat_open`
+  the flag `O_CREAT` and no third argument (M2-12).
 
 Settled from what its author raised (pull request 178):
 
@@ -1022,7 +1101,8 @@ The change:
 4. **SPDX:** the line `GPL-2.0-or-later` in the 20 files of `tools/`.
 5. **`README.md`,** written again, short: what the project is (AGENTS.md, section 1) and
    that it is not finished; that it ships no game data and needs the owner's own; what a
-   build needs and the two commands (`cmake -B build -S .`, `cmake --build build`); the
+   build needs (on Linux the eight packages M2-05 names, by their Ubuntu names) and the two
+   commands (`cmake -B build -S .`, `cmake --build build`); the
    licences by directory (`Engine/`: `Engine/BUILDLIC.TXT`, with his three lines quoted and
    his terms 2 and 3 in one sentence: distributed over the Internet only, free of charge;
    `Game/`: GPL v2 or later, `LICENSES/GPL-2.0-or-later.txt`; `Platform/`: the same with
@@ -1291,6 +1371,42 @@ and a palette of 6-bit values.
   palette, shows a frame and reads pixels back with `SDL_RenderReadPixels`. Measured in a
   trial program: with the software renderer that gives the palette's colours, and with a
   logical presentation it gives the letterboxed area alone.
+
+From an inventory read on 2026-12-06 on the branch of M2-05 before it merged (`316a3f4`),
+each to be checked when this issue is brought to standard:
+
+- The video size feeds the simulation: `ps[p].loogiex[x] = TRAND%xdim;` and the same with
+  `ydim` (`G/actors.c:2656-2657`, as `RECON: ACTORS.C:2743-2744`), and both fields are in the
+  trace. Mode setting alone writes `xdim` and `ydim` (`E/display.c:150-151`). So a trace
+  equals DOS at the size DOS ran, 320 by 200 in the oracle's config, and a change of size
+  during play changes simulation state.
+- Alt and Enter rebuild the video from inside the event filter, in the middle of a tic:
+  `fullscreen_toggle_and_change_driver` (`E/display.c:408`, called at 452) resets the view
+  and the palette and calls `_platform_init`, which seeds the host's `rand` again (702).
+- Mode setting is not the engine's. `vidoption` is forced to 1 (`E/display.c:1134`);
+  `numpages` is never assigned; there is no early return for an unchanged mode
+  (`KEN: ENGINE.C:2080`); `_setgamemode` gives 0 always and falls back to 640 by 480
+  (896-900), so the fallback of `G/game.c:8332-8339` never runs; the frame and the two
+  `horizlookup` tables are three host allocations where KEN has one block.
+- A palette change shows at once on DOS, where the DAC is written (`KEN: VES2.H:714-733`),
+  and at the next shown frame in the tree. `palto` lacks the wait of
+  `RECON: MENUES.C:3179-3180`. So a loop of fades shows no steps.
+- The 6-bit conversion is `(Uint8)((((float)v)/63.0)*255.0)` (`E/display.c:1272-1274`).
+- The tree letterboxes to the frame's own shape (`E/display.c:256-257`), so 320 by 200
+  shows as 16:10. The engine gives every mode the shape of 320 by 200:
+  `setaspect(65536L,(long)divscale16(ydim*320L,xdim*200L))` (`KEN: ENGINE.C:6407`). No
+  source says in words that the screen is 4:3.
+- The original's capture writes PCX files, `duke0000.pcx` and up, counted from 0 at each
+  run (`KEN: ENGINE.C:2607-2731`, `RECON: GAME.C:6655-6664`). The tree writes a BMP with
+  `SDL_SaveBMP`, under a name taken from `tempbuf` and not the one it builds
+  (`G/game.c:10644`, `10650`).
+- `printext256` shows a frame in the middle of drawing (`E/engine.c:7724`).
+- The game reads `ScreenMode`, `ScreenWidth` and `ScreenHeight` and never writes them
+  (`RECON: CONFIG.C:625-627`).
+- No source decides: what the 1.5 engine does in `setgamemode`, `setvesa`,
+  `getvalidvesamodes`, `nextpage` and `screencapture`, since it is an object file in RECON
+  and KEN is a later engine; which sizes `SETUP.EXE` can write; which modes a VESA BIOS
+  lists; the shape of the screen.
 
 ## M2-16 File calls beneath loading
 

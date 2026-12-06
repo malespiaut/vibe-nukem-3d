@@ -24,6 +24,7 @@ Prepared for public release: 03/21/2003 - Charlie Wiederhold, 3D Realms
 */
 //-------------------------------------------------------------------------
 
+#include "plat_file.h"
 #include "duke3d.h"
 
 
@@ -1513,13 +1514,13 @@ void copydefaultcons(void)
     for(i=0;i<3;i++)
     {
         fpi = TCkopen4load(defaultcons[i],1);
-        fpo = fopen( defaultcons[i],"wb");
+        fpo = plat_fopen( defaultcons[i],"wb");
 
         if(fpi == 0)
         {
 // CTW - MODIFICATION
 //          if(fpo == -1) fclose(fpo);
-            if(fpo == NULL) fclose(fpo);
+            if(fpo == NULL) plat_fclose(fpo);
 // CTW END - MODIFICATION
             continue;
         }
@@ -1535,10 +1536,10 @@ void copydefaultcons(void)
         fs = kfilelength(fpi);
 
         kread(fpi,&hittype[0],fs);
-        fwrite(&hittype[0],fs,1,fpo);
+        plat_fwrite(&hittype[0],fs,1,fpo);
 
         kclose(fpi);
-        fclose(fpo);
+        plat_fclose(fpo);
     }
 }
 

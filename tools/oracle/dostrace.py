@@ -11,6 +11,8 @@ data track named by the .cue in $DN3D_GAMEFILES/VERSION/cd. The install is copie
 duke3d.cfg beside this file as DUKE3D.CFG, the CD image and the boot floppy into one temporary
 directory, which is deleted at exit. QEMU's own temporary files go there too (TMPDIR). With
 --grpcon, GAME.CON and USER.CON of the copy are replaced by the files of those names in its GRP.
+With --replay, bytes 5 and 6 of the copy's demo, the volume and the level it plays counted from 0
+(RECON: GAME.C:8537 and 8538), are set from --map: E2L3.MAP gives 1 and 2.
 
 addr/VERSION.json holds the link-time addresses of each EXE, found by disassembly (LE object
 bases: code 0x10000; data 0xd0000 / 0xc0000). head is the first bytes of domovethings(),
@@ -107,6 +109,16 @@ def grp_file(grp_path, name):
             return d[off:off + size]
         off += size
     raise SystemExit('%s not in GRP' % name)
+
+
+def set_map(demo_path, map_name):
+    """Make the demo at demo_path play map_name, ExLy.MAP: bytes 5 and 6 become x-1 and y-1."""
+    m = re.fullmatch(r'E(\d+)L(\d+)\.MAP', map_name, re.I)
+    if not m:
+        raise SystemExit('--replay: %s is not ExLy.MAP' % map_name)
+    with open(demo_path, 'r+b') as f:
+        f.seek(5)
+        f.write(bytes([int(m.group(1)) - 1, int(m.group(2)) - 1]))
 
 
 def map_counts(m):
@@ -254,6 +266,8 @@ def prepare(a, tmp):
         for name in ('GAME.CON', 'USER.CON'):
             with open(os.path.join(cdrive, 'DUKE3D', name), 'wb') as f:
                 f.write(grp_file(os.path.join(cdrive, 'DUKE3D', 'DUKE3D.GRP'), name))
+    if a.replay:
+        set_map(os.path.join(cdrive, 'DUKE3D', a.demo), a.map)
     counts = map_counts(grp_file(os.path.join(src, 'DUKE3D.GRP'), a.map))
     boot = os.path.join(tmp, 'boot.img')
     make_boot(a.boot, boot, a.demo)
@@ -301,6 +315,8 @@ def main():
     ap.add_argument('--out', required=True, help='trace file to write')
     ap.add_argument('--grpcon', action='store_true',
                     help="replace GAME.CON and USER.CON of the install's copy by the GRP's own")
+    ap.add_argument('--replay', action='store_true',
+                    help="make the copy's demo play --map: bytes 5 and 6 set from it")
     ap.add_argument('--raw', help='also write the raw state stream here (large; for debugging)')
     ap.add_argument('--boot', default=os.path.join(HERE, '..', '..', 'build', 'boot.img'),
                     help='boot floppy of tools/oracle/mkboot.sh (default build/boot.img)')

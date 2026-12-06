@@ -7,8 +7,10 @@ Run through tools/oracle/regen.sh, which names itself in the messages:
   regen.sh --check [--only PREFIX]   compare new traces with the committed ones; write nothing
                                      under tests/
 Each line kept is a run of tools/oracle/dostrace.py in a session of its own, with its TMPDIR
-inside the script's temporary directory. The script waits for the runs in the order it started
-them and learns that one failed when it waits for that one; from then on no run is started.
+inside the script's temporary directory, and with --replay for a replay: a line whose name has
+an @, whose trace is written in the short form of docs/trace-format.md. The script waits for
+the runs in the order it started them and learns that one failed when it waits for that one;
+from then on no run is started.
 Exit 1 when a checked line is not identical or on a signal noted before the signals are blocked
 at the end; 2 on a usage or corpus error or a failed run, with one line on stderr; the status of
 mkboot.sh when the boot floppy cannot be made or fails its check. Needs $DN3D_GAMEFILES. Builds
@@ -43,6 +45,9 @@ import tempfile
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(ROOT, "tools", "trace"))
+from tracelib import short_line  # noqa: E402
+
 CORPUS = "tests/corpus.txt"
 BOOT = "build/boot.img"
 JOBS = 4  # seven at once missed boot timeouts
@@ -149,6 +154,8 @@ def start(tmp, i, fields):
             "--boot", BOOT, "--out", os.path.join(tmp, "%d.trace" % i)]
     if name.endswith("+grpcon"):
         args.append("--grpcon")
+    if "@" in name:
+        args.append("--replay")
     run_tmp = os.path.join(tmp, str(i))
     os.mkdir(run_tmp)
     with open(os.path.join(tmp, "%d.log" % i), "wb") as err:
@@ -205,6 +212,14 @@ def report_failure(tmp, kept, i):
     die(kept[i - 1][0] + ": dostrace.py failed and wrote nothing on stderr")
 
 
+def write_short(full, trace):
+    """Write the short form of the trace full to trace."""
+    with open(full) as f:
+        lines = f.read().splitlines()
+    with open(trace, "w") as f:
+        f.write("".join(short_line(line) + "\n" for line in lines))
+
+
 def results(tmp, kept, check_mode):
     """Write or compare each trace, in the corpus's order; 1 when a checked line differs."""
     status = 0
@@ -215,7 +230,10 @@ def results(tmp, kept, check_mode):
         new = os.path.join(tmp, "%d.trace" % i)
         if not check_mode:
             os.makedirs(os.path.dirname(trace), exist_ok=True)
-            shutil.move(new, trace)
+            if "@" in name:
+                write_short(new, trace)
+            else:
+                shutil.move(new, trace)
             print(name + ": written", flush=True)
             continue
         if not os.path.isfile(trace):
