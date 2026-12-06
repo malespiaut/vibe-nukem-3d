@@ -98,7 +98,9 @@ citation contradicts is row 13; the others are ignored.
 9. **Merge**, only after `ACCEPT`:
    - `git fetch origin`. If `origin/master` is no longer the commit `merged` was made from, make
      `merged` again and run the acceptance command and the trace tests in it. A failure is row 22,
-     and a second review says so. A pass needs no second review.
+     and a second review says so. A pass needs no second review. When every file the new commits
+     of `origin/master` change is under `docs/` (`git diff --name-only`) and no command of this
+     review reads one of them, `merged` stands as it is.
    - Squash: `gh pr merge N --squash --match-head-commit <head sha>`, with the pull request's title
      and number as the subject, and as the body the issue's id and title, `Closes` and the issue
      number, and each distinct `Co-Authored-By:` line of the branch's commits
@@ -131,7 +133,7 @@ citation contradicts is row 13; the others are ignored.
 | 18 | all | The author's text carries no output and exit status of the acceptance command, or of a run its issue asks the pull request to show, or they differ from the skeptic's own. |
 | 19 | all | The skeptic could not run a command the issue or this file requires and that exists in `head`. The verdict is then `REJECT: not verified`. |
 | 20 | all | `head` does not merge into the current `origin/master` without conflict. The author merges `master` into the branch; pushed history is not rewritten. |
-| 21 | all | The change departs from what the issue states (a value, a flag, a file) and the author's text does not say so. A stated departure is a note, and the verdict asks for the issue text to be corrected. |
+| 21 | all | The change departs from what the issue states (a value, a flag, a file) and the author's text does not say so. A stated departure is a note, and the verdict asks for the issue text to be corrected. A fact the text states counts as said, also where its list of departures leaves it out: that list is then a note. |
 | 22 | all | The acceptance command or a trace test fails on `head` merged into the current `origin/master`. The author merges `master` into the branch and answers. |
 
 What is not on the list and still looks wrong goes into the verdict as a note. A note does not

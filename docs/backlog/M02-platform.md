@@ -606,6 +606,16 @@ the reason `M2-01`: 83, 3 and 27 on `7fd5c42`.
   then sees the header's names and its `assert`, and compiles to the same code. On `33ffd8a`,
   after M2-03, the tree has 43 objects.
 
+Seen by its review, left as it is (pull request 169):
+
+- In `trace.h` the new include took the line of `#include <stdint.h>`, which the header
+  includes itself. `tests/unit/test_trace.c` keeps its own and uses no name of it now.
+- The acceptance command does not see whether `style-allow.txt` is there: without the file
+  `grep` fails as it does on an empty one.
+- In a tree where the branch is merged into `origin/master`, the command's `base` is
+  `origin/master` itself: its two checks then compare the merge with `master`.
+- `CMakeLists.txt:15` is 100 columns long.
+
 ## M2-14 baseline.py: a base that the tree's compile lines cannot build
 
 - Kind: non-simulation
