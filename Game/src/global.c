@@ -460,6 +460,18 @@ int FindDistance2D(int ix, int iy)
   ix= abs(ix);        /* absolute values */
   iy= abs(iy);
 
+  /* EXE 1.5 0xa41c9 to 0xa41d2: iy is 0, return ix */
+  if (iy == 0)
+  {
+     return ix;
+  }
+
+  /* EXE 1.5 0xa41d3, 0xa41d5, 0xa4207 to 0xa420a: ix is 0, return iy */
+  if (ix == 0)
+  {
+     return iy;
+  }
+
   if (ix<iy)
   {
      int tmp = ix;
