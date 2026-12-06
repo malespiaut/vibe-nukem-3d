@@ -1148,13 +1148,17 @@ Rules:
 
 - On `TERM` or `HUP`, `port.py` stops the port, removes its temporary directory and exits 1,
   with nothing on stdout. `INT` already does the first two; it exits 1 as well, without a
-  traceback. This holds from the start of `main` until the port has been stopped. Before
-  `main`, while Python starts, the signal does what Python does with it. With a usage error
-  found as well the exit status stays 2. Once the port has been stopped without a signal and
-  its trace read, the three are blocked: the result is printed and its exit status kept.
-- A host whose Python has no `signal.SIGHUP` or no `signal.pthread_sigmask` (Windows) still
-  runs `port.py`: a signal it lacks is left out, and without `pthread_sigmask` nothing is
-  blocked. Read in the code; this workflow has no such host.
+  traceback. This holds from the start of `main` until `main` looks for a signal, which it
+  does once, after the port has been stopped and its trace read. Before `main`, while Python
+  starts, the signal does what Python does with it. With a usage error found as well the exit
+  status stays 2. Just before it looks, `main` blocks the three; a signal after that changes
+  nothing: the result is printed and its exit status kept.
+- `port.py` names no signal that the host's Python lacks: `SIGHUP` is left out where `signal`
+  has none, and nothing is blocked where `signal.pthread_sigmask` does not exist (Windows has
+  neither). A signal that comes there after `main` has looked is noted and changes nothing all
+  the same. Read in the code, and run on 2026-12-06 with both names removed from `signal`: the
+  acceptance command ran its 2 tests, `OK`. This workflow has no such host, and whether the
+  rest of `port.py` works on one (the links, the name of the port's file) is not looked at.
 - A relative `DN3D_GAMEFILES` is read from the directory `port.py` was started in.
 - `tools/trace/test_port.py` is new: `unittest`, standard library only, no game file and no
   build of the port. It makes a tree in a temporary directory with copies of `tools/trace/`
