@@ -153,11 +153,12 @@ the issue describes, and fails only on ground it does not describe (an exported 
 read-only file, a path through a link), rejects when the change then writes outside what it says
 it writes, or loses data. Otherwise it is a note, and the coordinator decides whether the issue
 gets a sentence. Ground that the sentence names itself (a compiler, a system, a version) is
-described: a sentence that is false there rejects. A false sentence of the author's text
-about something other than the acceptance command is a note too, and so is one about what
-the command printed beside its result (a warning, a duration). A comment is read in its
-place: one inside a test speaks of that test's run. A comment reworded, or a blank line
-dropped, beside a line the issue changes is a note.
+described: a sentence that is false there rejects. So is an event it names (a signal), at
+every moment it can come, unless the sentence gives the limit. A false sentence of the
+author's text about something other than the acceptance command is a note too, and so is
+one about what the command printed beside its result (a warning, a duration). A comment is
+read in its place: one inside a test speaks of that test's run. A comment reworded, or a
+blank line dropped, beside a line the issue changes is a note.
 
 ## Verdict
 

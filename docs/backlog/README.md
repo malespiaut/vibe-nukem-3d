@@ -216,6 +216,7 @@ one fresh skeptic per round.
 | M2-05 SDL3 | 180 | accept | nothing; the table of calls read row by row against SDL's headers, six breaks killed, 120 replays equal before and after. Before the pull request the author stopped at a refused edit of a workflow; the issue then put eight X11 packages in the runner image and left the workflow alone |
 | M1-27 replay status | 181 | accept | nothing; 23 breaks killed, the file written again byte for byte, the traces of 123 lines equal on both trees. `master` moved with code (180) before the verdict: a second merged tree. Two more breaks survive that no sentence of the issue covers |
 | M2-10 licences | 182 | reject | row 13: `README.md` names Clang as a compiler that builds the tree, and it does not. The issue shared the cause: it asked for "what a build needs" and named no compiler. All else held: 45 breaks killed, the two texts byte for byte |
+| M2-10 licences | 182 | reject | second round, rows 21 and 13: a signal that comes while the self-test removes its directory leaves it, and the sentence the coordinator wrote into the issue after the first round said it could not. 53 breaks killed. The issue now names the mechanism and its limits |
 | M2-07 clock | 183 | reject | rows 21 and 13, the issue the cause of both: a test value it left open fails west of Greenwich ("in every time zone"), and a line number it told a comment to cite moved by the change's own include. 27 breaks killed, 123 traces equal on both trees |
 | M2-08 file seam | 178 | reject | rows 13 and 21: a comment that claims more than holds, and `display.c` lost the project's assertions through the place of one include. The issue shared the cause: two of its sentences could not both hold since M2-04 |
 | M2-08 file seam | 178 | accept | second round, on a new head: both points answered, eight breaks killed. `master` moved twice under it, once with code (176), which cost a second merged tree. One measured sentence of the issue had gone stale with the strict build |
@@ -289,6 +290,10 @@ one fresh skeptic per round.
   value given as a phrase ("one year after the epoch"), a line number of the tree that a
   comment was told to cite. An issue gives each test value as a number, names what a written
   file may claim, and has new comments cite names of the tree, never its line numbers.
+- A sentence the coordinator adds to an issue after a review is a claim like any other. One
+  said a directory is removed "on every way out", after three signals tried at three moments;
+  the next review found the moment where it is not (pull request 182, second round). What a
+  review saw at some moments is written as seen at those moments, with the limit.
 
 An author round took 3 to 37 minutes, a review 10 to 34, and a review costs more than the change
 it reads. Nothing is known yet about fixes and refactors of simulation code.
