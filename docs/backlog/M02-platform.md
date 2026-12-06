@@ -491,6 +491,41 @@ Sampled once per tic at a fixed point of the loop; no callback writes game state
 set, including the extended ones. Scaling of mouse and joystick stays as the tree has it; M6-10
 reads MACT's from the EXE.
 
+From an inventory read on 2026-12-06 on `cb19921`, each to be checked when this issue is
+brought to standard (the numbers move with M2-05):
+
+- One place reads SDL events, the loop of `handle_events` (`E/display.c:563`). It is reached
+  from `CONTROL_GetInput` (`G/control.c:490`), `KB_KeyWaiting` (`G/keyboard.c:109`),
+  `KB_FlushKeyboardQueue` (`:134`), `_nextpage` (`E/display.c:1451`), `_idle` (`:1744`) and
+  seven screens of `G/menues.c`. Its filter writes `KB_KeyDown`, `KB_LastScan` and
+  `keyIsWaiting` through `keyhandler` (`G/keyboard.c:92-97`), switches the video mode on
+  Alt and Enter (`E/display.c:487`) and ends the program on `SDL_QUIT` (`:549`). So keys
+  change within `menus`, `cheats` and a frame.
+- `getinput` is called from `faketimerhandler` alone (`G/game.c:820`), once for each tic it
+  admits, and reads events there through `CONTROL_GetInput`. In playback it is not called;
+  events are then read by `nonsharedkeys`, `probe` and `nextpage`.
+- The DOS keyboard is an interrupt: `KB_KeyDown` is `volatile` there
+  (`RECON: KEYBOARD.H:150`) and not in the tree.
+- `ACTION()` reads `KB_KeyDown` (`G/control.c:66`) where the original's `BUTTON()` reads
+  the button state `CONTROL_GetInput` left (`RECON: MACT/CONTROL.H:49`, `146-149`).
+- The table of `E/display.c` gives every `sc_` constant of `RECON: KEYBOARD.H` and has
+  no entry without one. An extended key goes through a prefix of 0xE0 to
+  `KB_KeyDown[0x5A]` and up; the release of Pause is dropped (`E/display.c:527-528`).
+- The tree has no queue of characters: `KB_Getch` gives the last scan code behind one flag
+  (`G/keyboard.c:113-125`), where `RECON: KEYBOARD.H:182-185` describes a queue.
+  `KB_FlushKeyboardQueue` clears `KB_KeyDown` as well (`G/keyboard.c:136`).
+- The mouse delta is multiplied by 4 (`E/display.c:1417`); the release of a mouse button
+  flips its bit; the joystick path uses floating point.
+- MACT has no source. Only the EXE decides: how its keyboard handler maps the 0xE0 and
+  0xE1 sequences and Pause; the size of the character queue and what a full one does;
+  whether `KB_FlushKeyboardQueue` and `CONTROL_ClearButton` clear `KB_KeyDown`; when
+  `CONTROL_GetInput` updates the button states; how mouse and joystick deltas are scaled.
+
+Not this issue's, seen by the same inventory: `getinput` puts `ud.auto_aim` and
+`ud.weaponautoswitch` in bits 6 and 7 of the input (`G/player.c:1874-1875`), where the
+original has Look_Left and Look_Right (`RECON: PLAYER.C:2553-2554`), and `processinput`
+reads those two keys itself (`G/player.c:2711`, `2725`). It goes with `player.c` in M3.
+
 ## M2-07 Clock through the platform layer
 
 - Kind: non-simulation
@@ -1085,6 +1120,27 @@ repositories (`SKEPTIC.md`, row 16).
 
 Known before it starts: `tests/unit/test_plat_frame.c` (M2-04) uses `setenv` and `unsetenv`,
 which MinGW-w64 does not declare.
+
+Measured on 2026-12-06 on `989f110`, to be used when this issue is brought to standard. Each
+compile line of `build/compile_commands.json` was given to the other compiler with
+`-fsyntax-only`; nothing was linked or run.
+
+- Clang 23.1, without `-fno-aggressive-loop-optimizations`, which it refuses: every file
+  passes but `Engine/src/engine.c`, with the 130 errors M2-02 removes. So after M2-02 a Clang
+  build needs that flag given to GCC alone. M3-01 has the sentence; this issue needs it
+  first.
+- MinGW-w64 GCC 16.2, with the SDL 1.2 headers of the Linux host. First layer: the two
+  headers for Microsoft's compiler stop 26 files (M2-10 removes them), and
+  `E/unix_compat.h:59` includes `sys/uio.h`, which MinGW-w64 lacks (28 files).
+- Behind those, with both out of the way, 20 errors are left in 6 files: `G/global.h:46`
+  stops with "Please define your platform", no `BYTE_ORDER` being defined (5 files);
+  `G/global.c` defines `strlwr`, `strupr`, `itoa`, `ltoa` and `ultoa` (lines 796 to 854)
+  with other types than MinGW-w64 declares; `G/dukeunix.h:96` gives `mkdir` two arguments (3
+  files); and the two calls of `tests/unit/test_plat_frame.c`.
+- Not measured: the link; SDL3 built for MinGW-w64; where Windows loads the program and
+  its heap, while CON code and the renderer keep pointers in 32 bits (M3-09); which tests of
+  the label `unit` can run on Windows (the tool tests use `sh`, Python and signals). Wine
+  and MinGW-w64 are on the local machine, so each can be measured there.
 
 ## M2-13 Project types in the trace files
 
