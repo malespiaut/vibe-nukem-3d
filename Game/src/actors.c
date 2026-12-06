@@ -6725,9 +6725,7 @@ void moveeffectors(void)   //STATNUM 3
 
                 p = findplayer(s,&x);
 
-				// FIX_00013: 3rd person camera view during demo playback can now be 
-				// turned off (no need to use hacked no-camera maps anymore)                
-                if( /*sprite[ps[p].i].extra > 0 && myconnectindex == screenpeek */ 0) // xduke remove camera view for the 1st player (notice myconnectindex is == 1 when replaying, dosent matter who recorded)
+                if( sprite[ps[p].i].extra > 0 && myconnectindex == screenpeek)
                 {
                     if( t[0] < 0 )
                     {
