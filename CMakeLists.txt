@@ -17,7 +17,7 @@ include_directories(Engine/src Game/src tools/tracespike/mixstub ${SDL12_INCLUDE
 set(G actors animlib config console control cvar_defs cvars dummy_audiolib game gamedef global
     keyboard menues player rts scriplib sector sounds)
 set(A fx_man dsl ll_man multivoc mv_mix mvreverb nodpmi pitch user usrhooks)
-set(E cache display draw dummy_multi engine filesystem fixedPoint_math mmulti network tiles)
+set(E cache display draw dummy_multi engine filesystem fixedPoint_math network tiles)
 list(TRANSFORM G PREPEND Game/src/ OUTPUT_VARIABLE G_SRC)
 list(TRANSFORM G_SRC APPEND .c)
 list(TRANSFORM A PREPEND Game/src/audiolib/ OUTPUT_VARIABLE A_SRC)
@@ -43,8 +43,8 @@ add_library(trace STATIC Game/src/trace.c)
 set_target_properties(trace PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
 target_include_directories(trace SYSTEM PRIVATE ${NEW_C_INCLUDES})
 
-# Archives keep the link from failing on symbols defined twice (usrhooks.c and sounds.c,
-# dummy_multi.c and mmulti.c). Link line of tools/tracespike/build-port.sh.
+# Archives keep the link from failing on symbols defined twice (usrhooks.c and sounds.c).
+# Link line of tools/tracespike/build-port.sh.
 # CMake wants a source for the executable; written once, so a rebuild does not relink.
 if(NOT EXISTS ${CMAKE_BINARY_DIR}/main.c)
     file(WRITE ${CMAKE_BINARY_DIR}/main.c "")
