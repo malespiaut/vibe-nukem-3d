@@ -51,7 +51,9 @@ contradicts is row 13; the others are ignored.
    - Twice means the same exit status and, where the command prints a result (a trace, a checksum,
      a count), the same result. The id of a throwaway commit, a temporary path and a duration are
      no results. The first run starts from a clean tree, the second from what the first left
-     behind (`build/`, `__pycache__`).
+     behind (`build/`, `__pycache__`). `build/refs/` leaves a tree clean: `fetch_refs.sh` may
+     run first.
+   - `baseline.py --check` and `style.py --check` are given the sha of `base`.
    - A checker or test label that `head` does not have, and a build directory other than `build`
      that no build file or script of `head` makes, are skipped and listed under "Not checked".
      That is not row 19. While no trace test exists, `build` is compiled only if the acceptance
@@ -110,7 +112,7 @@ contradicts is row 13; the others are ignored.
 | 8 | rename | `tools/check/bincmp.sh base head` reports a difference. |
 | 9 | drawing | A named frame is not equal on `head`, was already equal on `base`, or `tools/frame/status.py` got worse. |
 | 10 | non-simulation | The change has no test of its own and its acceptance command does not run the new code. Or the acceptance command still passes after the skeptic breaks, in a scratch copy, one thing the issue says is tested or checked. One single change for each such sentence or table row, and for each case of a sentence that lists several, made after the diff is read: a changed constant, a changed condition, a removed line, or a changed or missing file the check reads. Where a stated value lives only in the check itself, changing it there counts. Where the issue says the acceptance command cannot see a thing, the break is judged by the check the issue names instead. One change is repeated on what an earlier run left behind. The verdict quotes the issue for each survivor. Whatever else the skeptic breaks is a note, whether it survives or not. Files a run downloads and checks by hash may be put back between runs. Use `tools/check/mutate.py` when `head` has it and the command needs no git checkout: its copy has none. Without it: confirm that the file changed, and for Python delete `__pycache__` before each run, or a stale `.pyc` hides the change. |
-| 11 | all | Game data in the diff: a GRP, CON, ART, MAP, EXE, shipped demo, anything derived from one, a memory or frame dump. Trace and checksum files are not game data. |
+| 11 | all | Game data in the diff: a GRP, CON, ART, MAP, EXE, shipped demo, anything derived from one, a memory or frame dump. Trace and checksum files are not game data. In the text of a pull request: disassembly beyond the instructions at the addresses its issue names and the few around each that show the claim. |
 | 12 | all | A check made weaker and the issue did not ask for it: a mask, a removed or shortened corpus line, a status file that got worse, a new allowlist or `unreachable.txt` entry, a raised baseline, a disabled or skipped test, a loosened comparison. |
 | 13 | all | A citation that does not say what the code or the sentence citing it says; a comment or a sentence the diff adds that the issue, the code or its own citation contradicts; or a port used as evidence (EDuke32, xDuke, JFDuke3D, Rednukem, a `FIX_000nn` comment). `R13:` alone, with no EXE address, counts. |
 | 14 | all | A new dependency: something the build fetches, a submodule, a package a workflow installs for the build. |

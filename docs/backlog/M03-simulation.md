@@ -195,7 +195,9 @@ and `trace.c`, and regenerate the reference traces. A stronger check, not a weak
 
 Make `Game/src/actors.c` equal to RECON `ACTORS.C` built as 1.5. Every remaining hunk is on
 `tools/check/allowlist/actors.c.txt` with one of the five reasons. No rename, no reformatting, no
-split. `--zero` exits 0 when the file has no unlisted hunk.
+split. `--zero` exits 0 when the file has no unlisted hunk. The tree's comment on the SIDEBOLT1
+line, "l not defined here. Line is met in 2nd demo with l = 0", goes: since M1-09 `l` is -1
+there, and `converge.py` does not compare comments.
 
 ## M3-15 Converge player.c
 

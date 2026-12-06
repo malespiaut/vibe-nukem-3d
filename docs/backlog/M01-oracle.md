@@ -466,6 +466,12 @@ copy `python3 tools/check/converge.py --check` exits 0: the counts hold, since t
 hunk before. If yours counts a hunk more, the hunk goes on `tools/check/allowlist/actors.c.txt`
 with the reason `bug` and both addresses.
 
+Seen by its review: the value is a named constant, which counts one hunk more, on the
+allowlist. Only bit 0 of `l` is ever read before a write, so no trace tells -1 from what the
+EXE holds. That nothing writes the slot between the `ret` at 0x38bc9 and 0x2acc0, an interrupt
+on DOS for one, rests on the reference traces and on no disassembly. The older comment at
+`G/actors.c:2194` still says "with l = 0": M3-14 removes it.
+
 ## M1-10 Trace test in CTest and on the runner
 
 - Kind: non-simulation
