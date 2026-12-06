@@ -697,6 +697,20 @@ Not here: `tests/corpus-status.txt`, `status.py` and the tests of label `replay`
 replays of 1.4 and 1.3D (M4-02, M8-01). No divergence is fixed or masked here: the port equals
 DOS on the two replays measured, and nothing is known of the other 118.
 
+Seen by its review, left as it is (pull request 176):
+
+- Played without the test filter, the port differs from DOS on 72 of the 120 replays
+  (`1.5/demo2@E2L5` first at tic 1961, `1.5/demo3@E4L11` at 1069). M1-27 records each.
+- `--seed-tics` with a replay ends with exit 2 and one line, as `--equal-tics` does, but no
+  test reads it: with that half of the condition removed the tests pass.
+- A map of the form `ExLy` that no byte can hold (`E0L1`) ends `port.py` and `dostrace.py`
+  with a traceback and exit 1; the temporary directory is removed. `port.py` takes `ExLy`
+  in capitals only, `dostrace.py --replay` in either case.
+- The eight lines of 1.4 and 1.3D go through the changed tools too. The review made them
+  again: identical. The whole corpus took 91 minutes with four emulators.
+- `mutate.py` prints `killed` without the exit status of the command, so "exit 1" of a
+  broken run is read from the line it passes on.
+
 ## M1-13 Coverage of changed lines
 
 - Kind: non-simulation

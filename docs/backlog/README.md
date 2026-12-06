@@ -217,6 +217,7 @@ one fresh skeptic per round.
 | M2-09 sound off | 170 | accept | nothing; 77 files deleted, 26 functions that do nothing in their place, the three traces byte-equal to base. It stopped merging when 169 landed: its first review was stopped before a verdict and the author merged `master` |
 | M2-14 baseline.py own flags | 173 | accept | nothing; the review made ten cases of its own for the ends the self-test does not reach, and they hold. The tree of M2-05 was only simulated: its pull request is the first real run |
 | M2-13 trace types | 169 | accept | nothing; `<stdint.h>` left `trace.h`, which the issue did not say; `master` moved twice under the review, in `docs/` only, and each move cost it a merged tree |
+| M1-12 replays | 176 | accept | nothing; the review made all 123 traces of 1.5 again in 78 minutes with four emulators and each was identical, then the eight of 1.4 and 1.3D, which the changed tools make too. `master` moved with code under it and cost a second merged tree. Today the port differs from DOS on 72 of the 120 replays |
 | M1-25 regen.sh on signals | 156 | reject four times, accept | twice a moment where a shell trap fails; once the exit status while Python ends; once the pull request's text alone. Each time the issue was the cause or shared it |
 
 - A change can be accepted and still be wrong, when its issue is. M1-14 does what its issue says,
