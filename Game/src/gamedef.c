@@ -1368,7 +1368,7 @@ uint8_t  parsecommand(int readfromGRP)
 		{
 			int32_t params[30];
 
-			scriptptr--;
+			// No step back before the loop: 2003: GAMEDEF.C:1328-1330
 			for(j = 0; j < 30; j++)
         	{
 				transnum();
@@ -1477,6 +1477,9 @@ uint8_t  parsecommand(int readfromGRP)
 				lasermode = 0; // default (guess) when using 1.3d CONs
 			}
 		}
+
+		// Step forward after the loop: 2003: GAMEDEF.C:1399
+		scriptptr++;
 		return 0;
 
 	} // end of switch(tw)
