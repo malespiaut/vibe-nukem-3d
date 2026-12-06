@@ -25,6 +25,7 @@ Prepared for public release: 03/21/2003 - Charlie Wiederhold, 3D Realms
 //-------------------------------------------------------------------------
 
 #include "plat_file.h"
+#include "plat_clock.h"
 #if PLATFORM_DOS
 #include <conio.h>
 #include <dos.h>
@@ -124,8 +125,8 @@ void CONFIG_GetSetupFilename( void )
    }
 
    printf("Using Setup file: '%s'\n",setupfilename);
-   i=clock()+(3*CLOCKS_PER_SEC/4);
-   while (clock()<i){
+   i=plat_clock()+(3*CLOCKS_PER_SEC/4);
+   while (plat_clock()<i){
       ;
    }
 }

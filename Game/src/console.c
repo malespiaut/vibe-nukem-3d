@@ -1,4 +1,5 @@
 #include "plat_file.h"
+#include "plat_clock.h"
 #include "duke3d.h"
 #include "console.h"
 #include "cvars.h"
@@ -416,7 +417,7 @@ void CONSOLE_Render()
         minitext(283, iCurHeight, BUILD_NUMBER, 17,10+16);
 
         // Draw the cursor //Change the color every second
-        minitext(iCurWidth, iCurHeight,"_",(time(NULL)%2)+1,10+16);        
+        minitext(iCurWidth, iCurHeight,"_",(plat_time(NULL)%2)+1,10+16);        
     }
     else 
     if(g_CV_num_console_lines > 0)
