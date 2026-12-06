@@ -1095,8 +1095,10 @@ so (AGENTS.md, section 12).
 
 Measured on 2026-12-06 on `cb19921`, and counted again on `9930ac8`, where M2-05 landed:
 the 26 files of `Engine/src` and their three groups, the nine headers, the 28 files to
-delete, the 20 files without SPDX line and the lines of `README.md` are as below. The run of
-`bincmp.sh` in a scratch tree was not made again; the build has more objects now.
+delete, the 20 files without SPDX line and the lines of `README.md` are as below.
+`bincmp.sh` compares SDL3's objects too since M2-05: `bincmp: 361 objects equal` between
+`9930ac8` and `2d55a42`, in 77 seconds. Its run in a scratch tree with this change was not
+made again.
 
 - The tree has no licence text. Ken Silverman's is `build/refs/ken/BUILDLIC.TXT` (71 lines,
   3087 bytes, CRLF, sha256 `54856ef1e01f294f2aef48c2e094deceac489e9533be55f1c946da8a44808519`),
@@ -1227,6 +1229,25 @@ the picture is not decided. `icon.h` stays until it is.
   changes the compiled code.
 - Not tested by it: a build under MinGW-w64 (M2-12); what `README.md` says beyond the three
   lines; that the exception's text is the one above, which the review reads.
+
+Settled from what its author raised (pull request 182):
+
+- `Engine/src/icon.h` gets its notice, as the list of the eleven files says. That is the one
+  change to it; whether the file stays is the owner's, as said above.
+- The three lines of a notice are written as the twelve files that have them write them:
+  from `//`, without the seven spaces that stand before them in `BUILDLIC.TXT`.
+- `--self-test` reads the two released texts from the checkout that holds the tool, since
+  it cannot carry their text, and exits 2 without them. It has one case beyond the list: an
+  argument the tool does not know is exit 2, seen inside a repository.
+- `licences.py` lists the tree with `git ls-files`, so a break of the tree is made in a
+  worktree: a copy by `mutate.py` has no checkout and shows the self-test alone.
+- The comment of `CMakeLists.txt` above the `-O0` of `premap.c` names
+  `Game/src/Makefile.am` as a file that is there. It says instead that the build file the
+  tree came with did so. `tools/tracespike/build-port.sh:18`, which names it too, is the
+  throwaway harness and stays.
+- Counted by the author on `d189218`: 52 findings before the change; after it
+  `licences: no finding in 314 files`, 24 cases of the self-test,
+  `bincmp: 361 objects equal`, and about 80 seconds for the acceptance command.
 
 Not here: the 14 files of `Game/src` that name no licence (`console.c console.h cvars.c
 cvars.h cvar_defs.c cvar_defs.h` go with M5, `DbgHelp.h` and `dukewin.h` with M2-17;
