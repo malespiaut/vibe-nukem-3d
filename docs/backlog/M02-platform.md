@@ -1316,6 +1316,42 @@ and a palette of 6-bit values.
   trial program: with the software renderer that gives the palette's colours, and with a
   logical presentation it gives the letterboxed area alone.
 
+From an inventory read on 2026-12-06 on the branch of M2-05 before it merged (`316a3f4`),
+each to be checked when this issue is brought to standard:
+
+- The video size feeds the simulation: `ps[p].loogiex[x] = TRAND%xdim;` and the same with
+  `ydim` (`G/actors.c:2656-2657`, as `RECON: ACTORS.C:2743-2744`), and both fields are in the
+  trace. Mode setting alone writes `xdim` and `ydim` (`E/display.c:150-151`). So a trace
+  equals DOS at the size DOS ran, 320 by 200 in the oracle's config, and a change of size
+  during play changes simulation state.
+- Alt and Enter rebuild the video from inside the event filter, in the middle of a tic:
+  `fullscreen_toggle_and_change_driver` (`E/display.c:408`, called at 452) resets the view
+  and the palette and calls `_platform_init`, which seeds the host's `rand` again (702).
+- Mode setting is not the engine's. `vidoption` is forced to 1 (`E/display.c:1134`);
+  `numpages` is never assigned; there is no early return for an unchanged mode
+  (`KEN: ENGINE.C:2080`); `_setgamemode` gives 0 always and falls back to 640 by 480
+  (896-900), so the fallback of `G/game.c:8332-8339` never runs; the frame and the two
+  `horizlookup` tables are three host allocations where KEN has one block.
+- A palette change shows at once on DOS, where the DAC is written (`KEN: VES2.H:714-733`),
+  and at the next shown frame in the tree. `palto` lacks the wait of
+  `RECON: MENUES.C:3179-3180`. So a loop of fades shows no steps.
+- The 6-bit conversion is `(Uint8)((((float)v)/63.0)*255.0)` (`E/display.c:1272-1274`).
+- The tree letterboxes to the frame's own shape (`E/display.c:256-257`), so 320 by 200
+  shows as 16:10. The engine gives every mode the shape of 320 by 200:
+  `setaspect(65536L,(long)divscale16(ydim*320L,xdim*200L))` (`KEN: ENGINE.C:6407`). No
+  source says in words that the screen is 4:3.
+- The original's capture writes PCX files, `duke0000.pcx` and up, counted from 0 at each
+  run (`KEN: ENGINE.C:2607-2731`, `RECON: GAME.C:6655-6664`). The tree writes a BMP with
+  `SDL_SaveBMP`, under a name taken from `tempbuf` and not the one it builds
+  (`G/game.c:10644`, `10650`).
+- `printext256` shows a frame in the middle of drawing (`E/engine.c:7724`).
+- The game reads `ScreenMode`, `ScreenWidth` and `ScreenHeight` and never writes them
+  (`RECON: CONFIG.C:625-627`).
+- No source decides: what the 1.5 engine does in `setgamemode`, `setvesa`,
+  `getvalidvesamodes`, `nextpage` and `screencapture`, since it is an object file in RECON
+  and KEN is a later engine; which sizes `SETUP.EXE` can write; which modes a VESA BIOS
+  lists; the shape of the screen.
+
 ## M2-16 File calls beneath loading
 
 - Kind: refactor
