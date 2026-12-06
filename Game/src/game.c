@@ -54,6 +54,7 @@ Prepared for public release: 03/21/2003 - Charlie Wiederhold, 3D Realms
 #include <sys/stat.h>
 
 #include "global.h"
+#include "trace.h"
 
 
 #define MINITEXT_BLUE	0
@@ -9499,6 +9500,7 @@ uint8_t  domovethings(void)
     short i, j;
     uint8_t  ch;
 
+    trace_tic();
 
     for(i=connecthead;i>=0;i=connectpoint2[i])
         if( sync[i].bits&(1<<17) )
