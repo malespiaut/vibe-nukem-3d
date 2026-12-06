@@ -1847,6 +1847,10 @@ void uninittimer(void)
 	timerticspersec = 0;
 }
 
+// One game tic in totalclock units: TICSPERFRAME, TICRATE/g_iTicksPerFrame, 120/26 in integer
+// division (Game/src/duke3d.h:190, Game/src/game.c:83 and 84).
+#define UNTIMED_TIC_CLOCK 4
+
 //
 // sampletimer() -- update totalclock
 //
@@ -1854,7 +1858,17 @@ void sampletimer(void)
 {
 	int64_t i;
 	int32_t n;
+	const char *untimed = getenv("DN3D_UNTIMED");
 	
+	// DN3D_UNTIMED=1: each call adds one tic and reads no host clock.
+	if (untimed == NULL) {
+		untimed = "";
+	}
+	if (strcmp(untimed, "1") == 0) {
+		totalclock += UNTIMED_TIC_CLOCK;
+		return;
+	}
+
 	if (!timerfreq) return;
 
 	TIMER_GetPlatformTicks(&i);

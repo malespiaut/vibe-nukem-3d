@@ -38,6 +38,13 @@ with open(os.environ["DN3D_TRACE"], "a") as f:
     f.write("".join(line + "\\n" for line in lines))
 """
 
+# PLAY, but exits at once unless DN3D_UNTIMED is 1 in its environment.
+UNTIMED = """
+import os, sys
+if os.environ.get("DN3D_UNTIMED") != "1":
+    sys.exit(1)
+""" + PLAY
+
 
 def alive(pid):
     try:
@@ -100,6 +107,7 @@ class Port(unittest.TestCase):
 
     def start(self, gamefiles, *options):
         env = dict(os.environ, DN3D_GAMEFILES=gamefiles, TMPDIR=self.tmp)
+        env.pop("DN3D_UNTIMED", None)  # test_untimed shows port.py sets it itself
         port = os.path.join(self.tree, "tools", "trace", "port.py")
         self.proc = subprocess.Popen([sys.executable, port, NAME, *options], cwd=self.cwd, env=env,
                                      stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
@@ -126,6 +134,13 @@ class Port(unittest.TestCase):
         self.standin(PLAY)
         # Without options port.py prints the line of tracediff.py; with --equal-tics, "equal".
         self.start("gamefiles", "--equal-tics", str(self.tics))
+        out, _ = self.proc.communicate(timeout=WAIT_S)
+        self.assertEqual(out, "equal\n")
+        self.assertEqual(self.proc.returncode, 0)
+
+    def test_untimed(self):
+        self.standin(UNTIMED)
+        self.start(os.path.join(self.cwd, "gamefiles"), "--equal-tics", str(self.tics))
         out, _ = self.proc.communicate(timeout=WAIT_S)
         self.assertEqual(out, "equal\n")
         self.assertEqual(self.proc.returncode, 0)

@@ -4,12 +4,13 @@
 
 Usage: port.py NAME [--equal-tics N] [--columns LIST] [--seed-tics N]
 
-Runs build/duke3d with DN3D_TRACE in a temporary directory that holds links to the GRP and to
-the demo of $DN3D_GAMEFILES/1.5/c-drive/DUKE3D and a copy of tools/oracle/duke3d.cfg; a relative
-DN3D_GAMEFILES is read from the directory port.py was started in. Stops the port when its trace
-has the corpus line's TICS lines, when it exits, after 600 seconds, or on TERM, HUP or INT, and
-removes the directory. Compares the first TICS lines with tests/traces/NAME.trace; a tic the port
-did not reach differs.
+Runs build/duke3d with DN3D_TRACE, and with DN3D_UNTIMED=1: each call of the port's sampletimer
+then adds one tic to its clock and reads no host clock. It runs in a temporary directory that
+holds links to the GRP and to the demo of $DN3D_GAMEFILES/1.5/c-drive/DUKE3D and a copy of
+tools/oracle/duke3d.cfg; a relative DN3D_GAMEFILES is read from the directory port.py was
+started in. Stops the port when its trace has the corpus line's TICS lines, when it exits, after
+600 seconds, or on TERM, HUP or INT, and removes the directory. Compares the first TICS lines
+with tests/traces/NAME.trace; a tic the port did not reach differs.
 
 Without options: exit 0 when every tic is equal, else 1 with the first line tracediff.py prints.
 --equal-tics N: tics 0 to N-1 equal, in the columns of --columns LIST (comma-separated) if given.
@@ -106,7 +107,8 @@ def run_port(exe, install, demo, tics, tmp):
     trace = os.path.join(tmp, "port.trace")
     if stopped:
         return []
-    env = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy", DN3D_TRACE=trace)
+    env = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy", DN3D_TRACE=trace,
+               DN3D_UNTIMED="1")
     proc = subprocess.Popen([exe, "/d" + demo_file], cwd=tmp, env=env, stdin=subprocess.DEVNULL,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
