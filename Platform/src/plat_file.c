@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later WITH AdditionRef-Build-linking-exception
-// The one file that calls the file and directory functions of the C library (AGENTS.md
-// section 11).
+// The file and directory functions of the C library for the code outside the platform layer
+// (AGENTS.md section 11).
 #define _POSIX_C_SOURCE 200809L // open, read, write, close, lseek, mkdir, unlink, opendir
 
 #include <fcntl.h>

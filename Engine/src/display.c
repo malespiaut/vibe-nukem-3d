@@ -13,7 +13,6 @@
  * See the included license file "BUILDLIC.TXT" for license info.
  * This file IS NOT A PART OF Ken Silverman's original release
  */
-#include "plat_file.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdarg.h>
@@ -72,6 +71,7 @@ void TIMER_GetPlatformTicks(int64_t* t);
 #include "draw.h"
 #include "cache.h"
 #include <plat_frame.h>
+#include "plat_file.h"
 
 
 /*
