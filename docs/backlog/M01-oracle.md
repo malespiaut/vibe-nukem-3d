@@ -299,6 +299,14 @@ Goal: the port writes the same trace line as the oracle at every entry of `domov
   When `tools/check/style.py` is in the tree (M11-01), each new C file gets a row in
   `tools/check/style-allow.txt` for the rule `type`, with its count and the reason `M2-01`.
   `baseline.py --check` measures the new files from 0: no warning, no function over 70 lines.
+  `assert` and `countof` arrive with M2-01 as well, and there is no platform layer yet: until
+  then the new files have compile-time checks only, a macro of their own for the length of an
+  array, and call libc directly.
+- `CMakeLists.txt` compiles the new C files with the flags of AGENTS.md section 6 for new
+  files, and with `-fcommon`, since the original headers define variables. The directories of
+  those headers are system include directories for the new files, so that a warning of an
+  original header does not stop their build (until M2-02). `enable_testing()` and the unit
+  test are added there.
 - Serialise into the DOS layouts of `docs/trace-format.md` field by field (`tools/trace/psfields.py`
   has every offset of the 911-byte player record), apply the masks, CRC32 with the zlib polynomial.
   Never hash a host struct.
@@ -316,7 +324,9 @@ Goal: the port writes the same trace line as the oracle at every entry of `domov
   `DN3D_TRACE` in a temporary directory that holds links to the GRP and to the demo file of the
   1.5 install under `$DN3D_GAMEFILES`, and a copy of `tools/oracle/duke3d.cfg`. Stop the port when
   its trace has `TICS` lines, or after 600 seconds, and remove the directory. Compare the first
-  `TICS` lines with `tests/traces/NAME.trace`; a tic the port did not reach differs.
+  `TICS` lines with `tests/traces/NAME.trace`; a tic the port did not reach differs. The port
+  does not end with the demo: it plays the next one and its tic number runs on, so the lines
+  after the first `TICS` are of no use.
 - Without options: exit 0 when every tic is equal, else exit 1 with the line `tracediff.py`
   prints for the first divergence. `--equal-tics N`: exit 0 when tics 0 to N-1 are equal.
   `--columns LIST` makes `--equal-tics` compare only the columns it names, separated by commas,
@@ -1020,7 +1030,9 @@ the runner sends more than one signal.
 
 - On `HUP`, `INT` or `TERM` the script stops every run, the one it is waiting for included,
   removes its temporary directory and exits 1. It does not wait for a run to end by itself. A
-  signal that arrives during that clean-up changes nothing.
+  signal that arrives during that clean-up changes nothing. A signal that arrives while
+  `mkboot.sh` or `tracediff.py` runs is acted on when that command ends: a shell runs a trap
+  after the command in the foreground.
 - A failing run that wrote nothing on stderr: exit 2, and the one line on stderr is the
   script's own, starts with `regen.sh: ` and holds the name of the corpus line. A failing run
   that wrote something: its last line, as before.
@@ -1033,7 +1045,11 @@ the runner sends more than one signal.
   makes a tree in a temporary directory with copies of `tools/oracle/regen.sh` and `tools/trace/`,
   a stand-in for `tools/oracle/dostrace.py` and for `tools/oracle/mkboot.sh`, and a corpus of its
   own, and runs the copy there with `DN3D_GAMEFILES` naming an empty directory. How the stand-in
-  is told to sleep, fail or write a trace is the author's choice.
+  is told to sleep, fail or write a trace is the author's choice. The copy runs under the shell
+  that runs the test, so that `dash tools/oracle/regen_test.sh` tests the script under dash.
+  The stand-in takes a second to end on `TERM`, so that the second signal of the case below
+  arrives during the clean-up: with a stand-in that ends at once the case would pass without
+  the rule.
 - It prints one line for each case, `ok NAME` or `FAIL NAME: ` and what it saw, and exits 1 when
   a case failed. Without a temporary directory it exits 2 with one line on stderr. It removes
   its temporary directory and leaves no process, whatever its exit status. A case that waits
@@ -1053,6 +1069,8 @@ the runner sends more than one signal.
 - Before the change, from the table above: `FAIL signal`, `FAIL second signal`,
   `ok failing run`, `FAIL silent run`, `FAIL no corpus`, `ok check`. The first commit holds the
   test alone; the pull request shows its six lines. Other lines there: stop and report them.
+  What follows `FAIL NAME: ` is not fixed: `second signal` can count more than one stand-in,
+  since one that was sent `TERM` is still ending.
 - Not tested: `HUP` and `INT`, a signal during the comparison, a corpus that exists and cannot
   be read. The acceptance command starts no emulator: run `sh tools/oracle/regen.sh --check`
   once by hand on the data and paste its eleven lines and exit status.
