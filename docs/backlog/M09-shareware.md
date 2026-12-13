@@ -377,6 +377,25 @@ agent's commit merged with `16e36fb` in a scratch tree:
 - Not run by the coordinator: the test's cases one by one, the breaks, the run without the
   network. The tool's code was read: it writes to `DIR` alone.
 
+Settled from what its author raised (pull request 201):
+
+- Where this text is silent the author kept the draft's choices: the constants `TIMEOUT_S` (60)
+  and `USAGE`; the exception `Refused` for a refusal; `http.client.HTTPException` caught with
+  `OSError` as an error of reading the address; in the test a class `Base` with no test of its
+  own, the names of the tests of `Check` and `Signals`, and `socket.setdefaulttimeout(10)` in
+  `test_no_answer`. None of them is a rule of this issue.
+- `os.makedirs` stands inside the `try` whose `finally` removes the `.part` files and a `DIR`
+  the call made. A signal between the line that notes whether `DIR` was there and that `try`,
+  or during the removal, can leave a `DIR`: no such moment is tested, as "The tool" says.
+- The comment the draft put above the test in `CMakeLists.txt` is not there: the file gains the
+  `add_test` and the name on the line of the labels, as "The test" says.
+- The branch holds a merge of `d75a7e1` (M3-08), which landed first.
+- The author's numbers on `be5b241`, to be compared with the review's: the command exits 0 in
+  28.1 seconds from a tree with no `build/` (`100% tests passed out of 1`, `written`, `ok`)
+  and in 2.3 on what that left (`ok` twice); on `551c017` it exits 8 after 22 seconds with
+  `No tests were found!!!`. The test alone: 21 tests, 1.5 seconds. 41 breaks, each killed: 38 of
+  the code, run without the network, and 3 of the registration.
+
 ## M9-02 Oracle on the shareware EXE
 
 - Kind: non-simulation
