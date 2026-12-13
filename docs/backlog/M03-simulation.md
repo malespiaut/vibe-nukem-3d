@@ -1769,6 +1769,35 @@ Changed after the first review (pull request 200, rejected on `75abd20`), 2026-1
   bytes from `48a1fbe` and `75abd20`; `covered.py` names the six lines given above; 70 breaks
   of listed things killed on `f6c3711`, two made again on `75abd20`.
 
+Settled from what its author raised in its answer (pull request 200, head `6e16607`):
+
+- One commit on `75abd20`, in `tests/unit/test_version.c` alone: `make_top` reads `TEMP`
+  where `_WIN32` is defined; the comment at the define is `// mkdtemp` (with `-std=c17`, GCC
+  and Clang report `mkdtemp` alone as undeclared without it); the head comment names the
+  directory in the words of `test_plat_file.c` and says of the removal: at the end, and on
+  `SIGABRT` once `make_top` has set the handler, with what the author saw. No merge; the
+  branch merges into `0148dc9`, where M9-01 has landed.
+- What the author saw for that comment, each break undone at once. An assertion that fails
+  with no file open (the expected digest of `abc` changed): on Linux exit 134 and the
+  directory removed; under Wine `ctest` exit 8 and the directory removed from the `Temp` of
+  the prefix. The assertion of `write_file` made to fail while its file is open: on Linux
+  the directory removed; under Wine a directory `version.XXXXXX` stays in the `Temp` of the
+  prefix with a file `abc.grp` of 0 bytes. The machine's `/tmp` got nothing in either.
+- Not seen by the author: an assertion of `make_top` before the handler is set (the comment
+  claims nothing before it); an assertion inside `version.c` while it holds the file open,
+  under Wine.
+- The author's numbers. On `75abd20` the cross build's `ctest -R "^version"` makes
+  `version.XXXXXX` under `dosdevices/z:/tmp`, the machine's `/tmp`, for `version` and for
+  `version_messages`. On `6e16607`: the cross build passes `ctest -L unit`, 21 of 21, in 61
+  seconds; those two directories are made and removed under
+  `build-mingw/wineprefix/drive_c/users/NAME/AppData/Local/Temp` and `/tmp` holds no
+  `version.*`; on Linux under `TMPDIR`. The acceptance command exits 0 in 413 seconds from
+  a tree with no `build/` and in 474 on what that left: 4 of 4, 35 of 35, 120 of 120.
+  `licences.py`, `layers.py`, `style.py --check` and `baseline.py --check` against `48a1fbe`
+  exit 0. Not made again on `6e16607`: `covered.py`, the traces of base against head, the
+  plays of the installs, the breaks of `version.c` and `game.c`, and the checks the text
+  gives for `75abd20`.
+
 ## M3-11 Demo files in the 1.5 format, both ways
 
 - Kind: fix
