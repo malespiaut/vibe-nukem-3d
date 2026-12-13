@@ -43,6 +43,14 @@ decodes the port's save and the EXE's save of the same tic (decoder: `tools/trac
 and compares section by section, with the masks of the trace format for the fields drawing writes.
 Each record has a compile-time size check.
 
+Known since M3-09 was brought to standard: the ten lines of `Game/src/menues.c` that tell a
+script address from a number use `SCRIPT_BASE` since M3-09, and no test ran them: this
+issue's comparison is their first. The lines of `actorscrptr[]` and `animateptr[]` kept
+their host casts. A number of a CON file that lies in the range of the addresses of the
+oracle's run and not in the port's, or the other way, gives a file that differs (M3-09, "The
+base"): none is in the 1.5 CON files.
+
+
 ## M6-03 The port loads a DOS savegame
 
 - Kind: fix
@@ -64,6 +72,11 @@ line N of the reference trace. The reverse, the EXE loading the port's save, wit
 
 `RECON: MENUES.C` has 3 conditional lines in `loadplayer` and 2 in `savetemp` between 1.4 and 1.5.
 Branch on the version, citing the 1.4 EXE.
+
+Known since M3-09 was brought to standard: `SCRIPT_BASE` is the link address of `script[]`
+in 1.5; `tools/oracle/addr/1.4.json` has `0x13d128` for 1.4. The base changes no play; it
+shows in a savegame of a CON file with a number in the range (M3-09, "The base").
+
 
 ## M6-05 DUKE3D.CFG both ways
 

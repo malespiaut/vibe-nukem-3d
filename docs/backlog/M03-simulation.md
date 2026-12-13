@@ -1222,6 +1222,14 @@ for the cause; nobody read what the tree does there or what the EXE holds before
 and `hittype[]`. Whether this is the third place above or a fifth is to be said then. The
 line that shows it is in the corpus: this issue moves `own/holo` to `equal`, or says why not.
 
+Known since M3-09 was brought to standard, to be read when this issue is: `script_read`
+and `script_from_word` of M3-09 stop the program when a word that is no script address is
+read as one. Two such words are known (M3-09, "Why addresses"): the counter of the pipe bomb
+and the action word 2048 that the tree's `FIX_00093` sets to 0. Where a play of the EXE is
+found to read through one, what it reads is this issue's kind of read. None is known in the
+corpus.
+
+
 ## M3-08 CON compiler as the original
 
 - Kind: fix
@@ -1481,31 +1489,236 @@ Seen by its review, left as it is (pull request 199, accepted, merged as `d75a7e
 - Four table lines the change adds to `docs/trace-format.md` are over 100 columns, as older
   lines of that document are.
 
-## M3-09 CON words are 32-bit indexes
+## M3-09 CON words hold script addresses on the EXE's link base
 
 - Kind: refactor
 - Depends: M1-13, M3-08
-- Traces: unchanged
-- Acceptance: `sh -c 'cmake --build build -j && ! readelf -h build/duke3d | grep -q "EXEC " && ctest --test-dir build -L "retail|replay" --output-on-failure && python3 tools/trace/script.py 1.5 && python3 tools/check/covered.py origin/master HEAD'`
+- Traces: unchanged: the trace writes a script address as its word index, on both sides
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -R "^script_word$" --no-tests=error --output-on-failure && ctest --test-dir build -L "unit|retail|replay|own" -j8 --no-tests=error --output-on-failure && python3 tools/trace/script.py 1.5 && sh tools/check/fetch_refs.sh && python3 tools/check/converge.py --check && python3 tools/check/covered.py origin/master HEAD'`
 - Runs on: data
 
-The tree keeps host pointers in 32-bit script slots and so links only as a non-PIE program
-(`G/gamedef.c:486, 631, 789, 843, 1020, 1101, 1588`; read back at `1769, 1901, 2040, 2227, 2582` and
-`G/game.c:5905, 5953`). Store what the EXE stores, a 32-bit word, holding a word index where the
-EXE holds an address, with the flag array the savegame code already has (2003: `MENUES.C:586-599`).
-`hittype[].temp_data` follows. Remove `-no-pie`.
+Goal: the 32-bit words of `script[]`, `labelcode[]` and `hittype[].temp_data` that hold a
+script address hold a number that does not depend on where the host put the program: the link
+address of `script[]` in the 1.5 EXE plus 4 times the word index. Today they hold the low half
+of a host pointer, which is the whole pointer only because the program is linked with
+`-no-pie`. The old text of this issue asked for word indexes and for `-no-pie` to go. Neither
+is done here: "Why addresses" and "Not here" say why.
 
-Known before it starts: the renderer keeps pointers in 32 bits too (`FP_OFF`,
-`E/unix_compat.h:28`, and the 26 casts to `int32_t` that M2-02 made visible in
-`E/engine.c`; evidence 1a). No issue has them yet, and a program linked without `-no-pie`
-cannot run before they are gone.
+**What the tree has**, at `bd95553` (no pull request merged since changes `Game/src/`). Seven
+stores of a host pointer into a 32-bit word, and the words read back through a cast.
 
-Known since the review of pull request 199 (M3-08), to be read when this issue is brought to
-standard: `script_word` of `Game/src/script_dump.c` turns a pointer into the word the EXE's
-dump is compared by, and neither of its two bounds is seen by a test (`v > base` and
-`v <= end` each still give `equal: 20 tables`); the comment above the size checks of that
-file says the port's arrays have the EXE's sizes, and `actortype` has 9216 entries against
-6144. Both lines change with the words this issue stores.
+Table A, the stores, all in `Game/src/gamedef.c`:
+
+| Function | Line | Stores | Source |
+|---|---|---|---|
+| `parsecommand`, `state` | 487 | `labelcode[labelcnt]` | `RECON: GAMEDEF.C:5281` |
+| `parsecommand`, `move`, `ai`, `action` | 632, 790, 844 | `labelcode[labelcnt++]` | `RECON: GAMEDEF.C:5494, 5649, 5707` |
+| `parsecommand`, `else` | 1021 | `*tempscrptr` | `RECON: GAMEDEF.C:5965` |
+| `parsecommand`, the `if` family | 1102 | `*tempscrptr` | `RECON: GAMEDEF.C:7321` |
+| `loadefs` | 1581 | `*script`, the end of the script | `RECON: GAMEDEF.C:8889`, `EXE 1.5 0x3b2f5` |
+
+Table B, the reads. Each casts a word, or a word plus a number of bytes, to a pointer:
+
+| Function | Reads | Source | Kind |
+|---|---|---|---|
+| `alterang`, `move` | `g_t[1]`, and 4 bytes on | `RECON: GAMEDEF.C:9073-9080, 9207-9210` | value at a byte address |
+| `parseifelse` | `*(insptr+1)` | `RECON: GAMEDEF.C:9347` | jump |
+| `parse`, `ai` | `g_t[5]`, `+4`, `+8` | `RECON: GAMEDEF.C:9534-9536` | value at a byte address |
+| `parse`, `else` and `state` | `*(insptr+1)` | `RECON: GAMEDEF.C:9563, 9922` | jump |
+| `execute` | `g_t[4]+16`, `+12`, `+4` | `RECON: GAMEDEF.C:11338-11344` | value at a byte address |
+| `animatesprites` of `Game/src/game.c` | `t4+8`, `t4` | `RECON: GAME.C:5643, 5691` | value at a byte address |
+
+`Game/src/menues.c` tells an address from a number by a range test on `&script[0]` when it
+saves and loads a game: ten lines, `RECON: MENUES.C:409, 438, 736, 739, 751, 775, 777, 782,
+787, 800`. `Game/src/trace.c` (`encode_script`) and `Game/src/script_dump.c` (`script_word`)
+turn the host's words into word indexes for the trace and for the dump of M3-08.
+
+**Why addresses and not indexes.** The source computes with byte addresses: `g_t[4]+16`,
+`g_t[5]+8`, `t4+8`, and the range test of the savegame code. A word that holds an address on
+a fixed base keeps each of those expressions as the source has it; a word index would change
+them all. It also keeps apart what the EXE keeps apart: a word that is no script address
+stays a number that `script_read` can refuse by name. Two such words are known. `t[4]++` of
+the pipe bomb (`RECON: ACTORS.C:4208`) counts in the word that `execute` and `animatesprites`
+read as an action address for a sprite they reach. The tree's `FIX_00093` in `parse`
+(`Game/src/gamedef.c`, the `action` case) sets an action word of 2048 to 0, with a comment
+that the CON code of 1.3 and 1.4 gives that number where an address belongs; it is another
+port's change, M3-17 removes it, and it stays here. Whether the 1.5 EXE reads through such a
+word in any play was not measured; no line of the corpus does in the simulation (the trace
+tests pass with a `script_read` that stops there).
+
+**The base.** `SCRIPT_BASE` is `0x13f0e8`: the address `script[]` has in the 1.5 EXE as it
+is linked. `EXE 1.5 0x3b2f5` is `mov dword ptr [0x13f0e8], eax`, the store of `*script`
+(`RECON: GAMEDEF.C:8889`), and `tools/oracle/addr/1.5.json` has the same number as `script`.
+The EXE in memory holds more: DOS/4GW loads the data of the program at an offset that
+`find_game` of `tools/oracle/dostrace.py` finds for each run (0x1ce000 in the one log of the
+oracle the coordinator kept), so the word of the DOS machine is this base plus that offset
+plus 4 times the index. No number is "the" EXE's: the offset is the DOS machine's. The link
+address is the one the EXE file itself gives and every citation of this project uses. What
+the choice can change: which numbers that are no addresses fall in the range and are taken
+for addresses, by the savegame code (a flag and an offset in the file where the EXE of
+another offset writes the number; the program that wrote the file gets the same word back
+when it loads it) and by the rule of the trace (the two sides then differ, and `script.py`
+says so for the script). No constant of the CON files that test compiles is in either range:
+it prints `equal: 20 tables`.
+
+**Design.** New names, in `Game/src/script_word.h` and `Game/src/script_word.c`, new code
+(SPDX line of code linked into the game, the flags of new files):
+
+- `SCRIPT_BASE`: that address, with a comment that cites `EXE 1.5 0x3b2f5` and says it is the
+  link address.
+- `script_to_word(p)`: the word of a pointer into `script[]` or one word past its end:
+  `SCRIPT_BASE + 4 * (p - script)`. No check: the EXE has none.
+- `script_read(word)`: the 32-bit value at that byte address, little-endian, at any byte
+  offset, by `memcpy`. It asserts that the four bytes lie inside `script[]`.
+- `script_from_word(word)`: the pointer, for a jump only. It asserts that the word is in the
+  range and a multiple of 4.
+- `script_canon(v)`: the rule of `docs/trace-format.md` and `tools/trace/tracelib.py`: a `v`
+  with `SCRIPT_BASE <= v < SCRIPT_BASE + 4 * MAXSCRIPTSIZE` becomes `0x80000000` or-ed with
+  `(v - SCRIPT_BASE) >> 2`; any other stays. It replaces the host rule of `encode_script`.
+
+A read outside `script[]`: the EXE reads its own or DOS's memory there and carries on. The
+port cannot give those bytes, so `script_read` and `script_from_word` stop the program with
+the line of the project's `assert`. The tree of today reads host memory at that number or
+ends at a segmentation fault. The comment of each function says so in those terms and
+claims no more. What the EXE reads there, where a play is found to reach it, is M3-07's.
+
+`scriptptr`, `insptr`, `parsing_actor` and `actorscrptr[]` stay host pointers: they are not
+words that a trace, a dump or `script[]` holds.
+
+**The change**, file by file:
+
+- `Game/src/gamedef.c`: the seven stores of Table A through `script_to_word`; the reads of
+  Table B through `script_read`, with `moveptr` of `alterang` and `move` a 32-bit word and
+  the word after it read at `moveptr+4`; the three jumps through `script_from_word`. Each
+  expression keeps the shape of the source: `script_read(g_t[4]+16)` for
+  `*(long *)(g_t[4]+16)`. `FIX_00093` stays as it is.
+- `Game/src/game.c`: the two reads of `animatesprites`.
+- `Game/src/menues.c`: in the ten lines named above `SCRIPT_BASE` stands for
+  `(int32_t)&script[0]` and `SCRIPT_BASE + 4 * MAXSCRIPTSIZE` for
+  `(int32_t)(&script[MAXSCRIPTSIZE])`; nothing else of them changes. The lines of
+  `actorscrptr[]` and `animateptr[]` stay.
+- `Game/src/trace.c`: `encode_script` calls `script_canon`; its own constant and bounds go.
+- `Game/src/script_dump.c` and `.h`: the dump holds the words as they are, its header is
+  `SCRIPT_BASE`, and the word of an actor without code is 0. `script_word` goes. The comment
+  above the size checks no longer says the port's arrays have the EXE's sizes: `actortype`
+  has 9216 entries against 6144.
+- `tools/trace/script.py`, `scriptlib.py`, `test_script.py`: the port's dump is read with the
+  address `script` of `tools/oracle/addr/1.5.json`; a dump with another header counts as
+  none (`differ: no dump`, exit 1). The form "header 0, words already indexes" goes.
+- `docs/trace-format.md`: the paragraph on the dump says what the port now writes. Its
+  sentence that a CON constant in the range of one side's addresses makes the two sides
+  differ stays true and stays: the ranges of the two sides are not the same (see "The base").
+- `CMakeLists.txt`: `script_word.c` joins the library `trace`. `tests/unit/test_script_word.c`
+  with seven tests of label `unit`: `script_word` (the values: words of `script[0]`,
+  `script[7]` and the end; pointers back; reads at a word, at 16 bytes on, at 1 and 3 bytes
+  off a word, of the first and the last word; `script_canon` at each side of each bound, of 0
+  and of a number), and six that pass when the assertion's line is printed:
+  `script_word_low`, `_high`, `_zero` and `_odd` for `script_from_word`,
+  `script_word_read_low` and `_read_high` for `script_read`. One more test of label `unit`,
+  `ptrcast_con`: the compiler of the build on `Game/src/gamedef.c` and `Game/src/game.c` with
+  `-fsyntax-only -Werror=pointer-to-int-cast -Werror=int-to-pointer-cast` and the
+  definitions and include directories the build gives those files.
+- `tools/check/allowlist/gamedef.c.txt`: the lines of reason `pointer` the new hunks need,
+  each citing its `RECON:` lines of Table A or B; `tools/check/converge.json`:
+  `"Game/src/gamedef.c"` by `converge.py --count` (the drafting agent's change: 12 lines, and
+  77 to 76).
+- No other file. `-no-pie` stays, with its comment corrected: the CON words no longer need
+  it; the renderer and SE 21 do (M5-15, M3-22).
+
+The eight new tests run in every build directory: `build`, `build-clang`, and the cross
+build of M2-20, where `ctest -L unit` runs them under Wine. They pass in all three; the pull
+request gives the three counts.
+
+**Measured by the drafting agent**, 2026-12-13, on `bd95553` and on its change (a local
+commit, never pushed), GCC 16.2.1:
+
+- Casts between a pointer and an integer of another size, by `gcc -std=c17 -fsyntax-only
+  -Wpointer-to-int-cast -Wint-to-pointer-cast` on each file of `Game/src` and `Engine/src`,
+  counting the warnings `of different size`: 99 before and 67 after; `gamedef.c` 19 to 0,
+  `game.c` 2 to 0, `menues.c` 29 to 18.
+- The port's traces of the 124 lines of 1.5 in `tests/corpus.txt`, played from `bd95553` and
+  from the change: the same bytes.
+- `covered.py bd95553 HEAD` exits 0 (`gamedef.c`: 1493 of 1875 lines run).
+  `baseline.py --check`: `gamedef.c` 137 to 118 warnings, `game.c` 390 to 388, `menues.c`
+  250 to 239.
+- In `build-clang`, `ctest -L "unit|retail|replay|own|selfframes"`: 158 of 159;
+  `frames_1.5/demo1` fails there; M3-01 has one of the three tests of label `selfframes`
+  failing in `build-clang`.
+- With `-no-pie` taken out of a copy of the change: a segmentation fault at start in
+  `clearbufbyte`, called by `initfastcolorlookup`; 129 of 159 tests fail.
+
+**By the coordinator**, 2026-12-13, GCC 16.2.1, `nice -n 19`, with the game files, other agents
+running. The drafting agent's change applied to `3af44c3` (the code of `fa00aa0`), not
+pushed:
+
+- Without the change, on a build already made, the command exits 8 in 3 seconds at its
+  third part: `No tests were found!!!`.
+- With it the command exits 0 in 626 seconds and in 679 on what that left:
+  `100% tests passed out of 1`, `100% tests passed out of 157`, the eight new tests among
+  them, `equal: 20 tables`, `converge.py: the counts of tools/check/converge.json hold`, and
+  the table of `covered.py` with no line under it (`Game/src/gamedef.c: 1493 of 1875 lines`,
+  `Game/src/game.c: 2248 of 5686 lines`).
+- `baseline.py --check` and `style.py --check` against `3af44c3`, `licences.py`, `layers.py`
+  and `status.py --check` exit 0; `ctest -L selfframes` passes 3 of 3 in `build`.
+- The cross build of M2-20 up to its `ctest -L unit`: exit 0, 27 of 27, the eight new tests
+  among them, `ptrcast_con` run by the cross compiler.
+- `EXE 1.5 0x3b2f5`, read in the EXE: `mov dword ptr [0x13f0e8], eax`.
+- Not run by the coordinator on this change: `build-clang`, and the breaks below.
+- Pull requests 200 (M3-10) and 204 (M3-03) are open. The first adds tests of label `unit`
+  and `retail`, the second two of label `own`: the 157 grows by theirs when they land.
+
+**Tested by the acceptance command.** Broken one at a time by the drafting agent on its
+change, each judged by a short set and not by the whole command (`script.py 1.5`,
+`converge.py --check`, the tests `script_word*`, `ptrcast_con`, `script_1.5*`,
+`trace_1.5/demo1` to `demo3`, `trace_own/walk`); each failed it:
+
+- A store of Table A put back as the host cast it was: `ptrcast_con` fails, and
+  `script.py 1.5`.
+- A read of Table B put back as the cast it was: `ptrcast_con` fails.
+- `encode_script` of `trace.c` with the tree's old rule: the trace tests fail.
+- `script_canon`: its lower bound made `>`, its upper bound made `<=`: `script_word` fails.
+- `script_read`: its lower bound left out fails `script_word_read_low`, its upper bound left
+  out fails `script_word_read_high`.
+- `script_from_word`: the lower bound, the upper bound, the test of the multiple of 4, each
+  left out: `script_word_low` and `script_word_zero`, `script_word_high`, `script_word_odd`.
+- `SCRIPT_BASE` made `0x13f0ec`: `script.py 1.5` prints `differ: no dump`.
+- The dump: an actor without code written as a word of `SCRIPT_BASE`; a header of 0:
+  `script.py 1.5` fails.
+- A line of reason `pointer` taken out of the allowlist: `converge.py --check` fails.
+
+**Not tested by it:** the ten lines of `menues.c`. Put back to `(int32_t)&script[0]` the
+command still passes: no test saves or loads a game. M6-02 and M6-03 hold them against the
+EXE's savegames; the pull request names them as changed lines no test runs. The words under
+another compiler than GCC: the command builds `build` alone, and the review runs the tests
+in `build-clang` (SKEPTIC.md step 4). The frames. What `script_read` does to a play that
+reads outside `script[]`: none is known in the corpus.
+
+**Not here:**
+
+- `-no-pie`. The renderer keeps pointers in 32 bits (`FP_OFF` and the casts of
+  `Engine/src/engine.c`) and so does SE 21 of `Game/src/actors.c`: M5-15 and M3-22. The
+  sentence of M1-05 that this issue removes `-no-pie` is M5-15's now.
+- The words of `actorscrptr[]` and `animateptr[]` in a savegame (M6-02).
+- The bases of 1.4 and 1.3D: `tools/oracle/addr/1.4.json` and `1.3d.json` give `script` as
+  `0x13d128` and `0x106300`. The base changes no play and no trace, each side turning its
+  own addresses into indexes; it shows in a savegame of a CON file with a number in the
+  range. M6-04 has the note for 1.4; no issue has 1.3D savegames yet.
+- `FIX_00093` (M3-17).
+
+**Decided by the coordinator:**
+
+- Addresses on the link base, not indexes and not the address of one DOS run: "Why addresses"
+  and "The base".
+- A read outside `script[]` stops the program. It is no assertion in original code that
+  states more than the EXE guarantees (AGENTS.md section 7) made worse: the tree of today has
+  no defined result there either, and the stop names the word.
+- `ptrcast_con` is wanted: the trace tests and `covered.py` see the lines a demo runs and
+  no other, and `converge.py` holds `gamedef.c` and not `game.c`.
+- The reason `pointer` of the allowlist is the "64-bit pointer storage" of AGENTS.md section
+  5: `REASONS` of `tools/check/converge.py` has that word.
+- The ten lines of `menues.c` change here although no test runs them: left as they are they
+  would compare the new words with host addresses, flag none, and write a file that is not
+  the EXE's form.
 
 ## M3-10 Version from the data, not from guesses
 
@@ -2092,6 +2305,13 @@ split. `--zero` exits 0 when the file has no unlisted hunk. The tree's comment o
 line, "l not defined here. Line is met in 2nd demo with l = 0", goes: since M1-09 `l` is -1
 there, and `converge.py` does not compare comments.
 
+Known since M3-09 was brought to standard: a word that holds a script address holds
+`SCRIPT_BASE` plus 4 times the word index (`Game/src/script_word.h`). A line made equal to
+the source that reads such a word as an address goes through `script_read`, or
+`script_from_word` for a jump, with a line of reason `pointer` on the allowlist; M3-15 to
+M3-17 too.
+
+
 ## M3-15 Converge player.c
 
 - Kind: fix
@@ -2124,6 +2344,11 @@ As M3-14, for `Game/src/sector.c` against RECON `SECTOR.C`.
 As M3-14, for `Game/src/gamedef.c` against RECON `GAMEDEF.C`. The 1.3 constants the tree guesses
 (`G/gamedef.c:1380-1477`) and the action address 2048 (`FIX_00093`) go; 1.3D comes back in M8 from
 the EXE.
+
+Known since M3-09 was brought to standard: when `FIX_00093` goes, an action word of 2048
+reaches `script_read`, which stops the program. Say first, with the CON files of each
+version, whether any gives that number as an action, and what the EXE reads there (M3-07).
+
 
 ## M3-18 Converge premap.c and global.c
 
@@ -2191,3 +2416,23 @@ Retail data never reaches a Windows or macOS machine, so two more builds run on 
 Where a trace differs, a type is wrong: give the value the width and sign the EXE gives it, citing
 the instruction. `retail.yml` gains both builds; the runner image gains `mingw-w64` and `wine`, and
 the owner runs `tools/ci-runner/install.sh` again. Not covered: the macOS build with retail data.
+
+## M3-22 SE 21 holds no pointer in 32 bits
+
+- Kind: refactor
+- Depends: M3-09
+- Traces: unchanged
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L "unit|retail|replay|own" -j8 --no-tests=error --output-on-failure && python3 tools/check/covered.py origin/master HEAD'`
+- Runs on: data
+
+Filed on 2026-12-13, when M3-09 was brought to standard; to be brought to standard itself
+before it starts. `Game/src/actors.c`, SE 21 of `moveeffectors`: `l = (int32_t) &sc->ceilingz;`
+or `l = (int32_t) &sc->floorz;`, then four reads and writes through `*(int32_t *)l` (lines
+6568 to 6584 at `bd95553`): six casts between a pointer and a 32-bit integer, which hold only
+while the program is linked with `-no-pie`. With M3-09 they are the last such casts of the
+simulation files; `Game/src/menues.c` keeps 18 for savegames (M6-02), by the count of the
+drafting agent of M3-09.
+
+To measure first: the `RECON:` lines; whether a corpus demo runs SE 21 (`covered.py
+--reached`); a test that fails while a cast is there (`ptrcast_con` of M3-09 could take
+`actors.c`).

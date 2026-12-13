@@ -236,3 +236,26 @@ The 1.4 code differs from 1.5 outside the simulation (`RECON:`, conditionals on 
 `AV_DR_DN3DGPLSRC`: `displayrooms` 8, `main` 7, `getnames` 6, `enterlevel` 5, `Startup` 3, `Logo` 2
 and others; evidence 1e). Add each as a run-time branch citing the 1.4 EXE address. Add the 1.4
 frames of the screens of M5-08, M5-09 and M5-13 and `tests/palettes/1.4.txt`.
+
+## M5-15 The renderer holds no pointer in 32 bits, and -no-pie goes
+
+- Kind: drawing
+- Depends: M3-09, M3-22, M5-04, M5-05, M5-06
+- Traces: unchanged
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ! readelf -h build/duke3d | grep -q "EXEC " && ctest --test-dir build -L "unit|retail|replay|own|selfframes" -j8 --no-tests=error --output-on-failure'`
+- Runs on: data
+
+Filed on 2026-12-13, when M3-09 was brought to standard; to be brought to standard itself
+before it starts. The program is linked with `-no-pie` because code keeps pointers in 32-bit
+integers. M3-09 takes the CON words out of that and M3-22 SE 21; the renderer is left.
+`FP_OFF` of `Engine/src/platform.h` is `((int32_t)(x))`; `Engine/src/engine.c` has 11 uses of
+it and 26 casts `(int32_t)(intptr_t)` (`grep -c`, at `bd95553`). From the drafting agent of
+M3-09: GCC counts 17 casts `of different size` in that file; a copy of the change of M3-09
+linked without `-no-pie` ends at a segmentation fault at start in `clearbufbyte`, called by
+`initfastcolorlookup`, and 129 of 159 tests fail; with that one cast moved by hand the stop
+moved to the next. M2-20 gives the Windows program a fixed image base for the same reason.
+The sentence of M1-05 that M3-09 removes `-no-pie` is this issue's.
+
+To measure first: the casts by file once M5-04 to M5-06 have rewritten the drawers; which of
+them the frame test reaches; the lines of `CMakeLists.txt` that carry `-no-pie` and the image
+base of the Windows build; what a macOS build needs, where no address fits 32 bits.
