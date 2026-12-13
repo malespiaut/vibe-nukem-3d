@@ -210,7 +210,7 @@ By the coordinator, on 2026-12-13:
 
 - The 20 other statements of the first table and the uses of the macro one by one. The author
   swaps two locals in each of the 12 others of the first table that run, builds with GCC,
-  runs the 123 tests and reports which fail. A statement that no test fails for, and the 13
+  runs the 123 tests and reports how many fail. A statement that no test fails for, and the 13
   that no play runs, rest on the EXE alone: for each of those the pull request shows the
   disassembly from the first `krand` call to the cited `call`, as text, and no more of the
   EXE (AGENTS.md section 5, "Fix toward vanilla").
@@ -220,11 +220,14 @@ By the coordinator, on 2026-12-13:
   commands of `build/`, which the acceptance command configures with GCC.
 - The 11 pairs of calls that are not `krand()`, above.
 - That a workflow builds with Clang: none does. macOS and Windows.
+- The frames the port draws under Clang: the label `selfframes` is not in the command, and one
+  of its three tests fails in `build-clang` ("Settled after its first review", below).
 
 **Not here:** the Clang build of `retail.yml` and `clang` in the runner image, which are the
 owner's (`docs/backlog/README.md`, "What only the owner does"): the session's permission
 system refused an author's edit of a workflow under M2-05. A baseline of Clang's warnings.
 The 1.3D and 1.4 branches. The E4L9 divergence. A check that finds unordered calls by itself.
+What `Engine/src/engine.c` draws when Clang compiles it (M5-02).
 
 Known since M3-02 landed (`6e294ab`), by the coordinator: the corpus has one more line,
 `own/walk`, with a test of the label `own`, and `tests/corpus-status.txt` has 121 lines. The
@@ -260,6 +263,46 @@ Settled from what its author raised (pull request 198):
   the 123 tests of `retail|replay`; the commits after it change no C file. Each of the 12
   swaps fails at least one test under GCC (1 to 49 tests), so the disassembly of the pull
   request is that of the 13 statements no play runs.
+
+Settled after its first review (pull request 198, rejected on rows 2 and 22, one test):
+
+- What the review saw on `14966bc`: the test `frames_1.5/demo1` (label `selfframes`) passes in
+  `build` and fails in `build-clang`, `1.5/demo1: first difference at frame 163, tic 492:
+  indexes`, the same in five runs over three Clang builds. 5 of the 901 frames differ, at tics
+  492, 738, 1197, 1875 and 2490, in the indexes alone; `frames_1.5/demo2` and `demo3` pass
+  under Clang. It follows one object: the Clang build linked with `engine.c.o` of the GCC
+  build draws the 901 frames. The traces of the 124 lines are the same bytes under both
+  compilers. On the base with the flag given to GCC alone, under Clang, the three tests of
+  `selfframes` fail and 111 of the 124 trace tests.
+- It is not this issue's. The change touches no file of `Engine/src`; no Clang build of the
+  tree existed before it, so no frame test passed under Clang that fails now; the files of
+  `tests/selfframes/` were written from a GCC build (M2-04) and say what that build draws, not
+  what the EXE draws. The command asks under Clang for the labels `retail`, `replay` and `own`
+  and not for `selfframes`: this text did not say why, and says now, in "Not tested by it" and
+  "Not here", that the frames under Clang are not held.
+- Its owner is M5-02, the frame test against the EXE, which has the finding in its text. A
+  lead of the review that is simulation code (`getzrange`) is noted in M3-06.
+- Rows 2 and 22 compare a test with itself in one build directory. `docs/backlog/SKEPTIC.md`
+  ("Limits") says so now, and what holds in a build directory that the base cannot make.
+- The pull request text names, under what was not checked, the tests of `selfframes` in
+  `build-clang` and what the review saw of them.
+- Read by the review, left as they are: the locals are declarations with an initialiser
+  (`i32 rnd_a = TRAND;`), which is the form meant by "each set from `TRAND` in a statement of
+  its own": one declaration for each call, in the table's order. In `tracers` the cited `call`
+  at 0x49914 is shared by both branches of the `if`, and the three calls of `krand` reach it by
+  a jump: the sentence that as many calls of `krand` stand before each cited `call` holds
+  there by the flow of control. Two lines added to `tools/check/allowlist/actors.c.txt` have
+  101 and 104 columns: an allowlist line is one hunk with its reason and its citation, and
+  stays on one line. For the 12 swaps the author gives how many tests fail for each, which
+  the item above asks for now.
+- No other row. The review's numbers on `14966bc`: the command exits 0 in 369 seconds from a
+  clean tree and in 330 on what that left, `100% tests passed out of 124` in each build each
+  time; on the base it exits 2 in 57 seconds at Clang's `unknown argument`. Each of its seven
+  breaks was killed. It read the EXE at the 27 addresses of the comments and at the 14 other
+  uses of the macro, and each is the call the table says, with the calls of `krand` in the
+  order of the locals. `status.py --improved` on the base's commit exits 0; between base and
+  head 71 of the 124 traces of the port differ: the 69 replays that become `equal`, and
+  `1.5/demo1@E4L9` and `1.5/demo2@E4L9`.
 
 ## M3-02 Demo maker
 
@@ -750,6 +793,11 @@ The tree gives `q` (`G/actors.c:4930`) and `j` (`G/sector.c:551`) the value 0; t
 them unset. For each: find the stack slot in the 1.5 EXE and what wrote it last, as was done for
 `l` (M1-09), and write the value as explicit code citing the addresses. If the value depends on the
 caller, say which callers and stop if they disagree. A demo that reaches the read goes in first.
+
+Found by the review of pull request 198 (M3-01), not looked into: Clang warns that `daz` and
+`daz2` may be read unset in `getzrange` (`E/engine.c` 7968 and 7972 at `14966bc`), which is
+simulation code. The traces of the port are the same bytes under GCC and Clang on the 124
+lines of 1.5, so no corpus line shows a difference there.
 
 ## M3-07 Reads out of range made explicit
 
