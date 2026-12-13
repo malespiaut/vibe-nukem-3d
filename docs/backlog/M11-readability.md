@@ -521,3 +521,20 @@ Settled from what its author raised in its second answer (pull request 203, head
   `tools/backlog/check.py`, a second run of the command, a break, a hang-up of the author's
   own in the windows of the review.
 
+Seen by its third review, left as it is (pull request 203, accepted, merged as `46a371c`):
+
+- The tool can still hang with its directory, or run on to its end, when a signal lands in
+  the windows of the second review. The acceptance command does not reach them.
+- "Python can drop it [...] or hang on it" is said of the exception of either kind. The hang
+  was seen for `SystemExit` alone, the exception of `SIGTERM` and `SIGHUP`. For
+  `KeyboardInterrupt` the review read `subprocess.py` of Python 3.14.10 and ran nothing:
+  `Popen.wait` and `Popen.__exit__` then wait with a timeout and take the lock without
+  blocking. The sentence is wider than what was seen for `SIGINT`.
+- `TERM` and `INT` in those windows: sent by nobody.
+- The review ran on `d595b65` what the author had not: `regen_test.sh` (9 lines `ok`),
+  `layers.py`, `tools/backlog/check.py`, a second run of the command, and one break (the kill
+  in `run` skipped while a `SystemExit` is handled: exit 1, `selftest: FAIL: run 3 left
+  processes`).
+- The coordinator's run of the command on `46a371c`, with the game files: exit 0 in 42
+  seconds, the line asked for before the last, the `TMPDIR` empty after it.
+

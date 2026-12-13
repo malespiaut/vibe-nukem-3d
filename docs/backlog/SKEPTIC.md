@@ -321,7 +321,9 @@ Notes: <observations that are not on the list>
   is then a note. How far to look: the moments the skeptic can name from the code (each call
   that waits, each step that sets up or removes something). A search by random timing is not
   asked; what one finds rejects a sentence that gives no limit of that kind, and is a note
-  under one that does. (Pull request 203: 7 of 3077 hang-ups, in windows of microseconds.)
+  under one that does. A case the issue lists as not seen by the author that such a search
+  alone reaches is not the skeptic's to make: it goes under "Not checked". (Pull request
+  203: 7 of 3077 hang-ups, in windows of microseconds.)
 - "Writes outside what it says it writes" (the bound of rows 13 and 21) is said of the
   change's own writes. A file the interpreter or a library writes for an environment
   variable of its own (`SSLKEYLOGFILE`, `PYTHONPYCACHEPREFIX`) is a note. (Pull request 201.)
