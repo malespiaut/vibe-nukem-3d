@@ -17,6 +17,7 @@
 #include "sounddebugdefs.h"
 
 #include "joystick.h"
+#include "plat_input.h"
 
 #include "audiolib/music.h"
 
@@ -75,13 +76,13 @@ void CVARDEFS_Render()
 
         for(i = 0; i < MAXJOYAXES; i++)
         {
-            sprintf(buf, "Joystick Axis%d: Raw: %d  Used:%d", i,_joystick_axis(i), CONTROL_GetFilteredAxisValue(i));
+            sprintf(buf, "Joystick Axis%d: Raw: %d  Used:%d", i,plat_joystick_axis(i), CONTROL_GetFilteredAxisValue(i));
             minitext(2, (i*8)+12, buf, 23,10+16);
         }
 
         for(i = 0; i < MAXJOYBUTTONS; i++)
         {
-            sprintf(buf, "Button%d: %d", i, _joystick_button(i));
+            sprintf(buf, "Button%d: %d", i, plat_joystick_button(i));
             if(i < (MAXJOYBUTTONS/2))
             {
                 minitext(2, (i*8)+(MAXJOYAXES*8)+12, buf, 23,10+16);
@@ -94,7 +95,7 @@ void CVARDEFS_Render()
 
         for(i = 0; i < MAXJOYHATS; i++)
         {
-            sprintf(buf, "Hat%d: %d", i, _joystick_hat(i));
+            sprintf(buf, "Hat%d: %d", i, plat_joystick_hat(i));
             minitext(110, (i*8)+(MAXJOYAXES*8)+12, buf, 23,10+16);
         }
 

@@ -27,6 +27,7 @@ Prepared for public release: 03/21/2003 - Charlie Wiederhold, 3D Realms
 #include "control.h"
 #include "mouse.h"
 #include "joystick.h"
+#include "plat_input.h"
 
 //***************************************************************************
 //
@@ -579,7 +580,7 @@ void CONTROL_GetInput( ControlInfo *info )
 	} 
 
     // update stick state.
-    if ((CONTROL_JoystickEnabled) && (_joystick_update()))
+    if ((CONTROL_JoystickEnabled) && (plat_joystick_update()))
     {
 
 		// Check the hats
@@ -613,7 +614,7 @@ void CONTROL_GetInput( ControlInfo *info )
                     {
                      info->dyaw +=  (int32)((float)CONTROL_FilterDeadzone
                                     (
-                                        _joystick_axis(i),
+                                        plat_joystick_axis(i),
                                         JoyAnalogDeadzone[i]
                                     ) 
                                         * JoyAnalogScale[i]
@@ -624,7 +625,7 @@ void CONTROL_GetInput( ControlInfo *info )
                     {
                         info->dx += (int32)((float)CONTROL_FilterDeadzone
                                     (
-                                        _joystick_axis(i), 
+                                        plat_joystick_axis(i), 
                                         JoyAnalogDeadzone[i]
                                     )
                                         * JoyAnalogScale[i]
@@ -635,7 +636,7 @@ void CONTROL_GetInput( ControlInfo *info )
                 case analog_lookingupanddown:
                         info->dpitch += (int32)((float)CONTROL_FilterDeadzone
                                     (
-                                        _joystick_axis(i), 
+                                        plat_joystick_axis(i), 
                                         JoyAnalogDeadzone[i]
                                     )
                                         * JoyAnalogScale[i]
@@ -649,7 +650,7 @@ void CONTROL_GetInput( ControlInfo *info )
                     {
                         info->dz += (int32)((float)CONTROL_FilterDeadzone
                                     (
-                                        _joystick_axis(i), 
+                                        plat_joystick_axis(i), 
                                         JoyAnalogDeadzone[i]
                                     )
                                         * JoyAnalogScale[i]
@@ -662,10 +663,10 @@ void CONTROL_GetInput( ControlInfo *info )
         }
 
         // !!! FIXME: Do this.
-        //SETBUTTON based on _joystick_button().
+        //SETBUTTON based on plat_joystick_button().
         for(i=0; i<MAXJOYBUTTONS;++i)
         {
-            if(_joystick_button(i))
+            if(plat_joystick_button(i))
             {
                 SETJOYBUTTON(JoyButtonMapping[i]);
             }
@@ -750,7 +751,7 @@ void CONTROL_Startup
 	int i;
 
 	// Init the joystick
-    _joystick_init();
+    plat_joystick_init();
 
 	for(i=0; i < MAXJOYHATS; i++)
     {
@@ -770,7 +771,7 @@ void CONTROL_Startup
 
 void CONTROL_Shutdown( void )
 {
-    _joystick_deinit();
+    plat_joystick_deinit();
 }
 
 
@@ -846,7 +847,7 @@ int32 CONTROL_GetFilteredAxisValue(int32 axis)
 {
 return (int32)((float)CONTROL_FilterDeadzone
                                     (
-                                        _joystick_axis(axis), 
+                                        plat_joystick_axis(axis), 
                                         JoyAnalogDeadzone[axis]
                                     )
                                         * JoyAnalogScale[axis]
@@ -924,7 +925,7 @@ void JOYSTICK_UpdateHats()
 	{
 		//for(j=0; j<8; j++)
 		//{
-			joyHats[i] = _joystick_hat(i);
+			joyHats[i] = plat_joystick_hat(i);
 		//}
 	}
 }
