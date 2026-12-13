@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Does the corpus execute every line that BASE..HEAD changed in a simulation file?
+"""Does the corpus execute every line that BASE..HEAD changed in a simulation file, or the
+lines named on the command line?
 
-Usage: covered.py BASE HEAD | --self-test
+Usage: covered.py BASE HEAD | --reached FILE:LINE[=TEXT]... | --self-test
 
 The simulation files are those of tools/check/simfiles.txt. HEAD must name the commit that is
 checked out, and no file of simfiles.txt may differ from it, else exit 2 with one line. Git runs
@@ -20,7 +21,20 @@ of HEAD in `git diff -U0 BASE HEAD` of those files; one that gcov does not call 
 ignored. Exit 0 when each of the others ran at least once, else each is printed as FILE:LINE
 and the exit status is 1.
 
---self-test: canned gcov data and a canned diff; no build, no game file.
+--reached FILE:LINE[=TEXT]...: FILE is a file of simfiles.txt, LINE a decimal number from 1
+with no leading zero. With =TEXT, the line of the work tree, white space at both ends left out,
+must be TEXT. Builds build-cov as above and plays what BASE HEAD plays and, in addition, each
+line of tests/corpus-status.txt whose name starts with own/, whatever it says; a play of an
+own/ line need not be identical. Prints, for each argument in the order given, `FILE:LINE: N`,
+N the sum of gcov's counts over the plays, or `FILE:LINE: not executed`. Exit 0 when each ran,
+1 when one did not, the other lines printed too. Exit 2 with one line on stderr for: no
+argument; an argument not of that form or whose FILE is outside simfiles.txt; a text that is not
+the line's, or a LINE past the end of FILE; DN3D_GAMEFILES unset or empty; a failed build; a
+play other than of an own/ line that is not identical; a line gcov does not call executable; a
+file without coverage data. Runs no git. An own/ line may be made to diverge from DOS, so a
+count above 0 of its play before a fix is no proof of the fix.
+
+--self-test: canned gcov data, a canned diff and canned arguments; no build, no game file.
 
 Signals: covered.py sets no handler and stops nothing. A signal ends it as Python does by
 default; each port.py it started ends with its demo, at most 20 seconds later, and removes its
@@ -43,6 +57,8 @@ BUILD = "build-cov"
 JOBS = 8
 SHIPPED = ("1.5/demo1", "1.5/demo2", "1.5/demo3")
 HUNK = re.compile(r"@@ -\S+ \+(\d+)(?:,(\d+))? @@")
+REACHED = re.compile(r"([^:=]+):([1-9][0-9]*)(?:=(.*))?", re.S)
+USAGE = "usage: covered.py BASE HEAD | --reached FILE:LINE[=TEXT]... | --self-test"
 
 
 def fail(message):
@@ -87,11 +103,15 @@ def build():
                 os.remove(os.path.join(top, n))
 
 
-def plays():
-    """The shipped 1.5 demos and the replays tests/corpus-status.txt calls equal."""
+def plays(own):
+    """The shipped 1.5 demos and the replays tests/corpus-status.txt calls equal; with own, also
+    its lines whose name starts with own/."""
     names = list(SHIPPED)
     with open(os.path.join(ROOT, "tests", "corpus-status.txt")) as f:
-        names += [s.split()[0] for s in f if s.split()[1:] == ["equal"]]
+        for s in f:
+            w = s.split()
+            if w[1:] == ["equal"] or (own and w and w[0].startswith("own/")):
+                names.append(w[0])
     return names
 
 
@@ -104,15 +124,16 @@ def play(name):
     return lines[0]
 
 
-def play_all():
-    """Play every line of plays(), JOBS at a time; exit 2 when one is not identical."""
+def play_all(own):
+    """Play every line of plays(own), JOBS at a time; exit 2 when one that is not an own/ line
+    is not identical."""
     bad = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=JOBS) as pool:
-        jobs = {pool.submit(play, n): n for n in plays()}
+        jobs = {pool.submit(play, n): n for n in plays(own)}
         for job in concurrent.futures.as_completed(jobs):
             line = job.result()
             print("%s: %s" % (jobs[job], line), flush=True)
-            if not line.startswith("identical"):
+            if not line.startswith("identical") and not jobs[job].startswith("own/"):
                 bad.append(jobs[job])
     if bad:
         fail("not identical on the coverage build: " + " ".join(sorted(bad)))
@@ -188,6 +209,51 @@ def uncovered(changed, counts, files):
     return out
 
 
+def parse_reached(arg, files):
+    """(FILE, LINE, TEXT or None) of a FILE:LINE[=TEXT] argument; ValueError if it is not of
+    that form or FILE is not in files."""
+    m = REACHED.fullmatch(arg)
+    if m is None:
+        raise ValueError("%s is not FILE:LINE[=TEXT]" % arg)
+    if m.group(1) not in files:
+        raise ValueError("%s is not a file of simfiles.txt" % m.group(1))
+    return m.group(1), int(m.group(2)), m.group(3)
+
+
+def check_text(data, rel, n, text):
+    """ValueError unless line n of the bytes data, white space at both ends left out, is text
+    with the same left out."""
+    lines = data.split(b"\n")
+    if data.endswith(b"\n"):
+        lines.pop()
+    if n > len(lines):
+        raise ValueError("%s:%d is past the end of the file" % (rel, n))
+    have = lines[n - 1].strip()
+    want = os.fsencode(text).strip()
+    if have != want:
+        raise ValueError("%s:%d holds '%s', not '%s'" % (rel, n, have.decode("latin-1"),
+                                                       want.decode("latin-1")))
+
+
+def reached(targets, counts):
+    """(lines to print, status) for the (FILE, LINE, TEXT) of targets; ValueError for a line
+    gcov does not call executable or a file without coverage data."""
+    out = []
+    status = 0
+    for rel, n, _ in targets:
+        if rel not in counts:
+            raise ValueError("no coverage data for " + rel)
+        c = counts[rel].get(n)
+        if c is None:
+            raise ValueError("%s:%d is no code (gcov does not call it executable)" % (rel, n))
+        if c > 0:
+            out.append("%s:%d: %d" % (rel, n, c))
+        else:
+            out.append("%s:%d: not executed" % (rel, n))
+            status = 1
+    return out, status
+
+
 def table(counts, files):
     return ["%s: %d of %d lines" % (rel, sum(c > 0 for c in counts[rel].values()),
                                     len(counts[rel])) for rel in files]
@@ -229,31 +295,105 @@ diff --git a/Engine/src/fixedPoint_math.h b/Engine/src/fixedPoint_math.h
 SELF_WANT = ["Game/src/game.c:11"]
 
 
+def refused(fn, *args):
+    """True when fn(*args) raises ValueError."""
+    try:
+        fn(*args)
+    except ValueError:
+        return True
+    return False
+
+
+def reached_cases(counts):
+    """The names of the cases of reached() that fail."""
+    g, h = "Game/src/game.c", "Engine/src/fixedPoint_math.h"
+    bad = []
+    if reached([(g, 10, None), (g, 11, None)], counts) != ([g + ":10: 5", g + ":11: not executed"],
+                                                          1):
+        bad.append("reached 10 11")
+    if reached([(h, 3, None)], counts) != ([h + ":3: 2"], 0):
+        bad.append("reached header")
+    if not refused(reached, [(g, 12, None)], counts):
+        bad.append("reached 12")
+    return bad
+
+
+def parse_cases():
+    """The names of the cases of parse_reached() and check_text() that fail."""
+    bad = [a for a in ("Game/src/game.c", "Game/src/game.c:0", "Game/src/game.c:01",
+                       "Game/src/game.c:-1", "Game/src/game.c:1x", "Game/src/x.c:1")
+           if not refused(parse_reached, a, SELF_FILES)]
+    if parse_reached("Game/src/game.c:2=a:b = 2;", SELF_FILES) != ("Game/src/game.c", 2,
+                                                                   "a:b = 2;"):
+        bad.append("parse text")
+    data = b"x\n\t a:b = 2; \r\n"
+    if refused(check_text, data, "f", 2, " a:b = 2;\t"):
+        bad.append("check_text white space")
+    if not refused(check_text, data, "f", 2, "a:b = 3;"):
+        bad.append("check_text other text")
+    if not refused(check_text, data, "f", 3, ""):
+        bad.append("check_text past the end")
+    return bad
+
+
 def self_test():
-    """uncovered() of SELF_DIFF and SELF_GCOV is SELF_WANT: exit 0, else 1."""
+    """uncovered() of SELF_DIFF and SELF_GCOV is SELF_WANT, and the cases of reached_cases()
+    and parse_cases() hold: exit 0, else 1."""
     counts = parse_gcov(SELF_GCOV, SELF_ROOT)
     got = uncovered(parse_diff(SELF_DIFF), counts, SELF_FILES)
     for line in got:
         print(line)
     print("\n".join(table(counts, SELF_FILES)))
-    ok = got == SELF_WANT
+    bad = reached_cases(counts) + parse_cases()
+    for name in bad:
+        print("FAILED: " + name)
+    ok = got == SELF_WANT and not bad
     print("self-test %s: want %s" % ("passed" if ok else "FAILED", " ".join(SELF_WANT)))
     return 0 if ok else 1
 
 
+def main_reached(args):
+    """--reached: exit 0, 1 or 2 as the docstring says."""
+    if not args:
+        fail(USAGE)
+    files = sim_files()
+    targets = []
+    try:
+        for a in args:
+            targets.append(parse_reached(a, files))
+        for rel, n, text in targets:
+            if text is not None:
+                with open(os.path.join(ROOT, rel), "rb") as f:
+                    check_text(f.read(), rel, n, text)
+    except ValueError as e:
+        fail(str(e))
+    if not os.environ.get("DN3D_GAMEFILES"):
+        fail("DN3D_GAMEFILES is not set or empty")
+    build()
+    play_all(True)
+    try:
+        out, status = reached(targets, gcov())
+    except ValueError as e:
+        fail(str(e))
+    print("\n".join(out))
+    return status
+
+
 def main(argv):
+    if argv[:1] == ["--reached"]:
+        return main_reached(argv[1:])
     drop_git_variables()
     if argv == ["--self-test"]:
         return self_test()
     if len(argv) != 2 or any(a.startswith("-") for a in argv):
-        fail("usage: covered.py BASE HEAD | --self-test")
+        fail(USAGE)
     base, head = argv
     files = sim_files()
     check_head(head, files)
     diff = git("diff", "-U0", "--no-color", "--no-ext-diff", "--no-renames", "--src-prefix=a/",
                "--dst-prefix=b/", base, head)
     build()
-    play_all()
+    play_all(False)
     counts = gcov()
     for rel in files:
         if rel not in counts:
