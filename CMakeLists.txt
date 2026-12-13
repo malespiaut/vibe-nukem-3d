@@ -216,7 +216,9 @@ add_test(NAME trace_tools COMMAND python3 -m unittest discover -s tools/trace -p
          WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 add_test(NAME frame_tools COMMAND python3 -m unittest discover -s tools/frame -p test_*.py
          WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-set_tests_properties(regen_test trace_tools frame_tools PROPERTIES LABELS unit)
+add_test(NAME shareware_tools COMMAND python3 -m unittest discover -s tools/shareware -p test_*.py
+         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+set_tests_properties(regen_test trace_tools frame_tools shareware_tools PROPERTIES LABELS unit)
 
 # One trace test per 1.5 line of the corpus that is no replay (no @ in its name) and no own line
 # (no own/ at its start), playing the duke3d of this build directory.
