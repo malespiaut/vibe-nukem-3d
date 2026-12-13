@@ -2,7 +2,16 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Warnings and long functions of the original files, measured against a base commit.
 
-Usage: baseline.py --print | --check [BASE] | --self-test
+Usage: baseline.py --print | --check [BASE] | --fell COUNT BASE | --zero | --self-test
+
+--print: per file its warnings and long functions, then both totals.
+--check: exit status 1 when a file has more warnings or long functions than in BASE, by
+default the merge base of HEAD and origin/master.
+--fell: COUNT is warnings or long_functions; exit status 0 when its total is lower than in
+BASE, else 1.
+--zero: exit status 0 when both totals are 0, else 1.
+The totals of --fell are over the files the working tree builds: a file that BASE builds and
+the tree does not is counted on neither side, so deleting a file is no fall.
 """
 import concurrent.futures
 import json
@@ -228,17 +237,62 @@ def measure_base(tree, lines, root):
     return counts
 
 
+def totals(counts):
+    """(warnings, long functions) summed over measure()'s counts; a None counts 0."""
+    counts = [c or (0, []) for c in counts.values()]
+    return sum(c[0] for c in counts), sum(len(c[1]) for c in counts)
+
+
+def print_totals(counts):
+    """Print the two total lines of --print."""
+    warnings, longs = totals(counts)
+    print(f"total warnings {warnings}")
+    print(f"total long functions {longs}")
+    return warnings, longs
+
+
 def do_print(root):
     """Per file its warnings and long functions, then both totals."""
     counts = measure(root, load_entries(root), root)
-    counts = {rel: c or (0, []) for rel, c in counts.items()}
-    for rel, (warnings, longs) in counts.items():
+    for rel, (warnings, longs) in ((r, c or (0, [])) for r, c in counts.items()):
         print(f"{rel} warnings {warnings}")
         for line, length in longs:
             print(f"{rel}:{line} {length}")
-    print(f"total warnings {sum(c[0] for c in counts.values())}")
-    print(f"total long functions {sum(len(c[1]) for c in counts.values())}")
+    print_totals(counts)
     return 0
+
+
+def do_zero(root):
+    """Both totals; exit status 0 when both are 0."""
+    warnings, longs = print_totals(measure(root, load_entries(root), root))
+    return 0 if warnings == 0 and longs == 0 else 1
+
+
+def measure_commit(root, lines, base):
+    """measure_base() of a worktree of base, removed afterwards."""
+    tmp = tempfile.mkdtemp(prefix="baseline-")
+    tree = os.path.join(os.path.realpath(tmp), "base")
+    try:
+        git(root, "worktree", "add", "-q", "--detach", tree, base)
+        return measure_base(tree, lines, root)
+    finally:
+        subprocess.run(["git", "-C", root, "worktree", "remove", "--force", tree],
+                       capture_output=True)
+        subprocess.run(["git", "-C", root, "worktree", "prune"], capture_output=True)
+        subprocess.run(["rm", "-rf", tmp])
+
+
+# The COUNT of --fell: its index in totals().
+COUNTS = {"warnings": 0, "long_functions": 1}
+
+
+def do_fell(root, count, base):
+    """Exit status 0 when the total count of the working tree is lower than in base."""
+    lines = load_entries(root)
+    was = totals(measure_commit(root, lines, base))[COUNTS[count]]
+    now = totals(measure(root, lines, root))[COUNTS[count]]
+    print(f"baseline: total {count.replace('_', ' ')} {was} -> {now} since {base}")
+    return 0 if now < was else 1
 
 
 def do_check(root, base):
@@ -246,16 +300,7 @@ def do_check(root, base):
     lines = load_entries(root)
     if base is None:
         base = git(root, "merge-base", "HEAD", "origin/master")
-    tmp = tempfile.mkdtemp(prefix="baseline-")
-    tree = os.path.join(os.path.realpath(tmp), "base")
-    try:
-        git(root, "worktree", "add", "-q", "--detach", tree, base)
-        old = measure_base(tree, lines, root)
-    finally:
-        subprocess.run(["git", "-C", root, "worktree", "remove", "--force", tree],
-                       capture_output=True)
-        subprocess.run(["git", "-C", root, "worktree", "prune"], capture_output=True)
-        subprocess.run(["rm", "-rf", tmp])
+    old = measure_commit(root, lines, base)
     new = measure(root, lines, root)
     status = 0
     for rel, now in new.items():
@@ -314,10 +359,15 @@ OWN_FLAGS = ": base measured with its own flags"
 
 
 def self_test():
-    """Run --check and --print in a temporary repository; exit status 1 on a wrong result."""
+    """Run --check and --print in a temporary repository, then --fell and --zero in another;
+    exit status 1 on a wrong result."""
     tmp = tempfile.mkdtemp(prefix="baseline-test-")
     try:
-        return self_test_in(os.path.realpath(tmp))
+        real = os.path.realpath(tmp)
+        failed = self_test_in(os.path.join(real, "check"))
+        failed |= option_cases(os.path.join(real, "fell"))
+        print("self-test " + ("FAILED" if failed else "passed"))
+        return 1 if failed else 0
     finally:
         subprocess.run(["rm", "-rf", tmp])
 
@@ -385,7 +435,7 @@ def own_flag_steps(root, base):
 
 def self_test_in(root):
     """The steps of SELF_TEST_STEPS, the count of LOUD_FILE, then own_flag_steps, in a
-    repository in root."""
+    repository in root; 1 on a wrong result."""
     base = first_commit(root)
     failed = 0
     for name, rel, text, want in SELF_TEST_STEPS:
@@ -401,8 +451,95 @@ def self_test_in(root):
     print(f"self-test no -w, one -Wconversion warning: {got}, want {LOUD_FILE} warnings 1")
     failed |= got != [f"{LOUD_FILE} warnings 1"]
     failed |= own_flag_steps(root, base)
-    print("self-test " + ("FAILED" if failed else "passed"))
-    return 1 if failed else 0
+    return failed
+
+
+NO_WARNING = "int f(void) { return 0; }\n"
+TWO_WARNINGS = "int f(void) { int x; int y; return 0; }\n"
+LINES_70 = "void g(void)\n{\n" + "    ;\n" * 68 + "}\n"
+LINES_71 = "void g(void)\n{\n" + "    ;\n" * 69 + "}\n"
+# The base commit of FELL_CASES, Game/src/a.c and Engine/src/b.c: 3 warnings, 1 long function.
+FELL_BASE = (ONE_WARNING + LINES_71, TWO_WARNINGS)
+FELL_CASES = [
+    # (name, COUNT, a.c, b.c of the working tree, line wanted after "baseline: ", exit wanted)
+    ("one removed", "warnings", NO_WARNING + LINES_71, TWO_WARNINGS, "total warnings 3 -> 2", 0),
+    ("equal", "warnings", *FELL_BASE, "total warnings 3 -> 3", 1),
+    ("one added", "warnings", TWO_WARNINGS + LINES_71, TWO_WARNINGS, "total warnings 3 -> 4", 1),
+    ("one removed and one added", "warnings", TWO_WARNINGS + LINES_71, ONE_WARNING,
+     "total warnings 3 -> 3", 1),
+    ("two removed and one added", "warnings", TWO_WARNINGS + LINES_71, NO_WARNING,
+     "total warnings 3 -> 2", 0),
+    ("a long function removed", "warnings", ONE_WARNING + LINES_70, TWO_WARNINGS,
+     "total warnings 3 -> 3", 1),
+    ("one removed", "long_functions", ONE_WARNING + LINES_70, TWO_WARNINGS,
+     "total long functions 1 -> 0", 0),
+    ("equal", "long_functions", *FELL_BASE, "total long functions 1 -> 1", 1),
+    ("a warning removed", "long_functions", NO_WARNING + LINES_71, TWO_WARNINGS,
+     "total long functions 1 -> 1", 1),
+]
+ZERO_CASES = [
+    # (name, a.c, b.c of the working tree, total warnings, total long functions, exit wanted)
+    ("one warning", ONE_WARNING, NO_WARNING, 1, 0, 1),
+    ("one long function", LINES_71, NO_WARNING, 0, 1, 1),
+    ("none", LINES_70, NO_WARNING, 0, 0, 0),
+]
+USAGE = "Usage: baseline.py --print | --check [BASE] | --fell COUNT BASE | --zero | --self-test"
+USAGE_CASES = [
+    ("--fell with another count", ["--fell", "errors", "HEAD"]),
+    ("--fell without BASE", ["--fell", "warnings"]),
+    ("--zero with an argument", ["--zero", "x"]),
+]
+
+
+def tool(root, *args):
+    """Run this tool with args in root: (exit status, stdout lines, stderr lines)."""
+    done = subprocess.run([sys.executable, os.path.abspath(__file__), *args],
+                          cwd=root, capture_output=True, text=True)
+    return done.returncode, done.stdout.splitlines(), done.stderr.splitlines()
+
+
+def write_ab(root, a_text, b_text):
+    """Write Game/src/a.c and Engine/src/b.c in root."""
+    write(root, "Game/src/a.c", a_text)
+    write(root, "Engine/src/b.c", b_text)
+
+
+def usage_cases(root):
+    """The cases of USAGE_CASES in root; 1 on a wrong result."""
+    failed = 0
+    for name, args in USAGE_CASES:
+        got, out, err = tool(root, *args)
+        has = USAGE in err
+        print(f"self-test usage, {name}: exit {got}, want 1, usage on stderr {has}, want True, "
+              f"stdout {out}, want []")
+        failed |= got != 1 or not has or out != []
+    return failed
+
+
+def option_cases(root):
+    """FELL_CASES against a commit of FELL_BASE, ZERO_CASES and usage_cases, in a repository
+    in root; 1 on a wrong result."""
+    for d in ("Game/src", "Engine/src"):
+        os.makedirs(os.path.join(root, d))
+    write_ab(root, *FELL_BASE)
+    write(root, "CMakeLists.txt", SELF_TEST_CMAKE)
+    git(root, "init", "-q")
+    git(root, "add", "Game", "Engine", "CMakeLists.txt")
+    git(root, *COMMIT)
+    failed = 0
+    for name, count, a_text, b_text, line, want in FELL_CASES:
+        write_ab(root, a_text, b_text)
+        got, out, _ = tool(root, "--fell", count, "HEAD")
+        want_out = [f"baseline: {line} since HEAD"]
+        print(f"self-test --fell {count}, {name}: exit {got}, want {want}, {out}, want {want_out}")
+        failed |= got != want or out != want_out
+    for name, a_text, b_text, warnings, longs, want in ZERO_CASES:
+        write_ab(root, a_text, b_text)
+        got, out, _ = tool(root, "--zero")
+        want_out = [f"total warnings {warnings}", f"total long functions {longs}"]
+        print(f"self-test --zero, {name}: exit {got}, want {want}, {out}, want {want_out}")
+        failed |= got != want or out != want_out
+    return failed | usage_cases(root)
 
 
 def main(argv):
@@ -415,6 +552,10 @@ def main(argv):
             return do_print(root)
         if argv[:1] == ["--check"] and len(argv) <= 2:
             return do_check(root, argv[1] if len(argv) == 2 else None)
+        if argv[:1] == ["--fell"] and len(argv) == 3 and argv[1] in COUNTS:
+            return do_fell(root, argv[1], argv[2])
+        if argv == ["--zero"]:
+            return do_zero(root)
     except CompileFailed as e:
         sys.exit(str(e))
     sys.exit(__doc__.strip())
