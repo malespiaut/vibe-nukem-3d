@@ -9,22 +9,216 @@ own demos, built with GCC, with Clang, with unsigned `char`, and for Windows.
 ## M3-01 Clang in the trace test, krand calls in the EXE's order
 
 - Kind: fix
-- Depends: M1-10
-- Traces: may change: only in Clang builds, which diverge today at DEMO1 tic 59; GCC traces stay equal
-- Acceptance: `sh -c 'cmake -B build-clang -S . -DCMAKE_C_COMPILER=clang && cmake --build build-clang -j && ctest --test-dir build-clang -L retail --output-on-failure && ctest --test-dir build -L retail --output-on-failure'`
+- Depends: M1-27
+- Traces: may change: 69 replays leave the EXE at a `dead_flag` under GCC today and become `equal`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && cmake -B build-clang -S . -DCMAKE_C_COMPILER=clang && cmake --build build-clang -j8 && for b in build build-clang; do ctest --test-dir $b -L "retail|replay" -j8 --no-tests=error --output-on-failure || exit 1; done && python3 tools/trace/status.py --check'`
 - Runs on: data
 
-C leaves the order of argument evaluation open. 27 lines pass two or more `krand()` calls to one
-call, and `RANDOMSCRAP` (15 uses) passes four; GCC evaluates right to left as the EXE does, Clang
-left to right (evidence 1c, "Compiler dependence"). Put each call into a local first, in the EXE's
-order, one side effect per statement. For the lines no demo runs, the pull request shows the EXE's
-order from the disassembly. `tools/tracespike/port-evalorder.patch` is the proof of cause, not the
-fix. `retail.yml` gains the Clang build; the runner image gains `clang`, and the owner runs
-`tools/ci-runner/install.sh` again.
+Goal: the port gives the EXE's trace whichever of GCC and Clang builds it. C leaves open the
+order in which the arguments of a call and the operands of `+` and `&` are evaluated. Where two
+`krand()` calls stand in one such expression, the compiler picks which runs first, and the
+random numbers land in different places. Each such call goes into a local first, in the order
+the 1.5 EXE has (AGENTS.md section 7, first row), and Clang builds the tree. No file of
+`tests/traces/` changes: those are the EXE's. The port's own trace changes.
 
-`CMakeLists.txt` passes `-fno-aggressive-loop-optimizations` to every compiler, and Clang stops
-on it (`unknown argument`, seen in the review of M1-20). Pass it to GCC only. Then
-`CC=clang python3 tools/check/baseline.py --print` runs on the tree; say what it counts.
+**What the tree has**, at `a94f52a`. `Game/src/actors.c`, `game.c`, `gamedef.c`, `player.c`,
+`sector.c` and `duke3d.h` are there as at `9917f72`, where the scratch change below was made.
+
+- `CMakeLists.txt` gives `-fno-aggressive-loop-optimizations` to every compiler. Clang 23.1.5
+  stops on it at the first file of the tree: `clang: error: unknown argument:
+  '-fno-aggressive-loop-optimizations'`.
+- 38 statements hold two or more `krand()` calls (through `TRAND`) that C does not order: 23
+  written out, in the first table, and the 15 uses of `RANDOMSCRAP` (`Game/src/duke3d.h:186`),
+  which gives seven calls to `EGS` as arguments, in the second table. Counted two ways. The
+  agent that drafted this text walked Clang's syntax tree. The coordinator split the
+  preprocessed text of `Game/src/*.c` and `Engine/src/*.c` at `;`, `{` and `}`: 39 pieces hold
+  two or more `krand(`, and one of them is ordered by its `if`, `sector.c`, `if(
+  (krand()&255) < 32 ) animwall[p].tag = 128<<(krand()&3)`.
+- The same walk looked for a `krand()` call that stands unordered beside another call, taking
+  as harmless a hand-made list (`mulscale` and its family, `klabs`, `ksgn`, `ldist`, `dist`,
+  `inside`, `getangle`, `min`, `max`): it found none. It found 11 pairs of other calls, none
+  with `krand()`: seven of `mulscale` or `dmulscale` in `Engine/src/engine.c`, two of
+  `toupper` in `Game/src/global.c`, and in `Game/src/game.c` `fakedomovethings`
+  (`ceilingspace`, `floorspace`) and `opendemoread`. Nobody read those callees; they are not
+  this issue's. The walk is not in the tree.
+- GCC 16.2.1 evaluates the arguments of a call last to first, as the EXE does, and the
+  operands of the `dead_flag` line right to left, as the EXE does not. Clang evaluates both
+  first to last. So GCC leaves the EXE on one statement and Clang on 37.
+- `tests/corpus-status.txt` has 120 lines, 48 of them `equal`. With the flag given to GCC
+  alone and nothing else changed, the agent measured the Clang build: 14 of the 120 replays
+  equal, and the three `retail` tests fail.
+
+**The order in the 1.5 EXE**, read by the coordinator on 2026-12-13 at each address below. Each
+address is a `call` instruction: of `EGS` (0x18850), or of `krand` (0x76455) where the row
+gives two. `RECON:` and `2003:` hold the statements as the tree has them
+(`RECON: PLAYER.C:3201` for `dead_flag`); the order is the compiler's, which no source shows.
+
+- Arguments: the last argument is evaluated first, in each of the 37 statements. Before each
+  cited `call` of `EGS` stand as many calls of `krand` as the statement has, and what is done
+  with each result (its mask or its modulus, and what it is added to) names the argument. For
+  `guts`: 0x2918d (masked with 0x7ff, taken from -512: `zv`), 0x2919a (with 0x1f, 48 added:
+  `ve`), 0x291c4 (with 0x1fff: `z`), 0x291d0 (with 0xff, added to `s->y`), 0x291df (with
+  0xff, added to `s->x`). For the two `cansee` statements of `movefta` the first call's result
+  is taken from `ps[p].oposz` and the second's from `s->z`.
+- `dead_flag`: the call at 0x501ef is masked with 1, shifted by 10 and taken from 512; the
+  call at 0x50202 follows and its low byte is added. The left operand is first.
+
+The 23 statements written out. "Locals" is the EXE's order, named after the argument each
+feeds; "Runs" is how often the statement ran in the 51 plays of `covered.py` on `9917f72`,
+counted by the agent with gcov:
+
+| File and line | Function | Calls | Locals, in the EXE's order | EXE 1.5 | Runs |
+|---|---|---|---|---|---|
+| `actors.c:745` | `lotsofmoney` | 2 | `a` `z` | 0x28f8e | 1 |
+| `actors.c:755` | `lotsofmail` | 2 | `a` `z` | 0x2900e | 0 |
+| `actors.c:765` | `lotsofpaper` | 2 | `a` `z` | 0x2908e | 0 |
+| `actors.c:799` | `guts` | 5 | `zv` `ve` `z` `y` `x` | 0x291fd | 328 |
+| `actors.c:832` | `gutsdir` | 2 | `zv` `ve` | 0x2933c | 0 |
+| `actors.c:949` | `movefta`, first `cansee` | 2 | `z2` `z1` | 0x296e5, 0x29709 | 82450 |
+| `actors.c:952` | `movefta`, second `cansee` | 2 | `z2` `z1` | 0x29731, 0x29757 | 102591 |
+| `actors.c:1943` | `movestandables` | 5 | `zv` `ve` `a` `pn` `z` | 0x2bc46 | 16 |
+| `actors.c:3655` | `moveactors` | 3 | `zv` `ve` `a` | 0x304a6 | 0 |
+| `actors.c:3692` | `moveactors` | 4 | `zv` `ve` `a` `pn` | 0x30715 | 8 |
+| `actors.c:3805` | `moveactors` | 4 | `zv` `ve` `a` `pn` | 0x30c11 | 16 |
+| `game.c:10321` | `vglass` | 4 | `ve` `a` `pn` `z` | 0x270d7 | 0 |
+| `game.c:10336` | `lotsofglass`, first | 2 | `zv` `ve` | 0x271c0 | 8 |
+| `game.c:10367` | `lotsofglass`, second | 2 | `zv` `ve` | 0x27358 | 620 |
+| `game.c:10380` | `spriteglass` | 3 | `zv` `ve` `s` | 0x27415 | 80 |
+| `game.c:10424` | `lotsofcolourglass`, first | 3 | `zv` `ve` `z` | 0x2761f | 0 |
+| `game.c:10447` | `lotsofcolourglass`, second | 2 | `zv` `ve` | 0x2779f | 0 |
+| `gamedef.c:2646-2650` | `parse`, the debris case | 8 | `zv` `ve` `a` `yr` `xr` `z` `y` `x` | 0x3e527 | 427 |
+| `player.c:129` | `tracers` | 3 | `a` `yr` `xr` | 0x49914 | 24 |
+| `player.c:2565` | `processinput`, `dead_flag` | 2 | `hi` `lo` | 0x501ef, 0x50202 | 1 |
+| `sector.c:2020` | `checkhitsprite` | 5 | `zv` `ve` `a` `pn` `z` | 0x5cf3d | 0 |
+| `sector.c:2035` | `checkhitsprite` | 4 | `zv` `ve` `a` `pn` | 0x5d00b | 12 |
+| `sector.c:2066-2067` | `checkhitsprite` | 4 | `zv` `ve` `a` `pn` | 0x5d23e | 15 |
+
+`zv` is the argument `zvel` of `EGS`, `ve` its `ve`, `a` its `a`, `pn` its `pn`, `s` its `s`,
+`yr` and `xr` its `yr` and `xr`, `x`, `y`, `z` its position; `z1` and `z2` are the two heights
+of `cansee`; `hi` feeds `(TRAND&1)<<10` and `lo` feeds `TRAND&255`.
+
+The 15 uses of `RANDOMSCRAP`. Each is, in the EXE, seven calls of `krand` in the order `zv`
+`ve` `a` `pn` `z` `y` `x` and then the cited `call` of `EGS`; the coordinator read all 15:
+
+| File and line | Function | EXE 1.5 | Runs in the 51 plays |
+|---|---|---|---|
+| `actors.c:1505` | `movefallers` | 0x2ac8c | yes |
+| `actors.c:1794` | `movestandables` | 0x2b64b | no |
+| `actors.c:2076` | `movestandables` | 0x2c0f8 | yes |
+| `actors.c:2383` | `movestandables` | 0x2cc55 | yes |
+| `actors.c:3245` | `moveactors` | 0x2f2cf | yes |
+| `actors.c:3430` | `moveactors` | 0x2fb66 | yes |
+| `actors.c:3445` | `moveactors` | 0x2fc83 | yes |
+| `actors.c:4122` | `moveactors` | 0x31732 | yes |
+| `actors.c:4323` | `moveactors` | 0x31dd0 | no |
+| `actors.c:4334` | `moveactors` | 0x31ea6 | no |
+| `actors.c:4352` | `moveactors` | 0x31fbc | no |
+| `actors.c:6066` | `moveeffectors` | 0x35f5d | yes |
+| `actors.c:7068` | `moveeffectors` | 0x388ae | yes |
+| `sector.c:2049` | `checkhitsprite` | 0x5d14f | yes |
+| `sector.c:2278` | `checkhitsprite` | 0x5da9e | no |
+
+Of the 38 statements 25 run in the plays and 13 do not: 8 of the first table and 5 of the
+second.
+
+**The change**, file by file:
+
+1. `Game/src/actors.c`, `game.c`, `gamedef.c`, `player.c`, `sector.c`: each of the 23 statements
+   becomes a block in braces. It holds one `i32` local for each call, named `rnd_` and the
+   name of the table, each set from `TRAND` in a statement of its own, in the table's order,
+   and then the statement with the locals where the calls stood. A comment above the locals
+   cites the row's address or addresses as `EXE 1.5 0x...` and says which comes first. No
+   other line of these files changes.
+2. `Game/src/duke3d.h`: `RANDOMSCRAP` becomes a `do { } while(0)` with the seven locals in the
+   order `zv` `ve` `a` `pn` `z` `y` `x` and the `EGS` call. Its comment cites `EXE 1.5 0x2ac8c`,
+   the first use, and says that the last argument is evaluated first. The 15 lines that use the
+   macro do not change.
+3. `CMakeLists.txt`: `-fno-aggressive-loop-optimizations` goes to GCC alone, as
+   `$<$<C_COMPILER_ID:GNU>:-fno-aggressive-loop-optimizations>`. Nothing else of the file.
+4. `tests/corpus-status.txt`: written by `python3 tools/trace/status.py --write`. 69 lines go
+   from a tic to `equal`; no other line changes. The three lines that keep a tic are
+   `1.5/demo1@E4L9 511`, `1.5/demo2@E4L9 1436` and `1.5/demo3@E4L9 441`.
+5. `tools/check/allowlist/`: one line for each new hunk of the four files `converge.py`
+   compares (`actors.c`, `gamedef.c`, `player.c`, `sector.c`; it does not compare `game.c`),
+   reason `bug`, citing the row's EXE address. `player.c.txt` and `sector.c.txt` are new.
+   Decided by the coordinator: the order a compiler gave to what C leaves open is written
+   under `bug`, the reason AGENTS.md section 5 has for "explicit reproduction". The scratch
+   change needed 17 lines; one of them is for the closing brace of the block of `gutsdir`,
+   which the comparison shows as a hunk of its own. `tools/check/converge.json` does not
+   change.
+6. No workflow and nothing under `tools/ci-runner/`: see "Not here". `tools/tracespike/` stays
+   as it is; `port-evalorder.patch` there showed the cause and is not the fix.
+
+**Measured.** By the agent that drafted this, on a scratch change (`ceb6ed5`, never pushed)
+over `9917f72`, GCC 16.2.1 and Clang 23.1.5:
+
+- With the change the port's traces under GCC and under Clang are the same bytes on the 123
+  lines the port plays (3 shipped demos, 120 replays), and 117 replays are `equal` under each.
+  Before it, GCC has 48 and Clang 14. 71 of the port's 123 traces change under GCC, each first
+  in the column `ps`.
+- `python3 tools/check/covered.py 9917f72 HEAD` exits 1: 35 changed lines that no play runs,
+  14 of `actors.c`, 14 of `game.c`, 7 of `sector.c`. They are the lines of the 8 statements of
+  the first table whose "Runs" is 0. This kind of change does not ask `covered.py` to pass.
+- `CC=clang python3 tools/check/baseline.py --print` exits 0 and counts 4254 warnings; GCC
+  has 4120. The committed baseline is GCC's.
+- Breaks, judged by the 123 tests of `retail|replay` of each build:
+
+| Break | GCC | Clang |
+|---|---|---|
+| `RANDOMSCRAP`: the locals `y` and `x` swapped | 28 fail | 28 fail |
+| `guts`: `zv` and `ve` swapped | 54 fail | 54 fail |
+| `dead_flag`: `hi` and `lo` swapped | 69 fail | 69 fail |
+| `dead_flag` in its old form | 69 fail | pass |
+| `lotsofglass`, second, in its old form | pass | 21 fail |
+| `vglass` in its old form (0 runs) | pass | pass |
+| `gutsdir`: `zv` and `ve` swapped (0 runs) | pass | pass |
+| the flag given to Clang again | | the build stops |
+
+By the coordinator, on 2026-12-13:
+
+- The command on `121c4e2` (the code of `a94f52a`), with a GCC build already there: exit 2 in
+  30 seconds, at the first file of the tree in `build-clang`, with the line of Clang above.
+- The scratch change on `9917f72`: exit 0 in 234 seconds, `100% tests passed out of 123` twice.
+- The scratch change put on `a94f52a` (`a42a6ca`, never pushed), other agents building on
+  the machine: exit 0 in 308 seconds from a tree with no build directory and in 242 on what
+  that left, `100% tests passed out of 123` twice in each run. The 22 tests of `unit` pass in
+  `build` and in `build-clang`. `converge.py --check` exits 0 after `fetch_refs.sh`
+  (`the counts of tools/check/converge.json hold`); `baseline.py --check a94f52a` and
+  `style.py --check a94f52a` exit 0 (`not worse than`); `licences.py` exits 0;
+  `python3 tools/trace/status.py --improved a94f52a` exits 0. The status file's diff is 69
+  lines, each from a tic to `equal`.
+- With the line of `1.5/demo1@E1L2` put back to its tic, 1665, the test
+  `trace_1.5/demo1@E1L2` of `build` fails; `status.py --check` still exits 0, since it plays
+  nothing.
+
+**Tested by the acceptance command**, each broken once and seen to fail it (the table above):
+
+- Clang builds the tree: the flag given to Clang again stops the build of `build-clang`.
+- The order of the locals of `RANDOMSCRAP`, of `guts` and of `dead_flag`: two locals swapped
+  fail replays under both compilers.
+- That `dead_flag` and the second statement of `lotsofglass` are written with locals: each in
+  its old form fails replays under one compiler, GCC for the first and Clang for the second.
+- The 69 lines of the status file: one put back to its tic fails the replay test of its
+  name.
+
+**Not tested by it:**
+
+- The 20 other statements of the first table and the uses of the macro one by one. The author
+  swaps two locals in each of the 12 others of the first table that run, builds with GCC,
+  runs the 123 tests and reports which fail. A statement that no test fails for, and the 13
+  that no play runs, rest on the EXE alone: for each of those the pull request shows the
+  disassembly from the first `krand` call to the cited `call`, as text, and no more of the
+  EXE (AGENTS.md section 5, "Fix toward vanilla").
+- The order in the 1.3D and 1.4 EXEs: not read. The port plays no line of those versions.
+- The three lines of E4L9, which keep their tics: another cause, not this issue's.
+- Clang's warnings: no baseline of them is committed, and `baseline.py --check` reads GCC's.
+- The 11 pairs of calls that are not `krand()`, above.
+- That a workflow builds with Clang: none does. macOS and Windows.
+
+**Not here:** the Clang build of `retail.yml` and `clang` in the runner image, which are the
+owner's (`docs/backlog/README.md`, "What only the owner does"): the session's permission
+system refused an author's edit of a workflow under M2-05. A baseline of Clang's warnings.
+The 1.3D and 1.4 branches. The E4L9 divergence. A check that finds unordered calls by itself.
 
 ## M3-02 Demo maker
 

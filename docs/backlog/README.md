@@ -103,13 +103,14 @@ filed issues in place.
 
 ## What only the owner does
 
-- Runs `tools/ci-runner/install.sh` again when an issue changes the runner image (M1-10, M3-01, M3-21).
+- Runs `tools/ci-runner/install.sh` again when an issue changes the runner image (M1-10, M3-21).
 - Pushes tags (M7-04 and every release).
 - Approves the URL the shareware comes from (M9-01).
 - Runs the master server.
 - Adds a workflow step, or allows agents to write under `.github/workflows/`: the session's
   permission system refused an author's edit of a workflow (M2-05). Waiting on it: the labels
-  `own` and `replay` in `retail.yml` (M3-02), and the whole of M2-12.
+  `own` and `replay` in `retail.yml` (M3-02), the Clang build of `retail.yml` with `clang` in
+  the runner image (M3-01), and the whole of M2-12.
 
 ## What the pilot showed
 
