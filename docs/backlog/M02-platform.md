@@ -3603,3 +3603,11 @@ Settled from what its author raised (pull request 197):
   matched no name of the acceptance command, which had `trace_[0-9]`: the command has
   `trace_` now, which names each test of the corpus and `trace_tools`, and not `test_trace`
   (the pattern starts at the colon of the line `ctest -N` prints).
+- The author's numbers on `cf4d38a`, the head with `3655f9a` merged: the command as it stands
+  exits 0 in 126 seconds from a tree with no `build-mingw/` and in 91 on what that left,
+  `100% tests passed out of 19`, the three `objdump` results as above, `bincmp.out` the same
+  95 lines as on `6d4c047`. With the loop of the `own` tests moved out of the `if`, not
+  committed: exit 1 in 12 seconds at the name check, where `ctest -N` shows
+  `Test #20: trace_own/walk`. On Linux, on the merge `6f64934` whose code `cf4d38a` has: 22 of
+  22 `unit`, 6 of 6 `retail|selfframes`, 1 of 1 `own`, 120 of 120 replays. Not made again on
+  that head: the play under Wine and the 28 breaks, which stay those of `6d4c047`.
