@@ -2414,6 +2414,24 @@ code is that of `e64d9de`.
   runs); that each renamed call gets the arguments it got, which is read in the diff, ten
   lines; macOS and Windows (`filelength` at line 416 is compiled for Linux and macOS alone).
 
+Seen by its review, left as it is (pull request 189, accepted, merged as `cc11671`):
+
+- No row. With `plat_` taken off its ten lines, `filesystem.c` of the head is the base's
+  file byte for byte. Seven breaks, each a commit run through the whole command, each
+  killed. The 123 traces of the port are the same bytes on base and head.
+- The run counts of the table above hold on the head's coverage data, line for line.
+- "A play that is not `identical` on the coverage build" was broken by changing one digit
+  of a reference trace the check reads: a change of the code fails `retail` first, unless
+  it is compiled into the coverage build alone, which is how the author broke it.
+- With `plat_fstat` filling nothing, the three shipped demos still equal DOS: what
+  `filelength` returns reaches no trace line there, and the unit test alone sees it.
+- With `SEEK_CUR` for `SEEK_SET` in the `plat_lseek` of `kread` the port never ends:
+  `port.py` stops it after 600 seconds, three times, and the command takes 1863 seconds.
+- `master` moved three times under the review, once with code (M2-06): the merged tree was
+  made again on it and the command and the trace tests passed there.
+- On `cc11671` the acceptance command exits 0 in 197 seconds on a built tree: 22 of 22
+  tests, 51 plays `identical`, `Engine/src/filesystem.c: 184 of 326 lines`.
+
 Not here: the seven calls left (M2-18); the layer check (M2-11); `Engine/src/unix_compat.h`
 and the other headers (M2-17).
 
