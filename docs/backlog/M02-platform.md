@@ -1857,6 +1857,14 @@ files that still use it: the level is given to SDL3 without one. `README.md` nam
 the one compiler that builds the tree (M2-10, after its first review): this issue adds
 Clang and MinGW-w64 to that sentence once they build.
 
+Known since M2-18 (seen by its review): the test `plat_path` fails at its absolute row when
+`TMPDIR` ends with `/`, which is the default of macOS, and when it is relative. The test
+also makes a file with `\` in its name, which Windows cannot. `plat_path_fix` stands where a
+body under `PLATFORM_UNIX` stood, and `CMakeLists.txt` defines that macro for every build:
+on Windows, whose file system ignores case and takes `\` as a separator, the present
+function did nothing wherever the macro was not defined. What the function and its test do
+there is decided with the build for Windows.
+
 Measured on 2026-12-06 on `989f110`, to be used when this issue is brought to standard. Each
 compile line of `build/compile_commands.json` was given to the other compiler with
 `-fsyntax-only`; nothing was linked or run.
@@ -2880,6 +2888,40 @@ Settled from what its author raised (pull request 193):
 - Not tested by it: the 120 replays (label `replay`, which the review runs); line 571,
   which no build compiles and which is read in the diff; the check for an empty name and
   the bound of `1 << 20` entries (above); macOS and Windows.
+
+Seen by its review, left as it is (pull request 193, accepted, merged as `121c4e2`):
+
+- No row. Each of the 29 rows was broken by three added lines that give its name another
+  first character, and the test named that row each time; the null pointer, `plat_access`
+  two ways, a changed line no play runs, the `plat_close` of `kclose` run by no play, a name
+  still imported and `krand` were each killed. The 123 traces of the port are the same bytes
+  on base and head.
+- The present function and `plat_path_fix` in one program, on 467,699 names of the review's
+  own (up to six components, both separators, a directory that cannot be read, one that
+  cannot be searched, names equal but for case, links, a byte above 127): the results differ
+  on 7,134 names, each time by the `/` the present function writes over the terminating
+  zero and by nothing else. No assertion fired.
+- Twenty single changes of `plat_path.c` beyond one a row: each killed, the bound made 1
+  and 3 among them, but the check for an empty name removed, which survives as said above.
+  One more was refused by the compiler.
+- The test runs 57 of 57 executable lines of `plat_path.c` (gcov, `-O0`). In the 51 plays
+  `plat_path_fix` runs 306 times: `access` finds 204 names, the 102 others are looked up in
+  `./` and in `/` and none is found, so the lines that copy a spelling run in no play.
+- The absolute row fails on ground this text does not describe, each tried once: a
+  `TMPDIR` that ends with `/` (the empty component after it has no entry), a relative
+  `TMPDIR` (and the test's directory then stays), a directory above the test's that can be
+  searched and not read. The first is the default of macOS: M2-12 has the sentence.
+- With `plat_access` answering -1 for a file that is there, the three shipped demos still
+  equal DOS: the test `plat_file` alone sees it.
+- `CMakeLists.txt` defines `PLATFORM_UNIX` for every build, so the `#if PLATFORM_UNIX` that
+  went with the body of `FixFilePath` changes nothing that is compiled today. What a build
+  for Windows gets is not decided here: M2-12 has the sentence.
+- The command took 215 to 349 seconds under the load of that hour, more than the 190 to 250
+  the review was told.
+- On `121c4e2` the acceptance command exits 0 in 216 seconds on a built tree: 25 of 25
+  tests, 51 plays `identical`, `Game/src/global.c: 45 of 259 lines`,
+  `Engine/src/filesystem.c: 186 of 326 lines`, nothing from the `nm` part (`covered.py`
+  compares that commit with itself there: no line is a changed line).
 
 Not here: `-game_dir` and the callers that use it; the other branches under
 `PLATFORM_WIN32`; the layer check (M2-11).
