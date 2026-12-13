@@ -934,6 +934,30 @@ Where the original does something else, left to the issue that owns it: the tree
 original has Look_Left and Look_Right (`RECON: PLAYER.C:2553-2554`), and `processinput` reads those
 keys itself (`G/player.c:2711`, `2725`): M3-15 with `player.c`.
 
+Settled from what its author raised (pull request 186):
+
+- The library `plat_sdl` links `SDL3::SDL3-static` as `PUBLIC`, where M2-07 wrote `PRIVATE`:
+  that is how `test_input_sdl` gets `<SDL3/SDL.h>` from it, as the CMake paragraph above says
+  it does.
+- `Platform/src/plat_host_sdl.c` includes `<SDL3/SDL.h>` where it included
+  `<SDL3/SDL_timer.h>`: it reads events and the joystick now.
+- The balls (100, -199) and (99, -99) of the motion cases are pushed with the mode held.
+- The comment `/* !!! rcg TEMP */` goes with `root_sdl_event_filter`.
+- The table is constant, where `scancodes[]` held zeros until `_platform_init` filled it. No
+  poll comes before that. Read in `main` of `G/game.c`, not run: nothing between its first
+  line and its call of `_platform_init` calls `_handle_events`, `_idle`, `_nextpage` or a
+  function of `KB_` or `CONTROL_`; the `getch` there is `getchar` (`G/dukeunix.h`).
+  `_platform_init` runs again from `fullscreen_toggle_and_change_driver` and from
+  `G/menues.c`, where it filled the same values again.
+- Measured by the author on the head, beside the counts of `b4376dd` above: 25 tests of the
+  three labels; 32 `SDL_` names in the four libraries, 31 of them in `display.c.o`; 37
+  warnings in `display.c`; 126 long functions; `brace` 55 and `type` 139 for `display.c`,
+  `type` 62 for `display.h` and 0 for `joystick.h`. The acceptance command takes 89 to 109
+  seconds, the 120 replays pass, and `bincmp.sh` against the base exits 1 with
+  `display.c.o`, `control.c.o` and `plat_host_sdl.c.o` changed.
+- Not run by the author: the debugger session of "Measured". What the command cannot test
+  is read in the diff against the list under "`Engine/src/display.c`".
+
 Not here: the window, the grab (`mouse_grabbed`, `mouse_grab_toggle`), the video switch and
 `fullscreen_toggle_and_change_driver` (M2-15); `SDL_Init`,
 `SDL_QuitSubSystem` and `SDL_GetWindowRelativeMouseMode`, which the video code keeps; the scaling,
