@@ -2338,6 +2338,45 @@ Settled from what its author raised (pull request 192):
 - The author ran no debugger session: the counts this text gives from one are the
   coordinator's, made on the scratch change.
 
+Seen by its review, left as it is (pull request 192, accepted, merged as `3fda2f1`):
+
+- No row. 133 single changes of the listed cases, each killed; seven more that the compiler
+  or the linker refused were made another way. The 123 traces of the port are the same
+  bytes on base, on head and in the merged tree. `master` moved under the review (M2-17):
+  the merged tree was made again on `577e7ec` and the command and the trace tests run in it.
+- "A warning more in an original file" is judged against the base, as `baseline.py` does:
+  one more in `display.c` passes (33 against the base's 37), the sixth fails.
+- Host lines no test reads, beyond those "Not tested by it" names; a break of each passed:
+  the palette copied from entry 1 (entry 0 is black in the tests); `SDL_Init` (SDL starts
+  video when the window is made); a failed call of `create_video` not reported;
+  `SDL_RenderClear`, `SDL_RenderPresent` (the test reads the renderer), `SDL_ClearError`;
+  each destroy of texture, surface and renderer and their three `NULL`s; what the host's
+  quit and exit do; the palette's check for no window; `SDL_SetWindowIcon`; the logical
+  presentation removed or made `STRETCH` (under the dummy driver the window has the logical
+  size); the two host assertions. These rest on the review's reading of the diff.
+- `plat_video.c` asserts six times more than the table says, each that a pointer it is
+  given is not `NULL` (the title, `bgr0`, `path`, `bmp`, `w` and `h` of `plat_video_mode`).
+  No call of the tree gives `NULL`; they are of the kind settled above for the host.
+- The comment of `plat_video.h` on the frame, "w by h bytes, row after row", holds for the
+  five sizes and for every width that is a multiple of 4: SDL's pitch for a width of 322 is
+  324 (the review's probe). The port asks for no such width.
+- "Before any call the frame is `NULL`": the test reads it before any open, after calls of
+  three functions that keep no state.
+- One line over 100 columns is added to `Engine/src/display.c`, the message of
+  `_platform_init` (121 columns); `style.py` counts 4 such lines there, 5 on the base.
+- With gdb under the dummy drivers, on base and on head, at the 60th `domovethings` of
+  `1.5/demo1`: `mouse_grab_toggle`, `fullscreen_toggle_and_change_driver`, `drawline16`,
+  `drawpixel16`, `fillscreen16` and `clear2dscreen` (`qsetmode` 350 and 480), called by
+  hand, printed the same 11 lines on both, and the port then ended with the committed
+  trace. Over the whole of the three 1.5 demos 208, 493 and 189 palettes reach
+  `VBE_setPalette`, none with a byte above 63, none while no frame is open.
+- The review's context was summarised in its middle: the tables of `plat_video.h`,
+  `plat_video.c`, the host, `display.c`, `global.c`, `display.h` and `CMakeLists.txt` were
+  judged line by line before that and spot-checked after.
+- On `3fda2f1` the acceptance command exits 0 in 101 seconds on a built tree: 2 of 2, 27 of
+  27, both `nm` parts silent, `baseline` and `style` `not worse than` that commit (the
+  merge base of `master` with itself: those two parts compare nothing there).
+
 Not here, each seen by the inventory of this issue and left to the owner named:
 
 - Nothing owns these two, which are one change: a palette change shows on DOS when it is
