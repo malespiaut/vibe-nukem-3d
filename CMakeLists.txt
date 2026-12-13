@@ -42,8 +42,6 @@ set_source_files_properties(Game/src/premap.c PROPERTIES COMPILE_OPTIONS -O0)
 
 add_library(Game STATIC ${G_SRC} Game/src/premap.c)
 add_library(Engine STATIC ${E_SRC})
-target_link_libraries(Game PUBLIC SDL3::SDL3-static)
-target_link_libraries(Engine PUBLIC SDL3::SDL3-static)
 
 # New C files (AGENTS.md section 6) replace the options above with their own. The headers of
 # the original files they include are system headers, so that their warnings stay out, and
