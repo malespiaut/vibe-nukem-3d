@@ -13,6 +13,7 @@ sys.path.insert(0, HERE)
 from tracelib import short_line  # noqa: E402
 FIRST = "1.5/demo1@E2L3"
 SECOND = "1.5/demo1@E2L4"
+OWN = "own/t"
 TICS = 10
 DEMO = bytes(range(16))  # the install's demo: made up, not a shipped one
 WAIT_S = 120
@@ -188,6 +189,25 @@ class Status(unittest.TestCase):
         self.write_status(FIRST + " 5", SECOND + " 5")
         self.assert_exit(2, "--write")
         self.assertEqual(self.read_status(), FIRST + " 5\n" + SECOND + " 5\n")
+
+    def test_own(self):
+        # own/t, a demo made from tests/demos/t.txt, after the two replays; its trace is full.
+        os.makedirs(os.path.join(self.tree, "tests", "demos"))
+        with open(os.path.join(self.tree, "tests", "demos", "t.txt"), "w") as f:
+            f.write("tic %d\n" % TICS)
+        with open(os.path.join(self.tree, "tests", "corpus.txt"), "a") as f:
+            f.write("%s 1.5 T.DMO E1L1 %d\n" % (OWN, TICS))
+        os.makedirs(os.path.join(self.tree, "tests", "traces", "own"))
+        self.trace = os.path.join(self.tree, "tests", "traces", OWN + ".trace")
+        shutil.copy(os.path.join(ROOT, "tests", "traces", "1.5", "demo1.trace"), self.trace)
+        self.write_status(FIRST + " equal", SECOND + " equal")
+        err = self.assert_exit(1, "--check").stderr
+        self.assertIn(OWN, err)
+        self.write_status(FIRST + " equal", SECOND + " equal", OWN + " equal")
+        self.assert_exit(0, "--check")
+        self.standin("equal")
+        done = self.assert_exit(0, OWN)
+        self.assertEqual(done.stdout, OWN + " equal\n")
 
 
 if __name__ == "__main__":

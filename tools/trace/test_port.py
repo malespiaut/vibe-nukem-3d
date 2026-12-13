@@ -13,9 +13,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 from tracelib import short_line  # noqa: E402
+import mkdemo  # noqa: E402
 NAME = "1.5/demo1"
 REPLAY = "1.5/demo1@E2L3"
+OWN = "own/t"
 DEMO = bytes(range(16))  # the install's demo: made up, not a shipped one
+OWN_SCRIPT = "volume 0\ntic 5 fvel=3\n"
 CON = {"GAME.CON": b"game\n", "USER.CON": b"user\n"}  # made up; test_con puts them in the install
 WAIT_S = 120
 TERM_S = 10
@@ -85,6 +88,17 @@ if os.path.lexists("DEFS.CON"):
     sys.exit(1)
 """ + PLAY
 
+# Exits at once unless t.dmo of its directory is a regular file, no link, whose bytes are MADE;
+# else PLAY.
+MADE_DEMO = """
+import os, sys
+if os.path.islink("t.dmo") or not os.path.isfile("t.dmo"):
+    sys.exit(1)
+with open("t.dmo", "rb") as f:
+    if f.read() != MADE:
+        sys.exit(1)
+""" + PLAY
+
 
 def alive(pid):
     try:
@@ -138,12 +152,12 @@ class Port(unittest.TestCase):
             if alive(pid):
                 os.kill(pid, signal.SIGKILL)
 
-    def standin(self, body, exe=None):
+    def standin(self, body, exe=None, made=b""):
         if exe is None:
             os.makedirs(os.path.join(self.tree, "build"))
             exe = os.path.join(self.tree, "build", "duke3d")
-        head = "#!%s\nPIDFILE = %r\nTRACE = %r\nTICS = %d\nDEMO = %r\nCON = %r\n" % (
-            sys.executable, self.pidfile, self.trace, self.tics, DEMO, CON)
+        head = "#!%s\nPIDFILE = %r\nTRACE = %r\nTICS = %d\nDEMO = %r\nCON = %r\nMADE = %r\n" % (
+            sys.executable, self.pidfile, self.trace, self.tics, DEMO, CON, made)
         with open(exe, "w") as f:
             f.write(head + body)
         os.chmod(exe, 0o755)
@@ -242,6 +256,38 @@ class Port(unittest.TestCase):
         self.assertEqual(out, "")
         self.assertEqual(len(err.splitlines()), 1)
         self.assertFalse(os.path.exists(self.pidfile), "the stand-in started")
+
+    def own_tree(self, script):
+        """The line own/t, its script and its committed trace, NAME's; the install has no T.DMO."""
+        os.makedirs(os.path.join(self.tree, "tests", "demos"))
+        path = os.path.join(self.tree, "tests", "demos", "t.txt")
+        with open(path, "w") as f:
+            f.write(script)
+        os.makedirs(os.path.join(self.tree, "tests", "traces", "own"))
+        shutil.copy(self.trace, os.path.join(self.tree, "tests", "traces", OWN + ".trace"))
+        with open(os.path.join(self.tree, "tests", "corpus.txt"), "a") as f:
+            f.write("%s 1.5 T.DMO E1L1 %d\n" % (OWN, self.tics))
+        return path
+
+    def test_own(self):
+        made = mkdemo.demo_from_script(self.own_tree(OWN_SCRIPT))
+        self.standin(MADE_DEMO, made=made)
+        self.start(os.path.join(self.cwd, "gamefiles"), name=OWN)
+        out, _ = self.proc.communicate(timeout=WAIT_S)
+        self.assertEqual(out, "identical: %d tics\n" % self.tics)
+        self.assertEqual(self.proc.returncode, 0)
+
+    def test_own_refused(self):
+        self.own_tree("tic 0\n")
+        self.standin(HANG)
+        self.start(os.path.join(self.cwd, "gamefiles"), name=OWN)
+        out, err = self.proc.communicate(timeout=WAIT_S)
+        self.assertEqual(self.proc.returncode, 2)
+        self.assertEqual(out, "")
+        self.assertEqual(len(err.splitlines()), 1, err)
+        self.assertIn("t.txt:1: 0 is not in 1 to 1048576", err)
+        self.assertFalse(os.path.exists(self.pidfile), "the stand-in started")
+        self.assertEqual(os.listdir(self.tmp), [])
 
 
 if __name__ == "__main__":

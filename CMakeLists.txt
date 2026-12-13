@@ -218,12 +218,15 @@ add_test(NAME frame_tools COMMAND python3 -m unittest discover -s tools/frame -p
          WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 set_tests_properties(regen_test trace_tools frame_tools PROPERTIES LABELS unit)
 
-# One trace test per 1.5 line of the corpus that is no replay (no @ in its name), playing the
-# duke3d of this build directory.
+# One trace test per 1.5 line of the corpus that is no replay (no @ in its name) and no own line
+# (no own/ at its start), playing the duke3d of this build directory.
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS tests/corpus.txt)
 file(STRINGS tests/corpus.txt CORPUS REGEX "^[^#@ ]+ 1\\.5 ")
 foreach(LINE IN LISTS CORPUS)
     string(REGEX MATCH "^[^ ]+" NAME "${LINE}")
+    if(NAME MATCHES "^own/")
+        continue()
+    endif()
     add_test(NAME trace_${NAME}
              COMMAND python3 tools/trace/port.py ${NAME} --exe $<TARGET_FILE:duke3d>
              WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
@@ -244,5 +247,16 @@ foreach(LINE IN LISTS REPLAYS)
              COMMAND python3 tools/trace/status.py ${NAME} --exe $<TARGET_FILE:duke3d>
              WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
     set_tests_properties(trace_${NAME} PROPERTIES LABELS replay)
+endforeach()
+
+# One test per 1.5 own line of the corpus (own/ at the start of its name, a demo made from
+# tests/demos/): status.py plays it as it plays a replay.
+file(STRINGS tests/corpus.txt OWN REGEX "^own/[^# ]* 1\\.5 ")
+foreach(LINE IN LISTS OWN)
+    string(REGEX MATCH "^[^ ]+" NAME "${LINE}")
+    add_test(NAME trace_${NAME}
+             COMMAND python3 tools/trace/status.py ${NAME} --exe $<TARGET_FILE:duke3d>
+             WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+    set_tests_properties(trace_${NAME} PROPERTIES LABELS own)
 endforeach()
 endif()
