@@ -1783,49 +1783,349 @@ what `README.md` says of `Game/`); `Engine/src/unix_compat.h` (M2-17); the entri
 - Kind: non-simulation
 - Depends: M2-06, M2-07, M2-08, M2-09, M2-15, M2-16, M2-18
 - Traces: unchanged
-- Acceptance: `python3 tools/check/layers.py`
+- Acceptance: `sh -c 'python3 tools/check/layers.py --self-test && python3 tools/check/layers.py && ! grep -q -E "target_link_libraries\((Game|Engine) " CMakeLists.txt && cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L unit --no-tests=error --output-on-failure && sh tools/check/bincmp.sh "$(git merge-base origin/master HEAD)" HEAD'`
 - Runs on: any
 
-`tools/check/layers.py` exits 1 when a file outside `Platform/` and `tests/` includes an SDL
-header (the tests of `plat_sdl` name SDL: M2-06, M2-15), or when a file outside `Platform/` calls
-`fopen`, `open`, `socket`, `time`, `clock_gettime` or their kin (AGENTS.md, section 11). It must
-pass on the tree as M2-06 to M2-09, M2-15, M2-16 and M2-18 leave it. `--self-test` with two small
-made-up files.
+Goal: a script reads the tracked C files and finds what AGENTS.md section 11 forbids: SDL named
+outside the SDL half of the platform layer, a call into the file system, the clock or sockets
+from `Game/src` or `Engine/src`, and an include that goes to a higher layer. What stays is a row
+of a file of allowances, with its reason. The build stops giving SDL's headers to `Game` and
+`Engine`. The compiled code stays the same, which `bincmp.sh` shows.
 
-Measured on 2026-12-13 on `be9bf2e`, to be used when this issue is brought to standard. A
-script of the coordinator read the 80 `.c` and `.h` files of `Game/src` and `Engine/src` with
-comments, strings and character constants blanked; the libraries are those of a GCC build.
+**What the tree has.** Measured on 2026-12-13 on `3b41e09`, the head of pull request 193
+(M2-18), whose tree outside `docs/` is that of `121c4e2`, the `master` that holds M2-15,
+M2-17 and M2-18; GCC 16.2.1. The tool of this issue, written as a spike and copied in, gave
+the numbers of findings and files.
 
-- Names of the file system followed by `(`: `open` 2, `read` 5, `lseek` 2, `fstat` 1 and
-  `close` 1 in `E/filesystem.c`; `access` 3, `opendir` 2, `readdir` 1 and `closedir` 1 in
-  `G/global.c`. They are the 18 calls of M2-16 and M2-18. `_findfirst` and `_findnext`, once
-  each, are in the `PLATFORM_WIN32` branch of `G/global.c` (309 to 341), which no build
-  compiles. No `fopen`, `fclose`, `fread`, `fwrite`, `fseek`, `fgets`, `fputs`, `fflush`,
-  `stat`, `mkdir` or `unlink`.
-- `fprintf` 9 times in 5 files, each time to `stderr`. `filelength` 6 times: it is the
-  tree's own function (`E/filesystem.c:414`). Neither is a call of the file system.
-- No name of the clock (`time`, `clock`, `clock_gettime`, `gettimeofday`, `localtime`,
-  `gmtime`, `mktime`, `sleep`, `usleep`, `nanosleep`) and none of sockets (`socket`, `bind`,
-  `listen`, `accept`, `connect`, `send`, `recv`, `sendto`, `recvfrom`, `select`,
-  `setsockopt`, `gethostbyname`, `getaddrinfo`, `closesocket`) is followed by `(`.
-- SDL: `E/display.c` and `G/global.c` include `<SDL3/SDL.h>` and name `SDL_` identifiers;
-  no other file does. M2-06 and M2-15 change both counts.
-- Includes that go up: no file of `Platform/src` includes a header of `Engine/src` or
-  `Game/src`. Three lines of `Engine/src` include a header of `Game/src`: `cache.c` includes
-  `../../Game/src/cvar_defs.h` and `../../Game/src/types.h`, `filesystem.c` includes
-  `../../Game/src/global.h`. `<sys/types.h>` is not `Game/src/types.h`: a header is found by
-  its path, not by its last part.
-- Symbols that go up: `libplat.a` and `libplat_sdl.a` import nothing that `libEngine.a` or
-  `libGame.a` defines. `libEngine.a` imports six names that `libGame.a` defines:
-  `BFullScreen`, `Error`, `SafeFileExists`, `ScreenMode`, `faketimerhandler`, `keyhandler`.
-  A check of the sources does not see them.
-- On a scratch tree with the change of M2-15 (2026-12-13, on the merge of M2-06) the same
-  script finds no `SDL_` name and no SDL header in `Game/src` and `Engine/src`.
-  `CMakeLists.txt` there still links `Game` and `Engine` with `SDL3::SDL3-static`, which is
-  what gives their files SDL's include directory: without the two lines a file of theirs
-  that includes an SDL header does not compile. Not tried.
-- Not measured: the tree with M2-06, M2-15, M2-16 and M2-18, on which the check must pass;
-  a call made through a macro or a pointer.
+- `Game` and `Engine` are linked with `SDL3::SDL3-static` by two lines of `CMakeLists.txt`, and
+  that gives their files SDL's include directories: 31 of the 48 compile commands of the tree's
+  own files hold them (9 of `Engine/src`, 18 of `Game/src`, `Platform/src/plat_host_sdl.c`, the
+  two tests whose names end in `_sdl.c`, and the empty `main.c` that CMake writes for
+  `duke3d`). `plat_sdl` has a line of its own.
+- 100 tracked `.c` and `.h` files: 21 in `Engine/src`, 54 in `Game/src` (4 of them in
+  `Game/src/audiolib`), 14 in `Platform/src`, 11 in `tests/unit`.
+- Without an allowance file the tool prints 6 findings and exits 1: 3 `call` (`_findfirst`,
+  `_findnext` and `_findclose`, once each in `Game/src/global.c`) and 3 `up`
+  (`Engine/src/cache.c` includes `Game/src/cvar_defs.h` and `Game/src/types.h`,
+  `Engine/src/filesystem.c` includes `Game/src/global.h`). No `sdl` finding. No name of the
+  clock and none of sockets is called in the two directories.
+- Before M2-15 and M2-18, on `0a356fe` (98 files), it printed 82: 68 `sdl` (66 in
+  `Engine/src/display.c`, 2 in `Game/src/global.c`), 11 `call` and the same 3 `up`. M2-15 took
+  out the SDL names, M2-18 the calls of `close`, `access`, `opendir`, `readdir` and `closedir`.
+- `_findfirst`, `_findnext` and `_findclose` stand in the arm of `Game/src/global.c` that begins
+  at `#elif PLATFORM_WIN32`. No `CMakeLists.txt` of the tree defines that macro.
+- `Engine/src/cache.c` and `Engine/src/filesystem.c` include a header of `Game/src` by a path
+  with `..`. `Error` is declared in `Game/src/global.h`; `filesystem.c` calls it.
+- `libEngine.a` imports six names that `libGame.a` defines: `BFullScreen`, `Error`,
+  `SafeFileExists`, `ScreenMode`, `faketimerhandler`, `keyhandler` (`nm`). A check of the
+  sources does not see them. `libplat.a` and `libplat_sdl.a` import nothing that
+  `libEngine.a` or `libGame.a` defines.
+
+**The change.**
+
+1. `tools/check/layers.py`, new, below. `python3 tools/check/layers.py --self-test` runs the
+   cases below and prints `self-test passed` and exits 0, or prints `self-test FAILED` and
+   exits 1.
+2. `tools/check/layers-allow.txt`, new: the six rows below.
+3. `CMakeLists.txt`: the two lines `target_link_libraries(Game PUBLIC SDL3::SDL3-static)` and
+   `target_link_libraries(Engine PUBLIC SDL3::SDL3-static)` go. SDL's headers then come with
+   `plat_sdl` and with the targets that link it, and with no other target. The line of
+   `plat_sdl` stays.
+4. No file of `Game/src` or `Engine/src`: the rows below say why each finding stays. This
+   issue changes no compiled code, and `bincmp.sh` shows it.
+
+**The tool.** `layers.py` takes no argument, or `--self-test`; anything else is one line on
+stderr and exit 2. It lists the tracked files of the checkout it runs in (`git ls-files`, with
+the variables `git rev-parse --local-env-vars` lists dropped), reads those that end in `.c` or
+`.h` and are files on disk, as Latin-1, and exits 2 outside a checkout. It reads, per file:
+
+- the text with comments, string literals and character constants blanked (each character but
+  the line ends becomes a space; a literal ends at the end of its line; a backslash takes the
+  next character with it; a `//` comment goes on over a line that ends in a backslash);
+- the `#include` lines, from the text with comments blanked and strings kept: optional white
+  space, `#`, optional white space, `include`, optional white space, then a name between `<>`
+  or between `""`. The name keeps its text as written. These lines are blanked in the text the
+  other rules read.
+
+The layers are `Game/src/` above `Engine/src/` above `Platform/src/`; a file of `tests/` or
+`tools/` is in none. A finding is a line `PATH:LINE: KIND: NAME`.
+
+| Kind | A finding when | NAME |
+|---|---|---|
+| `sdl` | A file is neither `Platform/src/*_sdl.c` nor `tests/unit/*_sdl.c` (the `*` holds no `/`), and has an include whose name starts with `SDL`, or an identifier that starts with `SDL_` (not directly after a letter, digit or `_`) | the include's name as written, or the identifier |
+| `call` | A file under `Game/src/` or `Engine/src/` has an identifier of the list below, white space, `(`, and the identifier does not stand after a letter, digit or `_`, nor after `.` or `->` (white space allowed between) | the identifier |
+| `up` | A file under `Platform/src/` or `Engine/src/` includes a name that resolves to a tracked file of a higher layer | the path of that file |
+| `stale` | A row of the allowance file matches no finding | `FILE KIND NAME` of the row |
+
+The list of `call` has three groups. The file system: `open close read write lseek fstat stat
+lstat access mkdir rmdir unlink remove rename opendir readdir closedir creat fopen freopen
+fdopen fclose fread fwrite fseek ftell rewind fgetc fgets fputc fputs fflush fscanf getc
+ungetc feof ferror fileno tmpfile chdir getcwd _findfirst _findnext _findclose`. The clock:
+`time clock clock_gettime gettimeofday localtime gmtime mktime sleep usleep nanosleep`.
+Sockets: `socket bind listen accept connect send recv sendto recvfrom select poll setsockopt
+getsockopt gethostbyname getaddrinfo closesocket`: 70 names. `printf`, `fprintf`, `getenv`,
+`exit` and the allocator are not in it. Whether a name of the list is a call of the file system
+is not asked: `read` in a file of `Game/src` is a finding wherever it stands.
+
+An include resolves as follows. A name in quotes is looked for beside the including file, then
+in `Engine/src`, `Game/src` and `Platform/src`, in that order; a name in angle brackets in those
+three only. A path is folded (`.` and `..`); one that leaves the top directory is no file. The
+first tracked file found is the target. A name that resolves to no tracked file is a system
+header and no finding: `<sys/types.h>` is not `Game/src/types.h`. A target outside the three
+layers is no finding.
+
+Output: the findings of the tree, sorted by path and then by line number, one line each; then
+a line `tools/check/layers-allow.txt:ROW: stale: FILE KIND NAME` for each stale row, ROW its
+line number in the file. With a finding or a stale row the tool exits 1 and prints no more.
+With none it prints `layers: no finding in N files` (N the `.c` and `.h` files read) and exits 0.
+
+The allowance file has rows `FILE KIND NAME REASON` as `tools/check/style-allow.txt` has
+`FILE RULE COUNT REASON`: fields split on white space, REASON the rest of the line. A line that
+is empty or starts with `#` is no row. A row takes away every finding of that file, kind and
+name. A row with fewer than four fields, or with a kind that is not `sdl`, `call` or `up`, is
+one line on stderr and exit 2. The file may be missing: no row. It is read from the work tree.
+
+The docstring of the tool says what it checks and what it cannot see: a call through a macro, a
+function pointer or a name the list lacks; an include under `#if 0`, which it reads as any other;
+a symbol that one library defines and another imports; a file outside the two directories.
+
+**The allowance file** holds a first line `# FILE KIND NAME REASON: a row takes away every
+finding of that file, kind and name`, with no line break in it, and these six rows, written
+as here. Each reason says what was seen on `3b41e09`, and the row stays only while that holds.
+
+| FILE | KIND | NAME | REASON, as in the file | Seen |
+|---|---|---|---|---|
+| `Engine/src/cache.c` | `up` | `Game/src/cvar_defs.h` | `bincmp: cache.c.o differs without both includes` | `bincmp.sh` of the tree against a commit without the two includes of `Game/src` in `cache.c`: exit 1, `cache.c.o` differs, 13 lines of symbols (the common symbols those headers define go) |
+| `Engine/src/cache.c` | `up` | `Game/src/types.h` | `bincmp: cache.c.o differs without both includes` | the same |
+| `Engine/src/filesystem.c` | `up` | `Game/src/global.h` | `gcc: Error is undeclared without it` | `gcc -fsyntax-only -std=gnu17 -DPLATFORM_UNIX=1` with `-I` for the three source directories, on `filesystem.c` without the include: `implicit declaration of function 'Error'`, an error under GCC 16 |
+| `Game/src/global.c` | `call` | `_findfirst` | `bincmp: global.c.o differs without the PLATFORM_WIN32 arm` | `bincmp.sh` of the tree against a commit without that arm: exit 1, `global.c.o` differs in three constants of `.text`, which `bincmp.sh` says is what a change that moves lines does to `assert` and `__LINE__` |
+| `Game/src/global.c` | `call` | `_findnext` | the same reason | the same |
+| `Game/src/global.c` | `call` | `_findclose` | the same reason | the same |
+
+These six are the findings of that tree. The tool shows it: without a row, the finding of that
+row is the one printed (seen for each of the six, one removed at a time). A row that a later
+change makes stale is a finding, and goes with the change that made it.
+
+**The self-test** makes, for each case, a git repository in a directory of its own under a
+temporary directory, writes the base and the files of the case, runs `git add -A`, then writes
+the files the case does not add to git, and runs the tool as a process in it. A `finally`
+around the cases removes the temporary directory, and the tool turns TERM and HUP into an
+exit, as `licences.py` does (M2-10): a signal that comes while the `finally` removes the
+directory leaves it, and so does one the tool does not catch. The docstring of the
+self-test says that a `finally` removes the directory and that a signal during the removal
+leaves it, and no more. A case passes when the exit status, the lines of stdout and the lines
+of stderr are those of its row. Files are given as their text with `\n`, `\r` and `\t` for
+those characters, `\\` for one backslash and `\xNN` for a byte above 0x7F; a file has the
+bytes shown and no more.
+
+The base, with no finding, 8 files of `.c` and `.h` and 1 other:
+
+- `Platform/src/plat.h`: `int plat;\n`
+- `Platform/src/plat_sdl.c` and `tests/unit/test_x_sdl.c`, each:
+  `#include <SDL3/SDL.h>\nint v = SDL_INIT_VIDEO;\n`
+- `Engine/src/e.h`: `int e;\n`; `Engine/src/e.c`: `#include "plat.h"\n#include "e.h"\n`
+- `Game/src/g.h`: `int g;\n`; `Game/src/g.c`:
+  `#include "e.h"\n#include <plat.h>\n#include "../../Engine/src/e.h"\n#include "g.h"\n`
+- `tests/unit/test_g.c`: `#include "g.h"\n#include <e.h>\n#include "plat.h"\n`
+- `Game/src/notes.txt`: `SDL_Quit(); open(0);\n`
+
+With nothing added the tool prints `layers: no finding in 8 files`, exit 0. The 57 cases, in the
+order the tool runs them; "Lines printed" is stdout in order, and a case with no file lists
+none over the base. The cases of exit 2 print nothing on stdout.
+
+
+**`sdl`**
+
+| Case | Made, over the base | Exit | Lines printed |
+|---|---|---|---|
+| sdl include in game | `Game/src/a.c`: `#include <SDL3/SDL.h>\n` | 1 | `Game/src/a.c:1: sdl: SDL3/SDL.h` |
+| sdl name in engine | `Engine/src/a.c`: `int a;\nint b = SDL_INIT_VIDEO;\n` | 1 | `Engine/src/a.c:2: sdl: SDL_INIT_VIDEO` |
+| sdl in a Platform file not _sdl.c | `Platform/src/a.c`: `#include <SDL3/SDL.h>\nint b = SDL_Q;\n` | 1 | `Platform/src/a.c:1: sdl: SDL3/SDL.h` `Platform/src/a.c:2: sdl: SDL_Q` |
+| sdl in Platform _sdl.h | `Platform/src/a_sdl.h`: `#include <SDL3/SDL.h>\n` | 1 | `Platform/src/a_sdl.h:1: sdl: SDL3/SDL.h` |
+| sdl in a subdirectory of Platform | `Platform/src/s/a_sdl.c`: `#include <SDL3/SDL.h>\n` | 1 | `Platform/src/s/a_sdl.c:1: sdl: SDL3/SDL.h` |
+| sdl in a test not _sdl.c | `tests/unit/a.c`: `#include <SDL3/SDL.h>\n` | 1 | `tests/unit/a.c:1: sdl: SDL3/SDL.h` |
+| sdl in _sdl.c elsewhere | `tests/a_sdl.c`: `#include <SDL3/SDL.h>\n`; `Game/src/a_sdl.c`: `#include <SDL3/SDL.h>\n` | 1 | `Game/src/a_sdl.c:1: sdl: SDL3/SDL.h` `tests/a_sdl.c:1: sdl: SDL3/SDL.h` |
+| sdl include with spaces | `Game/src/a.c`: `#  include  <SDL3/SDL.h>\n# include "SDL.h"\n \t#include "SDL_x.h"\n` | 1 | `Game/src/a.c:1: sdl: SDL3/SDL.h` `Game/src/a.c:2: sdl: SDL.h` `Game/src/a.c:3: sdl: SDL_x.h` |
+| SDL_main.h is one finding | `Game/src/a.c`: `#include <SDL3/SDL_main.h>\n` | 1 | `Game/src/a.c:1: sdl: SDL3/SDL_main.h` |
+| two names on a line, digits in them | `Game/src/a.c`: `int a = SDL_A1 + SDL_B2;\n` | 1 | `Game/src/a.c:1: sdl: SDL_A1` `Game/src/a.c:1: sdl: SDL_B2` |
+| sdl in a file of tools | `tools/a.c`: `int a = SDL_A;\n` | 1 | `tools/a.c:1: sdl: SDL_A` |
+
+**What is blanked**
+
+| Case | Made, over the base | Exit | Lines printed |
+|---|---|---|---|
+| no finding in comments, strings and names | `Game/src/a.c`: `// SDL_A open(0)\n/* SDL_B\n open(1) */\nchar *s = "a\\" SDL_C open(2)";\nint c = 'SDL_'; int my_SDL_x; int xSDL_y; int SDL3; int SDLx;\n` | 0 | `layers: no finding in 9 files` |
+| quote in a character constant | `Game/src/a.c`: `char q = '"'; SDL_Q(); char r = '"';\n` | 1 | `Game/src/a.c:1: sdl: SDL_Q` |
+| escaped backslash before the closing quote | `Game/src/a.c`: `char *s = "a\\\\"; SDL_Q();\n` | 1 | `Game/src/a.c:1: sdl: SDL_Q` |
+| quote that is not closed in a line | `Game/src/a.c`: `#error "oops\nint a = SDL_Q;\nchar *s = "x";\n` | 1 | `Game/src/a.c:2: sdl: SDL_Q` |
+| comment mark in a string | `Game/src/a.c`: `char *s = "//"; SDL_Q();\n` | 1 | `Game/src/a.c:1: sdl: SDL_Q` |
+| comment opener in a string | `Game/src/a.c`: `char *s = "/*"; SDL_Q();\n` | 1 | `Game/src/a.c:1: sdl: SDL_Q` |
+| between two comments | `Game/src/a.c`: `/* a */ SDL_Q(); /* b */\n` | 1 | `Game/src/a.c:1: sdl: SDL_Q` |
+| line comment continued | `Game/src/a.c`: `// x \\\nSDL_A\nint a = SDL_B;\n` | 1 | `Game/src/a.c:3: sdl: SDL_B` |
+| apostrophe in a line of text | `Game/src/a.c`: `#error don't\nint a = SDL_Q;\n` | 1 | `Game/src/a.c:2: sdl: SDL_Q` |
+| line after a long comment | `Game/src/a.c`: `/* a\nb\nc */\nint v = SDL_Q;\n` | 1 | `Game/src/a.c:4: sdl: SDL_Q` |
+| byte above 0x7F | `Game/src/a.c`: `// caf\xe9 \xc3\xa9\nint v = SDL_Q;\n` | 1 | `Game/src/a.c:2: sdl: SDL_Q` |
+| CRLF line ends | `Game/src/a.c`: `int a;\r\n#include <SDL3/SDL.h>\r\n` | 1 | `Game/src/a.c:2: sdl: SDL3/SDL.h` |
+
+**`call`**
+
+| Case | Made, over the base | Exit | Lines printed |
+|---|---|---|---|
+| calls of the three groups in game | `Game/src/a.c`: `int a = open(0, 0);\nlong t = time(0);\nint s = socket(1, 2, 3);\n` | 1 | `Game/src/a.c:1: call: open` `Game/src/a.c:2: call: time` `Game/src/a.c:3: call: socket` |
+| calls of the three groups in engine | `Engine/src/a.c`: `int a = open(0, 0);\nlong t = time(0);\nint s = socket(1, 2, 3);\n` | 1 | `Engine/src/a.c:1: call: open` `Engine/src/a.c:2: call: time` `Engine/src/a.c:3: call: socket` |
+| every name of the lists | `Game/src/a.c`: the line `x = NAME(0);\n` for each of the 70 names, in the order of the three groups | 1 | 70 lines `Game/src/a.c:I: call: NAME`, I from 1 to 70 |
+| space or newline before the paren | `Game/src/a.c`: `x = open (0);\ny = fopen\n (0);\n` | 1 | `Game/src/a.c:1: call: open` `Game/src/a.c:2: call: fopen` |
+| after a greater-than | `Game/src/a.c`: `x = n>read(0);\n` | 1 | `Game/src/a.c:1: call: read` |
+| names that are no call | `Game/src/a.c`: `int a = plat_open(0) + kopen(0) + xread(0) + read2(0);\nint b = p->read(0) + s.close(0) + p -> write (0) + q . send(1);\nint time = 0;\ntime++;\nint c = time;\n/* open(0) */ // close(0)\nchar *s = "open(0)";\n` | 0 | `layers: no finding in 9 files` |
+| name after a digit | `Game/src/a.c`: `int a = 12read(0);\n` | 0 | `layers: no finding in 9 files` |
+| names of no list | `Game/src/a.c`: `printf("x"); fprintf(stderr, "x"); getenv("x"); exit(1); malloc(1); free(0);\n` | 0 | `layers: no finding in 9 files` |
+| calls outside the two directories | `Platform/src/a.c`: `int a = open(0, 0);\nlong t = time(0);\nint s = socket(1, 2, 3);\n`; `tests/unit/a.c`: `int a = open(0, 0);\nlong t = time(0);\nint s = socket(1, 2, 3);\n`; `tools/a.c`: `int a = open(0, 0);\nlong t = time(0);\nint s = socket(1, 2, 3);\n` | 0 | `layers: no finding in 11 files` |
+
+**`up`**
+
+| Case | Made, over the base | Exit | Lines printed |
+|---|---|---|---|
+| Platform includes Engine | `Platform/src/a.c`: `#include "e.h"\n` | 1 | `Platform/src/a.c:1: up: Engine/src/e.h` |
+| Platform includes Game by a path with .. | `Platform/src/a.c`: `#include "../../Game/src/g.h"\n` | 1 | `Platform/src/a.c:1: up: Game/src/g.h` |
+| Platform includes Game in angle brackets | `Platform/src/a.c`: `#include <g.h>\n` | 1 | `Platform/src/a.c:1: up: Game/src/g.h` |
+| Engine includes Game by two ways | `Engine/src/a.c`: `#include "../../Game/src/g.h"\n#include "g.h"\n` | 1 | `Engine/src/a.c:1: up: Game/src/g.h` `Engine/src/a.c:2: up: Game/src/g.h` |
+| system header beside a tracked namesake | `Game/src/types.h`: `int t;\n`; `Engine/src/a.c`: `#include <sys/types.h>\n` | 0 | `layers: no finding in 10 files` |
+| namesake of a header beside the file | `Engine/src/own.h`: `int o;\n`; `Game/src/own.h`: `int o;\n`; `Engine/src/a.c`: `#include "own.h"\n`; `Engine/src/s/own2.h`: `int o;\n`; `Game/src/own2.h`: `int o;\n`; `Engine/src/s/a.c`: `#include "own2.h"\n` | 0 | `layers: no finding in 14 files` |
+| angle brackets do not look beside the file | `Engine/src/s/w.h`: `int w;\n`; `Game/src/w.h`: `int w;\n`; `Engine/src/s/a.c`: `#include <w.h>\n` | 1 | `Engine/src/s/a.c:1: up: Game/src/w.h` |
+| includes that are no finding | `Engine/src/a.c`: `// #include "g.h"\n/* #include "g.h" */\n#include "nothing.h"\n#include "../../../Game/src/g.h"\n#include "../../tests/unit/test_x_sdl.c"\n/* a\n#include "g.h"\n*/\n#include "e.h" /* x */\n`; `Game/src/a.c`: `#include "e.h"\n` | 0 | `layers: no finding in 10 files` |
+| include after a comment on its line | `Engine/src/a.c`: `/* a */ #include "g.h"\n` | 1 | `Engine/src/a.c:1: up: Game/src/g.h` |
+| a namesake in two layers, found in the order of the build | `Engine/src/d.h`: `int d;\n`; `Game/src/d.h`: `int d;\n`; `Platform/src/d.h`: `int d;\n`; `Platform/src/q.h`: `int q;\n`; `Game/src/q.h`: `int q;\n`; `Platform/src/s/a.c`: `#include "d.h"\n`; `Engine/src/a.c`: `#include <q.h>\n` | 1 | `Engine/src/a.c:1: up: Game/src/q.h` `Platform/src/s/a.c:1: up: Engine/src/d.h` |
+
+**The allowance file**
+
+| Case | Made, over the base | Exit | Lines printed |
+|---|---|---|---|
+| a row takes its finding away | `Game/src/a.c`: `#include <SDL3/SDL.h>\n`; `tools/check/layers-allow.txt`: `Game/src/a.c sdl SDL3/SDL.h the reason\n` | 0 | `layers: no finding in 9 files` |
+| a row takes every finding of its name | `Game/src/a.c`: `int a = SDL_A + SDL_A + SDL_B;\n`; `tools/check/layers-allow.txt`: `Game/src/a.c sdl SDL_A why\n` | 1 | `Game/src/a.c:1: sdl: SDL_B` |
+| a row of another kind or file stays stale and the finding stays | `Game/src/a.c`: `#include <SDL3/SDL.h>\n`; `tools/check/layers-allow.txt`: `Game/src/a.c call SDL3/SDL.h why\nGame/src/b.c sdl SDL3/SDL.h why\n` | 1 | `Game/src/a.c:1: sdl: SDL3/SDL.h` `tools/check/layers-allow.txt:1: stale: Game/src/a.c call SDL3/SDL.h` `tools/check/layers-allow.txt:2: stale: Game/src/b.c sdl SDL3/SDL.h` |
+| a row that matches nothing | `tools/check/layers-allow.txt`: `# a comment\n\nGame/src/nope.c sdl SDL_X the reason is two words\n` | 1 | `tools/check/layers-allow.txt:3: stale: Game/src/nope.c sdl SDL_X` |
+| a comment line is no row, a long reason is one | `Game/src/a.c`: `#include <SDL3/SDL.h>\n`; `tools/check/layers-allow.txt`: `Game/src/a.c sdl SDL3/SDL.h why, in 5 words\n# Game/src/nope.c sdl SDL_X why\n` | 0 | `layers: no finding in 9 files` |
+| row with three fields | `tools/check/layers-allow.txt`: `Game/src/a.c sdl SDL_X\n` | 2 | stdout empty; stderr: `layers.py: tools/check/layers-allow.txt:1: want FILE KIND NAME REASON` |
+| row with an unknown kind | `tools/check/layers-allow.txt`: `Game/src/a.c stale SDL_X why\n` | 2 | stdout empty; stderr: `layers.py: tools/check/layers-allow.txt:1: unknown kind stale` |
+
+**What is read, the order, how it is run**
+
+| Case | Made, over the base | Exit | Lines printed |
+|---|---|---|---|
+| a file that is not tracked | not added to git: `Game/src/u.c`: `int a = SDL_A;\n` | 0 | `layers: no finding in 8 files` |
+| files that are no .c or .h | `Game/src/a.txt`: `int a = SDL_A;\n` | 0 | `layers: no finding in 8 files` |
+| sorted by file, then by line number | `Game/src/z.c`: `int a = SDL_Z;\n`; `Game/src/a.c`: `\n\n\n\n\n\n\n\n\nint b = SDL_B;\nint c = SDL_C;\n`; `Engine/src/m.c`: `int a = SDL_M;\n`; `Game/src/b.c`: `int a = SDL_A;\nint b = SDL_B;\n` | 1 | `Engine/src/m.c:1: sdl: SDL_M` `Game/src/a.c:10: sdl: SDL_B` `Game/src/a.c:11: sdl: SDL_C` `Game/src/b.c:1: sdl: SDL_A` `Game/src/b.c:2: sdl: SDL_B` `Game/src/z.c:1: sdl: SDL_Z` |
+| run in a subdirectory | `Game/src/a.c`: `#include <SDL3/SDL.h>\n`; run in `Game/src` | 1 | `Game/src/a.c:1: sdl: SDL3/SDL.h` |
+| GIT_DIR in the environment | `Game/src/a.c`: `#include <SDL3/SDL.h>\n`; run with `GIT_DIR=/nonexistent` | 1 | `Game/src/a.c:1: sdl: SDL3/SDL.h` |
+| an argument | run with `--x` | 2 | stdout empty; stderr: `layers.py: usage: layers.py \| layers.py --self-test` |
+| two arguments | run with `--self-test --x` | 2 | stdout empty; stderr: `layers.py: usage: layers.py \| layers.py --self-test` |
+| outside a checkout | a directory that is no git checkout | 2 | stdout empty; stderr: `layers.py: not inside a git checkout` |
+
+
+The case "every name of the lists" has its own copy of the 70 names in the self-test, apart from
+the tool's, so that a name dropped from the tool's list is seen.
+
+**Measured** on 2026-12-13, GCC 16.2.1, with the tool and the change in a scratch tree on
+`3b41e09`, where no other commit is named.
+
+- Before the change the acceptance command exits 2 at its first part (`python3: can't open
+  file`: there is no `layers.py`).
+- With it, on `121c4e2`, the command exits 0 in 167 seconds on a build directory that did
+  not exist and in 136 on what that left, other builds running on the machine: the 57 cases
+  and `self-test passed`, `layers: no finding in 100 files`, `100% tests passed out of 22`,
+  `bincmp: 372 objects equal`. Less its last part it took 75 and 60 seconds. Put one of the
+  two `CMakeLists.txt` lines back and the command exits 1 at its `grep`; so does
+  `target_link_libraries(Engine PRIVATE m)`.
+- `nm -A -u build/libGame.a build/libEngine.a`, filtered for ` U SDL_`: 0 lines, as before
+  the change (M2-15).
+- `compile_commands.json` with the change (`baseline.py` writes it), 48 entries outside
+  SDL3's own: SDL3's include directories are in the command of
+  `Platform/src/plat_host_sdl.c`, `tests/unit/test_input_sdl.c`,
+  `tests/unit/test_plat_video_sdl.c` and `build/main.c`, which CMake writes empty for `duke3d`
+  and which gets them through `plat_sdl`; in none of the other 44.
+- This machine has `/usr/include/SDL3/SDL.h`: the compile command of `Game/src/global.c` with
+  the change, run with `-include SDL3/SDL.h`, exits 0. A file that includes SDL still compiles
+  here without the two lines, so the tool is the check and the build is not.
+- Without the line that links `plat_sdl` with SDL the build exits 2 at the links of `duke3d`,
+  `test_input_sdl` and `test_plat_video_sdl`, with 194 undefined references to `SDL_` names.
+- With the change `python3 tools/check/licences.py` exits 0 (`no finding in 331 files`), and
+  `style.py --check 3b41e09` and `baseline.py --check 3b41e09` exit 0 (`not worse than`). The
+  self-test takes about 3 seconds and prints 59 lines.
+- What the tool does not see, each tried in a made-up tree under `Game/src` or `Engine/src`: a
+  call through a macro (`#define OPEN open`, then `OPEN("x", 0);`, and `CALL(open)` with
+  `#define CALL(f) f("x", 0)`), through a function pointer (`int (*fn)(const char *, int, ...) =
+  open;`) and through a name the list lacks (`pread(`): no finding in each. An include under
+  `#if 0` of a header of a higher layer: one `up` finding.
+- A scan of the two directories of `0a356fe` for 128 names (126 of them not in the list:
+  `pread`, `pwrite`, `ftruncate`, `fsync`, `fcntl`, `popen`, `system`, `strftime`, `ctime`,
+  `localtime_r`, `recvmsg`, `shutdown`, `inet_addr`, `_open`, `_stat`, `_dos_open` and others)
+  found only `_dos_findfirst` and `_dos_findnext`, the tree's own functions: defined in
+  `global.c`, declared in `dukeunix.h` and `dukewin.h`, called in `menues.c`. No name was
+  added to the list.
+- Seen on `be9bf2e` by the coordinator's script, not repeated: `fprintf` is called 9 times in
+  5 files, each time to `stderr`; `filelength` 6 times, the tree's own function. Neither is a
+  call of the file system.
+- Breaks of the tool (see "Tested"), made on `0a356fe` with the tool these numbers come
+  from: 93, each made once in a copy of the tool, each run through the self-test: 92 fail
+  it, 1 passes, and that one changes nothing a run shows: with
+  `Platform/src` taken out of the directories a name is looked for in, a name found only there
+  is of the lowest layer or of none, and is no finding either way.
+
+- Tested by the acceptance command, each broken once and seen to fail it (the self-test, except
+  where said):
+  - `sdl`: an include of an SDL header and an identifier `SDL_` in a file of the game, of the
+    engine, of `Platform/src` not ending in `_sdl.c`, of a test not ending in `_sdl.c`, of
+    `tools/`; no finding in `Platform/src/*_sdl.c` and `tests/unit/*_sdl.c` only (not a
+    subdirectory, not `.h`, not another directory of `tests/`, not `Game/src`); an include
+    with spaces or white space before the `#`; one finding for `<SDL3/SDL_main.h>`; an
+    identifier with digits whole; no finding for a name that only holds `SDL_`.
+  - What is blanked: a `//` comment, a `/* */` comment over two lines, a comment continued by a
+    backslash, a string with an escaped quote, with an escaped backslash before the closing
+    quote and with `//` or `/*` in it, a character constant and the quote in one, an
+    apostrophe or a quote left open in a line, and an include inside a comment.
+  - `call`: one name of each group in a file of the game and of the engine; each of the 70
+    names; `open (` and a name and `(` on two lines; `n>read(`; no finding for `plat_open(`,
+    `kopen(`, `xread(`, `read2(`, `12read(`, `p->read(`, `s.close(`, `p -> write (`,
+    `q . send(`, a variable `time`, a call in a comment or a string, a call in `Platform/src`,
+    `tests/` or `tools/`, nor for `printf`, `fprintf`, `getenv`, `exit`, `malloc`, `free`.
+  - `up`: `Platform/src` including a header of the engine and of the game, by a bare name, by a
+    path with `..` and in angle brackets; `Engine/src` including a header of the game by a path
+    with `..` and by a bare name; the order in which a name is looked for; a header beside the
+    including file before its namesake of a higher layer; angle brackets that do not look beside
+    the file; no finding for `<sys/types.h>` beside `Game/src/types.h`, for a path that leaves
+    the top directory, for a header of `tests/`, for an unresolved name, for an include in a
+    comment, for the game or a test including the engine, and for an include of the layer's own.
+  - The allowance file: a row takes away its finding and every finding of its name; a row that
+    matches nothing, and one of another kind or file, is `stale` and exit 1, with the row
+    number counted from the first line; fewer than four fields and an unknown kind are exit 2
+    with their line; a comment line is no row; a reason of several words.
+  - What is read and printed: the count in the last line, which counts `.c` and `.h` only;
+    a file that is not tracked and a file that is not `.c` or `.h` are not read; the order of
+    the lines; the line number after a comment of several lines, after a CRLF, and with a byte
+    above 0x7F in the file; the run from a subdirectory; `GIT_DIR` in the environment; an
+    argument; no checkout.
+  - The compiled code: `bincmp.sh` compares the commit with the one it started from. Not
+    broken here; the command of M2-17 has the same part, and its review saw it name the
+    objects of a changed definition and of a changed line.
+  - The two lines of `CMakeLists.txt` (the `grep` part: put one back and it exits 1); the
+    build (take the `plat_sdl` link line away and it fails at three links, above); the tree
+    against the tool and the six rows (take one row away and the tool prints that finding,
+    seen for each).
+- Not tested by it: that the list is the list of the file system, the clock and sockets of
+  AGENTS.md section 11 (the review reads it); what the tool cannot see, listed above; that SDL
+  headers are refused by the build (on a machine with SDL's development files in the system
+  directories they are not); the reasons of the rows, which the review reads; a
+  `target_link_libraries` of `Game` or `Engine` written another way than the regular
+  expression says (`(Game)`, a space after the bracket); that any unit test concerns this
+  change (they run to show the build still works); that the tool is run by a workflow; what
+  a signal during the self-test leaves (the limits are those measured for `licences.py`
+  under M2-10, and were not tried again here).
+
+Not here: wiring the tool into a workflow; the symbols that one library defines and another
+imports (the six names of `libEngine.a` above), which `nm` shows and the tool does not; a rule
+on `printf`, `getenv`, `exit` or the allocator; a rule that the game includes the engine and not
+the platform layer; the files of `tools/` and `tests/` beyond the SDL rule; the 1.3D and 1.4
+lines.
 
 ## M2-12 Builds on three systems on GitHub
 
