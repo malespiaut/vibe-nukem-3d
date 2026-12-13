@@ -49,7 +49,10 @@ citation contradicts is row 13; the others are ignored.
    them: one after the other the 120 take about eleven minutes.
 4. **Run on `head`:** the acceptance command twice, the same trace tests (one that is a part of
    the acceptance command has been run by it), every build directory
-   the tree knows (`build`, `build-clang`, `build-uchar`, `build-mingw`), and every checker that
+   the tree knows (`build`, `build-clang`, `build-uchar`, `build-mingw`; `build-clang` is made
+   by `cmake -B build-clang -S . -DCMAKE_C_COMPILER=clang`, as M3-01's command makes it, and a
+   directory that nothing of `head` says how to make goes under "Not checked"), and every
+   checker that
    exists: `tools/backlog/check.py`, `tools/check/baseline.py --check`, `converge.py --check` (after
    `sh tools/check/fetch_refs.sh`, which fetches public sources from the network and is run
    whatever a brief says of tools: it reads `build/refs/`; `--count` writes `converge.json`
@@ -168,7 +171,10 @@ read in its place: one inside a test speaks of that test's run. A comment reword
 dropped, beside a line the issue changes is a note; what a comment says is judged like any
 sentence the diff adds, new or reworded: a false one is row 13. An older comment that the change
 makes false, in a file the issue does not let it touch, is a note: the coordinator gives it an
-owner.
+owner. In a file the diff changes, an older sentence that the diff makes false is the diff's:
+row 13. Row 12 holds for a tool of the tree as for a test: a tool that on `head` exits 0 where
+on `base` it refused (a play it no longer asks to be `identical`, an argument it no longer
+rejects) is a loosened comparison, unless the issue asks for it. (Pull request 204.)
 
 ## Verdict
 
