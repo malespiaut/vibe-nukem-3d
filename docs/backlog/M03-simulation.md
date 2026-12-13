@@ -1990,6 +1990,42 @@ Settled from what its author raised in its answer (pull request 200, head `6e166
   plays of the installs, the breaks of `version.c` and `game.c`, and the checks the text
   gives for `75abd20`.
 
+Changed after the second review (pull request 200, rejected on `6e16607`), 2026-12-13:
+
+- The one reason, row 13 again, in the sentence the answer added to the head comment of
+  `tests/unit/test_version.c`: "It is removed at the end, and on SIGABRT once make_top has
+  set the handler: a failed assertion removed it on Linux and under Wine, but under Wine one
+  of write_file, where the file is open, left it with that file in it." The review made the
+  case this text listed as not seen by the author: with `LENGTH_AT` of
+  `Platform/src/plat_sha1.c` as 55, the assertion `s->length % PLAT_SHA1_BLOCK == 0` fails
+  under `version_from_grp`, which holds the file open; under Wine `version_messages` then
+  leaves its directory with `abc.grp` of 3 bytes in it, twice of two runs. The handler is set
+  and the assertion is none of `write_file`.
+- The cause is this text: it asked for a comment that claims "what the author has seen and
+  no more" and then took the author's sentence, whose first clause claims more. The comment
+  is now given word for word, its line breaks left to the author, and each clause of it has
+  its limit: "Files are written in a directory made under the directory for temporary files
+  (TEMP on Windows, TMPDIR elsewhere, /tmp without it). It is removed at the end. A failed
+  assertion can leave it: once make_top has set the handler, SIGABRT removes what it can, and
+  under Wine a file that is open at that moment stays, and the directory with it." It
+  replaces lines 3 to 6 of the file. Held against the code by the coordinator: `clean` is
+  `unlink(file_path); rmdir(top);`, the handler `on_abort` calls it, and `make_top` sets
+  the handler in its last statement. Held
+  against the runs of the author and of the review: no file open, removed on Linux and
+  under Wine; the file open in `write_file` or under `version_from_grp`, removed on Linux,
+  left under Wine. Nothing else of the file changes, and no other file.
+- The pull request's text says of the removal what this comment says and gives the runs it
+  rests on with who made them. It lists as not checked: the other assertions under
+  `version_from_grp` and those of `plat_sha1_update` under Wine, an assertion of `make_top`
+  before the handler is set, a real Windows.
+- From the review, left as they are: in the merged tree the second part of the command is 36
+  of 36 since M9-01 (`shareware_tools`), 35 on the head; with MinGW the test compiles without
+  the define, and `// mkdtemp` is what GCC and Clang report on Linux; a failing run under Wine
+  leaves its directory in the `Temp` of the prefix until `build-mingw` is configured again.
+  Its numbers on `6e16607`: the command exits 0 in 341 seconds and in 271, and in 418 in the
+  merged tree of `1bb0708`; the cross build's `ctest -L unit` 21 of 21 in 65 seconds; the 124
+  traces of base and head the same bytes; the checkers exit 0.
+
 ## M3-11 Demo files in the 1.5 format, both ways
 
 - Kind: fix

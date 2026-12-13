@@ -279,7 +279,9 @@ Notes: <observations that are not on the list>
   now stands (step 5 for it, step 6 for a citation it adds), then steps 3, 4 and 7 on the new
   head, the verdict and step 9. A break of row 10 stands where the file it changed has the
   same bytes in the new head; for each such file that has not, one break is made again. An
-  answer that changes any other file gets a new skeptic from step 1. (Pull request 200.)
+  answer that changes any other file gets a new skeptic from step 1. The runs of a `base`
+  that did not change stand. A case the issue lists as not seen by the author is the
+  skeptic's to make where a sentence of the new diff speaks of it. (Pull request 200.)
 - Row 10 where a listed thing can be broken by more than one single change and the issue
   names none: the skeptic fixes one before any is run, and gives the others it ran as notes.
   The coordinator then names the change in the issue. (Pull request 201.)
@@ -303,11 +305,16 @@ Notes: <observations that are not on the list>
   says with which command that was seen, rows 2 and 3 and the trace tests of row 22 are
   judged by the diff and no build of the game is made: step 3's and step 4's trace tests
   and build directories are for the other diffs. The acceptance command still runs on
-  `base`, on `head` twice and in `merged`. (Pull request 203.)
+  `base`, on `head` twice and in `merged`. A source file that goes into a test program
+  alone, and into no library the game links, is no file of the game for these rows: the test
+  program is built and run, the traces are not taken again. (Pull requests 203, 200.)
 - Row 13 and the moments of a signal: a sentence that says what a tool does after a signal
   is held at every moment the signal can come, the end of the tool included, when the tool
   has removed what it made and Python puts the default handlers back. That stretch is no
-  edge of another limit: the sentence names it or is false there. (Pull request 203.)
+  edge of another limit: the sentence names it or is false there. The same holds for a
+  signal the program raises itself, the `SIGABRT` of a failed assertion: a sentence on what
+  a handler removes is held at each place an assertion can fail, a file open or not, on each
+  system it names. (Pull requests 203, 200.)
 - "Writes outside what it says it writes" (the bound of rows 13 and 21) is said of the
   change's own writes. A file the interpreter or a library writes for an environment
   variable of its own (`SSLKEYLOGFILE`, `PYTHONPYCACHEPREFIX`) is a note. (Pull request 201.)
