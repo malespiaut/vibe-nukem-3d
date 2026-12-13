@@ -107,6 +107,9 @@ filed issues in place.
 - Pushes tags (M7-04 and every release).
 - Approves the URL the shareware comes from (M9-01).
 - Runs the master server.
+- Adds a workflow step, or allows agents to write under `.github/workflows/`: the session's
+  permission system refused an author's edit of a workflow (M2-05). Waiting on it: the labels
+  `own` and `replay` in `retail.yml` (M3-02), and the whole of M2-12.
 
 ## What the pilot showed
 

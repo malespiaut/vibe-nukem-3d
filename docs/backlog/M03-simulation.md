@@ -29,17 +29,354 @@ on it (`unknown argument`, seen in the review of M1-20). Pass it to GCC only. Th
 ## M3-02 Demo maker
 
 - Kind: non-simulation
-- Depends: M1-12
+- Depends: M1-27
 - Traces: unchanged
-- Acceptance: `sh -c 'python3 -m unittest discover -s tools/trace -p "test_mkdemo.py" && sh tools/oracle/regen.sh --check --only own/walk && python3 tools/trace/port.py own/walk'`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && python3 -m unittest discover -s tools/trace -p "test_mkdemo.py" && ctest --test-dir build -L "unit|retail" --no-tests=error --output-on-failure && ctest --test-dir build -L own --no-tests=error --output-on-failure && sh tools/oracle/regen.sh --check --only own/walk && python3 tools/trace/status.py --check'`
 - Runs on: data
 
-`tools/trace/mkdemo.py SCRIPT OUT`: a text script of inputs per tic (bits, forward, strafe, turn,
-look) becomes a 1.5 `.DMO`: the header of 2003 `GAME.C` `opendemowrite`, then the input records
-through Ken's `dfwrite` compression (`tools/tracespike/savdec.py` has the decoder). The script is
-the project's own and is committed under `tests/demos/`; the `.DMO` is made at test time.
-First demo: `tests/demos/walk.txt`, E1L1, 600 tics of walking and firing. Corpus line `own/walk`,
-CTest label `own`. The DOS EXE must play it: its trace is committed like the others.
+Goal: the corpus gets demos that the project writes itself. M3-03, M3-06 and M3-07 need demos that
+reach lines no shipped demo reaches, and M3-11 needs the file format both ways. This issue brings
+the tool that makes a 1.5 `.DMO` from a text script, the first script, and the corpus line
+`own/walk` with its DOS trace.
+
+**What the tree has**, measured at `9917f72`:
+
+- No tool writes a demo. `tools/tracespike/savdec.py` decodes the blocks of Ken's `dfwrite` for
+  savegames; nothing makes them. `Game/src/game.c` has `opendemowrite`, `record` and
+  `closedemowrite`, which M3-11 owns and which this issue does not read as evidence.
+- `tests/corpus.txt` has 132 lines, `NAME VERSION DEMO MAP TICS`: 11 shipped demos and 120
+  replays of 1.5, and one more line is the change. A demo is a file of the install:
+  `dostrace.py --demo NAME` copies the install and passes `/dNAME` to the EXE, `port.py` links
+  `DEMO` of the install into its directory. Neither can be given another file.
+- `CMakeLists.txt` makes a `retail` and a `selfframes` test for each 1.5 line whose name has no
+  `@`, and a `replay` test for each with one. A line `own/walk` would match the first rule.
+- `status.py` and `tests/corpus-status.txt` hold the lines whose name has an `@`: 120, of which
+  48 say `equal`. `covered.py` plays the three shipped demos and each line of that file that
+  says `equal`.
+- `.github/workflows/oracle.yml` runs the whole of `regen.sh --check`; `retail.yml` runs the
+  labels `unit` and `retail` only. No workflow runs `replay`.
+
+**The 1.5 demo file.** Sources: `RECON: GAME.C:8569-8641` (`opendemowrite`, `record`,
+`closedemowrite`), `RECON: DUKE3D.H:69` (`BYTEVERSION` 117 for 1.5; `2003: DUKE3D.H:57` has 116, the
+version of 1.3D and 1.4), `RECON: DUKE3D.H:273-278` (`input`), `RECON: DUKE3D.H:76` (`RECSYNCBUFSIZ`
+2520), `RECON: DUKE3D.H:311` (`user_name[MAXPLAYERS][32]`, `RECON: BUILD.H:12` `MAXPLAYERS` 16),
+`KEN: CACHE1D.C:428-608` (`LZWSIZE`, `dfwrite`, `compress`). The text of `dfwrite` and `compress` in
+`2003: SRC/CACHE1D.C` is `KEN:`'s apart from line ends; the 1996-11-12 engine
+(`build/refs/recon-build/CACHE1D.C:764-913`) differs only in `#if` branches for older builds. `2003:
+GAME.C:7722-7788` is the same code, with `NULL` in the `fopen` test. A `long` is 4 bytes, `int32` 4,
+`short` 2, plain `char` is unsigned (AGENTS.md, 7). All numbers are little-endian. One player:
+
+| Offset | Bytes | Field | Written by |
+|---|---|---|---|
+| 0 | 4 | count of input records: tics times players, patched at the end | `GAME.C:8585`, `8635` |
+| 4 | 1 | `BYTEVERSION`, 117 | `8586` |
+| 5 | 1 | `volume`, `ud.volume_number`, from 0 (E1 is 0) | `8587` |
+| 6 | 1 | `level`, `ud.level_number`, from 0 (L1 is 0) | `8588` |
+| 7 | 1 | `skill`, `ud.player_skill` | `8589` |
+| 8 | 1 | `coop`, low byte of `ud.m_coop` | `8590` |
+| 9 | 1 | `ffire`, low byte of `ud.m_ffire` | `8591` |
+| 10 | 2 | `players`, `ud.multimode` | `8592` |
+| 12 | 2 | `monsters_off`, `ud.m_monsters_off` | `8593` |
+| 14 | 4 | `respawn_monsters` | `8594` |
+| 18 | 4 | `respawn_items` | `8595` |
+| 22 | 4 | `respawn_inventory` | `8596` |
+| 26 | 4 | `playerai` | `8597` |
+| 30 | 512 | `ud.user_name`, 16 names of 32 bytes; player 0 first, text then zero bytes | `8598` |
+| 542 | 4 | `auto_run` | `8599` |
+| 546 | 128 | `boardfilename`, all zero here: no user map | `8600` |
+| 674 | 1 | `aim_mode` of player 0, low byte of `ps[0].aim_mode` | `8602-8603` |
+| 675 | | the blocks of the inputs | `8620`, `8632` |
+
+The inputs. One record is 10 bytes (`DUKE3D.H:273-278`, packed, as the three shipped demos
+show): `avel` (signed byte), `horz` (signed byte), `fvel` (signed 16 bits), `svel` (signed 16
+bits), `bits` (unsigned 32 bits). `fvel` and `svel` are not forward and strafe: `getinput`
+(`RECON: PLAYER.C:2490-2732`) stores `momx` and `momy`, the velocity on the map's x and y axes,
+`mulscale9(vel, sintable[...])` of the view angle plus friction, and `processinput` adds
+`fvel*doubvel<<6` to `posxv` (`PLAYER.C:3971`). `bits` is the button word of `getinput` (bit 2
+fire, bit 5 run, bits 8 to 11 the weapon).
+
+The tics go to files in calls of at most `RECSYNCBUFSIZ` records (`record`, `GAME.C:8618`): N
+tics are `N div 2520` calls of 2520 records and one of the rest, when it is above 0. For one
+player the order is: the call's first record as it is, then each record minus the one before it,
+byte by byte modulo 256, taken inside the call and continued over its blocks. Those bytes fill a
+buffer; whenever it holds more than `LZWSIZE` less 10, 16374 bytes, `compress` turns it into a
+block (`CACHE1D.C:523`, `533`), so the first block of a full call holds 1638 records, 16380 bytes,
+the second 882 records, 8820, and a call of fewer records is one block when it is under 1638.
+The file holds, for each block, its length as 16 bits, then the block. The block is what `compress`
+(`CACHE1D.C:548-608`) returns: 16 bits for the number of bytes it was made from, 16 bits for the
+entries (`addrcnt`, 0 for a block stored as it is), then the bits, or, stored, the bytes. A block is
+stored when the code stream, 32 bits of header included, rounded up to bytes is not shorter than
+the bytes it was made from. `closedemowrite` (`GAME.C:8626-8640`) writes the last call, then the
+count at offset 0; the file ends with the last block.
+
+`compress` is ported statement by statement. What the port needs besides the text: its tables
+are `lzwbuf1` (the byte of an entry, entries 0 to 255 are their own value), `lzwbuf2` (first
+child, `-1` for 0 to 255 and for each new entry) and `lzwbuf3` (next sibling, `-1` for each new
+entry); the output buffer is zeroed up to `(n+15)+3` rounded to 4 bytes and each code is OR-ed
+into the 32-bit little-endian word at byte `bitcnt>>3`, shifted by `bitcnt&7`; the code is
+`numbits` wide, which starts at 8 and grows when `addrcnt` passes `oneupnumbits`, and loses a bit
+when `addr & ((oneupnumbits>>1)-1)` is above `(addrcnt-1) & ((oneupnumbits>>1)-1)`; the loop
+stops at the end of the input or when `bitcnt` reaches `8n`, and one more code follows it. At
+the end of the input the original reads one byte past it for an entry that is not read again:
+the port writes 0.
+
+A count of 0: `closedemowrite` stores the count only when `ud.reccnt` is above 0 after the last
+`record`, so a demo whose number of records is a multiple of 2520 keeps count 0 in the file the
+original makes (`GAME.C:8630-8637`). The tool writes the count of the script instead; reading
+such a file works (`playback` reads calls of `min(reccnt, 2520)`, `GAME.C:8711-8712`). This is a
+choice and no behaviour of the original.
+
+Made again from their decoded fields and inputs, with the tool's `dfwrite`, on 2026-12-13:
+
+| Demo | Tics | Bytes | Blocks (bytes held, entries) | sha256, shipped and made again |
+|---|---|---|---|---|
+| `DEMO1.DMO` | 2706 | 11140 | 16380 (4681), 8820 (2961), 1860 (842) | `e20d990faa9e5b40081504bb59f39ed43507697b51802eb1387bd76ab8e58bc5` |
+| `DEMO2.DMO` | 3936 | 16417 | 16380 (4904), 8820 (2830), 14160 (4444) | `4823e8e18194214f865aefeced53452826b6b35bca9d5f94da873f542b6722dd` |
+| `DEMO3.DMO` | 3237 | 9225 | 16380 (3691), 8820 (1952), 7170 (1651) | `e9ad36a3dc9d71674b74fd51af81f5747d76f005c83ffd70703b57def53397d6` |
+
+The two sides have the same checksum for each: all three are made again byte for byte. No shipped
+demo holds a stored block, a second call of one record, or a last call of exactly 2520 records; see
+"Not tested by it".
+
+**The script.** Text, ASCII, lines ended by `\n`, `#` starts a comment to the end of the line,
+words split at white space (a `\r` before `\n` is white space). A line is blank, a header line
+`FIELD VALUE` or a tic line. A number is `-` then decimal digits with no leading zero (or `0`),
+or `0x` and hex digits; where the table gives no minus sign it is refused. A header line may
+come anywhere, once for each field; the file holds at least one tic line.
+
+| Header field | Range | Default | File |
+|---|---|---|---|
+| `volume`, `level`, `skill`, `coop`, `ffire`, `aim_mode` | 0 to 255 | 0 | one byte, offsets 5 to 9 and 674 |
+| `players` | 1 to 1 | 1 | 16 bits at 10: multiplayer demos are M10's |
+| `monsters_off` | 0 to 65535 | 0 | 16 bits at 12 |
+| `respawn_monsters`, `respawn_items`, `respawn_inventory`, `playerai`, `auto_run` | 0 to 2147483647 | 0 | 32 bits at 14, 18, 22, 26, 542 |
+| `name` | 1 to 31 characters, code 32 to 126, the rest of the line, up to a `#` | empty: 32 zero bytes | text then zeros, offset 30; the other 480 bytes are zero |
+
+| Tic key | Range | Default | Record field |
+|---|---|---|---|
+| `bits` | 0 to 4294967295 | 0 | `bits` |
+| `fvel`, `svel` | -32768 to 32767 | 0 | `fvel`, `svel` |
+| `avel`, `horz` | -128 to 127 | 0 | `avel`, `horz` |
+
+A tic line is `tic COUNT` and then the keys, each at most once, as `key=number` with no space:
+COUNT tics with those inputs. A key left out is 0 for that line, not what the line before it
+had. COUNT is 1 to 1048576, and the tics of the script are at most 1048576 in all; that bound is
+the project's, so that the tool ends. What is refused, with the line number and the reason (the
+reason is a sentence of the cases below): a word that is no field and no `tic`, a field twice, a
+field without a value or with two, a number out of its range or not of the form above, a key
+that is no key or is given twice or has no `=`, `tic` without COUNT, COUNT 0, a name of more than
+31 characters or with a character outside 32 to 126, a script with no tic, more than 1048576
+tics. `board` (a user map), `players` above 1 and a second player are not fields.
+
+**Exit status.** `tools/trace/mkdemo.py SCRIPT OUT`: 0 and the line `OUT: N tics, B bytes` on
+standard output when `OUT` is written. 2, one line `mkdemo.py: usage: mkdemo.py SCRIPT OUT` or
+`mkdemo.py: SCRIPT:LINE: REASON` (`SCRIPT:end: no tic line`, or `SCRIPT: ` and the system's text
+when it cannot be read or holds a byte above 127) on standard error, and `OUT` not touched: a
+usage error, a script that cannot be read, a script that is refused. 1, one line, when `OUT`
+cannot be written. Nothing is written to `OUT` before the whole script is parsed.
+
+**The change**, file by file:
+
+- `tools/trace/mkdemo.py` (new): the above. Functions `parse_script`, `make_demo`, `compress`,
+  `dfwrite`, `demo_from_script(PATH)` (the bytes, or `Refused`, `OSError`, `UnicodeError`),
+  `script_path(ROOT, NAME)` (`ROOT/tests/demos/X.txt` for `own/X`) and `main`. Its docstring may
+  say what the script is, the exit statuses, and that the three shipped 1.5 demos are made again
+  byte for byte from their fields (measured above); it may not say that the output equals the
+  original's for a stored block or for a number of inputs that is a multiple of 2520. SPDX
+  `GPL-2.0-or-later`.
+- `tests/demos/walk.txt` (new, no SPDX line: it is data): the script below.
+- `tests/corpus.txt`: the line `own/walk 1.5 WALK.DMO E1L1 600`, last. For a name that starts
+  with `own/` the DEMO column is the name of the file the EXE and the port are given (`/dwalk.dmo`
+  for the port, as for the others); the script is `tests/demos/` and the rest of the name with
+  `.txt` added; the demo is made from it each time and exists in no repository.
+- `tests/traces/own/walk.trace`: made by `sh tools/oracle/regen.sh --only own/walk`, the full
+  form of the 11 shipped lines (600 lines, 74344 bytes), sha256 as above.
+- `tests/corpus-status.txt`: the line `own/walk equal`, last.
+- `tools/oracle/dostrace.py`: the option `--demo-file FILE`, which copies FILE into the install's
+  copy as the file `--demo` names; with `--replay` a usage error. The docstring says so.
+- `tools/oracle/regen.py`: for a name that starts with `own/` it makes the demo into the script's
+  temporary directory with `mkdemo.demo_from_script` and passes `--demo-file`; a script that is
+  refused or cannot be read is exit 2 and one line `regen.sh: SCRIPT:LINE: REASON`. The trace is
+  written in full form. The docstring says so.
+- `tools/trace/port.py`: the demo of an `own/` line is made in the play's temporary directory,
+  not linked; a script that is refused or cannot be read is a usage error, exit 2 and one line.
+  `status.py`: its list of replays also holds the 1.5 lines whose name starts with `own/`, and
+  its docstring says so. `covered.py` is not changed: it reads the lines of the status file that
+  say `equal`.
+- `CMakeLists.txt`: the `retail` and `selfframes` loop skips a name that starts with `own/`;
+  a new loop makes, for each 1.5 line whose name starts with `own/`, the test `trace_NAME` with
+  label `own` that runs `status.py NAME --exe $<TARGET_FILE:duke3d>`.
+- Tests, standard library only: `tools/trace/test_mkdemo.py` (new, the cases below),
+  `tools/trace/test_port.py` (`test_own`, `test_own_refused`), `tools/trace/test_status.py`
+  (`test_own`), `tools/oracle/regen_test.sh` (the case `own`).
+- No other file. `retail.yml` is not changed.
+
+The script `tests/demos/walk.txt` has these lines, in this order, and may have comments and blank
+lines between them: `volume 0`, `level 0`, `skill 2`, `name DUKE`, `tic 60`,
+`tic 100 fvel=350 svel=1230`, `tic 30 fvel=350 svel=1230 bits=4`, `tic 40 bits=4`,
+`tic 60 fvel=350 svel=1230 avel=8`, `tic 100 fvel=-1160 svel=-2280 bits=32`,
+`tic 30 fvel=-1160 svel=-2280 bits=36`, `tic 80 fvel=-1140 svel=580`, `tic 100`: 600 tics. The
+demo made from it has 845 bytes and the sha256
+`a5184ebdfdeb639a6914373ae4547e7c8435197b6e87a01dd0d59ab1d2866ca2`; its trace has the sha256
+`da560578fac214afa4dba059fe9b33924a1cdc769c64e5a5be1c909d198a12b2`. The start angle of E1L1 is
+422 in the trace; walking is `vel` 40, which gives 350 and 1230 there, running `vel` 80 with bit 5;
+the run and the step to the left come after a turn to the angle 1382. A throwaway demo of the same
+lines with the last `tic 100` replaced by `tic 2021` (2521 tics: calls of 2520 and 1, three blocks,
+the last stored) was played once by the DOS EXE (115 seconds) and by the port, outside the
+corpus: 2521 lines each, `identical: 2521 tics`.
+
+**The cases** of `tools/trace/test_mkdemo.py`, values in decimal. `FULL` is the script
+`volume 2`, `level 10`, `skill 3`, `coop 1`, `ffire 2`, `players 1`, `monsters_off 513`,
+`respawn_monsters 7`, `respawn_items 0x09`, `respawn_inventory 11`, `playerai 13`,
+`name Duke Nukem`, `auto_run 1`, `aim_mode 2`, `tic 1 bits=0x80000004 fvel=-2 svel=300 avel=-5
+horz=7`. The decoder of the test is its own port of `uncompress` (`KEN: CACHE1D.C:610-647`).
+
+- `test_header`: the first 675 bytes of `FULL` are, at 0 the count 1, at 4 the byte 117, at 5 to 9
+  the bytes 2, 10, 3, 1, 2, at 10 and 12 the words 1 and 513, at 14 to 29 the words 7, 9, 11, 13,
+  at 30 `Duke Nukem` and a zero, at 542 the word 1, at 674 the byte 2, all else zero.
+- `test_defaults`: `tic 1` alone gives the same bytes with only the count, 117 and `players` 1.
+- `test_record`: the one record of `FULL` is `fb 07 fe ff 2c 01 04 00 00 80`.
+- `test_stored_block`: that record's block has the length word 14, then 10, 0 and the 10 bytes;
+  the file is 691 bytes.
+- `test_difference`: `tic 1 avel=1 fvel=1000 bits=5` then `tic 1 avel=-1 fvel=3 bits=4`: the
+  first record, then the 10 differences.
+- `test_compressed_block`: `tic 600 fvel=40 bits=36`: one block of 133 bytes, 370 entries, 6000
+  bytes held; the 600 records come back.
+- `test_blocks_of_a_call`: 2521 tics with varying inputs: count 2521; blocks holding 16380, 8820 and
+  10 bytes, the first two compressed and the last stored; the record 2520 is `00 00 80 02 00 00 13
+  00 00 00`.
+- `test_roundtrip`: 1000 lines of `tic` with COUNT 1 to 3 and varied inputs over the full ranges
+  (2000 tics): each input comes back from the file.
+- `test_pinned`: `FULL` and `tic 700 fvel=3 svel=-9 avel=1`: 834 bytes, sha256
+  `4b594ff542bfba263fcf3a11542f23f2a277fedfe4f805abbb0f97c74754c428`. This is the tool's own
+  output and guards against a change; the evidence that its bytes are the EXE's is `Shipped`.
+- `Shipped.test_remake`: with `DN3D_GAMEFILES` set, the three demos of
+  `$DN3D_GAMEFILES/1.5/c-drive/DUKE3D` are decoded and made again, and each made again equals the
+  shipped bytes. Without it the case is skipped and says so.
+- `test_range`, a script that is refused for each of: `volume 256`, `volume -1`,
+  `monsters_off 65536`, `playerai 2147483648`, `players 2`, `players 0`, `avel=128`,
+  `avel=-129`, `horz=128`, `fvel=32768`, `svel=-32769`, `bits=4294967296`, `bits=-1`; and
+  `test_edges_accepted`: `volume 255`, `monsters_off 65535`, `playerai 2147483647`, a name of 31
+  characters, `avel=-128`, `horz=127`, `fvel=-32768`, `svel=32767`, `bits=0xffffffff`.
+- `test_tics`: refused: no tic line, an empty script, `tic 0`, `tic -1`, `tic`, `tic 1048577`,
+  and `tic 1048576` then `tic 1` (reason `2: more than 1048576 tics`); accepted: `tic 1048576`.
+- `test_words`: refused: a field twice (`2: twice: volume`), `bogus 1`, `board X`, `volume` alone,
+  `volume 1 2`, `volume 01`, `volume 0b1`, `volume 1_0`, `tic 1 fvel=1 fvel=2`, `tic 1 foo=1`,
+  `tic 1 fvel`, `tic 1 fvel=`, `tic 1.5`, `name` alone, a name of 32 characters, a name with
+  the character 1.
+- `test_text`: `name Duke # nick` has the name `Duke`; a script with CRLF line ends, a leading
+  comment and a header after the tics is the same demo as its plain form; the error of a script
+  whose third line is bad names line 3.
+- `Command`: written (stdout `OUT: 3 tics, B bytes`, exit 0, the bytes of `make`); refused
+  (`tic 0`: exit 2, stderr one line `mkdemo.py: SCRIPT:1: 0 is not in 1 to 1048576`, a
+  pre-existing `OUT` of 6 bytes unchanged); usage with 0, 1 and 3 arguments (exit 2, one line);
+  a script that does not exist, and one with the byte 233 (exit 2, one line, no `OUT`); an `OUT`
+  in a directory that does not exist (exit 1, one line).
+- `tools/trace/test_port.py`, `test_own`: a tree whose `tests/demos/t.txt` is `volume 0` and
+  `tic 5 fvel=3`, a line `own/t 1.5 T.DMO E1L1 N`, an install with no `T.DMO`; the stand-in exits
+  at once unless `t.dmo` of its directory is a regular file, no link, whose bytes are those of
+  `demo_from_script`; the result is `identical: N tics`, exit 0. `test_own_refused`: the script
+  `tic 0` gives exit 2, one line that holds `t.txt:1: 0 is not in 1 to 1048576`, no stand-in
+  started, nothing left in the temporary directory.
+- `tools/trace/test_status.py`, `test_own`: `--check` exits 1 naming `own/t` while the file has
+  no line for it, 0 with `own/t equal`; `status.py own/t` prints `own/t equal` and exits 0.
+- `tools/oracle/regen_test.sh`, case `own`: the run of `own/t` gets `--demo-file`, no
+  `--replay`, and the file holds what `mkdemo.py` makes of `tests/demos/t.txt`; the run of the
+  other line gets neither; `tests/traces/own/t.trace` is what the stand-in wrote; the script `tic 0`
+  gives exit 2 and one line that holds `tests/demos/t.txt:1: `.
+
+**Measured** on 2026-12-13, GCC 16.2.1, Python 3.14.10, with the change in a scratch tree on
+`9917f72`:
+
+- The acceptance command before the change exits 5 at its third part, one second after a build
+  that had nothing to do: `python3 -m unittest discover` prints `Ran 0 tests` and `NO TESTS RAN`.
+- With it, on a built tree, twice: exit 0 in 151 and 147 seconds. 24 of 24 tests of `unit|retail`
+  (21 and 3), 1 of 1 of `own`, then `own/walk: identical: 600 tics` from the DOS EXE, then
+  `status.py --check` exit 0. `ctest -L replay -j8`: 120 of 120, 200 seconds. The 120 replay
+  lines of the status file and the three shipped traces are unchanged.
+- `sh tools/oracle/regen.sh --only own/walk`: 54 seconds, one emulator, the trace of 600 lines.
+  `python3 tools/trace/port.py own/walk` prints `identical: 600 tics`, exit 0, 2 seconds.
+  The port equals the EXE on all 600 tics: the line of `corpus-status.txt` is `own/walk equal`.
+- That the player moved and fired in the EXE's run, from the committed trace: `pos` x and y
+  differ from tic 0 first at tic 61, 388 distinct positions, 387 tics where it changes, `ang` 61
+  values from 422 to 1382; `nspr` is 591 on each tic from 50 to 159 and 594 at tic 162, two
+  tics after the first `bits=4` at tic 160, 650 at its largest from 160 to 259; it changes again
+  at the second burst, tics 390 to 419 (591 to 604). The `ps` and `seed` columns change on each
+  of the 599 steps.
+- `licences.py`, `style.py --check 9917f72` and `baseline.py --check 9917f72` exit 0;
+  `python3 tools/backlog/check.py` exits 0 with this text in place of the old one.
+- `python3 tools/check/covered.py 9917f72 HEAD` exits 0 in 184 seconds: 52 plays `identical`,
+  `own/walk` among them (51 on `9917f72`). Its table is the one of `9917f72` line for line
+  (`actors.c` 2405 of 3904, `engine.c` 4100 of 5500, `game.c` 2181 of 5665, and the rest): the 600
+  tics of `walk` run no line that the 48 replays and the shipped demos do not.
+
+Known before it starts: M2-18 has landed since (`fc3ca91`). The label `unit` has one test
+more there, 22, so the labels `unit|retail` hold 25 where this text says 24. `git diff 9917f72
+fc3ca91` over `tools/trace`, `tools/oracle`, `tests/corpus.txt`, `tests/corpus-status.txt`,
+`tests/traces`, `tools/check/covered.py` and `CMakeLists.txt` shows the files of the library
+`plat` and the test `plat_path` in `CMakeLists.txt` and nothing else: the loops over the corpus
+are as they were. The author gives the counts of its own base.
+
+Decided by the coordinator, from what the draft of this text raised:
+
+- The corpus keeps five columns. For an own line DEMO is the name of the made file, and the
+  script is found from the name, as above.
+- The trace of an own line is committed in full form, as the 11 shipped lines are: the column
+  that differs is then readable. `walk` is 74344 bytes.
+- The tools of M1 that the list of changes names are this issue's to change, each with its
+  case; no other.
+- The sha256 values of this text are checksums, which AGENTS.md section 2 does not count as
+  game data. The test does not hold them: it compares the made bytes with the file it read.
+- Seen by the coordinator on the scratch change (`0de4247`), on 2026-12-13: `python3 -m
+  unittest discover -s tools/trace -p "test_mkdemo.py"` with `DN3D_GAMEFILES` set runs 20
+  tests, `OK`; `python3 tools/trace/port.py own/walk` prints `identical: 600 tics`; `sh
+  tools/oracle/regen.sh --check --only own/walk` exits 0 in 53 seconds with `own/walk:
+  identical: 600 tics`; the demo made from `walk.txt` and the committed trace have the two
+  sha256 values given above.
+
+**Tested by the acceptance command:**
+
+- The 675 bytes of the header field by field, the record field by field, the differences, the
+  split into calls and blocks, the stored and the compressed block and the compression of the
+  three shipped demos made again (`test_mkdemo.py`); each refusal and each end of a range of the
+  cases above; the exit statuses and the lines of the tool.
+- The corpus line, its demo, its script and its trace: the DOS EXE plays the demo made from
+  `walk.txt` and gives the committed trace; the port gives it too; the status file says so.
+- The label `own` (the separate `ctest -L own` exits 8 when no test has it), and that the status
+  file has the line of `own/walk` (`status.py --check`).
+- Breaks, each stopped by the first part named; the list is in `notes.md`. The corpus line:
+  removed (`ctest -L own`, exit 8), `TICS` 599 (`regen.sh --check`: `equal for 599 tics, then
+  lengths differ: 600 vs 599`), `MAP` `E1L2` (`first divergence at tic 0: sec,wal differ`). The
+  script: `fvel=351` in one line, `skill 3` (`ctest -L own`). The status file `own/walk 5`, the
+  trace file with its first line changed (`ctest -L own`), `status.py` without the `own/` rule
+  (`status.py --check`). The label `replay` in place of `own` (`ctest -L own`).
+
+**Not tested by it:**
+
+- That the block of a stored `compress` result, and a call of exactly 2520 records, are what the
+  EXE writes: no shipped demo has them, and the EXE's reader accepted a stored block in the
+  throwaway demo above, which tests the reader only. The equal cases of `compress`: a block whose
+  code stream is exactly as long as its input (the break `<=` for `<` survives), and the bit
+  limit of its loop, which changes no output.
+- That `own/walk` is no `retail` or `selfframes` test: without the `continue()` of the first loop
+  of `CMakeLists.txt`, `cmake` stops at its configure step, only because the second loop makes the
+  test `trace_own/walk` too. Named differently, the two would both run.
+- The name of the file in the DEMO column of an own line: it is the name given to the EXE and to
+  the port, and any 8.3 name that the corpus has once works.
+- That `Shipped.test_remake` ran: without `DN3D_GAMEFILES` the case is skipped. The command's own
+  `regen.sh` step exits 2 without it.
+- A player count above 1, a user map, `BYTEVERSION` other than 117, demos of 1.3D and 1.4.
+- That the 1.4 and 1.3D tools take the new `--demo-file`: it is read by no line of theirs.
+- A workflow: none runs the label `own` or `replay`; `oracle.yml` plays `own/walk` by the whole
+  of `regen.sh --check`.
+
+**Not here:** the demos M3-03, M3-06 and M3-07 need; recording a demo from the port or reading a
+script from the port (M3-11); two or more players (M10); the user maps `boardfilename` names;
+`--reached` of `covered.py` (M3-03). A workflow step for `own` or `replay`: no issue has it.
+The session's permission system refused an author's edit of a workflow under M2-05, so the
+step is the owner's to add or to allow (`docs/backlog/README.md`, "What only the owner
+does"). A divergence between the port and the EXE on an own line is not fixed here: `walk`
+shows none.
 
 ## M3-03 Demos that reach the four altered lines of actors.c
 
