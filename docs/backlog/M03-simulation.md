@@ -1003,21 +1003,182 @@ Settled from what its author raised (pull request 204, head `f8f6972`):
 
 - Kind: fix
 - Depends: M3-03
-- Traces: may change: movement of the sprites those statements govern, on the corpus lines of M3-03
-- Acceptance: `python3 tools/trace/status.py --improved origin/master`
+- Traces: may change: `own/crane` and three E4L9 replays become `equal`; `own/holo` keeps `hit`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && sh tools/check/fetch_refs.sh && python3 tools/check/converge.py --check && python3 tools/trace/port.py own/holo --equal-tics 171 --columns seed,pos,ang,ps,nspr,spr,sec,wal && python3 tools/trace/status.py --check && ctest --test-dir build -L "retail|replay|own" -j8 --no-tests=error --output-on-failure && python3 tools/check/covered.py --reached "Game/src/actors.c:1337=s->extra++;" "Game/src/actors.c:1614=if( s->xvel < 184 )" "Game/src/actors.c:1713=s->ang = getangle(msx[t[4]]-s->x,msy[t[4]]-s->y);"'`
 - Runs on: data
 
-`G/actors.c:1296, 1572, 1667` against 2003: `ACTORS.C:1277, 1553, 1648`. Put them back.
+Goal: `moveplayers` and `movestandables` move their sprites where the 1.5 source does. The tree
+turned three `IFMOVING;` statements into lines of white space: places 1 to 3 of the table of
+M3-03, which gives the lines of the tree and of both sources and says what each statement
+does. They come back as the source has them. No file of `tests/traces/` changes: those are
+the EXE's. The port's own trace changes.
+
+**What the tree has**, at `bd95553` with M3-03 on it (the line numbers hold on `master` as long
+as the acceptance command of M3-03 passes there: it names two of them with their text):
+
+- `Game/src/actors.c` 1338, 1619 and 1714 hold white space where `RECON: ACTORS.C:1326`, `1623`
+  and `1718` (`2003: ACTORS.C:1277`, `1553`, `1648`) hold `IFMOVING;`.
+- `tools/check/converge.json` counts 26 hunks for `Game/src/actors.c`.
+- `tests/corpus-status.txt`: `1.5/demo1@E4L9 511`, `1.5/demo2@E4L9 1436`, `1.5/demo3@E4L9 441`,
+  `own/holo 151`, `own/crane 173`. E4L9 has the crane of `own/crane`, which the tree leaves in
+  its state 1 for ever.
+
+**The change**:
+
+- `Game/src/actors.c`: each of the three lines becomes `IFMOVING;` with the white space before
+  it that the line above it has, as in `RECON:`. No comment is added: the line is the
+  source's text, and this text holds the citations. Nothing else of the file changes.
+- `tools/check/converge.json`: `"Game/src/actors.c"` from 26 to 23, by `converge.py --count`.
+- `tests/corpus-status.txt`: `own/crane equal`, `1.5/demo1@E4L9 equal`,
+  `1.5/demo2@E4L9 equal`, `1.5/demo3@E4L9 equal`, by `status.py --write`. `own/holo` stays
+  `151`: its `spr` column becomes equal and its `hit` column does not (see "Not here").
+- No other file.
+
+**The warnings.** Each restored statement is `if(ssp(i,CLIPMASK0));`, an `if` with an empty
+body, and GCC warns of it under `-Wextra` (`-Wempty-body`). `tools/check/baseline.py --check`
+on this change exits 1 and prints `Game/src/actors.c: warnings 231 -> 234`. That rise of 3,
+in that file, on those three lines, is what AGENTS.md section 6 allows a line made equal to
+the 1.5 source text; SKEPTIC.md, "Limits", says how the review holds it. The pull request
+gives the tool's output and exit status as they are and does not call the check passed. No
+other count of the baseline rises, and no function becomes longer.
+
+**The proof** (AGENTS.md section 5, a fix toward vanilla: a corpus demo that diverged from DOS
+before the change and matches after):
+
+| Corpus line | Before | After |
+|---|---|---|
+| `own/crane` | `first divergence at tic 173: spr differ` | `identical: 572 tics` |
+| `1.5/demo1@E4L9` | 511 | `identical: 2706 tics` |
+| `1.5/demo2@E4L9` | 1436 | `identical: 3936 tics` |
+| `1.5/demo3@E4L9` | 441 | `identical: 3237 tics` |
+| `own/holo` | `first divergence at tic 151: spr,hit differ` | `first divergence at tic 151: hit differ` |
+
+`own/crane` and the replays prove places 2 and 3. Place 1 is proved by `own/holo` in the
+columns that are not `hit`: the acceptance command plays it with `--equal-tics 171 --columns
+seed,pos,ang,ps,nspr,spr,sec,wal`, which fails before the change at tic 151 and passes after.
+`covered.py BASE HEAD` is a refactor's proof and is not asked here: it plays the `equal` lines
+alone and would not count the line of place 1, which `own/holo` alone runs. `covered.py
+--reached` in the command shows that the corpus runs the line before each restored statement.
+
+**By the coordinator**, 2026-12-13, GCC 16.2.1, `nice -n 19`, with the game files, other agents
+running. The drafting agent's change of M3-03 applied to `bd95553`, and on it this change as
+this text has it, neither pushed:
+
+- Without this change the command exits 1 in 4 seconds on a build already made:
+  `converge.py: the counts of tools/check/converge.json hold`, then `first divergence at
+  tic 151: spr differ` from `port.py own/holo --equal-tics 171 --columns ...`.
+- With it the command exits 0 in 485 seconds and in 545 on what that left: the line of
+  `converge.py`, `equal` from `port.py`, `100% tests passed out of 128`, and from
+  `covered.py --reached`, which plays 126 lines, 125 of them `identical` and `own/holo`
+  `first divergence at tic 151: hit differ`: `Game/src/actors.c:1337: 8`,
+  `Game/src/actors.c:1614: 819` and `Game/src/actors.c:1713: 755`.
+- The diff against the tree of M3-03 is 3 lines of `actors.c` (16 spaces become 16 spaces
+  and `IFMOVING;`), 4 lines of `tests/corpus-status.txt` as `status.py --write` gives them
+  (1162 seconds, one play at a time) and the one line of `converge.json`.
+- `baseline.py --check` against the tree of M3-03 exits 1: `Game/src/actors.c: warnings
+  231 -> 234`, `baseline: worse than`. The compiler's warnings of the file, taken as that
+  tool takes them: `suggest braces around empty body in an 'if' statement [-Wempty-body]` on
+  lines 1338, 1619 and 1714, which are white space in the tree of M3-03.
+- `covered.py` with the tree of M3-03 as BASE exits 1 in 352 seconds and names
+  `Game/src/actors.c:1338` alone.
+- On the same change with a comment on each of the three lines (the same code): `style.py
+  --check` against the tree of M3-03, `layers.py` and `licences.py` exit 0; in `build-clang`
+  (Clang 23.1.5) `ctest -L "retail|replay|own"` passes 128 of 128; in `build`
+  `ctest -L selfframes` passes 3 of 3.
+
+**Measured by the drafting agent**, 2026-12-13, on its change on `f1be3ab` (before M3-01,
+with a comment on each line, the lines 42 higher): with the statements back the crane of
+`own/crane` goes through its whole cycle: state 1 at tic 172, 2 at 246, 3 at 321, 4 at 323,
+5 at 334, 6 at 411, 7 at 479, 8 at 510, 9 at 542, 0 at 543.
+
+**Tested by the acceptance command**, each broken once by the drafting agent on its change
+on `f1be3ab` and seen to fail it:
+
+- The statement of place 2, and the statement of place 3, taken out: `ctest -L own` fails
+  (`trace_own/crane`).
+- The statement of place 1 taken out: `port.py own/holo --equal-tics 171 --columns ...` fails,
+  and no other part does (`ctest -L own` passes: the line stays at 151 either way).
+- The status of `own/crane`, and of each of the three replays, put back to what it was:
+  `status.py --check` or the trace test of that line fails.
+- `converge.json` with 24, and with 22, for `Game/src/actors.c`: `converge.py --check` fails.
+
+**Not tested by it:** the `hit` column of `own/holo`. The rise of the warnings (the command
+does not run `baseline.py`). The build with Clang: the command builds `build` alone; the
+review runs the trace tests in `build-clang` too (SKEPTIC.md step 4).
+
+**Not here:** the `hit` column of `own/holo` at tic 151 (M3-07). The precedence in
+`movefallers`, place 4 (M3-05).
+
+**Decided by the coordinator:**
+
+- The three lines carry no comment. The drafting agent's change had `// RECON: ..., 2003: ...`
+  on each; a line that is the source's text needs no citation in the tree, and the file is
+  compared with that text by `converge.py`.
+- The command does not run `status.py --improved`: on `master` after the merge that tool has
+  no line better than its base and exits 1. The review judges row 5 with it against the base.
+- The rise of the warnings is accepted, by the rule named above.
 
 ## M3-05 Restore the precedence in movefallers
 
 - Kind: fix
-- Depends: M3-03
-- Traces: may change: `xvel` of falling sprites on the corpus line of M3-03
-- Acceptance: `python3 tools/trace/status.py --improved origin/master`
+- Depends: M3-04
+- Traces: unchanged: no demo of the corpus runs the line (M3-03, place 4); the proof is the source
+- Acceptance: `sh -c 'grep -q -F "s->xvel = (32+TRAND&63);" Game/src/actors.c && cmake -B build -S . && cmake --build build -j8 && sh tools/check/fetch_refs.sh && python3 tools/check/converge.py --check && python3 tools/trace/status.py --check && ctest --test-dir build -L "retail|replay|own" -j8 --no-tests=error --output-on-failure'`
 - Runs on: data
 
-`G/actors.c:1474` has `(32+(TRAND&63))`; the original is `(32+TRAND&63)` (2003: `ACTORS.C:1455`).
+Goal: the falling sprite of `movefallers` gets the `xvel` the 1.5 source gives it. Place 4 of
+the table of M3-03: `RECON: ACTORS.C:1525` and `2003: ACTORS.C:1455` hold
+`s->xvel = (32+TRAND&63);`, which C reads as `(32+krand())&63`, 0 to 63. The tree has
+`s->xvel = (32+(TRAND&63));`, 32 to 95, at `Game/src/actors.c` 1516 (`bd95553`). The two
+agree for one half of the values of `krand()&63` and differ by 64 for the other: M3-03 gives
+four of them.
+
+**The change**:
+
+- `Game/src/actors.c`: that line becomes `s->xvel = (32+TRAND&63);`, the source's text, with
+  the white space it has. No comment is added, as in M3-04. Nothing else of the file changes.
+- `tools/check/converge.json`: `"Game/src/actors.c"` from 23 to 22, by `converge.py --count`.
+- No other file. `tests/corpus-status.txt` does not change.
+
+**The warnings.** GCC warns of the source's expression under `-Wall` (`-Wparentheses`: `+`
+inside `&`). `tools/check/baseline.py --check` on this change exits 1 and prints
+`Game/src/actors.c: warnings 234 -> 235`. That rise of 1, in that file, on that line, is what
+AGENTS.md section 6 allows; SKEPTIC.md, "Limits", says how the review holds it. The pull
+request gives the tool's output and exit status as they are.
+
+**The proof.** No corpus line runs the statement, so no trace can show the fix (AGENTS.md
+section 5: where no demo can reach the code, for 1.5 the `RECON:` lines). The pull request
+quotes `RECON: ACTORS.C:1525` and the line of the tree after the change, and
+`converge.py --check` holds the file against the source text: the count falls by one.
+M3-03 says which sprites reach the line and why no demo was made; M11-05 has that demo.
+
+**By the coordinator**, 2026-12-13, GCC 16.2.1, `nice -n 19`, with the game files, other agents
+running. The changes of M3-03 (the drafting agent's) and of M3-04 applied to `bd95553` as
+their texts have them, and on them this change, none pushed:
+
+- Without this change the command exits 1 at once: the `grep` finds no such line.
+- With it the command exits 0 in 148 seconds and in 167 on what that left:
+  `converge.py: the counts of tools/check/converge.json hold`, nothing from `status.py`,
+  `100% tests passed out of 128`.
+- The diff against the tree of M3-04 is the one line of `actors.c` and the one line of
+  `converge.json`.
+- `baseline.py --check` against the tree of M3-04 exits 1: `Game/src/actors.c: warnings
+  234 -> 235`, `baseline: worse than`. The compiler's warning, taken as that tool takes
+  it: `suggest parentheses around '+' in operand of '&' [-Wparentheses]` on line 1516.
+  `style.py --check` against that tree exits 0.
+- Not run by the coordinator on this change: the tests in `build-clang`, `licences.py`,
+  `layers.py`, `ctest -L selfframes`.
+
+**Tested by the acceptance command:** the text of the line (the `grep`, which fails on the
+base), and that the file has one hunk less against the 1.5 source than `converge.json` held
+(the drafting agent broke its change three ways and saw `converge.py --check` fail each
+time: the tree's old expression put back, the mask 63 made 62, the count left at 23).
+
+**Not tested by it:** the value. The drafting agent's change with `(32+TRAND&62)` passed all
+the trace tests: no demo reaches the line. Of that break `converge.py --check` is the one
+part that fails. The rise of the warnings (the command does not run `baseline.py`).
+
+**Not here:** a demo that reaches the line (M11-05).
 
 ## M3-06 The other unset locals
 
