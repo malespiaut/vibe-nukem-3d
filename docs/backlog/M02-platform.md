@@ -3643,4 +3643,13 @@ Settled after its first review (pull request 197, rejected on row 13, one senten
   `bincmp.out` of 95 lines naming the five files; on the base exit 2 in 36 seconds. 124 traces
   of the port the same bytes from base and head. 47 breaks of listed things, each killed.
   `1.5/demo1`, `demo2` and `demo3` under Wine: `identical`, 2706, 3936 and 3237 tics.
+- The author's answer is `108166e`: the three comments and no line of code. The head comment
+  of `test_plat_file.c` is one line longer, so the line of each assertion under it moves by
+  one and `test_plat_file.c.o` is no longer the object of `cf4d38a`: two lines of `bincmp.out`
+  differ from that head's, in a file that was among the five. The author's numbers on
+  `108166e`, to be compared with the review's: the command exits 0 in 170 seconds from a tree
+  with no `build-mingw/` and in 172 on what that left, `100% tests passed out of 19`, the two
+  header values, 23 DLL names, `bincmp.out` of 95 lines naming the five files. On Linux 22
+  `unit` tests without the game files, 7 of `retail`, `selfframes` and `own`, 120 replays. The
+  plays under Wine and the breaks were not made again by the author.
 
