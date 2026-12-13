@@ -3,6 +3,8 @@
 # Oracle self-test: trace 1.5 DEMO1 for 300 tics twice, at the same time, on the DOS EXE.
 # Pass when the two traces are equal, tic 0 and tic 299 are the lines below, and each run
 # leaves no file but its trace (no raw stream, no copy of the install, no ISO).
+# Then a third run, alone: sent HUP once the emulator's file ram is in its TMPDIR, it must exit
+# non-zero and leave nothing: its TMPDIR empty, no process naming it, no trace.
 # Needs $DN3D_GAMEFILES. Builds build/boot.img with mkboot.sh when it is missing.
 set -eu
 
@@ -60,4 +62,43 @@ lines=$(wc -l < "$T1")
 [ "$lines" -eq $TICS ] || fail "$lines lines, expected $TICS"
 [ "$(sed -n 1p "$T1")" = "$TIC0" ] || fail "tic 0 is: $(sed -n 1p "$T1")"
 [ "$(sed -n ${TICS}p "$T1")" = "$TIC299" ] || fail "tic 299 is: $(sed -n ${TICS}p "$T1")"
+
+# Third run: HUP to the tool alone while the emulator runs.
+R3=$TMP/run3
+mkdir -p "$OUT/run3" "$R3"
+TMPDIR=$R3 python3 tools/oracle/dostrace.py --version 1.5 \
+    --map E3L11.MAP --demo DEMO1.DMO --tics 100000 --boot "$BOOT" --timeout 300 \
+    --out "$OUT/run3/demo1.trace" 2> "$OUT/run3.log" &
+pid3=$!
+
+# scan3: the processes whose command line names R3 (ps and awk do not).
+scan3() {
+    ps -eo pid=,args= | MARK=$R3/ awk 'index($0, ENVIRON["MARK"]) { print $1 }'
+}
+
+n=0
+until ls "$R3"/*/ram > /dev/null 2>&1; do
+    if [ "$n" -ge 240 ]; then
+        kill -9 "$pid3" 2> /dev/null || true
+        wait "$pid3" || true
+        # shellcheck disable=SC2046 # one pid per field
+        kill -9 $(scan3) 2> /dev/null || true
+        fail "run 3: no file ram in its TMPDIR after 240s"
+    fi
+    sleep 1
+    n=$((n + 1))
+done
+kill -HUP "$pid3"
+status=0
+wait "$pid3" || status=$?
+left_procs=$(scan3)
+# shellcheck disable=SC2086 # one pid per field
+[ -z "$left_procs" ] || kill -9 $left_procs 2> /dev/null || true
+[ "$status" -ne 0 ] || fail "run 3 exited 0 after HUP"
+left=$(ls -A "$R3")
+[ -z "$left" ] || fail "run 3 left in its TMPDIR: $left${left_procs:+; processes: $left_procs}"
+[ -z "$left_procs" ] || fail "run 3 left processes: $left_procs"
+files=$(ls -A "$OUT/run3")
+[ -z "$files" ] || fail "run 3 wrote: $files"
+echo "selftest: a run stopped by HUP left nothing"
 echo "selftest: ok, $TICS tics, tic 0 and tic 299 as expected, both runs equal"
