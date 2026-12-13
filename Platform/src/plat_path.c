@@ -14,7 +14,8 @@
 enum { MAX_ENTRIES = 1 << 20 };
 
 // Writes over component the first entry of the directory dir_name equal to it under
-// strcasecmp. Returns 0 when the directory cannot be opened or holds no such entry.
+// strcasecmp, among the first MAX_ENTRIES. Returns 0 when the directory cannot be opened or
+// none of those entries is such.
 static b32 find_entry(const char *dir_name, char *component)
 {
     assert(dir_name[0] != '\0');
