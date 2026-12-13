@@ -8,10 +8,11 @@ Runs the port, build/duke3d of the tree or the PATH of --exe read from the direc
 was started in, with DN3D_TRACE, with DN3D_TRACE_TICS set to the corpus line's TICS, so that the
 port exits by itself once it has written that many lines, and with DN3D_UNTIMED=1: each call of
 the port's sampletimer then adds one tic to its clock and reads no host clock. It runs in a
-temporary directory that holds links to the GRP and to the demo of
-$DN3D_GAMEFILES/1.5/c-drive/DUKE3D and a copy of tools/oracle/duke3d.cfg. For a replay, a line
-whose name has an @, the demo there is a copy, not a link, whose bytes 5 and 6 are the volume
-and the level of the line's MAP less 1 (E2L3: 1 and 2); its committed trace is short. A
+temporary directory that holds links to the GRP, to the demo and to each of DEFS.CON, GAME.CON and
+USER.CON that the install has, $DN3D_GAMEFILES/1.5/c-drive/DUKE3D, and a copy of
+tools/oracle/duke3d.cfg. For a replay, a line whose name has an @, the demo there is a copy, not a
+link, whose bytes 5 and 6 are the volume and the level of the line's MAP less 1 (E2L3: 1 and 2);
+its committed trace is short. A
 relative DN3D_GAMEFILES is read from the directory port.py was started in. Stops the port when
 its trace has the corpus line's TICS lines and it has not exited 5 seconds later, after 600
 seconds, or on TERM, HUP or INT, and removes the directory. Compares the first TICS lines with
@@ -124,6 +125,9 @@ def run_port(exe, install, demo, replay_map, tics, tmp):
     """
     demo_file = demo.lower()
     os.symlink(os.path.join(install, "DUKE3D.GRP"), os.path.join(tmp, "duke3d.grp"))
+    for con in ("DEFS.CON", "GAME.CON", "USER.CON"):
+        if os.path.isfile(os.path.join(install, con)):
+            os.symlink(os.path.join(install, con), os.path.join(tmp, con))
     if replay_map is None:
         os.symlink(os.path.join(install, demo), os.path.join(tmp, demo_file))
     else:
