@@ -2566,7 +2566,9 @@ alone, on 2026-12-13.
 
 Cases of `plat_path`. The test makes a directory with the directories `Sub` and `Sub/Deep`
 and the empty files `plain.txt`, `UPPER.CON`, `Sub/File.TXT` and `Sub/Deep/x.dat`, and works
-in it.
+in it. It makes that directory under `TMPDIR`, or under `/tmp` when that is not set, as
+`tests/unit/test_plat_file.c` does, and removes it at its end and when one of its assertions
+fails; a test that is killed leaves it.
 
 | Name given | Name after |
 |---|---|
