@@ -892,8 +892,8 @@ missing, as `regen.sh` and `selftest.sh` do, and starts one emulator.
 - The reference file against the EXE, `script.py 1.5 --oracle`: a digit of
   `tests/script/1.5.txt` changed, or an address of `addr/1.5.json` moved: 4 bytes in `gc`,
   `max_ammo_amount` or `labelcnt` give `differ: startup`, 1 byte in `soundm` gives
-  `differ: soundm`; 4 bytes in `level_names` or `actorscrptr` are killed too (the drafting
-  agent's table names no line for them).
+  `differ: soundm`; 4 bytes in `level_names` or `actorscrptr` give `differ:` and the table's
+  name (the author's runs).
 - The tool's rules: the two bounds of the pointer rule and a section left out of the
   comparison, by its unit tests in `trace_tools`; the shift, the flag bit and `actorscrptr`
   left as pointers, by `script.py 1.5`.
@@ -958,6 +958,35 @@ adding lines, and the call of `run_port` given its new argument).
   `2003: GAMEDEF.C:1135`, `1158`, `1184`, `1216` and `1503`, `KEN: CACHE1D.C:256` and `324` say
   what the table and the sentence above it say.
 - Not run by the coordinator: `covered.py`, the breaks, `--oracle --write`, `--diff`.
+
+Settled from what its author raised (pull request 199):
+
+- `--diff` with no entry that differs ends with `differ: 0 entries` and exits 0: the table
+  above gives that last line for both exit statuses, and the author kept to its letter.
+- `script.py` takes `--exe PATH`, as `port.py` and `status.py` do, and the two CTest tests give
+  it the `duke3d` of their build directory. The table of modes did not name it.
+- A dump that is cut short or is no dump of this form counts as none: `differ: no dump`,
+  exit 1. A failed run of the emulator exits 2.
+- The kind that `--diff` prints is a phrase of the tool (`the text ends where the EXE has a
+  CR`) and no number of a byte: a line it prints holds no byte of a table.
+- `--tail` has no oracle side: that the EXE compiles the CON file with ` 99` after its end to
+  the same tables was seen by the drafting agent alone and not made again. The cut of two
+  bytes rests on `RECON: GAMEDEF.C:8874` and `2003: GAMEDEF.C:1503`; the test `script_1.5_tail`
+  holds the port to the tables of the unchanged file.
+- The addresses: the author read the instruction of each of the 40 in the EXE and each
+  `RECON:` line of the drafting agent's table. One was wrong there: the jump table of
+  `gamestartup` is at 0x396e4, not 0x39520; its 30 entries were checked against the cases in
+  order. The row of `level_names` gained `RECON: GAMEDEF.C:7427`.
+- The corpus has 124 lines of 1.5 since M3-02 (`own/walk`), not the 123 of "Measured".
+- The author's numbers on `d01f208`, to be compared with the review's: the command exits 0 in
+  290 seconds from a tree whose `build/` held `build/refs/` alone (it made `build/boot.img`)
+  and in 228 on what that left: `equal: 20 tables` twice and `100% tests passed out of 148`
+  each time. On `585ccd5`, the tool and the dump with `gamedef.c` as the base has it:
+  `script.py 1.5` prints the three `differ:` lines and exits 1, `--tail` prints
+  `differ: no dump` and exits 1, `--diff` ends with `differ: 52 entries` and exits 1,
+  `--oracle` prints `equal: 20 tables`. The 124 traces of the port are the same bytes from
+  base and head. Its breaks: each killed, but for the write after the file name of a level, as
+  "Not tested by it" says.
 
 ## M3-09 CON words are 32-bit indexes
 
