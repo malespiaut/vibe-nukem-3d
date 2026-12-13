@@ -893,6 +893,13 @@ install's.
   `differ: no dump`, exit 1).
 - The comments of the five lines cite the source line (`2003:` or `RECON:`; the table above
   has both) and no EXE address.
+- The oracle needs the address each table has in the EXE, and no source gives a link address:
+  the drafting agent read the 40 in the 1.5 EXE, each as the operand of an instruction that
+  writes the table, and wrote them into `addr/1.5.json` and into a table of the section
+  "Script dump" of `docs/trace-format.md`, beside the `RECON:` lines that declare and write
+  each. The author is handed both texts and checks each address at its instruction before
+  committing it. They are claims of the pull request (row 13), and a moved address is one of
+  the things `--oracle` tests.
 - The port's `MAXTILES` is 9216 and `RECON: BUILD.H:10` has 6144; the dump writes the EXE's
   6144 entries of `actorscrptr` and of `actortype`. The difference is M3-20's, where it is
   noted.
