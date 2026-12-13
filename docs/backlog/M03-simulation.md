@@ -146,7 +146,12 @@ second.
    change needed 17 lines; one of them is for the closing brace of the block of `gutsdir`,
    which the comparison shows as a hunk of its own. `tools/check/converge.json` does not
    change.
-6. No workflow and nothing under `tools/ci-runner/`: see "Not here". `tools/tracespike/` stays
+6. `README.md`, under "Build": `GCC, the one compiler that builds the tree today,` becomes
+   `GCC or Clang, the two compilers that build the tree today,`. Nothing else of the file.
+   The sentence is M2-10's and this change makes it false; what stands behind the new one is
+   this issue's command, on Linux, with GCC 16.2.1 and Clang 23.1.5. Added on 2026-12-13,
+   after the author had started.
+7. No workflow and nothing under `tools/ci-runner/`: see "Not here". `tools/tracespike/` stays
    as it is; `port-evalorder.patch` there showed the cause and is not the fix.
 
 **Measured.** By the agent that drafted this, on a scratch change (`ceb6ed5`, never pushed)
