@@ -311,3 +311,69 @@ Not tested, as its review showed: `intmax_t`, two functions of one name, the pla
 in the order of the rules, and a cycle of more than two functions. `a-- > f()` reads as a member
 call.
 
+## M11-12 dostrace.py: a hang-up leaves nothing
+
+- Kind: non-simulation
+- Depends: M3-08
+- Traces: unchanged
+- Acceptance: `sh -c 'mkdir -p build && sh tools/oracle/selftest.sh > build/selftest.out && grep -q -x "selftest: a run stopped by HUP left nothing" build/selftest.out'`
+- Runs on: data
+
+`tools/oracle/dostrace.py` copies the install, the CD image and the boot floppy into a
+temporary directory and starts the emulator. In `main` it sets a handler for `SIGTERM` alone.
+A `SIGHUP` kills it where it stands: the directory stays, and the emulator stays too unless
+the signal reached it as well.
+
+Measured by the coordinator, 2026-12-13, on `48a1fbe`, Python 3.14.10: `dostrace.py --version
+1.5 --map E1L1.MAP --demo DEMO1.DMO --tics 100000 --timeout 150`, started in a session of its
+own with a `TMPDIR` of its own; the signal sent 8 seconds after a file `ram` was in its
+directory (the emulator makes that file); then up to 40 seconds for the tool to end.
+
+| Signal, sent to | The tool | Left in `TMPDIR` | The emulator |
+|---|---|---|---|
+| TERM, the tool alone | exits 1 | nothing | gone |
+| INT, the tool alone | dies of the signal | nothing | gone |
+| HUP, the tool alone | dies of the signal | `dn3d-oracle-*`, 746413721 bytes | still runs |
+| HUP, its process group | dies of the signal | `dn3d-oracle-*`, 746413721 bytes | gone |
+
+No run wrote a trace. The review of pull request 199 saw the fourth row through
+`tools/trace/script.py 1.5 --oracle`, which starts the tool in its own process group and with
+its own `TMPDIR`: 713 MB of the install left. Started by `sh` as `cmd &`, a Python program has
+`SIGINT` ignored (`signal.getsignal(signal.SIGINT)` gives `SIG_IGN` there, measured the same
+day): the second row holds for a tool that was not started that way.
+
+The change, and nothing else:
+
+- `tools/oracle/dostrace.py`: `SIGHUP` gets the handler `SIGTERM` has. Its docstring says
+  after which signals the directory is deleted and the emulator stopped. It claims nothing
+  for `SIGKILL`, and nothing for `SIGINT` where the tool was started with it ignored.
+- `tools/oracle/selftest.sh`: once its two runs are judged, a third run, alone, with a
+  `TMPDIR` of its own under the script's temporary directory, an output directory of its own
+  beside the two, `--tics 100000` and `--timeout 300`. The script waits, 240 seconds at
+  most, until a file `ram` is in a directory of that `TMPDIR`, sends `HUP` to the process of
+  the tool alone, and waits for it. It fails, with `selftest: FAIL:` and what it saw, when
+  the file did not come in time, when the status of the tool is 0, when that `TMPDIR` is not
+  empty, when a process is left whose command line names that `TMPDIR` (the emulator's does:
+  its files are there), or when the run wrote a trace. It kills such a process before it
+  fails, and the tool where the file did not come. When all hold it prints `selftest: a run
+  stopped by HUP left nothing`, then its last line, which stays as it is. The head comment
+  of the script says what the third run is. No more than two emulators run at once.
+
+Tested by the acceptance command, each a case: after a hang-up sent to the tool alone while
+the emulator runs, the status of the tool is not 0; its `TMPDIR` is empty; no process names
+that `TMPDIR`; no trace is written.
+
+Not tested by it: `SIGTERM` and `SIGINT` (the table above; the change leaves their code as
+it is); a signal to the process group; a signal before the emulator starts or while the
+directory is deleted; a second signal; `script.py` and `regen.py`, which start the tool;
+the two runs of the script stopped by a signal to the script.
+
+The pull request shows the script with its third run on the tool as `48a1fbe` has it, failing
+on the directory that is left, then passing with the change; the first of its commits adds
+the third run alone. It names the kind of each file: both are tools, no file the port is
+built from or reads changes, and `sh tools/oracle/selftest.sh` is the test of the tool the
+protocol asks for.
+
+**By the coordinator**, 2026-12-13, on `48a1fbe` with the game files: the acceptance command
+exits 1 in 58 seconds. The script passes there with its three lines (`mkboot: build/boot.img
+ok`, `selftest: two runs in 57s`, and its last line); the line asked for is not among them.

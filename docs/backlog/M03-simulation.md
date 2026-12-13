@@ -1015,8 +1015,9 @@ Settled from what its author raised (pull request 199):
   it the `duke3d` of their build directory. The table of modes did not name it.
 - A dump that is cut short or is no dump of this form counts as none: `differ: no dump`,
   exit 1. A failed run of the emulator exits 2.
-- The kind that `--diff` prints is a phrase of the tool (`the text ends where the EXE has a
-  CR`) and no number of a byte: a line it prints holds no byte of a table.
+- The kind that `--diff` prints is a phrase of the tool and no number of a byte: a line it
+  prints holds no byte of a table. The tool has two for a name: `a CR where the EXE ends the
+  text`, which the 52 entries of `585ccd5` say, and `the text ends where the EXE has a CR`.
 - `--tail` has no oracle side: that the EXE compiles the CON file with ` 99` after its end to
   the same tables was seen by the drafting agent alone and not made again. The cut of two
   bytes rests on `RECON: GAMEDEF.C:8874` and `2003: GAMEDEF.C:1503`; the test `script_1.5_tail`
@@ -1036,6 +1037,40 @@ Settled from what its author raised (pull request 199):
   base and head. Its breaks: each killed, but for the write after the file name of a level, as
   "Not tested by it" says.
 
+Seen by its review, left as it is (pull request 199, accepted, merged as `d75a7e1`):
+
+- No row. The command exits 0 in 360 seconds from a tree whose `build/` held `build/refs/`
+  alone, in 263 on what that left and in 231 in the merged tree: `equal: 20 tables` twice and
+  `100% tests passed out of 148` each time; on the base it stops at its third part, exit 2.
+  One trace of the port for each of the 124 lines of 1.5, on base and on head: the same
+  bytes. The 22 instructions of the table of `docs/trace-format.md` and the 30 entries of the
+  jump table read in the EXE, the five lines read in both sources. The last byte of each of
+  the 20 tables changed in turn, and each other listed thing broken once: each killed.
+  `sh tools/oracle/selftest.sh` exits 0 through the changed `dostrace.py`; the other 131
+  lines of the corpus were not made again through it. By the coordinator on `d75a7e1`, on a
+  kept build: exit 0 in 335 seconds, the same three lines.
+- A hang-up to the process group while `script.py 1.5 --oracle` runs the emulator (a terminal
+  that closes): `script.py` exits 1 and removes its own directory; `dostrace.py`, which sets
+  a handler for TERM alone, dies of the signal and leaves its `dn3d-oracle-*` in `TMPDIR`, 713
+  MB of the install. M11-12 has it.
+- The two bounds of the pointer rule are held by the unit tests in `scriptlib.canon`. The
+  port has the same two in `script_word` of `script_dump.c`, and no part of the command sees
+  either: `v > base` and `v <= end` each still give `equal: 20 tables`. So does `called = 1;`
+  removed. M3-09, which stores no pointer in a word, has the function next.
+- In `script_dump.c` the comment "The tables written as they are: the port's arrays have the
+  EXE's sizes." stands above 16 equalities and one `>=`, for `actortype`: the port's has 9216
+  entries and is written cut to 6144. It is true of the 16.
+- `docs/trace-format.md` gives `max_ammo_amount` "from 0x15e328 (0x3aff4 and 0x3afe2)" under
+  "each the operand of the store of its case": the two displacements are 0x15e2f0, indexed by
+  the case number, and 0x15e354; 0x15e328 is the base both give. The address of `betaname`
+  rests on the disassembly alone: the table is zeros.
+- `status.py --check` reads the form of `tests/corpus-status.txt`: a tic changed in it (1665
+  to 1666) passes it, and the replay test of that line fails. A line removed fails it.
+- Read, not run: `script.py` leaves the standard error of `mkboot.sh` as it is, so a failing
+  `mkboot.sh` gives its own lines before `script.py: tools/oracle/mkboot.sh ...: exit N`.
+- Four table lines the change adds to `docs/trace-format.md` are over 100 columns, as older
+  lines of that document are.
+
 ## M3-09 CON words are 32-bit indexes
 
 - Kind: refactor
@@ -1054,6 +1089,13 @@ Known before it starts: the renderer keeps pointers in 32 bits too (`FP_OFF`,
 `E/unix_compat.h:28`, and the 26 casts to `int32_t` that M2-02 made visible in
 `E/engine.c`; evidence 1a). No issue has them yet, and a program linked without `-no-pie`
 cannot run before they are gone.
+
+Known since the review of pull request 199 (M3-08), to be read when this issue is brought to
+standard: `script_word` of `Game/src/script_dump.c` turns a pointer into the word the EXE's
+dump is compared by, and neither of its two bounds is seen by a test (`v > base` and
+`v <= end` each still give `equal: 20 tables`); the comment above the size checks of that
+file says the port's arrays have the EXE's sizes, and `actortype` has 9216 entries against
+6144. Both lines change with the words this issue stores.
 
 ## M3-10 Version from the data, not from guesses
 

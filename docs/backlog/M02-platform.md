@@ -3653,3 +3653,35 @@ Settled after its first review (pull request 197, rejected on row 13, one senten
   `unit` tests without the game files, 7 of `retail`, `selfframes` and `own`, 120 replays. The
   plays under Wine and the breaks were not made again by the author.
 
+Seen by its second review, left as it is (pull request 197, accepted, merged as `48a1fbe`):
+
+- No row, on a whole review of `108166e`. Under a load of 35 to 50 the command exits 0 in
+  294 seconds twice on the head and in 178 in the merged tree, and in 140 in the merged tree
+  made again once M3-08 had landed: 19 of 19, the two header values, 23 DLL names,
+  `bincmp.out` of 95 lines naming the five files; on the base exit 2 after 59 seconds at the
+  four errors of `plat_file.c`. 124 traces of the port the same bytes from base and head. 49
+  breaks of listed things, each killed. The three demos of 1.5 under Wine: `identical`, 2706,
+  3936 and 3237 tics. By the coordinator on `48a1fbe`, with a kept `build-mingw/`: exit 0 in
+  162 seconds, 19 of 19, the two header values, 23 DLL names, and `bincmp.out` of one line,
+  `bincmp: 373 objects equal`: on `master` the command compares the commit with itself.
+- The head comment of `test_plat_file.c` against runs: of 21 failing runs under Wine, the 13
+  that fail where a descriptor or a stream of the test is open left the directory with that
+  one file, and the 8 where none is open left nothing; on Linux three failing runs left
+  nothing. Ten failing runs of `test_plat_path` under Wine removed the directory.
+- The column "Value elsewhere" of the two tables of tests is run by no part of the acceptance
+  command, which has no Linux test: the Linux `ctest -L unit` of a review sees it.
+- The name check of the command names `regen_test`, `trace_tools`, `frame_tools`, `trace_`
+  and `frames_`. The tests M3-08 added, `script_1.5` and `script_1.5_tail`, stand inside the
+  `if` since the merge; moved out of it, the check would not see them.
+- `plat_fopen` puts `b` after any mode without one: a mode with `t` would become `tb`. The 13
+  calls of the tree give `r`, `w`, `a`, `rb` and `wb`.
+- Broken beyond the list, each surviving as "Not tested by it" says: the guard of `O_BINARY`,
+  the include of `windows.h` back under `_WIN32`, the line `SDL_AUDIODRIVER` of
+  `wine-env.reg`, `"rb"` of `test_plat_frame.c`. Without the line `SDL_VIDEODRIVER`,
+  `plat_video_init` still passes and the test fails at the text of the refused frame.
+- `TEMP` against `TMPDIR` was not broken: under Wine `TMPDIR` does not reach the program, and
+  the broken test would make its directory in the machine's `/tmp`.
+- With `DISPLAY` and `WAYLAND_DISPLAY` removed, Wine 11.23 still writes `MESA-EGL: warning`
+  lines to standard error at each start; they are in the output of a failing test.
+- The text of the pull request names earlier commits and their runs: the history of the
+  hand-ins, which `SKEPTIC.md` keeps out of the text.
