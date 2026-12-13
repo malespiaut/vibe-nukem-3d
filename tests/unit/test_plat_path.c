@@ -21,7 +21,9 @@ static const char GUARD = '#';
 
 // What the test makes in its directory, directories before what they hold.
 static const char *const DIRS[] = {"Sub", "Sub/Deep"};
-static const char *const FILES[] = {"plain.txt", "UPPER.CON", "Sub/File.TXT", "Sub/Deep/x.dat"};
+static const char *const FILES[] = {
+    "plain.txt", "UPPER.CON", "Sub/File.TXT", "Sub/Deep/x.dat", "back\\slash.txt",
+};
 
 // A name given, then the name after the call. The last two cases of the issue's table are
 // check_absolute and the call after it in main.
@@ -49,6 +51,8 @@ static const char *const CASES[][2] = {
     {"Sub/../PLAIN.TXT", "Sub/../plain.txt"},
     {"SUB/../UPPER.con", "Sub/../UPPER.CON"},
     {"PLAIN.TXT/more/x", "plain.txt/more/x"},
+    {"PLAIN.TXT/more/x\\y", "plain.txt/more/x\\y"},
+    {"back\\slash.txt", "back\\slash.txt"},
     {"\\", "/"},
     {"/", "/"},
 };
@@ -67,7 +71,6 @@ static char made[countof(FILES) + countof(DIRS)][PATH_BYTES];
 
 // Removes what the test made, contents first. Run at the end and from SIGABRT, hence unlink
 // and rmdir alone, on names joined before.
-
 static void clean(void)
 {
     for (usize i = 0; i < countof(FILES); i++) {
