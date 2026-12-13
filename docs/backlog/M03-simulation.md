@@ -761,20 +761,212 @@ Seen by its review, left as it is (pull request 195, accepted in its second roun
   `Ran 20 tests`, `OK`, `100% tests passed out of 25`, `100% tests passed out of 1`,
   `own/walk: identical: 600 tics`.
 
-## M3-03 Demos that reach the four altered lines of actors.c
+## M3-03 Demos that reach the altered lines of actors.c
 
 - Kind: non-simulation
 - Depends: M1-13, M3-02
-- Traces: unchanged
-- Acceptance: `python3 tools/check/covered.py --reached Game/src/actors.c:1296 Game/src/actors.c:1474 Game/src/actors.c:1572 Game/src/actors.c:1667`
+- Traces: unchanged: no trace and no status line that exists changes; two of each are added
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && python3 tools/check/covered.py --self-test && ctest --test-dir build -L own --no-tests=error --output-on-failure && sh tools/oracle/regen.sh --check --only own/ && python3 tools/trace/status.py --check && python3 tools/check/covered.py --reached "Game/src/actors.c:1337=s->extra++;" "Game/src/actors.c:1614=if( s->xvel < 184 )"'`
 - Runs on: data
 
-The tree deleted three `IFMOVING;` statements (2003: `ACTORS.C:1277, 1553, 1648`) and changed a
-precedence (`ACTORS.C:1455`). No shipped demo runs those lines. Add `--reached FILE:LINE...` to
-`covered.py`: exit 0 when the corpus executes each line. Look at the replays first; where none
-reaches a line, add a demo script that does (cranes, a falling object). Each new line of the corpus
-gets its DOS trace and its line in `tests/corpus-status.txt`, which will show a divergence. Do not
-fix it here.
+Goal: the corpus gets demos that bring the port to the places where the tree departs from the
+1.5 source in `actors.c`, so that M3-04 can show a corpus line that leaves the DOS EXE before its
+change and follows it after, and so that `covered.py` can say whether a line is run. The tree
+deleted three `IFMOVING;` statements and changed the precedence of one expression. This issue
+brings `covered.py --reached` and two corpus lines with their DOS traces. No demo is made for
+the fourth place (`movefallers`): see "Not here". It fixes none of the four.
+
+**The four places**, at `bd95553` (the tree) against the sources. `IFMOVING` is
+`#define IFMOVING if(ssp(i,CLIPMASK0))` (`RECON: DUKE3D.H:244`, `2003: DUKE3D.H:219`), so
+`IFMOVING;` is `if(ssp(i,CLIPMASK0));`: the empty statement after the `if` does nothing, and the
+call is made for its effect, `movesprite()` with the sprite's `xvel` along its `ang` and `zvel`
+(`RECON: ACTORS.C:736-748`, the same in the tree). The tree has a line with white space only in
+place of each statement. A line of white space is no code and gcov does not count it: the
+table gives the executable line before each deleted statement, which runs in the tics in
+which the statement would, and that is the line this issue's command names.
+
+| # | Function | Tree line at `bd95553`, text | `RECON:` line, text | `2003:` line | Original does | Tree does |
+|---|---|---|---|---|---|---|
+| 1 | `moveplayers` | 1338, white space; 1337 is `s->extra++;` | `ACTORS.C:1326`, `IFMOVING;` after `s->extra++;` | `ACTORS.C:1277` | moves the holoduke decoy by `xvel` 128 along `ang` on each of its first 8 tics | the decoy does not move |
+| 2 | `movestandables` | 1619, white space; 1614 is `if( s->xvel < 184 )` | `ACTORS.C:1623`, `IFMOVING;` after the block `if( s->xvel < 184 ){...}` | `ACTORS.C:1553` | crane state 1: moves the crane toward the player's sector, then `if(sect == t[1]) t[0]++` | the crane never moves, so it stays in state 1 |
+| 3 | `movestandables` | 1714, white space; 1713 is `s->ang = getangle(msx[t[4]]-s->x,msy[t[4]]-s->y);` | `ACTORS.C:1718`, `IFMOVING;` after that line | `ACTORS.C:1648` | crane state 6: moves the crane home | the crane does not move in state 6 |
+| 4 | `movefallers` | 1516, `s->xvel = (32+(TRAND&63));` | `ACTORS.C:1525`, `s->xvel = (32+TRAND&63);` | `ACTORS.C:1455` | `(32+TRAND&63)` is `(32+krand())&63`, for `krand()` the 16 bits of `KEN: ENGINE.C:6194-6198`: 0 to 63 | `32+(krand()&63)`: 32 to 95 |
+
+The number 4 as values: for `krand()&63` of 0, 31, 32 and 63 the original gives 32, 63, 0 and 31
+and the tree 32, 63, 64 and 95. The two agree on one half of the 64 residues.
+
+Which sprites bring the game to each place (the states are read in `RECON:`; the conditions of
+the first two are those a demo needs):
+
+- 1: a sprite of statnum 10 with `owner` -1, `picnum` `APLAYER`: the decoy the player makes with
+  the key Holo_Duke, bit 24 of the input (`RECON: SECTOR.C:2863`, `PLAYER.C:2598`) when
+  `holoduke_amount` is above 0 and `holoduke_on` is -1: `EGS(...,APLAYER,...,-1,10)` with
+  `sprite[i].extra = 0` (`SECTOR.C:2879-2886`). `moveplayers` takes the `else` branch of
+  `if(s->owner >= 0)` (`ACTORS.C:1219`), `s->extra < 8` (`ACTORS.C:1321`) holds for the first
+  8 tics. `holoduke_amount` is 2400 after the pickup `HOLODUKE` (read by the drafting agent
+  with a debugger in the play of `own/holo`).
+- 2 and 3: a sprite of `CRANE`, `CRANE+1`, `CRANE+2` or `CRANE+3` in statnum 6 (`ACTORS.C:1588`).
+  `t[0]` is its state, `t[1]` the sector of its pole, where a sprite of statnum 1, 2, 6 or 10
+  starts it (`ACTORS.C:1595-1613`, `GAME.C:4121-4157`: `T2 = sprite[s].sectnum` of the pole
+  before the pole is moved). State 1 runs until the crane is in sector `t[1]`; states 2 to 5
+  take it down and up; state 6 (`ACTORS.C:1713`) moves it back to its start. So place 3 can
+  only run after place 2 has been restored: without the statement of 2 the crane never
+  leaves state 1.
+- 4: a sprite of statnum 12 (`GAME.C:3399-3401`: `if( SHT ) changespritestat(i,12)`) whose
+  `T1` is 1 and whose `lotag` is above 0 (`ACTORS.C:1518-1525`). `T1` becomes 1 when a weapon
+  hit names `FIREEXT`, `RPG`, `RADIUSEXPLOSION`, `SEENINE` or `OOZFILTER` (`ACTORS.C:1490`);
+  `lotag` falls by 3 in each tic, and the line runs in the tic in which it reaches 0 or less.
+
+**What reached them before this issue**, measured by the drafting agent on 2026-12-13 at
+`f1be3ab`, the tree before M3-01, where each line of the table above stood 42 lines higher
+(1295, 1572, 1671, 1474), with the coverage build (`-DDN3D_COVERAGE=ON`, `-O0`), each of the
+124 plays alone (the three shipped demos, the 120 replays and `own/walk`) by a throwaway
+script, not kept: `port.py NAME --exe build-cov/duke3d` with `GCOV_PREFIX` set to a directory
+of its own, then gcov's JSON of that directory. All 124 ran.
+
+| Line (text) | Plays that execute it |
+|---|---|
+| `s->extra++;` | none (0 of 124) |
+| `if( s->xvel < 184 )` | 3: `1.5/demo1@E4L9` (2195 times), `demo2@E4L9` (2500), `demo3@E4L9` (2796); none of them says `equal` in `tests/corpus-status.txt`, and `covered.py` plays only the lines that do |
+| `s->ang = getangle(...)` | none |
+| `s->xvel = (32+(TRAND&63));` | none; `else if(T1 == 1)`, seven lines above it, runs in 5 plays (`1.5/demo3`, `demo1@E3L5`, `demo2@E3L5`, `demo3@E3L5`, `demo2@E4L6`) and `if(s->lotag <= 0)`, two lines above it, in none: those sprites have `lotag` 0 |
+
+**The corpus lines this issue adds**; each is one player on a map of the 1.5 GRP, made by
+`tools/trace/mkdemo.py` from a script of this issue. The coordinates are those of the `pos`
+column of the trace; `fvel` and `svel` are the velocity on the map's x and
+y axes (M3-02), 1280 as a length for walking.
+
+| Line | Map, skill | Script | Tics | What the demo does |
+|---|---|---|---|---|
+| `own/holo` | E1L8 (volume 0, level 7), 2 | `tests/demos/holo.txt` | 171 | walks 135 tics along the line from the start (29683, 33796) to the holoduke (40704, 36736), both in sector 0; `holoduke_amount` is 2400 from about tic 145 (read with a debugger, not in the trace); tic 150 presses bit 24; the decoy lives 21 more tics; `s->extra++` runs 8 times |
+| `own/crane` | E4L9 (volume 3, level 8), 2 | `tests/demos/crane.txt` | 572 | 35 tics of fall from z -179200 into the water, 10 of jump (bit 0: back on the surface), 5 of stand, 122 of walk from (7537, -2701) toward (9472, 7424), then 400 of stand; the player is in sector 232, the pole's sector of crane 726, from tic 172 |
+
+Their status in `tests/corpus-status.txt` and their DOS traces, `sh tools/oracle/regen.sh --only
+own/holo` (40 seconds, the boot floppy included) and `--only own/crane` (52 seconds), one
+emulator each, the files of `tests/traces/own/`: `own/holo 151`, `own/crane 173`.
+
+- `own/crane`, tic 173, column `spr`: at tic 172 the entry of `domovethings()` shows `t[0]` 1
+  (read with a debugger); the EXE moves the crane in that tic, the tree does not. The line of
+  place 2 is the cause: M3-04 moves it to `equal`.
+- `own/holo`, tic 151, columns `spr,hit`: tic 150 presses the key and makes the decoy, which
+  `moveplayers` moves in the same tic in the EXE and not in the tree. M3-04 clears `spr`; `hit`
+  stays, and the line stays at 151: see "Not here".
+
+**The change**, file by file:
+
+- `tools/check/covered.py`: `--reached FILE:LINE[=TEXT]...`. FILE is one of
+  `tools/check/simfiles.txt`, LINE a decimal number from 1 with no leading zero. With `=TEXT`, the
+  line of the work tree, white space at both ends left out, must be TEXT, else exit 2 and
+  `covered.py: FILE:LINE holds 'X', not 'Y'`: a file that another change moved is an error and not
+  another line that runs. Builds `build-cov` as `BASE HEAD` does and plays what it plays and, in
+  addition, each line of `tests/corpus-status.txt` whose name starts with `own/`, whatever it
+  says; a play of an own line need not be `identical`, any other must be, else exit 2. Prints one
+  line for each argument in the order given: `FILE:LINE: N` for N above 0, the sum of the counts
+  of gcov over the plays, or `FILE:LINE: not executed`. Exit 0 when each ran, 1 when one did not
+  (the other lines are printed), 2 with one line on stderr for: an argument that is not
+  `FILE:LINE[=TEXT]` of that form or whose FILE is outside `simfiles.txt`; a text that is not
+  the line's; `DN3D_GAMEFILES` unset or empty; a build that fails; a play that must be identical
+  and is not; a line gcov does not call executable (`FILE:LINE is no code (gcov does not call it
+  executable)`); a file without coverage data. A call without arguments after `--reached` is a
+  usage error. The docstring says so and, that a count above 0 of an own play before a fix is no
+  proof of the fix. `--self-test` gets the cases below. No `git` is run by `--reached`.
+- `tests/demos/holo.txt` and `tests/demos/crane.txt`: the scripts (no SPDX line: data), in
+  the form of `tests/demos/walk.txt`, each with a head comment that says what the demo does.
+  The statements of each are those of "The two scripts" below, in that order: the tics and
+  the counts of this text follow from them.
+- `tests/corpus.txt`: `own/holo 1.5 HOLO.DMO E1L8 171` and `own/crane 1.5 CRANE.DMO E4L9 572`,
+  after `own/walk`.
+- `tests/traces/own/holo.trace` (171 lines, 20581 bytes) and `crane.trace` (572 lines):
+  `sh tools/oracle/regen.sh --only own/holo`, `--only own/crane`.
+- `tests/corpus-status.txt`: `own/holo 151` and `own/crane 173`, after `own/walk equal`.
+- No other file. `CMakeLists.txt` makes the two `own` tests from the corpus lines.
+
+**The two scripts**, each statement on a line of its own, after `name DUKE`:
+
+| Script | `volume`, `level`, `skill` | Statements |
+|---|---|---|
+| `holo.txt` | 0, 7, 2 | `tic 5`; `tic 135 fvel=1236 svel=329`; `tic 10`; `tic 1 bits=0x1000000`; `tic 20` |
+| `crane.txt` | 3, 8, 2 | `tic 35`; `tic 10 bits=1`; `tic 5`; `tic 122 fvel=240 svel=1257`; `tic 400` |
+
+**The cases of `--self-test`** (canned gcov data, the data of the existing self-test, no build, no
+game file): `Game/src/game.c` 10 ran 5 times and 11 did not, 12 is no code, the header line 3
+ran twice in one object and 0 times in another. `reached`: lines 10 and 11 give `...:10: 5`,
+`...:11: not executed` and status 1; the header line gives `...: 2` and 0; line 12 is exit 2.
+`parse_reached` refuses `Game/src/game.c`, `:0`, `:01`, `:-1`, `:1x` and `Game/src/x.c:1`, and
+reads `Game/src/game.c:2=a:b = 2;` as line 2 with the text `a:b = 2;`. `check_text` takes
+white space at both ends of the line and of the text away, refuses a different text and a line
+past the end of the file.
+
+**Measured by the drafting agent**, on 2026-12-13, GCC 16.2.1, Python 3.14, on its change
+committed on `f1be3ab` (never pushed), with the line numbers of that tree, other agents
+running on the machine:
+
+- The command with those line numbers: exit 0 in 593 seconds and in 690 on what that left.
+  Its last two lines were `Game/src/actors.c:1295: 8` and `Game/src/actors.c:1572: 399`: the
+  first line run by `own/holo`, 8 times (`s->extra < 8`), the second by `own/crane`, in each of
+  the 572 less 173 tics from the one in which the crane starts.
+- With the lines of places 3 and 4 named too, `covered.py --reached` with four arguments
+  exits 1 in 359 seconds and says `not executed` for both.
+- `python3 tools/trace/port.py own/holo` prints `first divergence at tic 151: spr,hit differ` and
+  `own/crane` `first divergence at tic 173: spr differ`, exit 1: those are the lines of the
+  status file.
+
+**Tested by the acceptance command**, each broken once by the drafting agent and seen to fail it:
+
+- The scripts: in `holo.txt` `tic 135` to `tic 134`; in `crane.txt` `fvel=240` to `241`, and
+  `level 8` to `level 7`. Each fails `ctest -L own` (exit 8).
+- The status file: `own/holo 151` to `152`, and `own/crane 173` to `equal`. Each fails
+  `ctest -L own`.
+- The traces: one digit of line 1 of `holo.trace`: fails `ctest -L own`.
+- The corpus lines: for `own/holo` the tics 171 to 170, and the map E1L8 to E1L7. Each fails
+  `regen.sh --check --only own/` (exit 1).
+- `covered.py`, each failing `--self-test`: `c > 0` to `c >= 0`; status 0 where a line did not
+  run; the check of the text left out; an argument with a leading zero taken; the test for a
+  line that is no code left out.
+- That `--reached` plays the `own/` lines: left out, it prints `not executed` for both lines
+  and exits 1. That it lets them diverge: asked to be `identical`, it exits 2 and names
+  `own/crane` and `own/holo`.
+
+**Not tested by it:** the two counts the last part prints: 8 and 399 are held against no
+expected value, and the part passes with any count above 0. The order of the lines in
+`tests/corpus.txt`. The messages of `covered.py` beyond those the cases of `--self-test`
+name. What `--reached` does with a file of `simfiles.txt` other than `actors.c`. The two new
+tests in `build-clang`: the command builds `build` alone, and the coordinator did not run
+them under Clang on this change; the review does (SKEPTIC.md step 4).
+
+**Not here:** the fix of the four places (M3-04, M3-05). The `hit` column of `own/holo`
+(M3-07). A demo for place 4: the drafting agent looked through the maps of 1.5 for sprites of
+statnum 12 with `lotag` above 0 and found them on E2L6 (sprites 323, 325, 328 and 475), on
+E4L2 (782) and on E4L3 (510); the first need a climb of 20480 units, the second a path of
+about 47000 units and a chain of explosions, the third a door. None was tried. M11-05 has
+the demo; M3-05 rests on the sources.
+
+**Decided by the coordinator:**
+
+- The command names each line with its text (`FILE:LINE=TEXT`): another change that moves
+  `actors.c` makes the command exit 2, and the author then takes the numbers again and says
+  so. No other pull request that is open on 2026-12-13 changes that file.
+- `--reached` plays the lines whose name starts with `own/` whatever their status: a demo
+  made to show a divergence is not `equal` before its fix. `covered.py BASE HEAD` keeps
+  playing the `equal` lines alone.
+- Place 4 gets no demo here. Its fix, M3-05, is proved by the source lines (AGENTS.md section
+  5, a fix no demo reaches).
+
+**By the coordinator**, 2026-12-13, GCC 16.2.1, `nice -n 19`, with the game files, other agents
+running:
+
+- On `bd95553` the command exits 2 in 54 seconds, at its last part: `covered.py: usage:
+  covered.py BASE HEAD | --self-test`. The parts before it pass there, `ctest -L own` with
+  the one test `own/walk`.
+- The drafting agent's commit applied to `bd95553` (never pushed), with the line numbers of
+  this text, `build` there and `build-cov` not: the command exits 0 in 349 seconds.
+  `100% tests passed out of 3` for the label `own`; `regen.sh --check` says `identical` for
+  `own/walk` (600 tics), `own/holo` (171) and `own/crane` (572); `status.py --check` prints
+  nothing; `covered.py --reached` plays 123 lines, 121 of them `identical`, `own/holo`
+  `first divergence at tic 151: spr,hit differ` and `own/crane` `first divergence at tic 173:
+  spr differ`; the last two lines are `Game/src/actors.c:1337: 8` and
+  `Game/src/actors.c:1614: 399`.
+- The sources at each line this text cites were read: they hold what it says of them.
 
 ## M3-04 Restore the three IFMOVING statements
 
