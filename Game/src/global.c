@@ -25,6 +25,7 @@ Prepared for public release: 03/21/2003 - Charlie Wiederhold, 3D Realms
 //-------------------------------------------------------------------------
 
 #include "plat_file.h"
+#include "plat_path.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -229,77 +230,7 @@ int32_t *curipos[MAXINTERPOLATIONS];
 
 void FixFilePath(char  *filename)
 {
-#if PLATFORM_UNIX
-    uint8_t  *ptr;
-    uint8_t  *lastsep = filename;
-
-    if ((!filename) || (*filename == '\0'))
-        return;
-
-    if (access(filename, F_OK) == 0)  /* File exists; we're good to go. */
-        return;
-
-    for (ptr = filename; 1; ptr++)
-    {
-        if (*ptr == '\\')
-            *ptr = PATH_SEP_CHAR;
-
-        if ((*ptr == PATH_SEP_CHAR) || (*ptr == '\0'))
-        {
-            uint8_t  pch = *ptr;
-            struct dirent *dent = NULL;
-            DIR *dir;
-
-            if ((pch == PATH_SEP_CHAR) && (*(ptr + 1) == '\0'))
-                return; /* eos is pathsep; we're done. */
-
-            if (lastsep == ptr)
-                continue;  /* absolute path; skip to next one. */
-
-            *ptr = '\0';
-            if (lastsep == filename) {
-                dir = opendir((*lastsep == PATH_SEP_CHAR) ? ROOTDIR : CURDIR);
-                
-                if (*lastsep == PATH_SEP_CHAR) {
-                    lastsep++;
-                }
-            } 
-            else
-            {
-                *lastsep = '\0';
-                dir = opendir(filename);
-                *lastsep = PATH_SEP_CHAR;
-                lastsep++;
-            }
-
-            if (dir == NULL)
-            {
-                *ptr = PATH_SEP_CHAR;
-                return;  /* maybe dir doesn't exist? give up. */
-            }
-
-            while ((dent = readdir(dir)) != NULL)
-            {
-                if (strcasecmp(dent->d_name, lastsep) == 0)
-                {
-                    /* found match; replace it. */
-                    strcpy(lastsep, dent->d_name);
-                    break;
-                }
-            }
-
-            closedir(dir);
-            *ptr = pch;
-            lastsep = ptr;
-
-            if (dent == NULL)
-                return;  /* no match. oh well. */
-
-            if (pch == '\0')  /* eos? */
-                return;
-        }
-    }
-#endif
+    plat_path_fix(filename);
 }
 
 
@@ -568,9 +499,9 @@ boolean SafeFileExists ( const char  * _filename )
     FixFilePath(filename);
 
 #if( defined PLATFORM_WIN32)
-        return(access(filename, 6) == 0);
+        return(plat_access(filename, 6) == 0);
 #else
-    return(access(filename, F_OK) == 0);
+    return(plat_access(filename, F_OK) == 0);
 #endif
 }
 
