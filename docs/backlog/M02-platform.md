@@ -2515,6 +2515,11 @@ Known before it starts: M2-18 takes `close` out of `filesystem.c`, the one name 
 the table has `<unistd.h>`. This issue writes the four includes of the table whichever of
 the two lands first; what `platform.h` needs after M2-18 was not measured.
 
+Known before it starts: M2-06 and M2-16 have landed since (`cc11671`). `git diff 57d788e
+cc11671` is empty over the files this issue names by line (`platform.h`, the five headers,
+`duke3d.h`, `dukeunix.h`, `menues.c`, `cache.c`, `licences.py`). The tree has more objects
+and more files than the counts above: the author gives the counts of its own base.
+
 - Tested by the acceptance command: the compiled code, object by object (a definition with
   another meaning, a missing one, the line of `menues.c`); the five files; a header that
   includes `<assert.h>`; `NOTICE_EXEMPT`; the licence rules on the tree as it then is.
