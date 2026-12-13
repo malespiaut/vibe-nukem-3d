@@ -1,0 +1,12 @@
+# One player on E1L8, 171 tics: walks from the start toward the holoduke, then presses
+# Holo_Duke. fvel and svel are the velocity on the map's x and y axes.
+volume 0
+level 7
+skill 2
+name DUKE
+
+tic 5                                   # stand
+tic 135 fvel=1236 svel=329              # walk toward the holoduke
+tic 10                                  # stand
+tic 1 bits=0x1000000                    # Holo_Duke, bit 24: the decoy
+tic 20                                  # stand

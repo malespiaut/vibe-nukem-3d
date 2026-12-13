@@ -1,0 +1,12 @@
+# One player on E4L9, 572 tics: falls into the water, jumps, walks into the sector of the
+# pole of the crane sprite 726 and stands. fvel and svel are the velocity on the map's x and y axes.
+volume 3
+level 8
+skill 2
+name DUKE
+
+tic 35                                  # fall into the water
+tic 10 bits=1                           # jump, bit 0: back on the surface
+tic 5                                   # stand
+tic 122 fvel=240 svel=1257              # walk to the sector of the pole
+tic 400                                 # stand
