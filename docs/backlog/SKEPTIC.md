@@ -110,7 +110,7 @@ citation contradicts is row 13; the others are ignored.
      `merged` again and run the acceptance command and the trace tests in it. A failure is row 22,
      and a second review says so. A pass needs no second review; when the verdict was posted
      before the move, the final message names the commit `merged` was made again from. When
-     every file the new commits of `origin/master` change is under `docs/`
+     every file the new commits of `origin/master` change is under `docs/` or is `AGENTS.md`
      (`git diff --name-only`) and the acceptance command reads none of them, `merged` stands
      as it is. `tools/backlog/check.py` reads `docs/backlog/` and does not count here: it
      judges the backlog, not the change. A move seen before the verdict is handled the same
@@ -308,6 +308,13 @@ Notes: <observations that are not on the list>
   is held at every moment the signal can come, the end of the tool included, when the tool
   has removed what it made and Python puts the default handlers back. That stretch is no
   edge of another limit: the sentence names it or is false there. (Pull request 203.)
+- "Writes outside what it says it writes" (the bound of rows 13 and 21) is said of the
+  change's own writes. A file the interpreter or a library writes for an environment
+  variable of its own (`SSLKEYLOGFILE`, `PYTHONPYCACHEPREFIX`) is a note. (Pull request 201.)
+- An acceptance command that downloads: the breaks of row 10 are made on copies without the
+  network, not through `mutate.py`, and the review asks the address no more often than the
+  command's own runs need (`head` from a clean tree, each `merged`), plus one copy for what
+  it reads by hand, kept until the verdict. (Pull request 201.)
 - The rules do not change under a running skeptic: it reads them at the commit it was given.
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.

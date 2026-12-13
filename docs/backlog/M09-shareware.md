@@ -482,6 +482,37 @@ Settled from what its author raised in its answer (pull request 201, head `1c427
   Of the signals: with `SIGTERM` out of the names the three cases of `Signals` fail, with
   `SIGHUP` or `SIGINT` out `test_signal_leaves_nothing` alone.
 
+Seen by its second review, left as it is (pull request 201, accepted, merged as `fa00aa0`):
+
+- The numbers: on `d75a7e1` the command exits 8, `No tests were found!!!`; on `1c427f0` it
+  exits 0 in 26 seconds from a clean tree (`written`, `ok`) and in 3 on what that left (`ok`
+  twice), and 0 in the merged trees of `cb6f7f2` and of `0b04f22`; 9 and 120 trace tests on
+  each of the four trees; `ctest -L unit` 23 of 23 with the game files unset. 45 breaks, one
+  for each listed thing, each killed. The new test on the tool of `be5b241`: three failures,
+  the cases of `Links` with a `.part` name. By the coordinator on `fa00aa0`, with a `build`
+  already there: exit 0 in 8 seconds, `100% tests passed out of 1`, `written`, `ok`; the two
+  files it fetched were deleted after.
+- "The program writes to no place but `DIR`" and "`--check` writes nothing" speak of the
+  tool's own writes. What the interpreter writes for a variable of its own is not among
+  them: with `SSLKEYLOGFILE=F` exported, `fetch.py DIR` makes `F` (54 bytes) when `urllib`
+  builds its opener, and with `PYTHONPYCACHEPREFIX=X` any Python program leaves `.pyc`
+  files under `X`. The review took that reading; it is the issue's.
+- A link at `DIR/NAME` is read through at step 1: with both final names links to right files
+  outside `DIR` the tool says `ok` and the links stay. "Removed or replaced and never
+  followed" is said of the writes.
+- `DIR` a dangling link: `fetch.py: [Errno 17] File exists: 'DIR'`, exit 1, after the address
+  was read; nothing is made. A signal at the second rename leaves a `DIR` the call made with
+  `DUKE3D.GRP` alone, inside the limit "no other moment was tried".
+- Single changes that pass the test and that no list names: `RuntimeError` out of the four
+  exceptions caught, `http.client.HTTPException` out of those of the read, the variable that
+  says the call finished never set. "The write straight to the final names" is killed by the
+  cases of `Signals` alone.
+- The pull request's text says "the four classes of the issue" where there are five, names
+  the lines left out between `[5]` and `[7][D]` and not those between `[3][C]` and `[5]`,
+  and holds a part "Answer to the first review".
+- Not run by anyone: macOS, Windows, Python 3.12, which GitHub's images have (M9-04). The
+  review asked the address four times.
+
 ## M9-02 Oracle on the shareware EXE
 
 - Kind: non-simulation
@@ -519,6 +550,11 @@ to where, the shareware EXE decides.
 `.github/workflows/shareware.yml`, hosted, on pull requests and pushes, for the four builds of
 `build.yml`: fetch, build, `ctest -L shareware` (the `1.3d-sw` lines). No cache step and no upload
 step may see the shareware directory.
+
+Known since the reviews of pull request 201 (M9-01): `tools/shareware/fetch.py` was run
+with Python 3.14.10 on Linux alone; GitHub's images have 3.12. The first run of this
+issue's job is the first run of the tool there. The owner has not yet approved the address
+for a workflow (M9-01, "For the owner").
 
 ## M9-05 Shareware screens
 
