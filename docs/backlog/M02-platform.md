@@ -1725,7 +1725,7 @@ what `README.md` says of `Game/`); `Engine/src/unix_compat.h` (M2-17); the entri
 ## M2-11 Layer check
 
 - Kind: non-simulation
-- Depends: M2-06, M2-07, M2-08, M2-09, M2-15, M2-16
+- Depends: M2-06, M2-07, M2-08, M2-09, M2-15, M2-16, M2-18
 - Traces: unchanged
 - Acceptance: `python3 tools/check/layers.py`
 - Runs on: any
@@ -1733,7 +1733,7 @@ what `README.md` says of `Game/`); `Engine/src/unix_compat.h` (M2-17); the entri
 `tools/check/layers.py` exits 1 when a file outside `Platform/` and `tests/` includes an SDL
 header (the tests of `plat_sdl` name SDL: M2-06, M2-15), or when a file outside `Platform/` calls
 `fopen`, `open`, `socket`, `time`, `clock_gettime` or their kin (AGENTS.md, section 11). It must
-pass on the tree as M2-06 to M2-09, M2-15 and M2-16 leave it. `--self-test` with two small
+pass on the tree as M2-06 to M2-09, M2-15, M2-16 and M2-18 leave it. `--self-test` with two small
 made-up files.
 
 ## M2-12 Builds on three systems on GitHub
@@ -2227,20 +2227,130 @@ Not here, each seen by the inventory of this issue and left to the owner named:
 - Kind: refactor
 - Depends: M2-08, M1-13
 - Traces: unchanged
-- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L "unit|retail" --no-tests=error --output-on-failure && python3 tools/check/covered.py "$(git merge-base origin/master HEAD)" HEAD && ! nm -u build/libGame.a build/libEngine.a build/libtrace.a build/libsound_off.a | grep -E " U (open|read|write|close|lseek|fstat|stat|access|mkdir|unlink|fopen|fclose|fread|fwrite|fseek|fgets|fputs|fflush|opendir|readdir|closedir)$"'`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L "unit|retail" --no-tests=error --output-on-failure && grep -qx "Engine/src/filesystem.c" tools/check/simfiles.txt && python3 tools/check/covered.py "$(git merge-base origin/master HEAD)" HEAD && ! nm -A -u build/libGame.a build/libEngine.a build/libtrace.a build/libsound_off.a | grep -E " U (open|read|write|lseek|fstat|stat|mkdir|unlink|fopen|fclose|fread|fwrite|fseek|fgets|fputs|fflush)$"'`
 - Runs on: data
 
-The 18 calls M2-08 left run beneath map, demo and CON loading, which is simulation code:
-`E/filesystem.c` lines 74, 83, 114, 134, 140, 287, 335, 341, 348, 411 and 452, `G/global.c`
-lines 238, 260, 269, 280, 290, 592 and 594 (line numbers of `27e2b97`). They are renamed as
-M2-08 renamed the others; `plat_fstat` and `plat_access` join `plat_file.c` and its test. The
-proof is a refactor's: traces identical, and `tools/check/covered.py` (M1-13) lists no changed
-line.
+Goal: the ten calls of the C library that `Engine/src/filesystem.c` makes beneath map, demo and
+CON loading, and that the corpus runs, go through `plat_file`, as M2-08 renamed the others.
+Loading is simulation code (AGENTS.md, section 5), so the proof is a refactor's: traces
+identical, and every changed line run by the corpus, which `tools/check/covered.py` (M1-13)
+shows once the file is on its list.
 
-Read, not measured: the trace tests play their demo from a file on disk
-(`tools/trace/port.py:107`), so the `open` of `kopen4load`, the first `read` of `kread` and the
-`close` of `kclose` run for it; `G/global.c:592` is in a branch no build compiles. Which of the
-18 lines the corpus runs is measured when this issue is brought to standard.
+**What the tree does.** M2-08 left 18 calls. The lines are numbered at `b7a500a`. The runs
+were counted on 2026-12-07 at `e64d9de`, where the lines of `filesystem.c` stand four lower
+(M2-10 put a notice of four lines at its top), from the coverage data of the 51 plays of
+`covered.py`: the three shipped demos of 1.5 and the 48 replays that are `equal`.
+
+| Line | Call | Function | Runs |
+|---|---|---|---|
+| `E/filesystem.c:79` | `open` | `initgroupfile` | 51 |
+| `E/filesystem.c:88` | `read` | `initgroupfile` | 51 |
+| `E/filesystem.c:119` | `read` | `initgroupfile` | 51 |
+| `E/filesystem.c:139` | `lseek` | `initgroupfile` | 51 |
+| `E/filesystem.c:145` | `read` | `initgroupfile` | 2244 |
+| `E/filesystem.c:292` | `open` | `kopen4load` | 3362 |
+| `E/filesystem.c:340` | `read` | `kread` | 1173 |
+| `E/filesystem.c:346` | `lseek` | `kread` | 5,397,094 |
+| `E/filesystem.c:353` | `read` | `kread` | 5,397,094 |
+| `E/filesystem.c:416` | `fstat` | `filelength` | 153 |
+| `E/filesystem.c:457` | `close` | `kclose` | 0 |
+| `G/global.c:239` | `access` | `FixFilePath` | 306 |
+| `G/global.c:261` | `opendir` | `FixFilePath` | 204 |
+| `G/global.c:270` | `opendir` | `FixFilePath` | 0 |
+| `G/global.c:281` | `readdir` | `FixFilePath` | 2040 |
+| `G/global.c:291` | `closedir` | `FixFilePath` | 204 |
+| `G/global.c:571` | `access` | `SafeFileExists` | not compiled: under `PLATFORM_WIN32` |
+| `G/global.c:573` | `access` | `SafeFileExists` | 153 |
+
+`nm -A -u` of the four libraries lists nine of the names: `open`, `read`, `lseek`, `fstat` and
+`close` in `filesystem.c.o`; `access`, `opendir`, `readdir` and `closedir` in `global.c.o`.
+
+**The change.**
+
+- `Engine/src/filesystem.c`: the ten lines of the table with a count above 0 call `plat_open`
+  (79, 292), `plat_read` (88, 119, 145, 340, 353), `plat_lseek` (139, 346) and `plat_fstat`
+  (416) where they called `open`, `read`, `lseek` and `fstat`. Nothing else on those lines
+  changes: not an argument, not a cast, not what is done with the result. The `open` of line 79
+  keeps its third argument, which `plat_open` reads only with `O_CREAT`, as `open` does. The
+  file includes `plat_file.h` already (M2-08).
+- `Platform/src/plat_file.h` and `plat_file.c`: `i32 plat_fstat(i32 fd, struct stat *out);`
+  after `plat_stat`. It calls `fstat` with the arguments it got and returns its result, as the
+  first comment of the header says of every function there.
+- `tests/unit/test_plat_file.c`, in the case of the descriptor: once the six bytes are written
+  and before the descriptor is closed, `plat_fstat(fd, &st)` is 0, `S_ISREG(st.st_mode)` holds
+  and `st.st_size` is 6; after the two closes that end the case, `plat_fstat(fd, &st)` is -1.
+- `tools/check/simfiles.txt`: the line `Engine/src/filesystem.c`, after `Engine/src/engine.c`.
+  Without it `covered.py` reads no line of that file and the proof says nothing: the
+  acceptance command reads the list for it. M1-13 named nine paths; there are ten now.
+- No other file. `tools/check/converge.py` does not compare `filesystem.c`.
+
+**Left as they are**, for M2-18:
+
+- The `close` of `kclose` (`E/filesystem.c:457`). In the 51 plays `kclose` gets a handle in
+  use 3260 times, never one of a file opened from disk: the port leaves at its last trace
+  line (M1-13) with its demo still open.
+- The five calls of `FixFilePath` (`G/global.c:239` to 291). The second `opendir` (270) is
+  for a name with a directory in it, and no play asks for one. The function is the port's
+  own, not the original's (`RECON: GLOBAL.C` has none), and is moved or renamed whole.
+- The two calls of `SafeFileExists` (`G/global.c:571`, 573): the first is compiled under
+  `PLATFORM_WIN32` alone, in no build this workflow makes.
+
+After this issue the four libraries import `close` (`filesystem.c.o`) and `access`, `opendir`,
+`readdir`, `closedir` (`global.c.o`), and none of the names the acceptance command lists.
+
+**Measured** on 2026-12-07, GCC 16.2.1, with this change in a scratch tree at `c469666`, whose
+code is that of `e64d9de`.
+
+- Before the change the acceptance command exits 1, in 80 seconds on a built tree: 19 of 19
+  tests pass, then `tools/check/simfiles.txt` has no line for the file. The `nm` part alone
+  lists `open`, `read`, `lseek` and `fstat`, each in `filesystem.c.o`.
+- With it the command exits 0, in 241 seconds from a clean tree: 19 of 19 tests; 51 plays
+  `identical`; the table of `covered.py` as on `master` (`Game/src/global.c: 69 of 295
+  lines`) with the row `Engine/src/filesystem.c: 184 of 326 lines` after that of
+  `Engine/src/engine.c`; no line printed as not run; nothing from the `nm` part.
+- `ctest -L replay -j8`: 120 of 120. `baseline.py --check`: `not worse`, with 34 warnings in
+  `Engine/src/filesystem.c` before and after. `style.py --check`: `not worse`.
+- With the `close` of `kclose` renamed too, in one more commit, `covered.py` exits 1 and
+  prints the line of that `close` as `Engine/src/filesystem.c:LINE`.
+- Not measured: `bincmp.sh`, and a second run on what the first left.
+
+- Tested by the acceptance command: the two results of `plat_fstat` (0 with the size 6 on an
+  open file, -1 on a closed descriptor); a changed line of a file of the list that no play
+  runs (`covered.py` exits 1 and prints it); the file missing from the list; a play that is
+  not `identical` on the coverage build; one of the four names still imported; the three
+  shipped demos against DOS on the normal build.
+- Not tested by it: the 120 replays on the normal build (label `replay`, which the review
+  runs); that each renamed call gets the arguments it got, which is read in the diff, ten
+  lines; macOS and Windows (`filelength` at line 416 is compiled for Linux and macOS alone).
+
+Not here: the seven calls left (M2-18); the layer check (M2-11); `Engine/src/unix_compat.h`
+and the other headers (M2-17).
+
+## M2-18 The file calls no corpus run reaches
+
+- Kind: refactor
+- Depends: M2-16
+- Traces: unchanged
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L "unit|retail" --no-tests=error --output-on-failure && python3 tools/check/covered.py "$(git merge-base origin/master HEAD)" HEAD && ! nm -A -u build/libGame.a build/libEngine.a build/libtrace.a build/libsound_off.a | grep -E " U (close|access|opendir|readdir|closedir)$"'`
+- Runs on: data
+
+Found by M2-16. Seven calls of the C library stay beneath loading because the corpus does not
+run three of them (measured at `e64d9de`, 51 plays): the `close` of `kclose` for a file opened
+from disk (`E/filesystem.c:457`), the second `opendir` of `FixFilePath` (`G/global.c:270`),
+and the `access` of `SafeFileExists` under `PLATFORM_WIN32` (`G/global.c:571`). The four
+others (`G/global.c:239`, 261, 281, 291, 573) are in the same two functions and wait with them.
+A refactor may not change a line no demo runs (AGENTS.md, section 5).
+
+To settle when this issue is brought to standard, each by a measurement:
+
+- What makes a play close a file it opened from disk before its last trace line: a file the
+  port loads from disk when it finds one there (a CON file or a map beside the demo, taken out
+  of the GRP into the play's temporary directory), and whether the run of the DOS EXE that
+  gives the reference then needs the same file.
+- Whether `FixFilePath` moves whole into `Platform/` with a unit test of its own, in place
+  of five renamed calls, and what its callers that no play runs (`G/global.c:351`, 549, 584,
+  608) then need.
+- What proves the line under `PLATFORM_WIN32`, which no run on Linux executes.
 
 ## M2-17 Headers no build includes
 
