@@ -1,3 +1,15 @@
 933b05ce6d122ec0 platform RECON: GAMEDEF.C:7739: fwrite of copydefaultcons through plat_fwrite
 6287cc6f2d0f92c3 platform RECON: GAMEDEF.C:7742: fclose of copydefaultcons through plat_fclose
 95af17ec6161c19e bug EXE 1.5 0x3e527: krand calls of the debris case of parse in the EXE's order
+a359c9af014e2b09 pointer RECON: GAMEDEF.C:5281: the label of state: script_to_word
+c49e81da108bc2b5 pointer RECON: GAMEDEF.C:5494, 5649, 5707: the labels of move, ai and action: script_to_word
+63c98deb1378172b pointer RECON: GAMEDEF.C:9071-9073: moveptr of alterang a 32-bit word
+741e902b4362e868 pointer RECON: GAMEDEF.C:9079-9080: the two words of the move of alterang: script_read
+042d279bc530b1c5 pointer RECON: GAMEDEF.C:9207-9210: the two words of the move of move: script_read
+598114e68277f27f pointer RECON: GAMEDEF.C:9347: the jump of parseifelse: script_from_word
+2b4db8942c968aa3 pointer RECON: GAMEDEF.C:9534-9536: the three words of the ai of parse: script_read
+5357e844227f2d36 pointer RECON: GAMEDEF.C:9563: the jump of else in parse: script_from_word
+771076643c48c8f7 pointer RECON: GAMEDEF.C:9922: the jump of state in parse: script_from_word
+3bb20fe85b1d4c6e pointer RECON: GAMEDEF.C:11338: the action word at 16 bytes on: script_read
+82ce953a266f9574 pointer RECON: GAMEDEF.C:11342: the action word at 12 bytes on: script_read
+3aa7753d9e8d9371 pointer RECON: GAMEDEF.C:11344: the action words at 4 and 12 bytes on: script_read
