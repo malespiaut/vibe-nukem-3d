@@ -2285,6 +2285,28 @@ measurements above:
 - The speed of a shown frame, and Clang, MinGW-w64 and macOS: the tree does not build under
   Clang until M3-01, and M2-12 builds the other two.
 
+Settled from what its author raised (pull request 192):
+
+- `display.c` has 32 warnings where this text says 31, and 110 for the rule `type` of
+  `style.py` where the scratch change had 112. The row of `clear2dscreen` gives the size of
+  its `memset` as a product of two `int32_t`, which the compiler reports once under
+  `-Wsign-conversion`; the scratch change cast both factors to `size_t`, which the row does
+  not ask. The row decides: 32 and 110 stand. The base has 37 and 139.
+- `plat_host_video_open` asserts that no window is open, and `plat_host_video_show` that a
+  surface exists. The table of host functions names neither. Both are within AGENTS.md
+  section 9 for new code: `plat_video_open` closes before it opens, and the tree's
+  `present_frame` read `surface->pixels`, so a missing surface stopped the port there too.
+- Under the dummy driver a full-screen window did not get the size the test asked for
+  (seen by the author, who did not keep the size). The case of the window opened again
+  checks its title and its flag, as this text asks, and not its size.
+- The author's numbers on its head, which merges `0a356fe`, beside those above: before the
+  change the command exits 8 after 30 seconds, and its first `nm` part alone lists the 32
+  imports; with it, exit 0 in 142 seconds from a clean tree and 113 on what that left, 2 of
+  2 and 27 of 27; 120 of 120 replays; no `SDL_` import in the four libraries nor in
+  `libplat.a`, 46 in `libplat_sdl.a` (20 before); `licences: no finding in 331 files`.
+- The author ran no debugger session: the counts this text gives from one are the
+  coordinator's, made on the scratch change.
+
 Not here, each seen by the inventory of this issue and left to the owner named:
 
 - Nothing owns these two, which are one change: a palette change shows on DOS when it is
