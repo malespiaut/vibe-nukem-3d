@@ -126,7 +126,14 @@ void tracers(int32_t x1,int32_t y1,int32_t z1,int32_t x2,int32_t y2,int32_t z2,i
           if(sect >= 0)
           {
               if(sector[sect].lotag == 2)
-                  EGS(sect,x1,y1,z1,WATERBUBBLE,-32,4+(TRAND&3),4+(TRAND&3),TRAND&2047,0,0,ps[0].i,5);
+                  {
+                      // EXE 1.5 0x49914: the call of the last argument comes first.
+                      i32 rnd_a = TRAND;
+                      i32 rnd_yr = TRAND;
+                      i32 rnd_xr = TRAND;
+                      EGS(sect,x1,y1,z1,WATERBUBBLE,-32,4+(rnd_xr&3),4+(rnd_yr&3),rnd_a&2047,0,0,
+                              ps[0].i,5);
+                  }
               else
                   EGS(sect,x1,y1,z1,SMALLSMOKE,-32,14,14,0,0,0,ps[0].i,5);
           }
@@ -2562,7 +2569,12 @@ void processinput(short snum)
                 closedemowrite();
 
             if(s->pal != 1)
-                p->dead_flag = (512-((TRAND&1)<<10)+(TRAND&255)-512)&2047;
+                {
+                    // EXE 1.5 0x501ef, 0x50202: the call of the left operand comes first.
+                    i32 rnd_hi = TRAND;
+                    i32 rnd_lo = TRAND;
+                    p->dead_flag = (512-((rnd_hi&1)<<10)+(rnd_lo&255)-512)&2047;
+                }
 
             p->jetpack_on = 0;
             p->holoduke_on = -1;

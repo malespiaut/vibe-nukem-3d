@@ -24,7 +24,7 @@ endif()
 
 # -no-pie: CON code keeps pointers in 32-bit slots. M3-09 removes it.
 add_compile_options(-std=c17 -Wpedantic -D_DEFAULT_SOURCE ${OPT} -fwrapv -fno-strict-aliasing
-                    -fno-aggressive-loop-optimizations
+                    $<$<C_COMPILER_ID:GNU>:-fno-aggressive-loop-optimizations>
                     -fcommon -no-pie)
 add_compile_definitions(PLATFORM_UNIX)
 include_directories(Engine/src Game/src Platform/src)

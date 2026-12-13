@@ -183,7 +183,18 @@ extern int g_iTicksPerFrame;
 
 #define    ALT_IS_PRESSED ( KB_KeyPressed( sc_RightAlt ) || KB_KeyPressed( sc_LeftAlt ) )
 #define    SHIFTS_IS_PRESSED ( KB_KeyPressed( sc_RightShift ) || KB_KeyPressed( sc_LeftShift ) )
-#define    RANDOMSCRAP EGS(s->sectnum,s->x+(TRAND&255)-128,s->y+(TRAND&255)-128,s->z-(8<<8)-(TRAND&8191),SCRAP6+(TRAND&15),-8,48,48,TRAND&2047,(TRAND&63)+64,-512-(TRAND&2047),i,5)
+// EXE 1.5 0x2ac8c, the first use: the last argument of EGS is evaluated first.
+#define    RANDOMSCRAP do { \
+    i32 rnd_zv = TRAND; \
+    i32 rnd_ve = TRAND; \
+    i32 rnd_a = TRAND; \
+    i32 rnd_pn = TRAND; \
+    i32 rnd_z = TRAND; \
+    i32 rnd_y = TRAND; \
+    i32 rnd_x = TRAND; \
+    EGS(s->sectnum,s->x+(rnd_x&255)-128,s->y+(rnd_y&255)-128,s->z-(8<<8)-(rnd_z&8191), \
+        SCRAP6+(rnd_pn&15),-8,48,48,rnd_a&2047,(rnd_ve&63)+64,-512-(rnd_zv&2047),i,5); \
+} while(0)
 
 #define    BLACK 0
 #define    DARKBLUE 1

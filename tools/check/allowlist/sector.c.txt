@@ -1,0 +1,3 @@
+22561e4f556a7e5c bug EXE 1.5 0x5cf3d: krand calls of checkhitsprite in the EXE's order
+e5322638bd75adef bug EXE 1.5 0x5d00b: krand calls of checkhitsprite in the EXE's order
+97cf1d165ace116b bug EXE 1.5 0x5d23e: krand calls of checkhitsprite in the EXE's order

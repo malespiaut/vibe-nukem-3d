@@ -1,2 +1,3 @@
 933b05ce6d122ec0 platform RECON: GAMEDEF.C:7739: fwrite of copydefaultcons through plat_fwrite
 6287cc6f2d0f92c3 platform RECON: GAMEDEF.C:7742: fclose of copydefaultcons through plat_fclose
+95af17ec6161c19e bug EXE 1.5 0x3e527: krand calls of the debris case of parse in the EXE's order

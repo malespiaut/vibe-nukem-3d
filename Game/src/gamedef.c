@@ -2643,11 +2643,23 @@ uint8_t  parse(void)
                         s = 0;
                     else s = (TRAND%3);
 
-                    l = EGS(g_sp->sectnum,
-                            g_sp->x+(TRAND&255)-128,g_sp->y+(TRAND&255)-128,g_sp->z-(8<<8)-(TRAND&8191),
-                            dnum+s,g_sp->shade,32+(TRAND&15),32+(TRAND&15),
-                            TRAND&2047,(TRAND&127)+32,
-                            -(TRAND&2047),g_i,5);
+                    {
+                        // EXE 1.5 0x3e527: the call of the last argument comes first.
+                        i32 rnd_zv = TRAND;
+                        i32 rnd_ve = TRAND;
+                        i32 rnd_a = TRAND;
+                        i32 rnd_yr = TRAND;
+                        i32 rnd_xr = TRAND;
+                        i32 rnd_z = TRAND;
+                        i32 rnd_y = TRAND;
+                        i32 rnd_x = TRAND;
+                        l = EGS(g_sp->sectnum,
+                                g_sp->x+(rnd_x&255)-128,g_sp->y+(rnd_y&255)-128,
+                                g_sp->z-(8<<8)-(rnd_z&8191),
+                                dnum+s,g_sp->shade,32+(rnd_xr&15),32+(rnd_yr&15),
+                                rnd_a&2047,(rnd_ve&127)+32,
+                                -(rnd_zv&2047),g_i,5);
+                    }
                     if(g_sp->picnum == BLIMP && dnum == SCRAP1)
                         sprite[l].yvel = weaponsandammosprites[j%14];
                     else sprite[l].yvel = -1;
