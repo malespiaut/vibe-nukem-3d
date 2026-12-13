@@ -2717,8 +2717,9 @@ alone, on 2026-12-13.
    stays as given.
 
 Cases of `plat_path`. The test makes a directory with the directories `Sub` and `Sub/Deep`
-and the empty files `plain.txt`, `UPPER.CON`, `Sub/File.TXT` and `Sub/Deep/x.dat`, and works
-in it. It makes that directory under `TMPDIR`, or under `/tmp` when that is not set, as
+and the empty files `plain.txt`, `UPPER.CON`, `Sub/File.TXT`, `Sub/Deep/x.dat` and
+`back\slash.txt` (one file, with a backslash in its name), and works in it. It makes that
+directory under `TMPDIR`, or under `/tmp` when that is not set, as
 `tests/unit/test_plat_file.c` does, and removes it at its end and when one of its assertions
 fails; a test that is killed leaves it.
 
@@ -2747,6 +2748,8 @@ fails; a test that is killed leaves it.
 | `Sub/../PLAIN.TXT` | `Sub/../plain.txt` |
 | `SUB/../UPPER.con` | `Sub/../UPPER.CON` |
 | `PLAIN.TXT/more/x` | `plain.txt/more/x` |
+| `PLAIN.TXT/more/x\y` | `plain.txt/more/x\y` |
+| `back\slash.txt` | the same |
 | `\` | `/` |
 | `/` | the same |
 | the directory of the test, then `/SUB/FILE.TXT` | that directory, then `/Sub/File.TXT` |
@@ -2789,12 +2792,48 @@ of the command hold 22. The author gives the counts of its own base. M2-15 chang
 this issue does: whichever lands second merges `master`, and the lines of `SafeFileExists`
 then stand lower.
 
+Settled from what its author raised (pull request 193):
+
+- Two rows more, the two before `\`, for what the author's breaks showed the table could not
+  see. Measured on 2026-12-13 with the present function and with `plat_path_fix` of
+  `a08342e`, compiled into one program: both give the results of the 29 rows, the last
+  row's departure apart. `back\slash.txt` is a name `access` finds: without rule 1 it
+  becomes `back/slash.txt`. In `PLAIN.TXT/more/x\y` the directory `plain.txt` cannot be
+  opened when `more` is looked up: with such a directory taken as found the name becomes
+  `plain.txt/more/x/y`.
+- The check for an empty name has no row: without it `access` does not find the name, the
+  loop looks nothing up, and no result differs (the author's break, which survived).
+- A second departure: `plat_path_fix` reads at most `1 << 20` entries of a directory, the
+  fixed bound AGENTS.md section 9 asks of a loop, and the present function reads them all.
+  The header says so. No directory of that size was tried.
+- `Game/src/global.c` gains `#include "plat_path.h"`: the declaration, no executable line.
+  `converge.py --check` holds with it (the author's run). M2-15 has landed since
+  (`3fda2f1`) and put `#include "plat_video.h"` after `#include "plat_file.h"`: the three
+  stand in the order `plat_file.h`, `plat_path.h`, `plat_video.h`. In `CMakeLists.txt` the
+  library `plat` holds both new files, on lines of at most 100 columns.
+- The comment of `_POSIX_C_SOURCE` in `Platform/src/plat_file.c` names `access` too.
+- `plat_path.c` holds six assertions, two a function. Read by the coordinator, not broken:
+  each states what the lines before it make true for every name (an entry equal under
+  `strcasecmp` has the component's length; a directory's name is never empty; the bounds of
+  a component), and none stops the port on a name the present function took.
+- `RECON: GLOBAL.C` and `2003: GLOBAL.C` hold no `FixFilePath` (`grep -c`: 0 and 0, by the
+  coordinator; the author did not open them).
+- The author's numbers on `a08342e`, which merges `577e7ec`, beside those above. Before
+  the change, on `0a356fe`: exit 1 after 233 seconds, 22 of 22 tests, 51 plays `identical`,
+  `Game/src/global.c: 69 of 295 lines`, `Engine/src/filesystem.c: 186 of 326 lines`, the
+  five names. With it: exit 0 in 226 seconds from a clean tree and 196 on what that left,
+  23 of 23 tests, `Game/src/global.c: 45 of 259 lines`, the other lines as above; 120 of 120
+  replays; `licences: no finding in 325 files`. `bincmp.sh` exits 1, as a refactor does:
+  the objects of the files this issue changes differ, and `test_trace`, which links `plat`.
+  The counts of the head that merges `3fda2f1` are the author's to give again.
+
 - Tested by the acceptance command: each row of the table and the null pointer; the two
   results of `plat_access`; a changed line of a simulation file that no play runs, the
   `plat_close` of `kclose` among them (`covered.py` exits 1 and prints it); one of the five
   names still imported; the three shipped demos against DOS.
 - Not tested by it: the 120 replays (label `replay`, which the review runs); line 571,
-  which no build compiles and which is read in the diff; macOS and Windows.
+  which no build compiles and which is read in the diff; the check for an empty name and
+  the bound of `1 << 20` entries (above); macOS and Windows.
 
 Not here: `-game_dir` and the callers that use it; the other branches under
 `PLATFORM_WIN32`; the layer check (M2-11).
