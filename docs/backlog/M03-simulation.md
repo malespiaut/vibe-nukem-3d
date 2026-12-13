@@ -1719,6 +1719,56 @@ Settled from what its author raised (pull request 200):
   `covered.py`, the traces of base against head, the plays of the installs, the breaks, and
   the parts of M2-20's command after `ctest`.
 
+Changed after the first review (pull request 200, rejected on `75abd20`), 2026-12-13:
+
+- The one reason, row 13: the head comment of `tests/unit/test_version.c` says "Files are
+  written in a directory made under TMPDIR and removed, also when an assertion fails." In the
+  cross build of M2-20, which came with the merge, `version` and `version_messages` run under
+  Wine, where `TMPDIR` does not reach the program: `make_top` reads no other variable and
+  takes `/tmp`, which Wine gives as the machine's `/tmp` (seen with `strace`: one directory
+  `version.XXXXXX` made there at each run, and removed). This text shared the cause: it said
+  nothing of where that test writes under Wine, and the coordinator's and the author's cross
+  builds passed and wrote there unseen.
+- The answer, in `tests/unit/test_version.c` alone: `make_top` reads `TEMP` where `_WIN32` is
+  defined and `TMPDIR` elsewhere, `/tmp` without it, as `make_top` of
+  `tests/unit/test_plat_file.c` does. The head comment says so in the words of that file's
+  head comment, "(TEMP on Windows, TMPDIR elsewhere, /tmp without it)". Of the removal it
+  claims what the author has seen and no more: on Linux a failing run removes the directory
+  (the review: of about 70 failing runs one left it, with a `TMPDIR` of 4073 to 4080
+  characters, which fails before the handler is set); under Wine either the author makes a
+  run of the cross build fail and says what stays, or the comment says that it was not seen
+  there. Such a run writes in the `Temp` of the prefix, inside `build-mingw`.
+- The comment at `_POSIX_C_SOURCE` of that file says `mkdtemp, rmdir`; the review saw that
+  without the define `mkdtemp` alone is undeclared on Linux. The author says what it sees
+  and words the comment by it.
+- Expected after the change, and measured by the author: in the cross build `ctest -R
+  "^version"` makes its directories under `build-mingw/wineprefix` and none in the machine's
+  `/tmp` (`strace -f -e trace=mkdir,mkdirat,rmdir ctest --test-dir build-mingw -R "^version$"`
+  as the review ran it, or a listing of `/tmp` for `version.*` during a run); on Linux under
+  `TMPDIR` as before. No part of the acceptance command shows it: it is "Not tested by it".
+- Also "Not tested by it", from the review's breaks: which stream the two lines of unknown
+  data go to (sent to standard error the four tests pass; "Decided" says standard output),
+  and the flush after the line of `version_select`.
+- Seen by the review and left as it is: a `/y` that follows `/dNAME` or `/gNAME` where NAME
+  has no dot is lost. The original appends `.dmo` in place (`RECON: GAME.C:7411`,
+  `strcat(c,".dmo")`) and writes over the start of the next argument: `/ddemo1 /y1.4` on a 1.5
+  install prints `Game version 1.5, from the SHA-1 of duke3d.grp.`, and `/ddemo1.dmo /y1.4`
+  prints `Game version 1.4, as /y says.` The original's line stays; the refusal's advice
+  holds for a `/y` that is not behind such an argument. The letter of the switch is the
+  owner's to change ("Decided by the coordinator").
+- Notes of the review, no change asked: the docstring of `run()` in
+  `tests/unit/test_version_port.py` says "(exit status, standard output)" where standard
+  error is captured into it; `version_from_grp` reads a file of 65535 chunks and refuses one
+  byte more, where its comments say "more than MAX_CHUNKS chunks"; `VERSION_HEX_BYTES` in
+  `version.h` is a name the interface table lacks; a failed assertion of `version_messages`
+  fails the test though its expression is set; the configure step of the cross build starts
+  `wine regedit`, so `ctest` is not the one thing that starts Wine.
+- The review's numbers on `75abd20`: base `48a1fbe` exits 8 after 28 seconds; the command
+  exits 0 in 337 and in 374 seconds, and in 417 in the merged tree of `8dd002d` (4 of 4, 35
+  of 35, 120 of 120); the cross build 21 of 21 in 51 seconds; 124 traces of the port the same
+  bytes from `48a1fbe` and `75abd20`; `covered.py` names the six lines given above; 70 breaks
+  of listed things killed on `f6c3711`, two made again on `75abd20`.
+
 ## M3-11 Demo files in the 1.5 format, both ways
 
 - Kind: fix

@@ -253,6 +253,9 @@ Notes: <observations that are not on the list>
   look in `TMPDIR` and at the processes, and delete what is left (pull request 199: a hang-up
   to the group left the copy of the install that `dostrace.py` makes, 713 MB). What the issue
   does not speak of is a note, and the coordinator gives it an owner.
+- A test that the cross build runs and that reads `TMPDIR` alone writes in the machine's
+  `/tmp` at every run under Wine, the unbroken ones included: row 13 where a sentence of the
+  diff says otherwise, and the issue gives such a test `TEMP`. (Pull request 200.)
 - Under Wine `TMPDIR` does not reach the program. A break that makes a test fall back to its
   default directory would write into the machine's `/tmp`: it is not made, and "Not checked"
   says so (pull request 197).
@@ -266,7 +269,17 @@ Notes: <observations that are not on the list>
   and no other file of the new head may differ from the tree that command writes. Then
   steps 3, 4 and 7 on the new head, the verdict and step 9. A break of row 10 stands where
   the file it changed has the same bytes in the new head; for each such file that has not,
-  one break is made again. (Pull request 200.)
+  one break is made again. A sentence the diff adds is held again against what the merge
+  brought: a build, a test or a tool that now runs the changed code. The text's run on the
+  base may be that of the earlier base; it names its commit. (Pull request 200.)
+- After a `REJECT`, when the commits the author adds change only files that a reason of the
+  verdict names, the same skeptic is resumed with the new head and the rules commit of that
+  day. It checks that nothing else changed (`git diff --name-only` of the two heads), adds an
+  item to its list for each reason, reads that diff against the reasons and the issue as it
+  now stands (step 5 for it, step 6 for a citation it adds), then steps 3, 4 and 7 on the new
+  head, the verdict and step 9. A break of row 10 stands where the file it changed has the
+  same bytes in the new head; for each such file that has not, one break is made again. An
+  answer that changes any other file gets a new skeptic from step 1. (Pull request 200.)
 - Row 10 where a listed thing can be broken by more than one single change and the issue
   names none: the skeptic fixes one before any is run, and gives the others it ran as notes.
   The coordinator then names the change in the issue. (Pull request 201.)
