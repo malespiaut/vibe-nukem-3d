@@ -165,7 +165,7 @@ over `9917f72`, GCC 16.2.1 and Clang 23.1.5:
   14 of `actors.c`, 14 of `game.c`, 7 of `sector.c`. They are the lines of the 8 statements of
   the first table whose "Runs" is 0. This kind of change does not ask `covered.py` to pass.
 - `CC=clang python3 tools/check/baseline.py --print` exits 0 and counts 4254 warnings; GCC
-  has 4120. The committed baseline is GCC's.
+  has 4120. Not made again: see "Settled" below.
 - Breaks, judged by the 123 tests of `retail|replay` of each build:
 
 | Break | GCC | Clang |
@@ -216,7 +216,8 @@ By the coordinator, on 2026-12-13:
   EXE (AGENTS.md section 5, "Fix toward vanilla").
 - The order in the 1.3D and 1.4 EXEs: not read. The port plays no line of those versions.
 - The three lines of E4L9, which keep their tics: another cause, not this issue's.
-- Clang's warnings: no baseline of them is committed, and `baseline.py --check` reads GCC's.
+- Clang's warnings: `baseline.py --check` compares the base and the head under the compile
+  commands of `build/`, which the acceptance command configures with GCC.
 - The 11 pairs of calls that are not `krand()`, above.
 - That a workflow builds with Clang: none does. macOS and Windows.
 
@@ -229,6 +230,36 @@ Known since M3-02 landed (`6e294ab`), by the coordinator: the corpus has one mor
 `own/walk`, with a test of the label `own`, and `tests/corpus-status.txt` has 121 lines. The
 acceptance command names that label, so that each compiler plays the line. The counts of the
 text above are those of `a94f52a` and of the 120 replays.
+
+Settled from what its author raised (pull request 198):
+
+- The allowlist has 17 lines for 18 new hunks: the blocks at 0x30715 and 0x30c11 of
+  `moveactors` have the same text and so one hash, and one line cites both addresses. "One
+  line for each new hunk" of item 5 holds for the 16 others.
+- `covered.py` names 36 lines for the author and not the 35 of the scratch change: the
+  statement at 0x5cf3d of `sector.c` stands on one more line. They are the lines of the same
+  8 statements.
+- The counts of warnings under "Measured" (4254 and 4120) are the drafting agent's on
+  `9917f72` and were not made again. On `6e294ab` the coordinator's `baseline.py --print` ends
+  with `total warnings 2055` under GCC; the author counts 2055 under GCC and 2122 under Clang
+  on its change. No baseline is committed: `baseline.py --check BASE` measures the base and
+  the head with the compile commands of `build/`, and `CC` decides only when `build/` is
+  made. The two sentences that said otherwise are corrected above.
+- The line of `README.md` that item 6 changes has 101 columns after it. No rule bounds a line
+  of that file and nothing else of it may change: it stays.
+- The failing run before the change was made on `d95c416` with the command as it stood then,
+  without the label `own`: exit 2 in 66 seconds at Clang's `unknown argument`. With the flag
+  given to GCC alone and nothing else, 110 of the 123 tests of `build-clang` fail, the three
+  of `retail` among them, and the 123 of `build` pass.
+- The author's numbers on `14966bc`, to be compared with the review's: the command exits 0 in
+  316 seconds from a tree with no build directory and in 248 on what that left, `100% tests
+  passed out of 124` in each build each time. The status file has 121 lines, 118 of them
+  `equal`. The traces of the 124 lines the port plays are the same bytes from `build` and
+  from `build-clang`.
+- The breaks of the table, `covered.py` and the 12 swaps were made on `6039ef9` and judged by
+  the 123 tests of `retail|replay`; the commits after it change no C file. Each of the 12
+  swaps fails at least one test under GCC (1 to 49 tests), so the disassembly of the pull
+  request is that of the 13 statements no play runs.
 
 ## M3-02 Demo maker
 
