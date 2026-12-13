@@ -2026,6 +2026,17 @@ Changed after the second review (pull request 200, rejected on `6e16607`), 2026-
   merged tree of `1bb0708`; the cross build's `ctest -L unit` 21 of 21 in 65 seconds; the 124
   traces of base and head the same bytes; the checkers exit 0.
 
+Settled from what its author raised in its second answer (pull request 200, head `166aa78`):
+
+- One commit on `6e16607`, in `tests/unit/test_version.c` alone: lines 4 to 6 are the
+  comment given above, word for word (line 3 did not change). The author read each clause
+  against `clean`, `on_abort` and `make_top` and found none that the code contradicts. No
+  merge; the branch merges into `03ba240`.
+- The author's runs on `166aa78`: `cmake --build build -j8` exit 0; `ctest -R "^version"` exit
+  0, 4 of 4; `style.py --check 48a1fbe` and `licences.py` exit 0. Not made again, as asked:
+  the whole command, the cross build, the traces and the other checkers; the text says the
+  runs of `6e16607` stand for them. The change is a comment.
+
 ## M3-11 Demo files in the 1.5 format, both ways
 
 - Kind: fix
