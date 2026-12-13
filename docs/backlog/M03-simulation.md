@@ -1081,7 +1081,7 @@ of trace lines further down come from plays with `/ddemo1.dmo` and `DN3D_UNTIMED
 | 1.4, its CON files beside the GRP | `61e70f88...` | `GRP identified as: PLUTONIUM 1.4`; `Con version: Looks like v15` (64832 bytes, 1795 labels); asks `Reload normal GRP internal *.CON files? (Y/N)` and waits |
 | 1.4, the GRP alone | `61e70f88...` | the same question (64840 bytes, 1794 labels: the size test wants 16208 words and fires on neither CON set) |
 | registered 1.3D | `3d508eaf...` | `GRP identified as: FULL 1.3D`; `Con version: Looks like v13`; plays no demo: `demo1.dmo is a demo version 1. We want v. 27, 28, 29 or 119` |
-| shareware 1.1 (the install `1.3d-sw`) | `5166d6e4...` | CRC32 912E1E8D is none of the four (the tree's shareware constant has 11035779 bytes, this GRP 10442980): `The content of your original BASE *.GRP is corrupted`, asks `Do you want to continue anyway? (Y/N)` and waits; answered `y`, it stops at the compile of its own `GAME.CON` |
+| shareware 1.1 (the install `1.1-sw`, named `1.3d-sw` when this was measured) | `5166d6e4...` | CRC32 912E1E8D is none of the four (the tree's shareware constant has 11035779 bytes, this GRP 10442980): `The content of your original BASE *.GRP is corrupted`, asks `Do you want to continue anyway? (Y/N)` and waits; answered `y`, it stops at the compile of its own `GAME.CON` |
 | a 16-byte GRP made for the test | `3121a752...` | the same question |
 
 "Waits": the port was still in its read of standard input when it was killed, 25 seconds
@@ -1103,7 +1103,7 @@ The command line of the original answers a letter it does not know with its help
 The EXE does not look at its CON files either, a user may edit them, and the 1.4 install has CON
 files beside the GRP that are not the GRP's, which the EXE reads first (evidence 1e, M4-01): one
 GRP, two CON sets, one version. A known GRP with other CON files is that version, and the CON
-files are compiled as they are. The SHA-1 of the four GRPs of `gamefiles/`, by `sha1sum` on
+files are compiled as they are. The SHA-1 of the GRPs of `gamefiles/`, by `sha1sum` on
 2026-12-13:
 
 | Version | Name | File under `gamefiles/` | SHA-1 | Bytes | In `preflight.sh` |
@@ -1111,16 +1111,15 @@ files are compiled as they are. The SHA-1 of the four GRPs of `gamefiles/`, by `
 | `VERSION_1_3D` | `1.3d` | `1.3d/c-drive/DUKE3D/DUKE3D.GRP` | `3d508eaf3360605b0204301c259bd898717cf468` | 26524524 | yes |
 | `VERSION_1_4` | `1.4` | `1.4/c-drive/DUKE3D/DUKE3D.GRP` | `61e70f883df9552395406bf3d64f887f3c709438` | 44348015 | yes |
 | `VERSION_1_5` | `1.5` | `1.5/c-drive/DUKE3D/DUKE3D.GRP` | `4fdef8559e2d35b1727fe92f021df9c148cf696c` | 44356548 | yes |
-| none yet | | `1.3d-sw/c-drive/DUKE3D/DUKE3D.GRP` | `5166d6e4dbba2b8abb2fda48257f0fcbdbf17626` | 10442980 | no |
+| none (shareware 1.1) | | `1.1-sw/c-drive/DUKE3D/DUKE3D.GRP` | `5166d6e4dbba2b8abb2fda48257f0fcbdbf17626` | 10442980 | no |
+| none yet (shareware 1.3D) | | `1.3d-sw/c-drive/DUKE3D/DUKE3D.GRP` | `a58bdbfaf28416528a0d9a4452f896f46774a806` | 11035779 | no |
 
 `preflight.sh` has three GRP lines, not four: the old text of this issue counted four. Shareware
-1.3D has no row here: its GRP is not in `gamefiles/` (`1.3d-sw` holds shareware 1.1, which is
-out of scope: `docs/evidence/README.md`, "Two things are not what the directory names suggest"),
-and `VOLUMEONE` has 47 readers whose shareware behaviour M9-03 decides from the shareware EXE.
-Its row, its enum value and the meaning of `VOLUMEONE` come together there. Until then a
-shareware GRP is unknown data. The one of `1.3d-sw` starts no better with `/y1.3d` than it did
-before: `d95c416`, asked `(Y/N)` and answered `y`, and this change with `/y1.3d`, both stop at
-the compile of the GRP's own `GAME.CON` (`ERROR in CON(GAME.CON)`, exit status 0).
+1.3D has no row here: `VOLUMEONE` has 47 readers whose shareware behaviour M9-03 decides from the
+shareware EXE. Its row, its enum value and the meaning of `VOLUMEONE` come together there. Until
+then a shareware GRP is unknown data. The one of shareware 1.1 starts no better with `/y1.3d`
+than it did before: `d95c416`, asked `(Y/N)` and answered `y`, and this change with `/y1.3d`,
+both stop at the compile of the GRP's own `GAME.CON` (`ERROR in CON(GAME.CON)`, exit status 0).
 
 "Unknown data": the base GRP, the first `duke3d*.grp` that `findGRPToUse` finds
 (`G/game.c:8059-8094`, unchanged), whose SHA-1 is no row of the table or which cannot be read to
@@ -1296,8 +1295,9 @@ spike `62b8842` (14 files, 741 lines added, 198 removed).
 | `VOLUMEALL` as `== 1.5` | SURVIVED: its one reader (`G/game.c`) is run by no test |
 
 **Tested by the acceptance command**: the SHA-1 of the vectors and of three files, the table (the
-three rows, a flipped first and last bit, the digest of `1.3d-sw`, zeros), the names, five
-messages (the two lines of unknown data, the bad value of `/y`, `as /y says`, `Cannot read`),
+three rows, a flipped first and last bit, the digest of the shareware 1.1 GRP, zeros), the
+names, five messages (the two lines of unknown data, the bad value of `/y`, `as /y says`,
+`Cannot read`),
 the three installs' SHA-1 and version (when `DN3D_GAMEFILES` is set), the refusal of
 unknown data with status 2 and no read of standard input, `/y` with a good and a bad value, and
 that the 120 replays, `own/walk` and the unit, retail and frame tests give what they gave.
@@ -1360,12 +1360,18 @@ of the drafting agent (never pushed).
 
 Settled from what its author raised (pull request 200):
 
-- The install `1.3d-sw` of `gamefiles/` holds shareware 1.1, not shareware 1.3D: the first
-  table of this issue named it wrongly, and the digest `5166d6e4...` is that of a GRP of 10442980
-  bytes that no version of this project plays. The test keeps it as one digest that has no row.
-  The GRP of shareware 1.3D has 11035779 bytes and is in `docs/evidence/README.md` with the
-  SHA-1 of one download; M9-01 pins it and M9-03 gives it its row. Found by the coordinator
-  while M9-01 was prepared; the code of the pull request names no version for that digest.
+- The install that the first table of this issue called shareware 1.3D holds shareware 1.1:
+  the digest `5166d6e4...` is that of a GRP of 10442980 bytes that no version of this project
+  plays. The test keeps it as one digest that has no row. Found by the coordinator while M9-01
+  was prepared; the code of the pull request names no version for that digest.
+- On 2026-12-13, after the pull request was opened, the owner had that install renamed `1.1-sw`
+  and shareware 1.3D put into `1.3d-sw` (`docs/evidence/README.md`, "Inputs in `gamefiles/`"):
+  a GRP of 11035779 bytes with the SHA-1 `a58bdbfaf28416528a0d9a4452f896f46774a806`. It has no
+  row either until M9-03. Seen by the coordinator on `6e294ab`: the port prints
+  `GRP identified as: SHAREWARE 1.3D` on it, asks nothing and runs until it is killed after 25
+  seconds. With this change it is unknown data by the table; not run by the coordinator, with
+  or without `/y1.3d`. The loss is meant: until M9-03 the port plays no shareware data unless
+  `/y` is given, and then as the version `/y` names, with `VOLUMEONE` 0.
 - The help line (`G/game.c` 7081 at the base) is run by no test: `/y1.6` is a known letter with
   a bad value and prints no help. The sentence above is corrected.
 - The message of a success from the SHA-1 is compared by no test: the lists above say so now.

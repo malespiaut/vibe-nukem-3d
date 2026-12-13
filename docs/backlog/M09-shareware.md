@@ -6,6 +6,10 @@ The port equals the shareware 1.3D EXE on its demos. GitHub's machines download 
 run time and play those demos on Linux, macOS and Windows, in the build and from each release
 package. The shareware is never stored: not in the repository, a cache, a log or an artefact.
 
+Since 2026-12-13 the game files of the local machine hold shareware 1.3D as `1.3d-sw`
+(`docs/evidence/README.md`, "Inputs in `gamefiles/`"). A run with `DN3D_GAMEFILES` set reads it
+there and downloads nothing; the download of M9-01 is for machines that have no game files.
+
 ## M9-01 Fetch the shareware at run time
 
 - Kind: non-simulation
