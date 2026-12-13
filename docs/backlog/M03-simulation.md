@@ -1280,37 +1280,226 @@ Found by the review of pull request 198 (M3-01), not looked into: Clang warns th
 simulation code. The traces of the port are the same bytes under GCC and Clang on the 124
 lines of 1.5, so no corpus line shows a difference there.
 
-## M3-07 Reads out of range made explicit
+## M3-07 Reads before sprite[] and hittype[] as the EXE has them
 
 - Kind: fix
-- Depends: M3-02
-- Traces: may change: wherever the original reads past an array and the tree does not
-- Acceptance: `sh -c 'ctest --test-dir build -L retail --output-on-failure && python3 tools/trace/status.py --check'`
+- Depends: M3-03, M3-04
+- Traces: may change: `own/holo` alone, from a first divergence at tic 151 to `equal`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && sh tools/check/fetch_refs.sh && python3 -B tools/trace/port.py own/holo && python3 -B tools/check/converge.py --check && python3 -B tools/trace/status.py --check && ctest --test-dir build -L "retail|replay|own|unit" -j8 --no-tests=error --output-on-failure'`
 - Runs on: data
 
-Four places: the guards the tree added at `G/sector.c:886` and `G/sector.c:2715`, the `sprite[-1]`
-read (`G/game.c:4424-4430`, 2003: `GAME.C:3942`), the `bossmove` over-read (`G/game.c:9793`). For
-each, read in the 1.5 EXE which memory the access reaches (the address of the array and of what
-lies beside it) and write that as named code: the neighbour's value, not a host out-of-range read.
+Goal: where the tree's simulation code reads `sprite[-1]` or `hittype[-1]`, it reads what the
+1.5 EXE has there, by named code, and not what the host has before those arrays. This text
+replaces the paragraph written before anything was measured. Five places were looked at:
+three are this change (1, 2 and 4), one is a comment (3), one is not simulation (5).
 
-Known since M3-03 and M3-04 were brought to standard (2026-12-13), to be read in the sources
-and the EXE when this issue is: the corpus line `own/holo` (M3-03) leaves the EXE at tic 151 in
-the column `hit` and, with the fix of M3-04 applied to `bd95553`, in no other column
-(`port.py own/holo`: `first divergence at tic 151: hit differ`, the coordinator's run). Tic
-150 makes the holoduke decoy with `EGS(...,-1,10)`, an owner of -1 (`RECON: SECTOR.C:2879-2883`),
-and `EGS` reads `sprite[s_ow].picnum`, `hittype[s_ow].floorz` and `hittype[s_ow].ceilingz`
-(`RECON: GAME.C:3246`, `3259-3260`). The drafting agent of M3-03 took those reads of index -1
-for the cause; nobody read what the tree does there or what the EXE holds before `sprite[]`
-and `hittype[]`. Whether this is the third place above or a fifth is to be said then. The
-line that shows it is in the corpus: this issue moves `own/holo` to `equal`, or says why not.
+Measured by the drafting agent, 2026-12-13, on `cbc0c84` (a tree never pushed: `bd95553` with
+the first commit of pull request 204 and the changes of M3-04 and M3-05 as their drafting
+agents made them) and on its five local commits on top, with the 1.5 EXE under QEMU. Where
+the coordinator measured, the text says so. Nothing of the game files is in this text: a value
+named here is a field value at a tic, an address or an index. Line numbers of the tree are
+given twice: at `cbc0c84`, and on `7caad98` where pull request 200 left `Game/src/game.c` 90
+lines shorter.
 
-Known since M3-09 was brought to standard, to be read when this issue is: `script_read`
+**What lies before the arrays in the 1.5 EXE.**
+
+- `sprite[]` is at 0x2258a4 (`tools/oracle/addr/1.5.json`) and `palette[768]`
+  (`RECON: BUILD.H:139`) at 0x2255a4: 0x2255a4 + 768 = 0x2258a4. `sprite[-1]` is the last 44
+  bytes of `palette[]`, bytes 724 to 767. Read by the coordinator in the EXE: 0x693a9 passes
+  0x2255a4 and 768 to `kread` (`loadpalette`, `build/refs/recon-build/ENGINE.C:3135`), and
+  0x57de1 to 0x57ded write 0 to 0x2258a3, 0x2258a2 and 0x2258a1 (`RECON: PREMAP.C:1310`,
+  `palette[765] = palette[766] = palette[767] = 0`). Those three bytes are the high byte of
+  `hitag` and the two of `extra` of `sprite[-1]`; no field this issue reads. The drafting
+  agent read the 44 bytes in guest memory at tics 0, 10, 100, 149, 150, 151 and 152 of
+  `own/holo`: the same each time.
+- `hittype[]` is at 0xf0888 and `animategoal[MAXANIMATES]`, 256 bytes, at 0xf0788: the
+  function at 0x58fb0 names that address five times (`doanimations`, by the drafting agent's
+  reading of its compare, `RECON: SECTOR.C:281`). The DOS record of `hittype[]` has 71 bytes,
+  so `hittype[-1].floorz` (offset 19) is at 0xf0854, which is `animategoal[51]`, and
+  `.ceilingz` (offset 23) is `animategoal[52]`. The map load sets `animatecnt` to 0
+  (`RECON: PREMAP.C:621`) and no line of the source clears `animategoal[]`: it is written
+  at `RECON: SECTOR.C:287`, `364` and `823-824`, an entry at a time, and whole by the load
+  of a saved game (`MENUES.C:458`). Both entries were 0 at the read in `own/holo`.
+- In the port, `nm` of `build/duke3d` at `cbc0c84`: `sprite[-1].picnum` is two bytes of
+  padding after `pskybits`, `.sectnum` and `.statnum` are the two halves of `globaly1`, a
+  variable of the renderer, and `hittype[-1].floorz` and `.ceilingz` are `animategoal[59]`
+  and `[60]`. The linker decides it: AGENTS.md section 4, priority 4.
+
+**Place 1: `EGS` with an owner of -1** (`own/holo`, tic 150).
+
+- The tree, `Game/src/game.c`, `EGS` (lines 3512, 3525 and 3526 at `cbc0c84`; 3483, 3496 and
+  3497 on `7caad98`): `hittype[i].picnum = sprite[s_ow].picnum;`, `hittype[i].floorz =
+  hittype[s_ow].floorz;` and `ceilingz` likewise, with `s_ow` of -1.
+- The source: `RECON: GAME.C:3246` and `3259-3260`, in no `#if` block. The owner of -1 is
+  the holoduke decoy's, `RECON: SECTOR.C:2879-2883`.
+- The EXE: `EGS` is at 0x18850. 0x18924, `mov bx,[ebx+0x2258b2]`, reads `sprite[s_ow].picnum`;
+  0x18990 and 0x1899c, `mov ecx,[ebx+0xf089b]` and `mov ebx,[ebx+0xf089f]`, read
+  `hittype[s_ow].floorz` and `.ceilingz` (read by the coordinator too). The drafting agent
+  stopped the emulator at 0x18924 with `ebx` of 0xffffffd4: once in `own/holo`, at tic 150;
+  the word read is 22, and `animategoal[51]` and `[52]` are 0.
+- The divergence at tic 151 is `hittype[19].picnum` alone, 22 in the EXE and 0 in the port
+  (sprite 19 is the decoy); `floorz` and `ceilingz` are 0 on both sides, so the two reads of
+  `hittype[-1]` are not what `own/holo` shows. Found from the raw state of the EXE (160
+  tics) and a dump of the port's records, both deleted.
+
+**Place 2: the guard in `operatesectors`, case 23** (`Game/src/sector.c`, lines 885 to 889,
+under "Why would this ever be -1?", closed by "FIXME: CRASH HERE").
+
+- The source, `RECON: SECTOR.C:864-880`, has no guard. When no effector 11 of the sector is
+  idle the search ends with `i` of -1 and `j` of -1, and `l = sector[SECT].lotag&0x8000;`
+  reads `sprite[-1].sectnum`. `l` is used under `if(j >= 0)` alone.
+- The EXE: 0x5a39d, `movsx edx,word [eax+0x2258bc]`, reads `sprite[i].sectnum` and 0x5a3ad
+  the `lotag` of that sector (read by the coordinator). With `i` of -1 the word is bytes 748
+  and 749 of the palette, the value 17, a sector in range: nothing faults, and 0x5a3bb
+  leaves before `l` is used (the drafting agent's reading).
+- The guard gives what the EXE gives in every state: the loop leaves `i < 0` exactly when
+  `j < 0`. What the change removes is a line that is not the source's.
+- No line of the corpus reaches it with `i < 0`: 0 times in the 126 lines of 1.5 the drafting
+  agent played with a counter. A swing door used while its effectors still move would.
+
+**Place 3: `j < MAX_WEAPONS &&`** (`Game/src/sector.c`, `cheatkeys`, line 2740).
+
+- `j` is `unsigned long` (`RECON: SECTOR.C:2409`) and `j = ( (sb_snum&(15<<8))>>8 ) - 1;`
+  (2641) is 0xffffffff when no weapon key is down: 924 times in 115 lines of the corpus,
+  and 12 to 14 never (the drafting agent's counter). The guard keeps `p->gotweapon[j]` from
+  a read 4 GB away.
+- The EXE, read by the coordinator: 0x5e8f2, `cmp byte [ecx+esi+0x371],0`, reads
+  `gotweapon[j]` with a 32-bit address, which wraps to the byte before `gotweapon[]`;
+  0x5e8fa, `je 0x5eaf3`, on a zero byte; 0x5e909, `je 0x5eaf3`, when `j` is the weapon held;
+  0x5e90f and 0x5e912, `cmp ecx,0xb` and `ja 0x5eaf3`. Whatever the byte holds, a `j` above
+  11 goes to 0x5eaf3, where the guard sends it. The guard is equal to the EXE and stays; the
+  read is not made, since it decides nothing.
+- The drafting agent stopped the emulator at 0x5e8f2 in `own/holo`: at tic 150 alone, `ecx`
+  0xffffffff, the byte 0, next stop 0x5eaf3.
+
+**Place 4: `sprite[j]` in `spawn`, case WATERDRIP** (`Game/src/game.c`, line 4426 at
+`cbc0c84`, 4397 on `7caad98`).
+
+- The source: `RECON: GAME.C:4166`, `if(j >= 0 && sprite[j].statnum == 10 ||
+  sprite[j].statnum == 1)`. A sprite of the map comes with `j` of -1, and the second test
+  reads `sprite[-1].statnum`; were it 1, the block would read `sprite[-1].pal`.
+- The EXE, read by the coordinator: 0x1b12d and 0x1b130, `test ax,ax` and `jl 0x1b140`;
+  0x1b148, `cmp word [edx+0x2258be],1`, the second test; 0x1b162, `cmp byte
+  [eax+0x2258b5],1`, the `pal`. With `j` of -1 the word is bytes 750 and 751 of the palette,
+  the value 10496: neither 10 nor 1, so the `else if(j == -1)` branch runs.
+- The tree reads the high half of `globaly1` there. It is not 1 in the corpus; a change of
+  the renderer could make it so.
+- Reached 380 times in 40 lines of the corpus, each time with `j` of -1 (the counter).
+
+**Place 5: `bossmove[]` read past its end.** Not this issue's. `dobonus` (`RECON:
+GAME.C:9534` and `9579`; `Game/src/game.c` 9662 and 9707 on `7caad98`) reads `bossmove[t+2]`
+with `t` up to 30 on an array of 30. `dobonus(0)` is called by `main` alone (`RECON:
+GAME.C:8447`); the two other calls pass 1 (`GAME.C:2167`, `PREMAP.C:1017`), which jumps over
+it (`GAME.C:9556`). It is the screen after the last level of the first episode, drawn in a
+loop of its own: `domovethings()` does not run it. What lies after the array is the stack of
+`dobonus`, not read. It is M5-13's, which gains a note.
+
+**The change.**
+
+- `Game/src/duke3d.h`, after the declaration of `animategoal`. The comment, word for word:
+  "EXE 1.5 links palette[] directly before sprite[] (0x2255a4 + 768 = 0x2258a4) and
+  animategoal[] directly before hittype[] (0xf0788 + 256 = 0xf0888). The DOS record of
+  hittype[] has 71 bytes, so hittype[-1].floorz (offset 19) and .ceilingz (offset 23) are
+  animategoal[51] and [52]." Under it: `HITTYPE_DOS_BYTES` 71; `HITTYPE_M1_FLOORZ` and
+  `HITTYPE_M1_CEILINGZ`, the two entries of `animategoal`, their index computed from the
+  sizes and the offsets 19 and 23; a function `sprite_m1` that returns a `spritetype` copied
+  with `memcpy` from the last `sizeof(spritetype)` bytes of `palette`; `SPRITE_AT(n)`, which
+  is `sprite_m1()` for an `n` of -1 and `sprite[n]` otherwise; four `_Static_assert` lines
+  (`spritetype` 44 bytes, `palette` 768, `animategoal` 256, the `floorz` slot a whole entry).
+- By value and not through a pointer: the drafting agent's form casts `palette + 724` to
+  `spritetype *`, which C leaves undefined where the host does not align `palette` to 4
+  bytes. In the build of this machine it is aligned (`nm`: 0xa94260), so the drafting
+  agent's runs stand. Settled by the coordinator; the by-value form was run by the
+  coordinator alone, as said below.
+- `SPRITE_AT` knows -1 alone. No other negative index is known in these places.
+- `Game/src/game.c`, `EGS`: `hittype[i].picnum = SPRITE_AT(s_ow).picnum;`, and
+  `hittype[i].floorz = s_ow == -1 ? HITTYPE_M1_FLOORZ : hittype[s_ow].floorz;`, `ceilingz`
+  likewise.
+- `Game/src/game.c`, `spawn`, case WATERDRIP: the second `sprite[j].statnum` and the
+  `sprite[j].pal` become `SPRITE_AT(j).statnum` and `SPRITE_AT(j).pal`; the first test, under
+  `j >= 0`, stays.
+- `Game/src/sector.c`, case 23: the guard and its two comments go; the line is `l =
+  sector[SPRITE_AT(i).sectnum].lotag&0x8000;`.
+- `Game/src/sector.c`, `cheatkeys`: a comment before the `else if(j < MAX_WEAPONS && ...`
+  line, word for word: "j is 0xffffffff when no weapon key is down and 12 to 14 when bits 8
+  to 11 of the input hold 13 to 15. EXE 1.5 0x5e8f2 reads gotweapon[j] with a 32-bit
+  address; 0x5e8fa and 0x5e912 send j above 11 to 0x5eaf3, where this guard sends it too:
+  the read decides nothing."
+- `tests/corpus-status.txt`: `own/holo equal`.
+- `tools/check/converge.json` and the allowlists as `converge.py` asks: in the spike the
+  counts held (the guard's hunk of `sector.c` gives way to another). No other file.
+- No new line over 100 columns: `style.py --check` against the base exits 0. The comments
+  given word for word are broken where the author needs.
+- This is the 1.5 layout. 1.4 and 1.3D have their own (M4, M8).
+
+**The proof** (AGENTS.md section 5, a fix toward vanilla). Place 1: `own/holo` leaves the
+EXE at tic 151 before and is `identical` after. Places 2 and 4 change no line of the corpus
+and no demo can show them: the guard equals the EXE, and the host's value is neither 1 nor
+10. Their proof is the `RECON:` lines above and, for what lies before `sprite[]`, which no
+source decides, the EXE addresses with their disassembly in the pull request, those routines
+and no more of the EXE. Place 3 is a comment.
+
+**Measured.** By the drafting agent, GCC 16.2.1, other agents running:
+
+- `port.py own/holo` on `cbc0c84`: `first divergence at tic 151: hit differ`, exit 1; on the
+  spike `identical: 171 tics`, exit 0.
+- The 126 lines of 1.5 played with the spike: each `identical`, `own/walk` (600 tics) and
+  `own/crane` (572) among them.
+- The command on `cbc0c84`, the build made: exit 1 in 6 seconds. On the spike: exit 0 in 168
+  seconds, `identical: 171 tics`, `converge.py: the counts of tools/check/converge.json
+  hold`, `100% tests passed out of 150`.
+- `baseline.py --check cbc0c84`: exit 0.
+
+By the coordinator, in a worktree of its own, GCC 16.2.1, load near 25:
+
+- The command on `cbc0c84`: exit 1 in 76 seconds from an empty tree, `first divergence at
+  tic 151: hit differ`. On the spike (`7a5adaf`, the pointer form): exit 0 in 263 seconds,
+  `identical: 171 tics`, the `converge.py` line, `100% tests passed out of 150`.
+- On the spike with `sprite_m1` by value and `.` for `->` at the four reads: exit 0 in 334
+  seconds, the same three lines; `baseline.py --check cbc0c84` exit 0.
+- `style.py --check cbc0c84` on the spike: exit 1, `Game/src/duke3d.h column 6 was 4` and
+  `Game/src/sector.c column 30 was 27`. The two macro lines and the three comment lines of
+  the spike are over 100 columns; the drafting agent did not run that check. With the index
+  in a macro of its own and the comment on four lines: `style.py --check`, `converge.py
+  --check` and `baseline.py --check` exit 0, `port.py own/holo` says `identical: 171 tics`,
+  `ctest -L "own|unit"` passes 25 of 25. The whole command was not run again on that last
+  form, which differs from the one before in line breaks and one macro name.
+- Not run by the coordinator: the breaks, Clang, the cross build, a tree with M3-04 and
+  without M3-05, and anything on `master`, where neither M3-03 nor M3-04 is merged. The
+  numbers are made again on `master` before an author starts.
+
+**Tested by the acceptance command**, each broken once by the drafting agent on the spike:
+
+- `EGS` reads `sprite[s_ow].picnum` again: `port.py own/holo` exits 1, `first divergence at
+  tic 151: hit differ`.
+- The 44 bytes taken one byte higher in `palette`: the same.
+- `HITTYPE_DOS_BYTES` 72: the build fails on the assertion of the `floorz` slot.
+- The `own/holo` line of `tests/corpus-status.txt` put back to 151: `status.py --check`
+  fails.
+- The guard `j < MAX_WEAPONS &&` taken out: `port.py own/holo` exits 1, `equal for 151 tics,
+  then lengths differ: 171 vs 151` (the port stops at tic 150).
+
+**Not tested by it:**
+
+- `floorz` and `ceilingz` of `EGS`: taken back to `hittype[s_ow]`, or the index 51 changed,
+  `own/holo` stays `identical`; both entries are 0 there.
+- Place 4, taken back to `sprite[j]`, and place 2, taken back to `sector[SECT]` with the
+  guard out: every line the drafting agent played stays `identical`.
+- The comment of place 3.
+- That the 44 bytes are the same in every play: they are read from a file at start-up and
+  three of them are then set to 0; `own/holo` alone was read in the emulator.
+- 1.4 and 1.3D.
+
+**Not here:** place 5. Any other read before an array in the simulation files: these five
+places alone were looked at. The words of the CON script that are no script address (the
+note below). A demo for place 2: it could change no trace.
+
+Known since M3-09 was brought to standard, to be read when a play shows it: `script_read`
 and `script_from_word` of M3-09 stop the program when a word that is no script address is
 read as one. Two such words are known (M3-09, "Why addresses"): the counter of the pipe bomb
 and the action word 2048 that the tree's `FIX_00093` sets to 0. Where a play of the EXE is
 found to read through one, what it reads is this issue's kind of read. None is known in the
-corpus.
-
+corpus, and this change does not look for one.
 
 ## M3-08 CON compiler as the original
 

@@ -224,6 +224,15 @@ menus with one save present, the help and credits pages and the quit prompt to `
 with their EXE checksums, and make the port equal on each. One pull request per screen that needs
 a code change; screens that are already equal may share one.
 
+Known since M3-07 was brought to standard (2026-12-13), not looked into: in the screen after
+the last level of the first episode, `dobonus` reads `bossmove[t+2]` with `t` up to 30 on an
+array of 30 (`RECON: GAME.C:9534` and `9579`; `Game/src/game.c` 9662 and 9707 on `7caad98`).
+What lies after the array on the stack of `dobonus` in the 1.5 EXE was not read; the tree
+reads past its own array there. `dobonus(0)` is called by `main` alone (`RECON:
+GAME.C:8447`), so no trace shows it. The frame of that screen, which this issue adds, shows
+it or does not; where it does, the read becomes explicit code that cites the EXE address,
+as M3-07 did for `sprite[-1]`.
+
 ## M5-14 1.4 screens and start-up
 
 - Kind: drawing
