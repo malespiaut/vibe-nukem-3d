@@ -13,7 +13,9 @@ directory, which is deleted at exit. QEMU's own temporary files go there too (TM
 the directory is made, after SIGTERM or SIGHUP the emulator is stopped, the directory deleted and
 the exit status is 1; after SIGINT, where it is not ignored, the same is done and the tool dies of
 the signal. Not when the signal comes while the directory is made or deleted or the emulator is
-started or stopped, nor for a second signal that comes while the first is handled. With
+started or stopped, nor for a second signal that comes while the first is handled. For a signal
+that comes from the end of the deletion on, while the trace is written and Python ends, no exit
+status and no trace is claimed. With
 --grpcon, GAME.CON and USER.CON of the copy are replaced by the files of those names in its GRP.
 With --replay, bytes 5 and 6 of the copy's demo, the volume and the level it plays counted from 0
 (RECON: GAME.C:8537 and 8538), are set from --map: E2L3.MAP gives 1 and 2. With --demo-file FILE,
