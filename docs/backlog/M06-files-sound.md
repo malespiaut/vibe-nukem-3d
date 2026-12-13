@@ -120,6 +120,10 @@ start-up, no lock held while mixing. Unit test: a known VOC through the mixer at
 two pans gives the checksums the test names; with `DN3D_UNTIMED` the samples produced per tic are
 the same every run.
 
+Known before it starts: above its last include, `tests/unit/test_sound_off.c` says that the
+game headers `music.h` includes bring in `<assert.h>`. Since M2-17 none does (seen by its
+review). The comment goes with that file, or is corrected, here.
+
 ## M6-09 OPL music
 
 - Kind: non-simulation

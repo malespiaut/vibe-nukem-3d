@@ -2615,6 +2615,31 @@ Settled from what its author raised (pull request 191):
 - The author ran no trace test: for this kind the compiled code is the proof (AGENTS.md,
   section 5). The review runs them (`SKEPTIC.md`, rows 2 and 3).
 
+Seen by its review, left as it is (pull request 191, accepted, merged as `e64ec85`):
+
+- No row. Seven breaks, each a commit run through the whole command, each killed. The 123
+  traces of the port are the same bytes on base and head, and `duke3d` is the same file
+  when both are built in one directory.
+- "A missing one": each of the four includes and ten definitions of `platform.h`, made an
+  empty line in turn, stops the build, in the files the table names. No break of that case
+  builds, so the build is what kills it.
+- A comment the change makes false, in a file this issue does not touch: above its last
+  include, `tests/unit/test_sound_off.c` says that the game headers bring in `<assert.h>`.
+  None does now (`gcc -H`: twice on base, not at all on head). M6-08 has the sentence.
+- Beyond the list, one break passed every part after `bincmp.sh`: `unix_compat.h` exempted
+  by the end of its path in place of `NOTICE_EXEMPT`. The file is gone, so nothing is left
+  to exempt.
+- The author showed its run before the change on `fcc2250` and gave that commit to
+  `baseline.py` and `style.py`; the merge base of its head is `0a356fe`. The two differ in
+  `docs/`, `tools/trace/port.py` and `tools/trace/test_port.py` alone, and the review's runs
+  against `0a356fe` say the same.
+- Seen by the coordinator on the head, outside what this issue covers: the headers of
+  MinGW-w64 use `__int64` themselves, and the definition of `platform.h` breaks them. The
+  measurements are under M2-12.
+- On `e64ec85` the acceptance command exits 0 in 80 seconds: `bincmp: 367 objects equal`
+  (the merge base of `master` with itself is the same commit: that part compares nothing
+  there), the 22 cases, `self-test passed`, `licences: no finding in 322 files`.
+
 Not here: the other branches under `PLATFORM_WIN32`, `PLATFORM_DOS` and `PLATFORM_MACOSX`
 (`G/duke3d.h:58-64` and `70-72`, `G/global.c`, `G/global.h`, `E/display.c`, `E/engine.c`); the
 `assert` of the original files, whichever macro it is; `G/dukeunix.h` itself.
