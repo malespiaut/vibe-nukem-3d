@@ -39,8 +39,6 @@ void     kdfread(void *buffer, size_t dasizeof, size_t count, int32_t fil);
 void     dfread(void *buffer, size_t dasizeof, size_t count, FILE *fil);
 void     dfwrite(void *buffer, size_t dasizeof, size_t count, FILE *fil);
 
-int      getGRPcrc32(int grpID);
-
 char*    getGameDir(void);
 void     setGameDir(char* gameDir);
 
