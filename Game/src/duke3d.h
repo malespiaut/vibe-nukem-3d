@@ -73,12 +73,9 @@ Prepared for public release: 03/21/2003 - Charlie Wiederhold, 3D Realms
 
 
 #include "function.h"
-
-//  FIX_00022: Automatically recognize the shareware grp (v1.3) + full version (1.3d) +
-//             atomic (1.4/1.5 grp) and the con files version (either 1.3 or 1.4) (JonoF's idea)
+#include "version.h"
 
 extern uint8_t  conVersion;
-extern uint8_t  grpVersion;
 
 
 #define RANCID_ID 1
@@ -93,25 +90,15 @@ extern uint8_t  grpVersion;
 
 #define MAX_KNOWN_GRP 4
 
-enum
-{
-	UNKNOWN_GRP = 0,
-	SHAREWARE_GRP13,
-	REGULAR_GRP13D,
-	ATOMIC_GRP14_15,
-	DUKEITOUTINDC_GRP
-};
-
 #define CRC_BASE_GRP_SHAREWARE_13	0x983AD923
 #define CRC_BASE_GRP_FULL_13		0xBBC9CE44
 #define CRC_BASE_GRP_PLUTONIUM_14	0xF514A6AC
 #define CRC_BASE_GRP_ATOMIC_15		0xFD3DCFF1 
 
-// implies  conVersion == 14 or conVersion == 15
-#define PLUTOPAK  (!VOLUMEONE && !VOLUMEALL) 
-#define VOLUMEONE (getGRPcrc32(0)==CRC_BASE_GRP_SHAREWARE_13)
-// VOLUMEALL = 1.3d full
-#define VOLUMEALL (getGRPcrc32(0)==CRC_BASE_GRP_FULL_13 || (conVersion == 13 && getGRPcrc32(0)!=CRC_BASE_GRP_SHAREWARE_13 && getGRPcrc32(0)!=CRC_BASE_GRP_PLUTONIUM_14 && getGRPcrc32(0)!=CRC_BASE_GRP_ATOMIC_15))
+// From game_version (version.h). No row of its table is shareware yet: VOLUMEONE is 0.
+#define VOLUMEONE (0)
+#define VOLUMEALL (game_version == VERSION_1_3D)
+#define PLUTOPAK  (game_version >= VERSION_1_4)
 
 #define SCREENSHOTPATH "screenshots"
 

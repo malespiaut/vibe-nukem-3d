@@ -999,6 +999,58 @@ Settled from what its author raised (pull request 204, head `f8f6972`):
   (`git merge-tree`) and was not merged by its author. `ctest -L unit` holds one test more
   there.
 
+Changed after the first review (pull request 204, rejected on `f8f6972`), 2026-12-13:
+
+- The one reason, row 12: `play_all` of `covered.py` lets the play of a line whose name
+  starts with `own/` be other than `identical` in both forms. `covered.py BASE HEAD` plays
+  `own/walk`, which the status file calls `equal`, and on `f8f6972` it no longer exits 2
+  when that play is not `identical`. The review changed one digit of line 1 of
+  `tests/traces/own/walk.trace` in a scratch tree: the tool of `f8f6972` printed `own/walk:
+  first divergence at tic 0: seed differ` and exited 0; the tool of `cb6f7f2` on the same
+  tree exited 2 with `covered.py: not identical on the coverage build: own/walk`.
+- This text shares the cause: it gave the tolerance to `--reached` by the subject of one
+  sentence, said nowhere that the other form keeps its refusal, and listed no test of it.
+- What holds from now on: `covered.py BASE HEAD` exits 2 with `not identical on the coverage
+  build:` and the names for the play of any line that is not `identical`, an `own/` line
+  among them, as on `cb6f7f2`. `--reached` alone lets the play of an `own/` line be other
+  than `identical`; for any other line it exits 2 the same way. The sentence of the
+  docstring on the `BASE HEAD` form, "a play whose line is not `identical` is exit 2 with
+  its name", stays as it is and is true again; the docstring of `play_all` says which form
+  lets what pass.
+- `--self-test` gains three cases on canned results of plays, with no build and no game
+  file, each printed as `FAILED: NAME` when it fails, like the cases it has. One: the
+  `BASE HEAD` form, `own/walk` given a line that is not `identical` and every other play
+  `identical`: refused, exit 2, the message naming `own/walk`. Two: the `--reached` form,
+  an `own/` line not `identical` and every other `identical`: not refused. Three: the
+  `--reached` form, a line that is no `own/` line not `identical`: refused, the message
+  naming it. How the judgement is cut out of `play_all` so that a case can give it canned
+  results is the author's; the review replaced `play` by a stand-in, and a function that
+  judges the names and lines of finished plays needs none.
+- "Tested by the acceptance command" gains two: the `own/` clause put back on the `BASE
+  HEAD` form fails case one of `--self-test`; taken from the `--reached` form it fails case
+  two, and the last part of the command exits 2 as this text had it. "The check of the text
+  left out" in that list is the comparison inside `check_text`: left out, `--self-test`
+  fails with `FAILED: check_text other text` (the review's run).
+- "Not tested by it" gains one: the call of `check_text` in `main_reached`. Left out,
+  `--self-test` passes (the review's run), and so does the command, which gives the right
+  texts (read by the review, not run). By hand on `f8f6972` the review saw the refusal:
+  `--reached "Game/src/actors.c:1337=s->extra--;"` exits 2 before any build with
+  `Game/src/actors.c:1337 holds 's->extra++;', not 's->extra--;'`.
+- The answer changes `tools/check/covered.py` alone. No merge is asked: the branch merges
+  into `15961bf` (`git merge-tree`, the coordinator's run), which pull request 203 moved in
+  `tools/oracle/dostrace.py` and `tools/oracle/selftest.sh`. The part `regen.sh --check
+  --only own/` of the command runs that tool: the review runs the command in the merged
+  tree.
+- From the review, left as they are. A LINE past the end of FILE given without `=TEXT` is
+  refused after the build and the plays, as `is no code`, and not before (read, not run).
+  Five more single changes of `covered.py` that this text does not list each fail
+  `--self-test`. `frames_1.5/demo1` fails in `build-clang` on the base, on the head and in
+  the merged tree alike. The review's numbers on `f8f6972`: the command exits 0 in 399
+  seconds and in 346, and in 423 in the merged tree of `ad5da05`; `ctest -L
+  "retail|retail14|retail13|replay|own|selfframes"` passes 131 of 131 in `build` and 130 of
+  131 in `build-clang`; the 124 traces the port writes on the base are the same bytes on
+  the head; its breaks a to o, each killed by the part this text names.
+
 ## M3-04 Restore the three IFMOVING statements
 
 - Kind: fix
