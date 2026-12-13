@@ -1819,6 +1819,11 @@ comments, strings and character constants blanked; the libraries are those of a 
   `libGame.a` defines. `libEngine.a` imports six names that `libGame.a` defines:
   `BFullScreen`, `Error`, `SafeFileExists`, `ScreenMode`, `faketimerhandler`, `keyhandler`.
   A check of the sources does not see them.
+- On a scratch tree with the change of M2-15 (2026-12-13, on the merge of M2-06) the same
+  script finds no `SDL_` name and no SDL header in `Game/src` and `Engine/src`.
+  `CMakeLists.txt` there still links `Game` and `Engine` with `SDL3::SDL3-static`, which is
+  what gives their files SDL's include directory: without the two lines a file of theirs
+  that includes an SDL header does not compile. Not tried.
 - Not measured: the tree with M2-06, M2-15, M2-16 and M2-18, on which the check must pass;
   a call made through a macro or a pointer.
 
