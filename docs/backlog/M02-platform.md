@@ -1673,6 +1673,25 @@ the cause again:
 - Measured there: CMake 3.24.0 configures and builds, 3.23.3 stops at
   `cmake_minimum_required`; a first configure without network stops at the SDL3 download.
 
+Seen by its third review, left as it is (pull request 182, accepted):
+
+- The edge of the limit. With a signal put on the one `rmdir` of the directory itself, the
+  last system call of the removal, nothing is left and the line `self-test passed` is not
+  printed. In 33 runs of 33 with the signal 0 to 6 ms after the last case the directory is
+  left, as the docstring says; 8 ms after it the removal had ended. In mid-run, 84 runs,
+  nothing is left.
+- Breaks that pass the command, beyond the listed cases: `Engine/` taken out of the
+  directories of the exception's identifier; `.h`, `.cmake` and `CMakeLists.txt` each no
+  longer a source file; the test of the comment mark; a released text that is there and not
+  tracked; the notice asked of all of `Engine/`; the two handlers and the `finally` removed.
+- The notice is asked as three lines one after the other; the table says "in that order".
+  No file of the tree has a line between them.
+- 63 breaks of the listed things killed. The two released texts are the fetched files byte
+  for byte, as stored and as checked out.
+- On the merged `master` (`b7a500a`, with M2-07 and M1-13) the acceptance command exits 0
+  in 62 seconds: 23 cases and `self-test passed`, `licences: no finding in 323 files`,
+  `bincmp: 364 objects equal` against the commit before the merge.
+
 Not here: the 14 files of `Game/src` that name no licence (`console.c console.h cvars.c
 cvars.h cvar_defs.c cvar_defs.h` go with M5, `DbgHelp.h` and `dukewin.h` with M2-17;
 `dukeunix.h game.h global.h joystick.h premap.h sounddebugdefs.h` stay as they are, under
