@@ -12,11 +12,13 @@ temporary directory that holds links to the GRP, to the demo and to each of DEFS
 USER.CON that the install has, $DN3D_GAMEFILES/1.5/c-drive/DUKE3D, and a copy of
 tools/oracle/duke3d.cfg. For a replay, a line whose name has an @, the demo there is a copy, not a
 link, whose bytes 5 and 6 are the volume and the level of the line's MAP less 1 (E2L3: 1 and 2);
-its committed trace is short. A
-relative DN3D_GAMEFILES is read from the directory port.py was started in. Stops the port when
-its trace has the corpus line's TICS lines and it has not exited 5 seconds later, after 600
-seconds, or on TERM, HUP or INT, and removes the directory. Compares the first TICS lines with
-tests/traces/NAME.trace; a tic the port did not reach differs.
+its committed trace is short. For a line whose name starts with own/, the demo there is the file
+tools/trace/mkdemo.py makes of its script, tests/demos/ and the rest of the name with .txt added,
+made in the directory, not linked; its committed trace is full. A relative DN3D_GAMEFILES is
+read from the directory port.py was started in. Stops the port when its trace has the corpus
+line's TICS lines and it has not exited 5 seconds later, after 600 seconds, or on TERM, HUP or
+INT, and removes the directory. Compares the first TICS lines with tests/traces/NAME.trace; a
+tic the port did not reach differs.
 
 Without --equal-tics and --seed-tics: exit 0 when every tic is equal, else 1 with the first line
 tracediff.py prints.
@@ -24,7 +26,8 @@ tracediff.py prints.
 --seed-tics N: the seed column of tics 0 to N-1 equal. Both options given: both must hold.
 Exit 2 with one line on stderr on a usage error, a name that is no 1.5 line of the corpus, a
 replay with --equal-tics or --seed-tics (a short trace has no columns), a replay whose MAP is
-not ExLy, DN3D_GAMEFILES not set or the port missing.
+not ExLy, an own line whose script cannot be read or is refused, DN3D_GAMEFILES not set or the
+port missing.
 TERM, HUP or INT from the start of main until main checks for one, after the port has been
 stopped and its trace read: exit 1 with nothing on stdout, after the port is stopped and the
 directory removed; with a usage error found as well, exit 2. Just before that check they are
@@ -47,6 +50,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
+import mkdemo  # noqa: E402
 import tracediff  # noqa: E402
 
 COLUMNS = ("seed", "pos", "ang", "ps", "nspr", "spr", "sec", "wal", "hit")
@@ -117,10 +121,20 @@ def copy_replay(src, dst, map_name):
         f.write(data)
 
 
-def run_port(exe, install, demo, replay_map, tics, tmp):
+def own_demo(name):
+    """The demo mkdemo.py makes of the script of the own line name; a usage error without one."""
+    path = mkdemo.script_path(ROOT, name)
+    try:
+        return mkdemo.demo_from_script(path)
+    except (mkdemo.Refused, OSError, UnicodeError) as e:
+        usage_error(mkdemo.script_error(path, e))
+
+
+def run_port(exe, install, demo, replay_map, made, tics, tmp):
     """The complete lines the port wrote in tmp, at most tics of them.
 
-    replay_map is None, or the map the copy of the demo is made to play.
+    replay_map is None, or the map the copy of the demo is made to play. made is None, or the
+    bytes of the demo, written in tmp.
     [] without starting the port when a signal came before; a signal while it runs stops it.
     """
     demo_file = demo.lower()
@@ -128,7 +142,10 @@ def run_port(exe, install, demo, replay_map, tics, tmp):
     for con in ("DEFS.CON", "GAME.CON", "USER.CON"):
         if os.path.isfile(os.path.join(install, con)):
             os.symlink(os.path.join(install, con), os.path.join(tmp, con))
-    if replay_map is None:
+    if made is not None:
+        with open(os.path.join(tmp, demo_file), "wb") as f:
+            f.write(made)
+    elif replay_map is None:
         os.symlink(os.path.join(install, demo), os.path.join(tmp, demo_file))
     else:
         copy_replay(os.path.join(install, demo), os.path.join(tmp, demo_file), replay_map)
@@ -224,6 +241,7 @@ def main(argv):
     replay_map = map_name if "@" in a.name else None
     if replay_map and (a.equal_tics is not None or a.seed_tics is not None):
         usage_error("%s is a replay: its short trace has no columns to compare" % a.name)
+    made = own_demo(a.name) if a.name.startswith("own/") else None
     gamefiles = os.environ.get("DN3D_GAMEFILES")
     if not gamefiles:
         usage_error("DN3D_GAMEFILES is not set")
@@ -236,7 +254,7 @@ def main(argv):
     tmp = tempfile.mkdtemp(prefix="port-")
     try:
         install = os.path.join(gamefiles, "1.5", "c-drive", "DUKE3D")
-        port = run_port(exe, install, demo, replay_map, tics, tmp)
+        port = run_port(exe, install, demo, replay_map, made, tics, tmp)
         if hasattr(signal, "pthread_sigmask"):
             signal.pthread_sigmask(signal.SIG_BLOCK, STOP_SIGNALS)
         if stopped:

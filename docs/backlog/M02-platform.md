@@ -3331,7 +3331,7 @@ lines, which `port.py` does not play.
 - Kind: non-simulation
 - Depends: M2-08, M2-15, M2-17, M2-18
 - Traces: unchanged
-- Acceptance: `sh -c 'cmake -B build-mingw -S . -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++ && cmake --build build-mingw -j8 && ctest --test-dir build-mingw -L unit --no-tests=error --output-on-failure -j8 && ! ctest --test-dir build-mingw -N | grep -q -E ": (regen_test|trace_tools|frame_tools|trace_[0-9]|frames_)" && x86_64-w64-mingw32-objdump -p build-mingw/duke3d.exe > build-mingw/duke3d.pe && grep -q -E "^ImageBase[[:space:]]+0000000000400000$" build-mingw/duke3d.pe && grep -q -E "^DllCharacteristics[[:space:]]+00000100$" build-mingw/duke3d.pe && ! grep "DLL Name" build-mingw/duke3d.pe | grep -v -i -E "(kernel32|user32|gdi32|advapi32|imm32|ole32|oleaut32|setupapi|shell32|version|winmm|api-ms-win-crt-[a-z-]+-l1-1-0)\.dll$" | grep -q . && { sh tools/check/bincmp.sh "$(git merge-base origin/master HEAD)" HEAD > build-mingw/bincmp.out; [ $? -le 1 ]; } && ! grep -E "^[^ ]+: differs" build-mingw/bincmp.out | grep -v -E "^(CMakeFiles/plat\.dir/Platform/src/plat_frame\.c\.o|CMakeFiles/test_plat_(file|frame|path)\.dir/tests/unit/test_plat_(file|frame|path)\.c\.o|test_plat_(frame|path)): differs" | grep -q .'`
+- Acceptance: `sh -c 'cmake -B build-mingw -S . -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++ && cmake --build build-mingw -j8 && ctest --test-dir build-mingw -L unit --no-tests=error --output-on-failure -j8 && ! ctest --test-dir build-mingw -N | grep -q -E ": (regen_test|trace_tools|frame_tools|trace_|frames_)" && x86_64-w64-mingw32-objdump -p build-mingw/duke3d.exe > build-mingw/duke3d.pe && grep -q -E "^ImageBase[[:space:]]+0000000000400000$" build-mingw/duke3d.pe && grep -q -E "^DllCharacteristics[[:space:]]+00000100$" build-mingw/duke3d.pe && ! grep "DLL Name" build-mingw/duke3d.pe | grep -v -i -E "(kernel32|user32|gdi32|advapi32|imm32|ole32|oleaut32|setupapi|shell32|version|winmm|api-ms-win-crt-[a-z-]+-l1-1-0)\.dll$" | grep -q . && { sh tools/check/bincmp.sh "$(git merge-base origin/master HEAD)" HEAD > build-mingw/bincmp.out; [ $? -le 1 ]; } && ! grep -E "^[^ ]+: differs" build-mingw/bincmp.out | grep -v -E "^(CMakeFiles/plat\.dir/Platform/src/plat_frame\.c\.o|CMakeFiles/test_plat_(file|frame|path)\.dir/tests/unit/test_plat_(file|frame|path)\.c\.o|test_plat_(frame|path)): differs" | grep -q .'`
 - Runs on: any
 
 Split off M2-12, which keeps the workflow on GitHub. Goal: MinGW-w64 GCC, run on Linux, builds the
@@ -3443,6 +3443,7 @@ declares otherwise.
 | `Game/src/game.c` | the two `#ifdef _WIN32` (the include of `windows.h`, and the arm of `findGRPToUse` for `FindFirstFile`) become `#ifdef PLATFORM_WIN32`, so that Windows takes the other arm, the one with `plat_opendir` and `d_namlen` | arm |
 | `Game/src/global.c` | `#if PLATFORM_UNIX` before `strlwr` becomes `#if PLATFORM_UNIX && !defined(_WIN32)`: the five functions go; nothing in the tree calls them and the C library has them | function the system declares otherwise |
 | `Platform/src/plat_file.c` | `#include <limits.h>` and `<string.h>`; `HOST_COUNT(count)`: the count clamped to `INT_MAX` under `_WIN32`, as it stands elsewhere, used by `plat_read` and `plat_write`; `HOST_BINARY`: `_O_BINARY` under `_WIN32`, 0 elsewhere, ORed to the flags in both `open` calls of `plat_open`; `plat_lseek` calls `_lseeki64`, `plat_mkdir` `mkdir(name)`, `plat_fseek` `_fseeki64`, under `_WIN32`; `plat_fopen` puts a `b` after the mode when it has none (`assert` on a mode of 7 characters or more), under `_WIN32`. A comment says what text mode does | platform layer |
+| `Platform/src/plat_file.h` | two comments, each on the lines it stands on, no line added. The first, two lines: `The file and directory functions of the C library. Without _WIN32 each calls the function of its` and `name with the arguments it got and returns its result; plat_file.c has the Windows arms.` The one above `plat_mkdir`: `mkdir with the mode 0777; with no mode under _WIN32.` | comment |
 | `Platform/src/plat_frame.c` | `fopen(path, "a")` becomes `fopen(path, "ab")`, and the comment above says why | platform layer |
 | `tests/unit/test_plat_file.c`, `test_plat_path.c`, `test_plat_frame.c` | as the three tables below say | test |
 | No other file | `plat_path.c`, `plat_clock.c`, `plat_host_sdl.c`, `plat_input.c`, `plat_video.c`, the headers of `Platform/src` and `draw.c` build and pass as they are; no file of `Game/src` or `Engine/src` outside the rows above | |
@@ -3477,8 +3478,8 @@ The two offset rows make a sparse file of 4 GiB under the directory for temporar
 |---|---|---|
 | files made | `plain.txt`, `UPPER.CON`, `Sub/File.TXT`, `Sub/Deep/x.dat` (4) | those and `back\slash.txt` (5) |
 | rows of the table | 26: the row `back\slash.txt` is left out | 27 |
-| a row whose given name `access(given, F_OK)` finds | the name given, unchanged (15 of the 26 rows: `PLAIN.TXT`, `upper.con`, `SUB/FILE.txt`, `sub\file.txt`, `Sub\File.TXT`, `SUB\DEEP\X.DAT`, `sub/deep`, `SUB\`, `sub/DEEP/`, `SUB/deep\`, `SUB//FILE.TXT`, `./PLAIN.TXT`, `Sub/../PLAIN.TXT`, `SUB/../UPPER.con`, `\`) | the table's second column |
-| a row it does not find (11 of the 26: `""`, `plain.txt`, `missing.txt`, `Sub/File.TXT`, `sub/missing.txt`, `sub\missing\x.dat`, `nope\x\y`, `SUB/`, `PLAIN.TXT/more/x`, `PLAIN.TXT/more/x\y`, `/`) | the table's second column | the same |
+| a row whose given name `access(given, F_OK)` finds | the name given, unchanged (19 of the 26 rows. Fifteen differ from elsewhere: `PLAIN.TXT`, `upper.con`, `SUB/FILE.txt`, `sub\file.txt`, `Sub\File.TXT`, `SUB\DEEP\X.DAT`, `sub/deep`, `SUB\`, `sub/DEEP/`, `SUB/deep\`, `SUB//FILE.TXT`, `./PLAIN.TXT`, `Sub/../PLAIN.TXT`, `SUB/../UPPER.con`, `\`. Four are found elsewhere too and their second column is the name given: `plain.txt`, `Sub/File.TXT`, `SUB/`, `/`) | the table's second column |
+| a row it does not find (7 of the 26: `""`, `missing.txt`, `sub/missing.txt`, `sub\missing\x.dat`, `nope\x\y`, `PLAIN.TXT/more/x`, `PLAIN.TXT/more/x\y`) | the table's second column | the same |
 | the absolute row, `<dir>/SUB/FILE.TXT` | unchanged | `<dir>/Sub/File.TXT` |
 | `PLAIN.TXT/more` | `plain.txt/more` | `plain.txt/more` |
 | the directories of the test | made by `plat_mkdir`, which is `mkdir(name, 0777)` on Linux | the same |
@@ -3518,7 +3519,9 @@ variable; the file the test reads is opened with `"rb"`, so that a CR LF in it s
   `DYNAMICBASE`, and the DLLs `duke3d.exe` imports; that the tests of the host are left out of a
   cross build (their names are not among its tests); that no object of `Game/src`, `Engine/src` or
   the rest of `Platform/src` changes on Linux.
-- Not tested by it: that no other test is left out of a cross build (the 19 names above are read in
+- Not tested by it: the include of `windows.h` in `game.c`, which goes under `PLATFORM_WIN32`
+  with the arm of `findGRPToUse` (put back under `_WIN32` the tree builds and the tests pass);
+  that no other test is left out of a cross build (the 19 names above are read in
   `ctest --test-dir build-mingw -N`); a real Windows; a real window; what Wine does not show (the
   NTFS rules for a sparse file, the rights of a file, `TEMP` on a machine that has none); the clamp
   of `HOST_COUNT` (a count over 2,147,483,647 bytes needs a buffer of 2 GiB); `plat_stat` of a file
@@ -3563,3 +3566,48 @@ change `style.py --check fc3ca91` and `baseline.py --check fc3ca91` exit 0 (`not
 MB, 380 of them the Wine prefix. The scratch change merged with `a01b398` (no conflict), from
 a tree with no `build-mingw/`: exit 0 in 112 seconds, 19 of 19, `bincmp.sh` naming the five
 files above and no other; `layers.py` exits 0 there, `no finding in 100 files`.
+
+Settled from what its author raised (pull request 197):
+
+- `Platform/src/plat_file.h` joined the table of the change after the author reported that
+  its first comment and the one above `plat_mkdir` are false on Windows once `plat_file.c`
+  has its arms. No object moves by it: `bincmp.sh` names the same five files.
+- Under Wine `access` finds 19 of the 26 rows and the absolute row. The table of
+  `test_plat_path.c` above said 15 and listed four found names as not found; their expected
+  name is the name given either way, and the test applies the rule at run time. The two rows
+  are corrected.
+- Before the change `test_plat_file` fails at a third place under Wine: the size after
+  `plat_fflush`, 13 bytes for 11 in text mode. The list under "What the tree has" lacks it.
+- The include of `windows.h` in `game.c` put back under `_WIN32`: the tree builds and the 19
+  tests pass. The change stands, so that no arm of the game is switched by a macro the
+  compiler defines itself, and it is listed as not tested. "Each error above" is each line
+  that fails to compile; that include is none.
+- `chdir("..")` of `test_plat_path.c` stands in a function that also runs from `SIGABRT`
+  and asserts nothing. Its result goes into a local that is cast to `void`: the author
+  reports that the C library of Linux marks `chdir` must-use where `_FORTIFY_SOURCE` is set
+  and that a cast of the call does not silence GCC there. A directory left behind fails the
+  last assertion of `main`. No departure.
+- The body of `if(NOT CMAKE_CROSSCOMPILING)` is not indented, so that the lines of the tests
+  are not changed lines. No departure. The file `wine-env.reg` starts with `REGEDIT4`; the
+  table gives its values and not its first line. No departure.
+- `bincmp.sh` compares commits: a break of the compiled code reaches it as a commit of a
+  scratch worktree, not as a change of the working tree.
+- The author's numbers, to be compared with the review's, on `6d4c047`: the command exits 0
+  in 166 seconds from a tree with no `build-mingw/` and in 154 on what that left, `100% tests
+  passed out of 19`, `ImageBase 0000000000400000`, `DllCharacteristics 00000100`, 23 DLL
+  names, `bincmp.out` naming the five files; before the change exit 2 in 37 seconds. On Linux
+  22 of 22 `unit`, 6 of 6 `retail|selfframes`, 120 of 120 replays. `1.5/demo1` under Wine:
+  `identical: 2706 tics`. 28 breaks: 24 killed; the four that pass are the guard of
+  `O_BINARY`, `TEMP` in each of the two tests, and the include of `windows.h`.
+- M3-02 landed (`6e294ab`) while the review of this change waited. Its test `trace_own/walk`
+  matched no name of the acceptance command, which had `trace_[0-9]`: the command has
+  `trace_` now, which names each test of the corpus and `trace_tools`, and not `test_trace`
+  (the pattern starts at the colon of the line `ctest -N` prints).
+- The author's numbers on `cf4d38a`, the head with `3655f9a` merged: the command as it stands
+  exits 0 in 126 seconds from a tree with no `build-mingw/` and in 91 on what that left,
+  `100% tests passed out of 19`, the three `objdump` results as above, `bincmp.out` the same
+  95 lines as on `6d4c047`. With the loop of the `own` tests moved out of the `if`, not
+  committed: exit 1 in 12 seconds at the name check, where `ctest -N` shows
+  `Test #20: trace_own/walk`. On Linux, on the merge `6f64934` whose code `cf4d38a` has: 22 of
+  22 `unit`, 6 of 6 `retail|selfframes`, 1 of 1 `own`, 120 of 120 replays. Not made again on
+  that head: the play under Wine and the 28 breaks, which stay those of `6d4c047`.
