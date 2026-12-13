@@ -9,7 +9,11 @@ VM is stopped; the gdb remote protocol is used only for run control.
 Inputs are read from $DN3D_GAMEFILES/VERSION/c-drive/DUKE3D and, for 1.5 and 1.4, the MODE1/2352
 data track named by the .cue in $DN3D_GAMEFILES/VERSION/cd. The install is copied, with
 duke3d.cfg beside this file as DUKE3D.CFG, the CD image and the boot floppy into one temporary
-directory, which is deleted at exit. QEMU's own temporary files go there too (TMPDIR). With
+directory, which is deleted at exit. QEMU's own temporary files go there too (TMPDIR). Once
+the directory is made, after SIGTERM or SIGHUP the emulator is stopped, the directory deleted and
+the exit status is 1; after SIGINT, where it is not ignored, the same is done and the tool dies of
+the signal. Not when the signal comes while the directory is made or deleted or the emulator is
+started or stopped, nor for a second signal that comes while the first is handled. With
 --grpcon, GAME.CON and USER.CON of the copy are replaced by the files of those names in its GRP.
 With --replay, bytes 5 and 6 of the copy's demo, the volume and the level it plays counted from 0
 (RECON: GAME.C:8537 and 8538), are set from --map: E2L3.MAP gives 1 and 2. With --demo-file FILE,
@@ -358,7 +362,8 @@ def main():
     if a.script and a.version != '1.5':
         ap.error('--script needs --version 1.5')
     a.deadline = time.time() + a.timeout
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit('dostrace: terminated'))   # still clean up
+    for sig in (signal.SIGTERM, signal.SIGHUP):   # still clean up
+        signal.signal(sig, lambda *_: sys.exit('dostrace: terminated'))
     with tempfile.TemporaryDirectory(prefix='dn3d-oracle-') as tmp:
         raw = open(a.raw, 'wb') if a.raw else None
         try:
