@@ -2684,6 +2684,16 @@ changes of M2-16 and M2-19 as they stood that day, neither of them merged.
   files. `ctest -L replay -j8`: 120 of 120.
 - Not measured: a break of each case; `bincmp.sh`; a second run on what the first left.
 
+Known before it starts: M2-06, M2-16 and M2-19 have landed since (`7ed1a40`). `git diff
+bd573be 7ed1a40` is empty over `Game/src/global.c`, `Engine/src/filesystem.c`,
+`Platform/src/plat_file.c`, `Platform/src/plat_file.h`, `tests/unit/test_plat_file.c` and
+`tools/check/simfiles.txt`: the lines named above are where they were. The tree has three
+more tests of the label `unit` than the counts above (M2-06): on `7ed1a40` the two labels
+of the command hold 22. The author gives the counts of its own base. M2-15 changes
+`Game/src/global.c` at `Error` and gives the library `plat` a file in `CMakeLists.txt`, as
+this issue does: whichever lands second merges `master`, and the lines of `SafeFileExists`
+then stand lower.
+
 - Tested by the acceptance command: each row of the table and the null pointer; the two
   results of `plat_access`; a changed line of a simulation file that no play runs, the
   `plat_close` of `kclose` among them (`covered.py` exits 1 and prints it); one of the five
@@ -2755,6 +2765,23 @@ Settled from what its author raised (pull request 190):
   1 at its `grep` 25 seconds after a clean tree; with it, exit 0 in 240 to 299 seconds, 22
   of 22 and 120 of 120; the gcov counts are those above; `bincmp.sh` finds the 364 objects
   equal, since no compiled file changes.
+
+Seen by its review, left as it is (pull request 190, accepted, merged as `7ed1a40`):
+
+- No row. Ten breaks, each killed: six for the listed cases and four beyond them (a copy
+  in place of a link, a link under a lower-case name, every link aimed at `USER.CON`, no
+  link at all). The 123 traces of the port are the same bytes on base and head.
+- The tests of `retail`, `selfframes` and `replay` pass with no link at all, as before the
+  change: none of them can tell whether a link is there. The review broke their three
+  cases through the file each reads. `test_con` alone sees the links.
+- "The install has the file" is `os.path.isfile` in the code: a directory of that name gets
+  no link. No install described here has one.
+- `converge.py --check` was not run: its brief listed five checkers without it. The diff
+  touches no file it reads.
+- `master` moved four times under the review, twice with code (M2-06, M2-16): three merged
+  trees, about a third of its time.
+- On `7ed1a40` the acceptance command exits 0 in 243 seconds on a built tree: 25 of 25
+  tests, then 120 of 120 replays.
 
 Not here: the other files the install holds beside its GRP (`DUKE.RTS`); the 1.3D and 1.4
 lines, which `port.py` does not play.
