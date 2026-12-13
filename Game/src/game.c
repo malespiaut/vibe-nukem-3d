@@ -26,7 +26,7 @@ Prepared for public release: 03/21/2003 - Charlie Wiederhold, 3D Realms
 
 #include "plat_file.h"
 #include "plat_clock.h"
-#ifdef _WIN32
+#ifdef PLATFORM_WIN32
   #include <windows.h>
 #endif
 
@@ -7986,7 +7986,7 @@ void getnames(void)
 
 
 const char* const baseDir="duke3d*.grp";
-#ifdef _WIN32
+#ifdef PLATFORM_WIN32
 
 void findGRPToUse(uint8_t * groupfilefullpath)
 {
