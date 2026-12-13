@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // plat_sha1 and version.c. Usage: test_version version | messages | grps
 // Files are written in a directory made under the directory for temporary files (TEMP on
-// Windows, TMPDIR elsewhere, /tmp without it). It is removed at the end, and on SIGABRT once
-// make_top has set the handler: a failed assertion removed it on Linux and under Wine, but under
-// Wine one of write_file, where the file is open, left it with that file in it.
+// Windows, TMPDIR elsewhere, /tmp without it). It is removed at the end. A failed assertion can
+// leave it: once make_top has set the handler, SIGABRT removes what it can, and under Wine a file
+// that is open at that moment stays, and the directory with it.
 #define _POSIX_C_SOURCE 200809L // mkdtemp
 
 #include <signal.h>
