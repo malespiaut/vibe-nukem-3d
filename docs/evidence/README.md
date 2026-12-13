@@ -120,7 +120,7 @@ demo was checked for reaching such an index.
 ### Shareware 1.3D (fetched; in `gamefiles/1.3d-sw` since 2026-12-13)
 
 Source: `https://archive.org/download/3dduke13SW/Files/v1.3d%20%281998%20Repack%29/3dduke13SW.zip`, 5924374 bytes, sha1
-`72b832734d72c829cecaffd8d8ae0eb38995aeb3`. It holds `DN3DSW13.SHR`, a zip whose game files are dated 1996-04-24.
+`72b832734d72c829cecaffd8d8ae0eb38995aeb3`. It holds `DN3DSW13.SHR`, a DOS self-extractor that ends with a zip, whose game files are dated 1996-04-24.
 Downloaded again on 2026-12-13: the same bytes, sha256 `c67efd179022bc6d9bde54f404c707cbcbdc15423c20be72e277bc2bdddf3d0e`.
 Its four members are `LICENSE.TXT`, `INSTALL.EXE`, `DN3DSW13.SHR` and `FILE_ID.DIZ`; the 17 members of `DN3DSW13.SHR` are
 plain file names. Both zips use deflate alone, and Python's `zipfile` reads them. sha256 of `DUKE3D.GRP`
