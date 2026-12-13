@@ -1156,11 +1156,9 @@ uint8_t  parsecommand(int readfromGRP)
                     break;
                 }
             }
-#ifdef PLATFORM_UNIX
-            volume_names[j][i] = '\0';
-#else
+            // Ends the name over the last character stored: the CR of a CR LF line end is not kept:
+            // RECON: GAMEDEF.C:7378.
             volume_names[j][i-1] = '\0';
-#endif
             return 0;
         case 108:
             scriptptr--;
@@ -1183,11 +1181,9 @@ uint8_t  parsecommand(int readfromGRP)
                     break;
                 }
             }
-#ifdef PLATFORM_UNIX
-            skill_names[j][i] = '\0';
-#else
+            // Ends the name over the last character stored: the CR of a CR LF line end is not kept:
+            // RECON: GAMEDEF.C:7401.
             skill_names[j][i-1] = '\0';
-#endif
             return 0;
 
         case 0:
@@ -1213,11 +1209,9 @@ uint8_t  parsecommand(int readfromGRP)
                     break;
                 }
             }
-#ifdef PLATFORM_UNIX
-            level_names[j*11+k][i] = '\0';
-#else
+            // An original bug, kept: writes a zero into level_names, not level_file_names,
+            // at the index of the last character of the file name: RECON: GAMEDEF.C:7427.
             level_names[j*11+k][i-1] = '\0';
-#endif
 
             while( *textptr == ' ' ) textptr++;
 
@@ -1249,11 +1243,9 @@ uint8_t  parsecommand(int readfromGRP)
                     break;
                 }
             }
-#ifdef PLATFORM_UNIX
-            level_names[j*11+k][i] = '\0';
-#else
+            // Ends the name over the last character stored: the CR of a CR LF line end is not kept:
+            // RECON: GAMEDEF.C:7459.
             level_names[j*11+k][i-1] = '\0';
-#endif
             return 0;
 
         case 79:
@@ -1572,11 +1564,8 @@ void loadefs(char  *filenam, char  *mptr, int readfromGRP)
 		ud.conCRC[0] = crc32_update((uint8_t  *)textptr, fs, ud.conCRC[0]);
     }
 
-#ifdef PLATFORM_UNIX
-    textptr[fs - 1] = 0;
-#else
+    // Ends the text over the second-to-last byte of the file: RECON: GAMEDEF.C:8874.
     textptr[fs - 2] = 0;
-#endif
 
     clearbuf(actorscrptr,MAXSPRITES,0L);
     clearbufbyte(actortype,MAXSPRITES,0L);
