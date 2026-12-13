@@ -2864,7 +2864,14 @@ Settled from what its author raised (pull request 193):
   23 of 23 tests, `Game/src/global.c: 45 of 259 lines`, the other lines as above; 120 of 120
   replays; `licences: no finding in 325 files`. `bincmp.sh` exits 1, as a refactor does:
   the objects of the files this issue changes differ, and `test_trace`, which links `plat`.
-  The counts of the head that merges `3fda2f1` are the author's to give again.
+- The author's head after this paragraph, `3b41e09`, which merges `19e13fa` (M2-15 and
+  M2-17 in it): the test has the 29 rows and `plat_path.c` did not change for them. Exit 0
+  in 223 seconds from a clean tree and 182 on what that left: 25 of 25 tests, 51 plays
+  `identical`, `Game/src/global.c: 45 of 259 lines`, `Engine/src/filesystem.c: 186 of 326
+  lines`; 120 of 120 replays; `licences: no finding in 329 files`. With the `access` check
+  removed the test prints that `back\slash.txt` gave `back/slash.txt`; with a directory
+  that cannot be opened taken as found, that `PLAIN.TXT/more/x\y` gave
+  `plain.txt/more/x/y`. `bincmp.sh` was not run again on that head.
 
 - Tested by the acceptance command: each row of the table and the null pointer; the two
   results of `plat_access`; a changed line of a simulation file that no play runs, the
