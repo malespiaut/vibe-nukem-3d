@@ -55,7 +55,7 @@ add_library(trace STATIC Game/src/trace.c)
 set_target_properties(trace PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
 target_include_directories(trace SYSTEM PRIVATE ${NEW_C_INCLUDES})
 # The platform layer names nothing of the engine or the game.
-add_library(plat STATIC Platform/src/plat_frame.c Platform/src/plat_file.c
+add_library(plat STATIC Platform/src/plat_frame.c Platform/src/plat_file.c Platform/src/plat_path.c
             Platform/src/plat_clock.c Platform/src/plat_input.c Platform/src/plat_video.c)
 set_target_properties(plat PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
 # The platform layer's calls of SDL. plat names no SDL.
@@ -99,6 +99,12 @@ set_target_properties(test_plat_file PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS
 target_link_libraries(test_plat_file PRIVATE plat)
 add_test(NAME plat_file COMMAND test_plat_file)
 set_tests_properties(plat_file PROPERTIES LABELS unit)
+
+add_executable(test_plat_path tests/unit/test_plat_path.c)
+set_target_properties(test_plat_path PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
+target_link_libraries(test_plat_path PRIVATE plat)
+add_test(NAME plat_path COMMAND test_plat_path)
+set_tests_properties(plat_path PROPERTIES LABELS unit)
 
 # The test defines the two host functions itself: plat without plat_sdl.
 add_executable(test_plat_clock tests/unit/test_plat_clock.c)

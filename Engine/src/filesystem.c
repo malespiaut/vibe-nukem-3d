@@ -454,7 +454,7 @@ void kclose(int32_t handle)
     }
     
     if (openFile->type == SYSTEM_FILE){
-        close(openFile->fd);
+        plat_close(openFile->fd);
     }
 	
     memset(openFile, 0, sizeof(openFile_t));
