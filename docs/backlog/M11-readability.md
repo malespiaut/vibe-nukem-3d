@@ -506,3 +506,18 @@ Changed after the second review (pull request 203, rejected on `b56ff82`), 2026-
   with its directory when a signal comes in such a window; `timeout -k` around a run ends
   it, and the directory stays.
 
+Settled from what its author raised in its second answer (pull request 203, head `d595b65`):
+
+- One commit on `b56ff82`, in the docstring of `tools/oracle/dostrace.py` alone: the words
+  above, word for word, read in the file by the coordinator. No code, no change of
+  `selftest.sh`, no merge; the branch merges into `7c3ccff`.
+- The sentence before those words, "The install is copied, [...] into one temporary
+  directory, which is deleted at exit.", is the base's: `1a13321` has it, and the diff
+  changes no word of it. It stays. It speaks of an exit of the tool; what a signal can
+  leave is in the words that follow it.
+- The author's numbers on `d595b65`: the command exits 0 in 42 seconds, once, with the line
+  asked for before the last; `style.py --check` and `baseline.py --check` against
+  `1a13321` and `licences.py` exit 0. Not run on `d595b65`: `regen_test.sh`, `layers.py`,
+  `tools/backlog/check.py`, a second run of the command, a break, a hang-up of the author's
+  own in the windows of the review.
+
