@@ -58,7 +58,6 @@ void _nextpage(void);
 void _uninitengine(void);
 
 void getvalidvesamodes(void);
-int VBE_getPalette(int32_t start, int32_t num, uint8_t  *dapal);
 int VBE_setPalette(uint8_t  *palettebuffer);
 
 

@@ -56,7 +56,7 @@ set_target_properties(trace PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
 target_include_directories(trace SYSTEM PRIVATE ${NEW_C_INCLUDES})
 # The platform layer names nothing of the engine or the game.
 add_library(plat STATIC Platform/src/plat_frame.c Platform/src/plat_file.c Platform/src/plat_path.c
-            Platform/src/plat_clock.c Platform/src/plat_input.c)
+            Platform/src/plat_clock.c Platform/src/plat_input.c Platform/src/plat_video.c)
 set_target_properties(plat PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
 # The platform layer's calls of SDL. plat names no SDL.
 add_library(plat_sdl STATIC Platform/src/plat_host_sdl.c)
@@ -133,6 +133,21 @@ set_tests_properties(input_sdl PROPERTIES LABELS unit
                      ENVIRONMENT "BUILD_SDLJOYSTICK=plat test stick")
 set_tests_properties(input_sdl_no_stick PROPERTIES LABELS unit
                      ENVIRONMENT "BUILD_SDLJOYSTICK=none")
+
+# The test defines the host functions of plat_video.h itself: plat without plat_sdl.
+add_executable(test_plat_video tests/unit/test_plat_video.c)
+set_target_properties(test_plat_video PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
+target_link_libraries(test_plat_video PRIVATE plat)
+add_test(NAME plat_video COMMAND test_plat_video)
+set_tests_properties(plat_video PROPERTIES LABELS unit)
+
+# The video of plat_host_sdl.c under SDL3's dummy driver. SDL3's headers come with plat_sdl.
+add_executable(test_plat_video_sdl tests/unit/test_plat_video_sdl.c)
+set_target_properties(test_plat_video_sdl PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
+target_link_libraries(test_plat_video_sdl PRIVATE plat plat_sdl)
+add_test(NAME plat_video_sdl COMMAND test_plat_video_sdl ${CMAKE_BINARY_DIR}/plat_video_sdl.bmp)
+set_tests_properties(plat_video_sdl PROPERTIES LABELS unit
+                     ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
 
 add_executable(test_sound_off tests/unit/test_sound_off.c)
 set_target_properties(test_sound_off PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
