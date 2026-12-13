@@ -156,7 +156,8 @@ static void check(const char *given, const char *after)
 
 // The directory of the test, then /SUB/FILE.TXT. Each component of the directory is looked up
 // too: this holds where no directory above the test's has, beside it, a name that differs from
-// its own by case alone and that readdir gives first.
+// its own by case alone and that readdir gives first. On Windows check expects the name as given,
+// since access finds it, and no component is looked up.
 static void check_absolute(void)
 {
     char given[PATH_BYTES];

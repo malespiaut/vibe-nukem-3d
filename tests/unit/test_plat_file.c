@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // plat_file.c: each function against what it leaves on disk, in a directory made under the
-// directory for temporary files (TEMP on Windows, TMPDIR elsewhere, /tmp without it) and removed,
-// also when an assertion fails.
+// directory for temporary files (TEMP on Windows, TMPDIR elsewhere, /tmp without it). The
+// directory is removed at the end, and also when an assertion fails, except on Windows where a
+// file of the test is open at that assertion: the directory then stays with that file in it.
 #define _POSIX_C_SOURCE 200809L // mkdtemp, rmdir
 
 #include <fcntl.h>

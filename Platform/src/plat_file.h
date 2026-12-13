@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later WITH AdditionRef-Build-linking-exception
 // The file and directory functions of the C library. Without _WIN32 each calls the function of its
-// name with the arguments it got and returns its result; plat_file.c has the Windows arms.
+// name with the arguments it got and returns its result; plat_mkdir adds a mode and plat_fprintf
+// calls vfprintf. plat_file.c has the Windows arms.
 #ifndef PLAT_FILE_H
 #define PLAT_FILE_H
 
