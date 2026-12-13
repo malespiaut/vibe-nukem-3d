@@ -968,6 +968,37 @@ running:
   `Game/src/actors.c:1614: 399`.
 - The sources at each line this text cites were read: they hold what it says of them.
 
+Settled from what its author raised (pull request 204, head `f8f6972`):
+
+- The words this text did not give are the author's and are now the issue's. The usage
+  line, printed for a call without arguments after `--reached` and for the bad calls of
+  before: `covered.py: usage: covered.py BASE HEAD | --reached FILE:LINE[=TEXT]... |
+  --self-test`. On stderr with exit 2, each after `covered.py: `: `ARG is not
+  FILE:LINE[=TEXT]`; `FILE is not a file of simfiles.txt`; `FILE:LINE is past the end of the
+  file`, for an argument with `=TEXT` whose LINE the file of the work tree does not have;
+  `DN3D_GAMEFILES is not set or empty`. No case of `--self-test` holds these words: "Not
+  tested by it" has them.
+- `--reached` prints the line of each play as `BASE HEAD` does, and not the table `FILE: RAN
+  of TOTAL lines`.
+- `--reached` is told from the other forms before `drop_git_variables` is called, because
+  that function runs `git rev-parse`; `--self-test` and `BASE HEAD` call it as before.
+- The acceptance command starts three emulators at once: `regen.sh --check --only own/`
+  plays the three lines together, and `regen.sh` runs up to four. That is the command's own
+  and inside what the machine is given.
+- The author's numbers, on `f8f6972`: before the change, on `cb6f7f2`, the command exits 2
+  in 57 seconds at its last part with the usage line of before; after it, exit 0 in 413
+  seconds and in 381 on what that left, with the lines this text gives (`100% tests passed
+  out of 3`, the three `identical` lines of `regen.sh`, 123 plays of which 121 `identical`,
+  `Game/src/actors.c:1337: 8`, `Game/src/actors.c:1614: 399`). `ctest -L
+  "retail|replay|own"` 128 of 128 and `ctest -L unit` 22 of 22 in `build`; in `build-clang`
+  `ctest -L own` 3 of 3. Its breaks, each killed: three of the scripts, two of the status
+  file and one of a trace by `ctest -L own`, two of the corpus lines by `regen.sh --check`,
+  five of `covered.py` by `--self-test`, and the two of the `own/` plays as this text says.
+- Since the branch was pushed, `origin/master` has moved with pull request 201 (M9-01):
+  `CMakeLists.txt` and `tools/shareware/`. The branch merges into it without a conflict
+  (`git merge-tree`) and was not merged by its author. `ctest -L unit` holds one test more
+  there.
+
 ## M3-04 Restore the three IFMOVING statements
 
 - Kind: fix
