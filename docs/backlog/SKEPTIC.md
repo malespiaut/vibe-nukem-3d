@@ -114,7 +114,7 @@ citation contradicts is row 13; the others are ignored.
      (`git diff --name-only`) and the acceptance command reads none of them, `merged` stands
      as it is. `tools/backlog/check.py` reads `docs/backlog/` and does not count here: it
      judges the backlog, not the change. A move seen before the verdict is handled the same
-     way, and the verdict names both commits.
+     way, and the verdict names both commits. A `REJECT` needs no `merged` made again.
    - Squash: `gh pr merge N --squash --match-head-commit <head sha>`, with the pull request's title
      and number as the subject, and as the body the issue's id and title, `Closes` and the issue
      number, and each distinct `Co-Authored-By:` line of the branch's commits
@@ -177,7 +177,7 @@ ACCEPT | REJECT | REJECT: not verified
 base <sha>  head <sha>  rules <commit>
 Reasons: <for a rejection: each row, what was seen, the sentence of the issue it contradicts>
 <each command run, its exit status, the lines that matter>
-<the rejection list, each item: seen | not seen>
+<the rejection list word for word as step 2 wrote it, each item: seen | not seen>
 Not checked: <what, and why>
 Notes: <observations that are not on the list>
 ```
@@ -267,6 +267,16 @@ Notes: <observations that are not on the list>
   steps 3, 4 and 7 on the new head, the verdict and step 9. A break of row 10 stands where
   the file it changed has the same bytes in the new head; for each such file that has not,
   one break is made again. (Pull request 200.)
+- Row 10 where a listed thing can be broken by more than one single change and the issue
+  names none: the skeptic fixes one before any is run, and gives the others it ran as notes.
+  The coordinator then names the change in the issue. (Pull request 201.)
+- Rows 13 and 21 reach ground the issue does not describe when the change, on that ground,
+  does what a sentence of the issue says it never does: a tool said to write to one directory
+  alone that writes outside it through a link. The issue shares the cause and is corrected
+  with the answer. (Pull request 201.)
+- A break run without the network (`unshare -rn`) has no loopback either until
+  `ip link set lo up` has run in it: a test that waits on 127.0.0.1 else fails for another
+  reason than the one it tests.
 - The rules do not change under a running skeptic: it reads them at the commit it was given.
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.

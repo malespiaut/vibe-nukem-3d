@@ -123,9 +123,11 @@ take the address and the pins as arguments, and `main(argv)` is the only caller 
 3. Take `DN3DSW13.SHR` from the archive and `DUKE3D.GRP` and `DUKE3D.EXE` from it, by exact name
    (the case of the letters of the pins). A missing member, or a zip that Python cannot read, is
    refused. Each of the two files with another sha256 is refused.
-4. Create `DIR` (and its parents) if it is missing; write each file as `DIR/NAME.part`; rename the
-   two onto `DIR/DUKE3D.GRP` and `DIR/DUKE3D.EXE`, replacing a file there. Print
-   `fetch.py: DIR written`, exit 0. Other files of `DIR` are not touched.
+4. Create `DIR` (and its parents) if it is missing. For each file, remove what has the name
+   `DIR/NAME.part` (`os.remove`; nothing there is no error), then make that name as a new file
+   (`open` with mode `xb`) and write it. Rename the two onto `DIR/DUKE3D.GRP` and
+   `DIR/DUKE3D.EXE`, replacing what is there. Print `fetch.py: DIR written`, exit 0. Other
+   files of `DIR` are not touched.
 
 `fetch.py --check DIR`: no network. For `DUKE3D.GRP` and then `DUKE3D.EXE`, one line if the file
 is missing or has another sha256; with no line, `fetch.py: DIR ok`, exit 0.
@@ -167,6 +169,14 @@ created stay (measured with `TERM`). If the rename of the second file fails afte
 the first is new and the second old; the next call sees it. The program writes to no place but
 `DIR`: no temporary directory, no cache, no cookie. It prints no byte of the archive, no member
 list, no progress.
+
+A link under one of the four names `DIR/NAME.part` and `DIR/NAME` is removed or replaced and
+never followed: a symbolic link or a hard link at `DIR/NAME.part` is removed before the file is
+made, and the rename replaces a link at `DIR/NAME`. The file such a link named keeps its bytes,
+and a file it named that did not exist is not made. `DIR`, or a directory above it, may be a
+link: the two files are then written where it leads, which is the `DIR` the caller named. A
+directory at `DIR/NAME.part` is the row "`DIR` cannot be made or written" (on Linux
+`fetch.py: [Errno 21] Is a directory: 'DIR/NAME.part'`, exit 1, the directory stays).
 
 **The test**, `tools/shareware/test_fetch.py`, standard library only, no network: `unittest`, one
 class for each of the groups below. It builds archives itself with `zipfile` (deflate, a fixed date
@@ -223,18 +233,33 @@ pins; no command line, file or variable of the environment does.
   `is missing` lines.
 - `Command.test_real_address_and_pins`: `URL` and `PINS` equal the literals of this text.
 - `Command.test_main_real_address_pins`: as above: `urlopen` is asked `URL` and `timeout=60`
-  once; exit 1; `fetch.py: archive is not 5924374 bytes`; `DIR` does not exist.
+  once; exit 1; `fetch.py: archive is not 5924374 bytes`; `DIR` does not exist. In it
+  `install_signal_handlers` is replaced by a mock, which `main` called once with no argument:
+  the test's process keeps its own handlers.
 - `Signals` (not on Windows: `os.kill` there ends the process): a child process runs `fetch` with
   the handlers installed, a new `DIR`, the test's archive, and `os.replace` replaced by a function
   that sends the signal to its own process when both `.part` files exist. For `HUP`, `INT` and
   `TERM`: exit 1, empty output, `DIR` does not exist. And with a file `NOTES` already in `DIR`,
-  for `TERM`: `DIR` holds only `NOTES`.
+  for `TERM`: `DIR` holds only `NOTES`. And `Signals.test_signal_keeps_empty_dir`: `DIR` is
+  there and empty, `TERM`: exit 1, empty output, `DIR` is there and holds nothing.
+- `Links` (not on Windows: a symbolic link there needs a privilege). `DIR` is made by the test;
+  `outside` is a path beside `DIR`, not in it. Each case: exit 0, `fetch.py: DIR written`, empty
+  standard error, `DIR` holds exactly the two files with the test's bytes and neither is a link.
+  - `test_part_is_a_link`: `outside` holds 18 bytes `x`, `DIR/DUKE3D.GRP.part` is a symbolic
+    link to it: `outside` still holds them.
+  - `test_part_is_a_dangling_link`: `DIR/DUKE3D.EXE.part` is a symbolic link to `outside`,
+    which does not exist: it still does not.
+  - `test_part_is_a_hard_link`: `DIR/DUKE3D.GRP.part` is a hard link of `outside` (18 bytes
+    `x`): `outside` still holds them.
+  - `test_final_is_a_link`: `DIR/DUKE3D.GRP` is a symbolic link to `outside` (18 bytes `x`):
+    `outside` still holds them. This one passes without the change of step 4: the rename
+    replaces the link.
 
 Registered in `CMakeLists.txt`: `add_test(NAME shareware_tools COMMAND python3 -m unittest discover
 -s tools/shareware -p test_*.py WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})`, after the line of
 `frame_tools`, with the label `unit`: the line that sets the labels of `regen_test`, `trace_tools`
 and `frame_tools` names it too. Nothing else of the file changes; the label `unit` holds one test
-more. It prints, in `ctest`, `shareware_tools` and `Passed`; run by `unittest`, `Ran 21 tests` and
+more. It prints, in `ctest`, `shareware_tools` and `Passed`; run by `unittest`, `Ran 26 tests` and
 `OK`.
 
 **Measured** by the drafting agent on 2026-12-13, Python 3.14.10, with the change in a scratch
@@ -289,9 +314,11 @@ tree on `f500d8f`. Its command was the test, the fetch and the check without CMa
   inner names swapped; the file checks of `GRP` or of `EXE` left out); a zip error not caught.
 - What is written: the early return when both files are right (removed); a wrong file kept when
   the other is right; a file left out; the write straight to the final names; the removal of
-  the `.part` files; the removal of a `DIR` made by the call (and the flag that says it was made);
-  each of the three signals (a handler not installed, only `TERM` installed, a handler that
-  exits 0).
+  the `.part` files; the removal of a `DIR` made by the call; the flag that says it was made
+  (inverted; and true whatever was there); the removal of what has a `.part` name before the
+  write (left out); each of the three signals (its name left out of the names
+  `install_signal_handlers` goes through; `TERM` alone in them; a handler that exits 0); the
+  call of `install_signal_handlers` in `main` (left out).
 - The check: a wrong sha256 ignored, a missing file ignored, only the first problem reported,
   exit 0 on a problem.
 - The command line: the usage status; an empty `DIR`; a `DIR` that starts with `-`; an `OSError`
@@ -315,6 +342,14 @@ tree on `f500d8f`. Its command was the test, the fetch and the check without CMa
   the right archive digest: the code catches `BadZipFile`, `zlib.error`, `NotImplementedError`
   and `RuntimeError` and one test reaches only `BadZipFile`.
 - That the files in `DIR` are what M9-02 to M9-06 want. They work from what their own texts say.
+- The mode `xb` of step 4: after the removal no case has anything under a `.part` name, and
+  with `wb` there the test passes. It is for a link made between the removal and the `open`.
+- That the parents of `DIR` are made: with `os.mkdir` in place of `os.makedirs` the test
+  passes (the first review, which saw two missing parents made by hand).
+- A zip that `zipfile` answers with an exception outside the four: the first review saw
+  `ValueError: negative seek value` from 18 of 2451 archives of the test's making with one bit
+  changed and pins of their own, a traceback where the table has `fetch.py: archive: REASON`.
+  The real pins refuse such bytes before anything is unpacked.
 
 **Not here:**
 
@@ -395,6 +430,35 @@ Settled from what its author raised (pull request 201):
   and in 2.3 on what that left (`ok` twice); on `551c017` it exits 8 after 22 seconds with
   `No tests were found!!!`. The test alone: 21 tests, 1.5 seconds. 41 breaks, each killed: 38 of
   the code, run without the network, and 3 of the registration.
+
+Changed after the first review (pull request 201, rejected on `be5b241`), 2026-12-13:
+
+- The review made `DIR/DUKE3D.GRP.part` a symbolic link to a file outside `DIR`: the tool
+  exits 0 with `fetch.py: DIR written`, the outside file holds the bytes of the GRP and
+  `DIR/DUKE3D.GRP` is left a link to it. A hard link there is overwritten the same way, and a
+  dangling link at `DIR/DUKE3D.EXE.part` makes a new file outside `DIR`. This text shared the
+  cause: its step 4 asked for a plain write of `DIR/NAME.part`, said that nothing is written
+  outside `DIR` and described no link. Step 4, the paragraph on links after it, the class
+  `Links`, `test_signal_keeps_empty_dir`, the mock in `test_main_real_address_pins`, the
+  count of 26 tests and the two lists are the answer.
+- The docstring of `download` said "Reads only memory; writes nothing." and its first statement
+  reads the address. It says what the function reads: the address, into memory.
+- The comment at `socket.setdefaulttimeout(10)` in `test_no_answer` said that a read with no
+  timeout of its own "fails here". It does not: with the timeout not passed that test passes
+  after 10 seconds, and `test_main_real_address_pins` is the one that fails. The comment says
+  what the 10 seconds are for and claims no failure.
+- The quotation of `LICENSE.TXT` in the pull request's text holds the four paragraphs and
+  their blank lines, and no other line: no heading line of `[7]`, and no line `...` that the
+  file does not have. What is left out is said outside the quotation.
+- The measured sentences of this text that count 21 tests are those of the commits they name.
+
+**By the coordinator**, 2026-12-13, Python 3.14.10, on a copy of the two files of `be5b241`
+outside the tree, with the change of step 4 and the six new cases written by the coordinator
+(not kept): `Ran 26 tests`, `OK`, in 1.4 seconds. On the tool of `be5b241` the three cases of
+`Links` with a `.part` name fail and no other. With the removal left out the same three end in
+an error. With the flag always true `test_signal_keeps_empty_dir` fails and no other; with the
+call left out of `main`, `test_main_real_address_pins` and no other. With `wb` for `xb`: 26
+tests, `OK`.
 
 ## M9-02 Oracle on the shareware EXE
 
