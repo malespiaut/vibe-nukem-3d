@@ -1995,15 +1995,59 @@ Known since pull request 200 (M3-10) was merged as `c4e0999`, 2026-12-13, read b
 coordinator in `git diff bd95553 c4e0999`:
 
 - That pull request changed `Game/src/gamedef.c` in `loadefs` alone and left
-  `Game/src/game.c` 90 lines shorter. The store of `loadefs` in Table A is line 1580 now; the six other lines
-  of Table A are where they were. `animatesprites` starts 29 lines higher. `menues.c`,
-  `trace.c` and `script_dump.c` did not change. The functions and the texts of the tables
-  hold; the line numbers of `game.c` are those of `bd95553`.
+  `Game/src/game.c` 90 lines shorter. The store of `loadefs` in Table A is line 1580 now;
+  the six other lines of Table A are where they were. `animatesprites` starts 29 lines
+  higher. `menues.c`, `trace.c` and `script_dump.c` did not change. The functions and the
+  texts of the tables hold; the line numbers of `game.c` are those of `bd95553`.
 - The drafting agent's change merges into `c4e0999` without a conflict (`git merge-tree`). It
   was not built or run there by anyone: the measurements above are of `bd95553` and of
   `3af44c3`.
 - The counts of tests grow by the tests that pull request added, as "By the coordinator"
   says.
+
+Settled from what its author raised (pull request 208, head `e0dc7d7`):
+
+- Four commits, the last a merge of `b7c39a1` (pull requests 200 and 203). 16 files, those
+  this text lists (`git diff --stat` against `origin/master`, the coordinator's run); the
+  branch merges into `79c3dbb` (`git merge-tree`).
+- `gamedef.c`, `game.c` and `menues.c` each gain a line `#include "script_word.h"`. This
+  text did not name it; the calls need the declaration, and it is part of the change.
+- The second count of tests is 161 where this text says 157: pull request 200 added four,
+  as "By the coordinator" said it would. The seven tests of `tests/unit/test_script_word.c`
+  and `ptrcast_con` are the eight new ones.
+- 12 lines of reason `pointer` on the allowlist and the count of `gamedef.c` from 77 to 76,
+  as in the drafting agent's change. One line serves three stores: the hunk has the same
+  text at three stores of `labelcode` (the author's reading). Four hunks the change touches
+  stay off the allowlist and in the count, since each also holds another departure of the
+  tree: the store of `loadefs`, the declaration of `move`, the two stores through
+  `tempscrptr`. They are M3-17's.
+- `docs/trace-format.md`: the paragraph on the dump changed. The one on `temp_data` in a
+  trace did not, and stays true: `encode_script` gives the same numbers through
+  `script_canon`.
+- "A store of Table A put back": the author saw `ptrcast_con` fail and `script.py 1.5`
+  print `differ: script`, exit 1. `differ: no dump` is what a wrong header gives.
+- The six tests of an assertion hold, in `CMakeLists.txt`, the line number of their
+  assertion in `script_word.c`, as `types_assert` holds one of `test_types.c`, and compare
+  without the end of the line, which is CR LF under Wine. A change that moves those lines
+  fails the tests until the numbers follow.
+- The count of casts of "Measured by the drafting agent": the author's try printed 0 for
+  `menues.c` and was left. The coordinator's count on `e0dc7d7`, each file of `Game/src`
+  and `Engine/src` with its options of `build/compile_commands.json` and
+  `-Wpointer-to-int-cast -Wint-to-pointer-cast -fsyntax-only`, the lines `of different
+  size`: 67; `gamedef.c` and `game.c` none, `menues.c` 18, `actors.c` 6, and 43 in four
+  files of `Engine/src`. As that paragraph says.
+- The author's numbers on `e0dc7d7`. The command exits 0 in 498 seconds from no `build/`
+  and in 543 on what that left: 1 of 1, 161 of 161, `equal: 20 tables`, the `converge.py`
+  line, the table of `covered.py` with no line under it (`gamedef.c` 1487 of 1849 lines,
+  `game.c` 2221 of 5586). Before, on `6f29cb9` and on `b7c39a1`: exit 8 in 32 seconds, `No
+  tests were found!!!`. In `build-clang`, `-L "unit|retail|replay|own"`: 161 of 161. The
+  cross build, `ctest -L unit` under Wine: 29 of 29. `ctest -L selfframes` in `build`: 3 of
+  3; in `build-clang` that label was not run. `baseline.py --check b7c39a1` exit 0
+  (`gamedef.c` 130 to 111 warnings, `game.c` 341 to 339, `menues.c` 183 to 172);
+  `style.py --check b7c39a1`, `licences.py`, `layers.py` and `status.py --check` exit 0. The
+  port's traces of the 124 lines of 1.5 from `b7c39a1` and from `e0dc7d7`: the same bytes,
+  by a script of the author's. The breaks of "Tested by the acceptance command", each alone
+  on `e0dc7d7`: each fails in the part named there.
 
 ## M3-10 Version from the data, not from guesses
 
