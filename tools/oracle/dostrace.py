@@ -9,7 +9,15 @@ VM is stopped; the gdb remote protocol is used only for run control.
 Inputs are read from $DN3D_GAMEFILES/VERSION/c-drive/DUKE3D and, for 1.5 and 1.4, the MODE1/2352
 data track named by the .cue in $DN3D_GAMEFILES/VERSION/cd. The install is copied, with
 duke3d.cfg beside this file as DUKE3D.CFG, the CD image and the boot floppy into one temporary
-directory, which is deleted at exit. QEMU's own temporary files go there too (TMPDIR). With
+directory, which is deleted at exit. QEMU's own temporary files go there too (TMPDIR). Before it
+makes the directory, the tool gives SIGTERM and SIGHUP a handler that raises SystemExit; SIGINT is
+left to Python, which raises KeyboardInterrupt where the signal is not ignored. The exception is a
+best effort to stop the emulator and delete the directory on the way out, and no guarantee. Python
+can drop it (raised in a destructor or a callback: the tool goes on) or hang on it (raised inside a
+lock of subprocess), and it can come while the directory or the emulator is set up or taken down,
+while another signal is handled, or when the tool ends: what is left then, and the exit status, are
+not claimed. selftest.sh sends one SIGHUP once the emulator's file ram is there and fails unless the
+exit status is not 0, no trace is written and nothing is left. With
 --grpcon, GAME.CON and USER.CON of the copy are replaced by the files of those names in its GRP.
 With --replay, bytes 5 and 6 of the copy's demo, the volume and the level it plays counted from 0
 (RECON: GAME.C:8537 and 8538), are set from --map: E2L3.MAP gives 1 and 2. With --demo-file FILE,
@@ -358,7 +366,8 @@ def main():
     if a.script and a.version != '1.5':
         ap.error('--script needs --version 1.5')
     a.deadline = time.time() + a.timeout
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit('dostrace: terminated'))   # still clean up
+    for sig in (signal.SIGTERM, signal.SIGHUP):   # still clean up
+        signal.signal(sig, lambda *_: sys.exit('dostrace: terminated'))
     with tempfile.TemporaryDirectory(prefix='dn3d-oracle-') as tmp:
         raw = open(a.raw, 'wb') if a.raw else None
         try:
