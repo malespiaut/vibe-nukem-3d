@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later WITH AdditionRef-Build-linking-exception
 // The file and directory functions of the C library for the code outside the platform layer
 // (AGENTS.md section 11).
-#define _POSIX_C_SOURCE 200809L // open, read, write, close, lseek, mkdir, unlink, opendir
+#define _POSIX_C_SOURCE 200809L // open, read, write, close, lseek, mkdir, unlink, opendir, access
 
 #include <fcntl.h>
 #include <stdarg.h>
@@ -50,6 +50,11 @@ i32 plat_stat(const char *name, struct stat *out)
 i32 plat_fstat(i32 fd, struct stat *out)
 {
     return fstat(fd, out);
+}
+
+i32 plat_access(const char *name, i32 mode)
+{
+    return access(name, mode);
 }
 
 i32 plat_mkdir(const char *name)

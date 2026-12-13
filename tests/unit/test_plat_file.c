@@ -168,6 +168,12 @@ static void test_dir(void)
     assert(plat_opendir(missing_path) == NULL);
 }
 
+static void test_access(void)
+{
+    assert(plat_access(file_path, F_OK) == 0);
+    assert(plat_access(missing_path, F_OK) == -1);
+}
+
 static void test_unlink(void)
 {
     assert(plat_unlink(file_path) == 0);
@@ -184,6 +190,7 @@ i32 main(void)
     test_descriptor();
     test_stream();
     test_dir();
+    test_access();
     test_unlink();
     clean();
     assert(plat_stat(top, &(struct stat){0}) == -1);
