@@ -53,8 +53,9 @@ enum plat_input_kind {
 // What the engine says of the mouse when it asks for an event.
 enum plat_mouse_mode {
     PLAT_MOUSE_NO_VIDEO = 0, // no window: a motion is dropped
-    PLAT_MOUSE_FREE = 1,     // a window that does not hold the mouse: a motion clears the count
-    PLAT_MOUSE_GRABBED = 2,  // the window holds the mouse: a motion adds to the count
+    PLAT_MOUSE_FREE = 1,     // a window that does not hold the mouse: a mouse motion clears
+                             // the count
+    PLAT_MOUSE_GRABBED = 2,  // the window holds the mouse: a mouse motion adds to the count
 };
 
 struct plat_input_event {
@@ -81,8 +82,9 @@ void plat_mouse_take(i32 *x, i32 *y);
 // cleared after the read.
 i32 plat_mouse_buttons(void);
 
-// The joystick, Platform/src/plat_host_sdl.c. With BUILD_SDLJOYSTICK=none no stick is opened;
-// else the last stick that has the variable's value as its name, or the first stick.
+// The joystick, Platform/src/plat_host_sdl.c. With BUILD_SDLJOYSTICK=none init opens no stick;
+// else it tries to open, of the sticks SDL lists, the last that has the variable's value as its
+// name, or the first.
 void plat_joystick_init(void);
 void plat_joystick_deinit(void);
 b32 plat_joystick_update(void);       // 0 with no stick open

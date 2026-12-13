@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later WITH AdditionRef-Build-linking-exception
-// The host's events made into what the engine reads: the scan codes of a PC keyboard, and the
+// The host's events made into what the engine reads: the bytes keyhandler takes, and the
 // mouse's motion count and button bits.
 #include <plat_input.h>
 
@@ -214,7 +214,8 @@ static void key_event(const struct plat_host_event *host, struct plat_input_even
         return;
     }
 
-    // Right Alt down and up, then Left Alt up.
+    // 0xE0, the prefix of an extended key, then the code of Right Alt and the code of Left Alt,
+    // each with RELEASE: 0xE0, 0xB8, 0xB8.
     if (is_fullscreen_chord(host)) {
         out->kind = PLAT_INPUT_FULLSCREEN;
         out->bytes[0] = (u8)(key_codes[USAGE_RALT] >> 8);

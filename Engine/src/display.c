@@ -904,8 +904,8 @@ int setupmouse(void)
 
 void readmousexy(short *x, short *y)
 {
-    i32 relative_x;
-    i32 relative_y;
+    i32 relative_x = 0;
+    i32 relative_y = 0;
 
     plat_mouse_take(&relative_x, &relative_y);
     if (x)

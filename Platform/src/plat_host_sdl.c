@@ -117,7 +117,8 @@ static i32 favored_stick(const SDL_JoystickID *sticks, i32 count, const char *wa
     return favored;
 }
 
-// Opens one of the sticks SDL sees, as Engine/src/display.c's _joystick_init did.
+// Tries to open one of the sticks SDL lists, if it lists any, as _joystick_init of
+// Engine/src/display.c did.
 static void open_stick(const char *wanted)
 {
     i32 count = 0;
