@@ -1,0 +1,2 @@
+c710b81bc7ff5e37 bug EXE 1.5 0x49914: krand calls of tracers in the EXE's order
+70ff5f7e43abb361 bug EXE 1.5 0x501ef, 0x50202: krand calls of dead_flag in the EXE's order

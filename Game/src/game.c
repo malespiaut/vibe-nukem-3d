@@ -10320,7 +10320,15 @@ void vglass(int32_t x,int32_t y,short a,short wn,short n)
     zincs = ( sector[sect].floorz-sector[sect].ceilingz ) / n;
 
     for(z = sector[sect].ceilingz;z < sector[sect].floorz; z += zincs )
-        EGS(sect,x,y,z-(TRAND&8191),GLASSPIECES+(z&(TRAND%3)),-32,36,36,a+128-(TRAND&255),16+(TRAND&31),0,-1,5);
+        {
+            // EXE 1.5 0x270d7: the call of the last argument comes first.
+            i32 rnd_ve = TRAND;
+            i32 rnd_a = TRAND;
+            i32 rnd_pn = TRAND;
+            i32 rnd_z = TRAND;
+            EGS(sect,x,y,z-(rnd_z&8191),GLASSPIECES+(z&(rnd_pn%3)),-32,36,36,a+128-(rnd_a&255),
+                    16+(rnd_ve&31),0,-1,5);
+        }
 }
 
 void lotsofglass(short i,short wallnum,short n)
@@ -10335,7 +10343,13 @@ void lotsofglass(short i,short wallnum,short n)
         for(j=n-1; j >= 0 ;j--)
         {
             a = SA-256+(TRAND&511)+1024;
-            EGS(SECT,SX,SY,SZ,GLASSPIECES+(j%3),-32,36,36,a,32+(TRAND&63),1024-(TRAND&1023),i,5);
+            {
+                // EXE 1.5 0x271c0: the call of the last argument comes first.
+                i32 rnd_zv = TRAND;
+                i32 rnd_ve = TRAND;
+                EGS(SECT,SX,SY,SZ,GLASSPIECES+(j%3),-32,36,36,a,32+(rnd_ve&63),
+                        1024-(rnd_zv&1023),i,5);
+            }
         }
         return;
      }
@@ -10366,7 +10380,12 @@ void lotsofglass(short i,short wallnum,short n)
               if( z < -(32<<8) || z > (32<<8) )
                   z = SZ-(32<<8)+(TRAND&((64<<8)-1));
               a = SA-1024;
-              EGS(SECT,x1,y1,z,GLASSPIECES+(j%3),-32,36,36,a,32+(TRAND&63),-(TRAND&1023),i,5);
+              {
+                  // EXE 1.5 0x27358: the call of the last argument comes first.
+                  i32 rnd_zv = TRAND;
+                  i32 rnd_ve = TRAND;
+                  EGS(SECT,x1,y1,z,GLASSPIECES+(j%3),-32,36,36,a,32+(rnd_ve&63),-(rnd_zv&1023),i,5);
+              }
           }
          }
 }
@@ -10379,7 +10398,14 @@ void spriteglass(short i,short n)
     {
         a = TRAND&2047;
         z = SZ-((TRAND&16)<<8);
-        k = EGS(SECT,SX,SY,z,GLASSPIECES+(j%3),TRAND&15,36,36,a,32+(TRAND&63),-512-(TRAND&2047),i,5);
+        {
+            // EXE 1.5 0x27415: the call of the last argument comes first.
+            i32 rnd_zv = TRAND;
+            i32 rnd_ve = TRAND;
+            i32 rnd_s = TRAND;
+            k = EGS(SECT,SX,SY,z,GLASSPIECES+(j%3),rnd_s&15,36,36,a,32+(rnd_ve&63),
+                    -512-(rnd_zv&2047),i,5);
+        }
         sprite[k].pal = sprite[i].pal;
     }
 }
@@ -10423,7 +10449,14 @@ void lotsofcolourglass(short i,short wallnum,short n)
         for(j=n-1; j >= 0 ;j--)
         {
             a = TRAND&2047;
-            k = EGS(SECT,SX,SY,SZ-(TRAND&(63<<8)),GLASSPIECES+(j%3),-32,36,36,a,32+(TRAND&63),1024-(TRAND&2047),i,5);
+            {
+                // EXE 1.5 0x2761f: the call of the last argument comes first.
+                i32 rnd_zv = TRAND;
+                i32 rnd_ve = TRAND;
+                i32 rnd_z = TRAND;
+                k = EGS(SECT,SX,SY,SZ-(rnd_z&(63<<8)),GLASSPIECES+(j%3),-32,36,36,a,32+(rnd_ve&63),
+                        1024-(rnd_zv&2047),i,5);
+            }
             sprite[k].pal = TRAND&15;
         }
         return;
@@ -10446,7 +10479,12 @@ void lotsofcolourglass(short i,short wallnum,short n)
           if( z < -(32<<8) || z > (32<<8) )
               z = SZ-(32<<8)+(TRAND&((64<<8)-1));
           a = SA-1024;
-          k = EGS(SECT,x1,y1,z,GLASSPIECES+(j%3),-32,36,36,a,32+(TRAND&63),-(TRAND&2047),i,5);
+          {
+              // EXE 1.5 0x2779f: the call of the last argument comes first.
+              i32 rnd_zv = TRAND;
+              i32 rnd_ve = TRAND;
+              k = EGS(SECT,x1,y1,z,GLASSPIECES+(j%3),-32,36,36,a,32+(rnd_ve&63),-(rnd_zv&2047),i,5);
+          }
           sprite[k].pal = TRAND&7;
          }
 }

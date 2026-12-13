@@ -1,1 +1,12 @@
 a9be7c8fb7aa82a7 bug EXE 1.5 0x38baf, EXE 1.5 0x2c598: l of movestandables on entry
+96c781ca74db4476 bug EXE 1.5 0x28f8e: krand calls of lotsofmoney in the EXE's order
+6d92239a67e52a85 bug EXE 1.5 0x2900e: krand calls of lotsofmail in the EXE's order
+9e2923f7ab148365 bug EXE 1.5 0x2908e: krand calls of lotsofpaper in the EXE's order
+170ce0b279e28c0a bug EXE 1.5 0x291fd: krand calls of guts in the EXE's order
+d8688990bb3dc02a bug EXE 1.5 0x2933c: krand calls of gutsdir in the EXE's order
+2c9d8578dc7bf46e bug EXE 1.5 0x2933c: closing brace of the block of gutsdir
+aaf1db1611e2ded5 bug EXE 1.5 0x296e5, 0x29709: first cansee of movefta, krand calls in the EXE order
+c800f52bf8fbe07a bug EXE 1.5 0x29731, 0x29757: second cansee of movefta, krand calls in the EXE order
+e8f75ef2ae98c786 bug EXE 1.5 0x2bc46: krand calls of movestandables in the EXE's order
+47d015d0eb05ee41 bug EXE 1.5 0x304a6: krand calls of moveactors in the EXE's order
+f1d598e661eaccd5 bug EXE 1.5 0x30715, 0x30c11: moveactors, two hunks of one text, krand in the EXE order

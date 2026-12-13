@@ -2017,7 +2017,17 @@ void checkhitsprite(short i,short sn)
                 case HEAVYHBOMB:
                     for(k=0;k<64;k++)
                     {
-                        j = EGS(SECT,SX,SY,SZ-(TRAND%(48<<8)),SCRAP3+(TRAND&3),-8,48,48,TRAND&2047,(TRAND&63)+64,-(TRAND&4095)-(sprite[i].zvel>>2),i,5);
+                        {
+                            // EXE 1.5 0x5cf3d: the call of the last argument comes first.
+                            i32 rnd_zv = TRAND;
+                            i32 rnd_ve = TRAND;
+                            i32 rnd_a = TRAND;
+                            i32 rnd_pn = TRAND;
+                            i32 rnd_z = TRAND;
+                            j = EGS(SECT,SX,SY,SZ-(rnd_z%(48<<8)),SCRAP3+(rnd_pn&3),-8,48,48,
+                                    rnd_a&2047,(rnd_ve&63)+64,
+                                    -(rnd_zv&4095)-(sprite[i].zvel>>2),i,5);
+                        }
                         sprite[j].pal = 8;
                     }
 
@@ -2032,7 +2042,15 @@ void checkhitsprite(short i,short sn)
         case HANGLIGHT:
         case GENERICPOLE2:
             for(k=0;k<6;k++)
-                EGS(SECT,SX,SY,SZ-(8<<8),SCRAP1+(TRAND&15),-8,48,48,TRAND&2047,(TRAND&63)+64,-(TRAND&4095)-(sprite[i].zvel>>2),i,5);
+                {
+                    // EXE 1.5 0x5d00b: the call of the last argument comes first.
+                    i32 rnd_zv = TRAND;
+                    i32 rnd_ve = TRAND;
+                    i32 rnd_a = TRAND;
+                    i32 rnd_pn = TRAND;
+                    EGS(SECT,SX,SY,SZ-(8<<8),SCRAP1+(rnd_pn&15),-8,48,48,rnd_a&2047,(rnd_ve&63)+64,
+                            -(rnd_zv&4095)-(sprite[i].zvel>>2),i,5);
+                }
             spritesound(GLASS_HEAVYBREAK,i);
             deletesprite(i);
             break;
@@ -2063,8 +2081,15 @@ void checkhitsprite(short i,short sn)
             if(sprite[sn].extra != *actorscrptr[SHOTSPARK1] )
             {
                 for(j=0;j<15;j++)
-                    EGS(SECT,SX,SY,sector[SECT].floorz-(12<<8)-(j<<9),SCRAP1+(TRAND&15),-8,64,64,
-                        TRAND&2047,(TRAND&127)+64,-(TRAND&511)-256,i,5);
+                    {
+                        // EXE 1.5 0x5d23e: the call of the last argument comes first.
+                        i32 rnd_zv = TRAND;
+                        i32 rnd_ve = TRAND;
+                        i32 rnd_a = TRAND;
+                        i32 rnd_pn = TRAND;
+                        EGS(SECT,SX,SY,sector[SECT].floorz-(12<<8)-(j<<9),SCRAP1+(rnd_pn&15),
+                            -8,64,64,rnd_a&2047,(rnd_ve&127)+64,-(rnd_zv&511)-256,i,5);
+                    }
                 spawn(i,EXPLOSION2);
                 deletesprite(i);
             }

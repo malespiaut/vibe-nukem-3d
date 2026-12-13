@@ -10,7 +10,7 @@ It ships no game data. To play, use the game files of a copy you own.
 Build
 =====
 
-GCC, the one compiler that builds the tree today, CMake 3.24 or later, and network access at
+GCC or Clang, the two compilers that build the tree today, CMake 3.24 or later, and network access at
 the first configure, which fetches SDL3. On Linux, SDL3 also needs these packages (Ubuntu names):
 `libx11-dev libxext-dev libxcursor-dev libxi-dev libxfixes-dev libxrandr-dev libxss-dev
 libxtst-dev`.
