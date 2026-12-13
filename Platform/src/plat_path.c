@@ -50,6 +50,7 @@ static b32 find_entry(const char *dir_name, char *component)
 static b32 fix_component(char *name, usize start, usize end)
 {
     assert(start <= end);
+    assert(name[end] == '/' || name[end] == '\0');
 
     // The component ends the string while it is looked up.
     char held = name[end];
@@ -102,6 +103,7 @@ void plat_path_fix(char *name)
             start = 1;
             continue;
         }
+        assert(start <= i);
         if (!fix_component(name, start, i)) {
             return;
         }
