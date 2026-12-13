@@ -17,8 +17,12 @@
 #define FP_OFF(x) ((int32_t)(x))
 #define max(x, y) (((x) > (y)) ? (x) : (y))
 #define min(x, y) (((x) < (y)) ? (x) : (y))
+#ifndef __int64
 #define __int64 int64_t
+#endif
+#ifndef O_BINARY
 #define O_BINARY 0
+#endif
 #define stricmp strcasecmp
 
 #if (!defined __EXPORT__)

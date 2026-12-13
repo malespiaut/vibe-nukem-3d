@@ -701,7 +701,7 @@ void SwapIntelShortArray(short *s, int num)
   Stolen for Duke3D, too.
  */
  
-#if PLATFORM_UNIX
+#if PLATFORM_UNIX && !defined(_WIN32)
 uint8_t  *strlwr(uint8_t  *s)
 {
 	uint8_t  *p = s;

@@ -210,7 +210,7 @@ By the coordinator, on 2026-12-13:
 
 - The 20 other statements of the first table and the uses of the macro one by one. The author
   swaps two locals in each of the 12 others of the first table that run, builds with GCC,
-  runs the 123 tests and reports which fail. A statement that no test fails for, and the 13
+  runs the 123 tests and reports how many fail. A statement that no test fails for, and the 13
   that no play runs, rest on the EXE alone: for each of those the pull request shows the
   disassembly from the first `krand` call to the cited `call`, as text, and no more of the
   EXE (AGENTS.md section 5, "Fix toward vanilla").
@@ -220,11 +220,14 @@ By the coordinator, on 2026-12-13:
   commands of `build/`, which the acceptance command configures with GCC.
 - The 11 pairs of calls that are not `krand()`, above.
 - That a workflow builds with Clang: none does. macOS and Windows.
+- The frames the port draws under Clang: the label `selfframes` is not in the command, and one
+  of its three tests fails in `build-clang` ("Settled after its first review", below).
 
 **Not here:** the Clang build of `retail.yml` and `clang` in the runner image, which are the
 owner's (`docs/backlog/README.md`, "What only the owner does"): the session's permission
 system refused an author's edit of a workflow under M2-05. A baseline of Clang's warnings.
 The 1.3D and 1.4 branches. The E4L9 divergence. A check that finds unordered calls by itself.
+What `Engine/src/engine.c` draws when Clang compiles it (M5-02).
 
 Known since M3-02 landed (`6e294ab`), by the coordinator: the corpus has one more line,
 `own/walk`, with a test of the label `own`, and `tests/corpus-status.txt` has 121 lines. The
@@ -260,6 +263,46 @@ Settled from what its author raised (pull request 198):
   the 123 tests of `retail|replay`; the commits after it change no C file. Each of the 12
   swaps fails at least one test under GCC (1 to 49 tests), so the disassembly of the pull
   request is that of the 13 statements no play runs.
+
+Settled after its first review (pull request 198, rejected on rows 2 and 22, one test):
+
+- What the review saw on `14966bc`: the test `frames_1.5/demo1` (label `selfframes`) passes in
+  `build` and fails in `build-clang`, `1.5/demo1: first difference at frame 163, tic 492:
+  indexes`, the same in five runs over three Clang builds. 5 of the 901 frames differ, at tics
+  492, 738, 1197, 1875 and 2490, in the indexes alone; `frames_1.5/demo2` and `demo3` pass
+  under Clang. It follows one object: the Clang build linked with `engine.c.o` of the GCC
+  build draws the 901 frames. The traces of the 124 lines are the same bytes under both
+  compilers. On the base with the flag given to GCC alone, under Clang, the three tests of
+  `selfframes` fail and 111 of the 124 trace tests.
+- It is not this issue's. The change touches no file of `Engine/src`; no Clang build of the
+  tree existed before it, so no frame test passed under Clang that fails now; the files of
+  `tests/selfframes/` were written from a GCC build (M2-04) and say what that build draws, not
+  what the EXE draws. The command asks under Clang for the labels `retail`, `replay` and `own`
+  and not for `selfframes`: this text did not say why, and says now, in "Not tested by it" and
+  "Not here", that the frames under Clang are not held.
+- Its owner is M5-02, the frame test against the EXE, which has the finding in its text. A
+  lead of the review that is simulation code (`getzrange`) is noted in M3-06.
+- Rows 2 and 22 compare a test with itself in one build directory. `docs/backlog/SKEPTIC.md`
+  ("Limits") says so now, and what holds in a build directory that the base cannot make.
+- The pull request text names, under what was not checked, the tests of `selfframes` in
+  `build-clang` and what the review saw of them.
+- Read by the review, left as they are: the locals are declarations with an initialiser
+  (`i32 rnd_a = TRAND;`), which is the form meant by "each set from `TRAND` in a statement of
+  its own": one declaration for each call, in the table's order. In `tracers` the cited `call`
+  at 0x49914 is shared by both branches of the `if`, and the three calls of `krand` reach it by
+  a jump: the sentence that as many calls of `krand` stand before each cited `call` holds
+  there by the flow of control. Two lines added to `tools/check/allowlist/actors.c.txt` have
+  101 and 104 columns: an allowlist line is one hunk with its reason and its citation, and
+  stays on one line. For the 12 swaps the author gives how many tests fail for each, which
+  the item above asks for now.
+- No other row. The review's numbers on `14966bc`: the command exits 0 in 369 seconds from a
+  clean tree and in 330 on what that left, `100% tests passed out of 124` in each build each
+  time; on the base it exits 2 in 57 seconds at Clang's `unknown argument`. Each of its seven
+  breaks was killed. It read the EXE at the 27 addresses of the comments and at the 14 other
+  uses of the macro, and each is the call the table says, with the calls of `krand` in the
+  order of the locals. `status.py --improved` on the base's commit exits 0; between base and
+  head 71 of the 124 traces of the port differ: the 69 replays that become `equal`, and
+  `1.5/demo1@E4L9` and `1.5/demo2@E4L9`.
 
 ## M3-02 Demo maker
 
@@ -751,6 +794,11 @@ them unset. For each: find the stack slot in the 1.5 EXE and what wrote it last,
 `l` (M1-09), and write the value as explicit code citing the addresses. If the value depends on the
 caller, say which callers and stop if they disagree. A demo that reaches the read goes in first.
 
+Found by the review of pull request 198 (M3-01), not looked into: Clang warns that `daz` and
+`daz2` may be read unset in `getzrange` (`E/engine.c` 7968 and 7972 at `14966bc`), which is
+simulation code. The traces of the port are the same bytes under GCC and Clang on the 124
+lines of 1.5, so no corpus line shows a difference there.
+
 ## M3-07 Reads out of range made explicit
 
 - Kind: fix
@@ -892,8 +940,8 @@ missing, as `regen.sh` and `selftest.sh` do, and starts one emulator.
 - The reference file against the EXE, `script.py 1.5 --oracle`: a digit of
   `tests/script/1.5.txt` changed, or an address of `addr/1.5.json` moved: 4 bytes in `gc`,
   `max_ammo_amount` or `labelcnt` give `differ: startup`, 1 byte in `soundm` gives
-  `differ: soundm`; 4 bytes in `level_names` or `actorscrptr` are killed too (the drafting
-  agent's table names no line for them).
+  `differ: soundm`; 4 bytes in `level_names` or `actorscrptr` give `differ:` and the table's
+  name (the author's runs).
 - The tool's rules: the two bounds of the pointer rule and a section left out of the
   comparison, by its unit tests in `trace_tools`; the shift, the flag bit and `actorscrptr`
   left as pointers, by `script.py 1.5`.
@@ -958,6 +1006,35 @@ adding lines, and the call of `run_port` given its new argument).
   `2003: GAMEDEF.C:1135`, `1158`, `1184`, `1216` and `1503`, `KEN: CACHE1D.C:256` and `324` say
   what the table and the sentence above it say.
 - Not run by the coordinator: `covered.py`, the breaks, `--oracle --write`, `--diff`.
+
+Settled from what its author raised (pull request 199):
+
+- `--diff` with no entry that differs ends with `differ: 0 entries` and exits 0: the table
+  above gives that last line for both exit statuses, and the author kept to its letter.
+- `script.py` takes `--exe PATH`, as `port.py` and `status.py` do, and the two CTest tests give
+  it the `duke3d` of their build directory. The table of modes did not name it.
+- A dump that is cut short or is no dump of this form counts as none: `differ: no dump`,
+  exit 1. A failed run of the emulator exits 2.
+- The kind that `--diff` prints is a phrase of the tool (`the text ends where the EXE has a
+  CR`) and no number of a byte: a line it prints holds no byte of a table.
+- `--tail` has no oracle side: that the EXE compiles the CON file with ` 99` after its end to
+  the same tables was seen by the drafting agent alone and not made again. The cut of two
+  bytes rests on `RECON: GAMEDEF.C:8874` and `2003: GAMEDEF.C:1503`; the test `script_1.5_tail`
+  holds the port to the tables of the unchanged file.
+- The addresses: the author read the instruction of each of the 40 in the EXE and each
+  `RECON:` line of the drafting agent's table. One was wrong there: the jump table of
+  `gamestartup` is at 0x396e4, not 0x39520; its 30 entries were checked against the cases in
+  order. The row of `level_names` gained `RECON: GAMEDEF.C:7427`.
+- The corpus has 124 lines of 1.5 since M3-02 (`own/walk`), not the 123 of "Measured".
+- The author's numbers on `d01f208`, to be compared with the review's: the command exits 0 in
+  290 seconds from a tree whose `build/` held `build/refs/` alone (it made `build/boot.img`)
+  and in 228 on what that left: `equal: 20 tables` twice and `100% tests passed out of 148`
+  each time. On `585ccd5`, the tool and the dump with `gamedef.c` as the base has it:
+  `script.py 1.5` prints the three `differ:` lines and exits 1, `--tail` prints
+  `differ: no dump` and exits 1, `--diff` ends with `differ: 52 entries` and exits 1,
+  `--oracle` prints `equal: 20 tables`. The 124 traces of the port are the same bytes from
+  base and head. Its breaks: each killed, but for the write after the file name of a level, as
+  "Not tested by it" says.
 
 ## M3-09 CON words are 32-bit indexes
 
@@ -1041,8 +1118,10 @@ What the port does, started on each install of `gamefiles/` with this change not
 directory with links to the install's GRP as `duke3d.grp`, to its CON files that sit beside the
 GRP, and to its `DEMO1.DMO`, a copy of `tools/oracle/duke3d.cfg`, the command line `/ddemo1`,
 `SDL_VIDEODRIVER=dummy`, `SDL_AUDIODRIVER=dummy`, standard input from `/dev/null`, output
-read from a file, the port killed after 25 seconds. No window opened. The 1.3D installs have no
-CON file beside the GRP other than their own.
+read from a file, the port killed after 25 seconds (`timeout -k 2 25`: without `-k` the port
+that waits at a question is not stopped). No window opened. Each install has its own three CON
+files beside the GRP. This start shows the lines of the table and writes no trace: the counts
+of trace lines further down come from plays with `/ddemo1.dmo` and `DN3D_UNTIMED=1`.
 
 | Install | SHA-1 of its GRP | What `d95c416` does |
 |---|---|---|
@@ -1050,7 +1129,7 @@ CON file beside the GRP other than their own.
 | 1.4, its CON files beside the GRP | `61e70f88...` | `GRP identified as: PLUTONIUM 1.4`; `Con version: Looks like v15` (64832 bytes, 1795 labels); asks `Reload normal GRP internal *.CON files? (Y/N)` and waits |
 | 1.4, the GRP alone | `61e70f88...` | the same question (64840 bytes, 1794 labels: the size test wants 16208 words and fires on neither CON set) |
 | registered 1.3D | `3d508eaf...` | `GRP identified as: FULL 1.3D`; `Con version: Looks like v13`; plays no demo: `demo1.dmo is a demo version 1. We want v. 27, 28, 29 or 119` |
-| shareware 1.3D | `5166d6e4...` | CRC32 912E1E8D is none of the four (the tree's shareware constant has 11035779 bytes, this GRP 10442980): `The content of your original BASE *.GRP is corrupted`, asks `Do you want to continue anyway? (Y/N)` and waits; answered `y`, it stops at the compile of its own `GAME.CON` |
+| shareware 1.1 (the install `1.1-sw`, named `1.3d-sw` when this was measured) | `5166d6e4...` | CRC32 912E1E8D is none of the four (the tree's shareware constant has 11035779 bytes, this GRP 10442980): `The content of your original BASE *.GRP is corrupted`, asks `Do you want to continue anyway? (Y/N)` and waits; answered `y`, it stops at the compile of its own `GAME.CON` |
 | a 16-byte GRP made for the test | `3121a752...` | the same question |
 
 "Waits": the port was still in its read of standard input when it was killed, 25 seconds
@@ -1072,7 +1151,7 @@ The command line of the original answers a letter it does not know with its help
 The EXE does not look at its CON files either, a user may edit them, and the 1.4 install has CON
 files beside the GRP that are not the GRP's, which the EXE reads first (evidence 1e, M4-01): one
 GRP, two CON sets, one version. A known GRP with other CON files is that version, and the CON
-files are compiled as they are. The SHA-1 of the four GRPs of `gamefiles/`, by `sha1sum` on
+files are compiled as they are. The SHA-1 of the GRPs of `gamefiles/`, by `sha1sum` on
 2026-12-13:
 
 | Version | Name | File under `gamefiles/` | SHA-1 | Bytes | In `preflight.sh` |
@@ -1080,15 +1159,15 @@ files are compiled as they are. The SHA-1 of the four GRPs of `gamefiles/`, by `
 | `VERSION_1_3D` | `1.3d` | `1.3d/c-drive/DUKE3D/DUKE3D.GRP` | `3d508eaf3360605b0204301c259bd898717cf468` | 26524524 | yes |
 | `VERSION_1_4` | `1.4` | `1.4/c-drive/DUKE3D/DUKE3D.GRP` | `61e70f883df9552395406bf3d64f887f3c709438` | 44348015 | yes |
 | `VERSION_1_5` | `1.5` | `1.5/c-drive/DUKE3D/DUKE3D.GRP` | `4fdef8559e2d35b1727fe92f021df9c148cf696c` | 44356548 | yes |
-| none yet | | `1.3d-sw/c-drive/DUKE3D/DUKE3D.GRP` | `5166d6e4dbba2b8abb2fda48257f0fcbdbf17626` | 10442980 | no |
+| none (shareware 1.1) | | `1.1-sw/c-drive/DUKE3D/DUKE3D.GRP` | `5166d6e4dbba2b8abb2fda48257f0fcbdbf17626` | 10442980 | no |
+| none yet (shareware 1.3D) | | `1.3d-sw/c-drive/DUKE3D/DUKE3D.GRP` | `a58bdbfaf28416528a0d9a4452f896f46774a806` | 11035779 | no |
 
 `preflight.sh` has three GRP lines, not four: the old text of this issue counted four. Shareware
-1.3D has no row here: the tree has no checksum of the file that M9-01 will download, and
-`VOLUMEONE` has 47 readers whose shareware behaviour M9-03 decides from the shareware EXE. Its
-row, its enum value and the meaning of `VOLUMEONE` come together there. Until then the shareware
-GRP is unknown data. It starts no better with `/y1.3d` than it did before: `d95c416`, asked
-`(Y/N)` and answered `y`, and this change with `/y1.3d`, both stop at the compile of the GRP's own
-`GAME.CON` (`ERROR in CON(GAME.CON)`, exit status 0).
+1.3D has no row here: `VOLUMEONE` has 47 readers whose shareware behaviour M9-03 decides from the
+shareware EXE. Its row, its enum value and the meaning of `VOLUMEONE` come together there. Until
+then a shareware GRP is unknown data. The one of shareware 1.1 starts no better with `/y1.3d`
+than it did before: `d95c416`, asked `(Y/N)` and answered `y`, and this change with `/y1.3d`,
+both stop at the compile of the GRP's own `GAME.CON` (`ERROR in CON(GAME.CON)`, exit status 0).
 
 "Unknown data": the base GRP, the first `duke3d*.grp` that `findGRPToUse` finds
 (`G/game.c:8059-8094`, unchanged), whose SHA-1 is no row of the table or which cannot be read to
@@ -1243,8 +1322,8 @@ spike `62b8842` (14 files, 741 lines added, 198 removed).
   shareware 0.05 s.
 - `tools/check/covered.py d95c416 HEAD`: the 51 plays identical; it exits 1 and names six
   lines of `Game/src/game.c` no play runs: 7081 (the help line), 7231, 7233, 7234 (`case 'y'`),
-  7822 (`buf[1]`, the netgame packet) and 8160 (`Error(2, "")`, refusal). The first four and
-  8160 are run by `version_port`; 7822 by no test.
+  7822 (`buf[1]`, the netgame packet) and 8160 (`Error(2, "")`, refusal). The three of
+  `case 'y'` and 8160 are run by `version_port`; 7081 and 7822 by no test.
 - `style.py --check d95c416`, `baseline.py --check d95c416`, `converge.py --check` (counts
   unchanged: `gamedef.c` 77, `global.c` 38), `licences.py` (335 files): exit 0.
 - Break series (one edit, build, run, restore): 28 edits. The tests that kill them are the first
@@ -1264,12 +1343,16 @@ spike `62b8842` (14 files, 741 lines added, 198 removed).
 | `VOLUMEALL` as `== 1.5` | SURVIVED: its one reader (`G/game.c`) is run by no test |
 
 **Tested by the acceptance command**: the SHA-1 of the vectors and of three files, the table (the
-three rows, a flipped first and last bit, the shareware digest, zeros), the names, the five
-messages, the three installs' SHA-1 and version (when `DN3D_GAMEFILES` is set), the refusal of
+three rows, a flipped first and last bit, the digest of the shareware 1.1 GRP, zeros), the
+names, five messages (the two lines of unknown data, the bad value of `/y`, `as /y says`,
+`Cannot read`),
+the three installs' SHA-1 and version (when `DN3D_GAMEFILES` is set), the refusal of
 unknown data with status 2 and no read of standard input, `/y` with a good and a bad value, and
 that the 120 replays, `own/walk` and the unit, retail and frame tests give what they gave.
 
-**Not tested by it**: `VOLUMEALL`'s one reader; the netgame packet byte (`G/game.c:7822`); that a
+**Not tested by it**: `VOLUMEALL`'s one reader; the netgame packet byte (`G/game.c:7822`); the
+text of the line `Game version 1.5, from the SHA-1 of NAME.` (it needs a GRP of the game, and
+no test compares it); the line of `comlinehelp`; that a
 1.3D or 1.4 install plays like its EXE (M4, M8); that the digests equal those of
 `tools/ci-runner/preflight.sh` (no tool compares them); the 1.4 demos 2 and 3 apart from demo 1;
 `findGRPToUse` taking the first `duke3d*.grp` in directory order; the other reads of standard
@@ -1322,6 +1405,44 @@ of the drafting agent (never pushed).
 - On `6e294ab`, a build being there: `ctest --test-dir build -R "^version" --no-tests=error`
   exits 8 with `No tests were found!!!`: the command stops at its third part.
 - Not run by the coordinator: `covered.py`, the breaks, the plays of the 1.4 and 1.3D installs.
+
+Settled from what its author raised (pull request 200):
+
+- The install that the first table of this issue called shareware 1.3D holds shareware 1.1:
+  the digest `5166d6e4...` is that of a GRP of 10442980 bytes that no version of this project
+  plays. The test keeps it as one digest that has no row. Found by the coordinator while M9-01
+  was prepared; the code of the pull request names no version for that digest.
+- On 2026-12-13, after the pull request was opened, the owner had that install renamed `1.1-sw`
+  and shareware 1.3D put into `1.3d-sw` (`docs/evidence/README.md`, "Inputs in `gamefiles/`"):
+  a GRP of 11035779 bytes with the SHA-1 `a58bdbfaf28416528a0d9a4452f896f46774a806`. It has no
+  row either until M9-03. Seen by the coordinator on `6e294ab`: the port prints
+  `GRP identified as: SHAREWARE 1.3D` on it, asks nothing and runs until it is killed after 25
+  seconds. With this change it is unknown data by the table; not run by the coordinator, with
+  or without `/y1.3d`. The loss is meant: until M9-03 the port plays no shareware data unless
+  `/y` is given, and then as the version `/y` names, with `VOLUMEONE` 0.
+- The help line (`G/game.c` 7081 at the base) is run by no test: `/y1.6` is a known letter with
+  a bad value and prints no help. The sentence above is corrected.
+- The message of a success from the SHA-1 is compared by no test: the lists above say so now.
+  A case for it would need a GRP of the game in a test of the label `retail`; not asked here.
+- The recipe of "What the port does" gave `/ddemo1`, which writes no trace line in 25 seconds
+  on any install, and `timeout 25`, which did not stop the base port at its question: both
+  corrected above. The author's plays used `DN3D_UNTIMED=1`, `timeout -k 2 25`, a second run
+  with standard input a file of 4096 bytes whose offset is read afterwards (0 with the change,
+  4096 on the base), and a third with `/ddemo1.dmo` for the traces.
+- `version_select` returns a `struct version_result`, as section 8 of `AGENTS.md` asks of a
+  function that can fail; its `ok` is the 0 or 1 this text gives as the result.
+- `version_select` flushes standard output after its line, so that a port killed later with
+  its output in a pipe has shown it.
+- The switch is the lower-case letter alone: `/Y1.5` is no switch of the port.
+- A test case that a helper or a loop shares prints its input before the assertion.
+- The author's numbers on `f6c3711`, to be compared with the review's: the command exits 0 in
+  389 seconds from a tree with no `build/` and in 368 on what that left: 4 of 4, 33 of 33, 120
+  of 120 each time. On `f69b404` it exits 8 after 34 seconds at its third part with
+  `No tests were found!!!`. The 124 traces of the port for 1.5 are the same bytes from base and
+  head. `covered.py f69b404 HEAD` exits 1 and names six lines of `game.c`: 7214, 7215, 7216
+  (`case 'y'`) and 8161 (`Error(2, "")`), run by `version_port`; 7081 and 7822, run by no test.
+  Its breaks: each killed, but for `VOLUMEALL` as `== VERSION_1_5` and a change to the text of
+  the success line from the SHA-1, which "Not tested by it" names.
 
 ## M3-11 Demo files in the 1.5 format, both ways
 

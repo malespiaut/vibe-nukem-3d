@@ -88,12 +88,13 @@ void plat_frame_show(const u8 *indexes, i32 pitch)
     assert(indexes != NULL);
     assert(pitch >= FRAME_WIDTH);
 
-    // One line, flushed by fclose; the file stays closed between frames.
+    // One line, flushed by fclose; the file stays closed between frames. Binary mode: the C
+    // library of Windows writes LF as CR LF in text mode.
     i32 n = snprintf(line, sizeof line, "%" PRId32 " %08" PRIx32 " %08" PRIx32 "\n", frame_tic,
                      indexes_crc(indexes, pitch), palette_crc());
     assert(n > 0);
     assert((usize)n < sizeof line);
-    FILE *file = fopen(path, "a");
+    FILE *file = fopen(path, "ab");
     if (file == NULL) {
         fail(path, "cannot open", strerror(errno));
     }

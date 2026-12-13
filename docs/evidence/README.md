@@ -18,11 +18,16 @@ Notation:
 | `1.3d` | "Full Version v1.3D" | 1179131 | `a64cc5b61cba728427cfcc537aa2f74438ea4c65` | 2 (no version byte) |
 | `1.5` | "v1.5 - Atomic Edition" | 1246231 | `f0dc7f1ca810aa517fcad544a3bf5af623a3e44e` | 3 (version 117) |
 | `1.4` | "v1.4 - Atomic Edition" | 1240151 | `772d922b16f7b0b11305f1aa7a3fcbb534f884d1` | 3 (version 116) |
-| `1.3d-sw` | "Unregistered Shareware **v1.1**" | 1076339 | `fd9af07000fb0b49262c8a235b5c0fe16b50d8e7` | 3 (9-byte header) |
+| `1.1-sw` | "Unregistered Shareware **v1.1**" | 1076339 | `fd9af07000fb0b49262c8a235b5c0fe16b50d8e7` | 3 (9-byte header) |
+| `1.3d-sw` | "Unregistered Shareware v1.3D" | 1178963 | `8f3d99cfcbdef212a02c471eadfe8683f673dd15` | 3 (layout of `1.3d`, see below) |
 
-Two things are not what the directory names suggest:
+Three things to know about these directories:
 
-- `1.3d-sw` holds shareware v1.1 (files dated 1996-02-20), not shareware 1.3D.
+- `1.1-sw` holds shareware v1.1 (files dated 1996-02-20), which is out of scope. Until 2026-12-13 it was named `1.3d-sw`,
+  and texts written before that date call it so.
+- `1.3d-sw` holds shareware 1.3D since 2026-12-13, at the owner's request: the 17 files of `DN3DSW13.SHR` from the download
+  described below, unpacked into `c-drive/DUKE3D` with the dates the archive gives them, and the downloaded archive beside
+  `c-drive` as `3dduke13SW.zip`. `INSTALL.EXE` was not run, and there is no CD image and no `DUKE3D.CFG`.
 - `1.4` was replaced on 2026-12-04 and is now a complete Plutonium Pak install with its CD image; see 1e. Before
   that it held the 1.4 EXE beside a GRP with the 1.3D file list, which is what earlier versions of this file described.
 
@@ -112,10 +117,15 @@ The `hittype[]` row: the engine of 1.3D allows 4096 sprites like 1.5 (`sprite[]`
 index of 2048 or more uses the memory after the array as its record. The harness reads 4096 records for that reason. No shipped
 demo was checked for reaching such an index.
 
-### Shareware 1.3D (fetched, not in `gamefiles/`)
+### Shareware 1.3D (fetched; in `gamefiles/1.3d-sw` since 2026-12-13)
 
 Source: `https://archive.org/download/3dduke13SW/Files/v1.3d%20%281998%20Repack%29/3dduke13SW.zip`, 5924374 bytes, sha1
-`72b832734d72c829cecaffd8d8ae0eb38995aeb3`. It holds `DN3DSW13.SHR`, a zip whose game files are dated 1996-04-24.
+`72b832734d72c829cecaffd8d8ae0eb38995aeb3`. It holds `DN3DSW13.SHR`, a DOS self-extractor that ends with a zip, whose game files are dated 1996-04-24.
+Downloaded again on 2026-12-13: the same bytes, sha256 `c67efd179022bc6d9bde54f404c707cbcbdc15423c20be72e277bc2bdddf3d0e`.
+Its four members are `LICENSE.TXT`, `INSTALL.EXE`, `DN3DSW13.SHR` and `FILE_ID.DIZ`; the 17 members of `DN3DSW13.SHR` are
+plain file names. Both zips use deflate alone, and Python's `zipfile` reads them. sha256 of `DUKE3D.GRP`
+`f943d0c2e2a0803a644a2107c81ea897dec87596d9dd1a6a432131ad6f5818d6`, of `DUKE3D.EXE`
+`6e6f5159f21e795302221622df8be89325ede968c099126d5421dbec589ab3be`.
 
 | Item | Shareware 1.3D | Registered 1.3D |
 |---|---|---|
@@ -131,6 +141,10 @@ Source: `https://archive.org/download/3dduke13SW/Files/v1.3d%20%281998%20Repack%
 
 Its `LICENSE.TXT` lets free WWW and FTP sites offer the game. Not done: the oracle has not been run on this EXE (its addresses
 are not derived), and the effect of the shareware build switch on the simulation is not established.
+
+The port of `6e294ab`, started once on `1.3d-sw` on 2026-12-13 (links to the GRP, the three CON files and `DEMO1.DMO`,
+`/ddemo1.dmo`, the dummy drivers, `DN3D_UNTIMED=1`, killed after 25 seconds): `GRP identified as: SHAREWARE 1.3D`,
+`Con version: Looks like v13`, no question, no line about the demo. What it did until the kill was not looked at.
 
 Chocolate Doom's master server is a separate 513-line Python script (`github.com/chocolate-doom/master-server`, GPL v2 or later).
 It lists a server only after querying it back from a second socket, drops servers not refreshed for 2 hours, splits list replies
@@ -441,7 +455,7 @@ What limits a release:
 - Data: "You cannot redistribute our data or data files from the original game" (2003: `README.TXT:15`). The retail `LICENSE.DOC` allows legal
   backups only ([2]) and forbids reverse engineering ([5][B]). No retail GRP, CON, DMO, RTS or EXE may enter the repo, a release, or a
   public CI cache or artefact.
-- Shareware: `gamefiles/1.3d-sw/…/LICENSE.DOC` (v1.1 terms) lets free online services offer the game, but only as the complete unmodified
+- Shareware: `gamefiles/1.1-sw/…/LICENSE.DOC` (v1.1 terms) lets free online services offer the game, but only as the complete unmodified
   set of files ([3][B], [3][C]), and 3D Realms can end the grant with 30 days notice ([5]). A CI job may download the package from a
   public mirror at run time and verify a pinned hash. It should not be committed, and the GRP alone may not be redistributed.
 - Traces derived from retail demos: per-tic CRC lines contain no game data. Raw dumps contain map geometry and must stay local.

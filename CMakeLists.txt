@@ -13,6 +13,19 @@ FetchContent_Declare(SDL3
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
 FetchContent_MakeAvailable(SDL3)
 
+# A cross build runs its programs under Wine, in a prefix of its own made here. Wine takes
+# SDL_VIDEODRIVER and SDL_AUDIODRIVER out of the environment of a Windows program; the values
+# of HKEY_CURRENT_USER\Environment in the prefix reach it.
+if(CMAKE_CROSSCOMPILING)
+    set(CMAKE_CROSSCOMPILING_EMULATOR env -u DISPLAY -u WAYLAND_DISPLAY
+        WINEPREFIX=${CMAKE_BINARY_DIR}/wineprefix WINEDEBUG=-all wine)
+    file(WRITE ${CMAKE_BINARY_DIR}/wine-env.reg "REGEDIT4\n\n[HKEY_CURRENT_USER\\Environment]\n"
+         "\"SDL_VIDEODRIVER\"=\"dummy\"\n\"SDL_AUDIODRIVER\"=\"dummy\"\n")
+    file(REMOVE_RECURSE ${CMAKE_BINARY_DIR}/wineprefix)
+    execute_process(COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} regedit /S
+                    ${CMAKE_BINARY_DIR}/wine-env.reg COMMAND_ERROR_IS_FATAL ANY)
+endif()
+
 # DN3D_COVERAGE: the tree's files, not SDL3's, compiled and linked with --coverage, at -O0 so
 # that gcov counts every line (tools/check/covered.py).
 option(DN3D_COVERAGE "Compile and link with --coverage, -O0 in place of -O2" OFF)
@@ -49,7 +62,7 @@ add_library(Engine STATIC ${E_SRC})
 set(NEW_C_OPTIONS -std=c17 ${OPT} -Wall -Wextra -Wpedantic -Wconversion -Werror -fwrapv
     -fno-strict-aliasing -fcommon)
 set(NEW_C_INCLUDES Engine/src Game/src)
-add_library(trace STATIC Game/src/trace.c)
+add_library(trace STATIC Game/src/trace.c Game/src/script_dump.c)
 set_target_properties(trace PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
 target_include_directories(trace SYSTEM PRIVATE ${NEW_C_INCLUDES})
 # The platform layer names nothing of the engine or the game.
@@ -83,6 +96,11 @@ if(NOT EXISTS ${CMAKE_BINARY_DIR}/main.c)
 endif()
 add_executable(duke3d ${CMAKE_BINARY_DIR}/main.c)
 target_link_options(duke3d PRIVATE -no-pie -Wl,-u,main)
+# As -no-pie on Linux: the image stays where 32 bits hold its addresses. The default image base
+# of Windows, 0x140000000, does not fit them.
+if(WIN32)
+    target_link_options(duke3d PRIVATE -Wl,--image-base=0x400000)
+endif()
 target_link_libraries(duke3d PRIVATE Game trace sound_off Engine Game game_version plat plat_sdl m)
 
 enable_testing()
@@ -154,8 +172,8 @@ add_test(NAME plat_video_sdl COMMAND test_plat_video_sdl ${CMAKE_BINARY_DIR}/pla
 set_tests_properties(plat_video_sdl PROPERTIES LABELS unit
                      ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
 
-# plat_sha1.c and version.c, then the port on a GRP no row names. version_grps reads the GRPs of
-# $DN3D_GAMEFILES and is skipped without it.
+# plat_sha1.c and version.c. version_grps reads the GRPs of $DN3D_GAMEFILES and is skipped
+# without it.
 add_executable(test_version tests/unit/test_version.c)
 set_target_properties(test_version PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
 target_include_directories(test_version PRIVATE Game/src Platform/src)
@@ -174,9 +192,7 @@ Cannot read the game data file [^\n]*/abc\\.grp\\.\n\
 Game version 1\\.3d, as /y says\\.\n\
 messages ok\n")
 set_tests_properties(version_grps PROPERTIES SKIP_RETURN_CODE 77)
-add_test(NAME version_port
-         COMMAND python3 ${CMAKE_SOURCE_DIR}/tests/unit/test_version_port.py $<TARGET_FILE:duke3d>)
-set_tests_properties(version version_messages version_port PROPERTIES LABELS unit)
+set_tests_properties(version version_messages PROPERTIES LABELS unit)
 set_tests_properties(version_grps PROPERTIES LABELS retail)
 
 add_executable(test_sound_off tests/unit/test_sound_off.c)
@@ -221,6 +237,8 @@ set_tests_properties(types_printf PROPERTIES PASS_REGULAR_EXPRESSION "-Wformat")
 set_tests_properties(types_sizes types_assert types_msvc types_32bit types_big_endian
                      types_must_use types_printf PROPERTIES LABELS unit)
 
+# The tests below run on the host: a cross build leaves them out.
+if(NOT CMAKE_CROSSCOMPILING)
 # The gate rests on port.py and tracediff.py, and on regen.sh, whose tests these are.
 add_test(NAME regen_test COMMAND sh tools/oracle/regen_test.sh
          WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
@@ -229,6 +247,11 @@ add_test(NAME trace_tools COMMAND python3 -m unittest discover -s tools/trace -p
 add_test(NAME frame_tools COMMAND python3 -m unittest discover -s tools/frame -p test_*.py
          WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 set_tests_properties(regen_test trace_tools frame_tools PROPERTIES LABELS unit)
+
+# The port of the host on a GRP no row of Game/src/version.c names.
+add_test(NAME version_port
+         COMMAND python3 ${CMAKE_SOURCE_DIR}/tests/unit/test_version_port.py $<TARGET_FILE:duke3d>)
+set_tests_properties(version_port PROPERTIES LABELS unit)
 
 # One trace test per 1.5 line of the corpus that is no replay (no @ in its name) and no own line
 # (no own/ at its start), playing the duke3d of this build directory.
@@ -249,6 +272,15 @@ foreach(LINE IN LISTS CORPUS)
              WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
     set_tests_properties(frames_${NAME} PROPERTIES LABELS selfframes)
 endforeach()
+
+# The tables of the CON compiler of the duke3d of this build directory against
+# tests/script/1.5.txt, and the same with ` 99` after the last line of GAME.CON.
+add_test(NAME script_1.5 COMMAND python3 tools/trace/script.py 1.5 --exe $<TARGET_FILE:duke3d>
+         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+add_test(NAME script_1.5_tail
+         COMMAND python3 tools/trace/script.py 1.5 --tail --exe $<TARGET_FILE:duke3d>
+         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+set_tests_properties(script_1.5 script_1.5_tail PROPERTIES LABELS retail)
 
 # One test per 1.5 replay of the corpus (an @ in its name): status.py plays it with the duke3d
 # of this build directory and fails unless tests/corpus-status.txt has the line it gives.
@@ -271,3 +303,4 @@ foreach(LINE IN LISTS OWN)
              WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
     set_tests_properties(trace_${NAME} PROPERTIES LABELS own)
 endforeach()
+endif()
