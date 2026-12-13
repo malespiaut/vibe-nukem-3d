@@ -26,6 +26,7 @@ Prepared for public release: 03/21/2003 - Charlie Wiederhold, 3D Realms
 
 #include "plat_file.h"
 #include "duke3d.h"
+#include "script_word.h"
 
 
 extern short otherp;
@@ -484,7 +485,7 @@ uint8_t  parsecommand(int readfromGRP)
             {
                 getlabel();
                 scriptptr--;
-                labelcode[labelcnt] = (int32_t) scriptptr;
+                labelcode[labelcnt] = script_to_word(scriptptr);
                 labelcnt++;
 
                 parsing_state = 1;
@@ -629,7 +630,7 @@ uint8_t  parsecommand(int readfromGRP)
                         break;
                     }
                 if(i == labelcnt)
-                    labelcode[labelcnt++] = (int32_t) scriptptr;
+                    labelcode[labelcnt++] = script_to_word(scriptptr);
                 for(j=0;j<2;j++)
                 {
                     if(keyword() >= 0) break;
@@ -787,7 +788,7 @@ uint8_t  parsecommand(int readfromGRP)
                     }
 
                 if(i == labelcnt)
-                    labelcode[labelcnt++] = (int32_t) scriptptr;
+                    labelcode[labelcnt++] = script_to_word(scriptptr);
 
                 for(j=0;j<3;j++)
                 {
@@ -841,7 +842,7 @@ uint8_t  parsecommand(int readfromGRP)
                     }
 
                 if(i == labelcnt)
-                    labelcode[labelcnt++] = (int32_t) scriptptr;
+                    labelcode[labelcnt++] = script_to_word(scriptptr);
 
                 for(j=0;j<5;j++)
                 {
@@ -1018,7 +1019,7 @@ uint8_t  parsecommand(int readfromGRP)
                 tempscrptr = scriptptr;
                 scriptptr++; //Leave a spot for the fail location
                 parsecommand(readfromGRP);
-                *tempscrptr = (int32_t) scriptptr;
+                *tempscrptr = script_to_word(scriptptr);
             }
             else
             {
@@ -1099,7 +1100,7 @@ uint8_t  parsecommand(int readfromGRP)
 
             parsecommand(readfromGRP);
 
-            *tempscrptr = (int32_t) scriptptr;
+            *tempscrptr = script_to_word(scriptptr);
 
             checking_ifelse++;
             return 0;
@@ -1578,7 +1579,7 @@ void loadefs(char  *filenam, char  *mptr, int readfromGRP)
     total_lines = 0;
 
     passone(readfromGRP); //Tokenize
-    *script = (int32_t) scriptptr;
+    *script = script_to_word(scriptptr);
 
     if(warning|error)
         printf("Found %hhd warning(s), '%c' error(s).\n",warning,error);
@@ -1757,16 +1758,16 @@ short furthestcanseepoint(short i,spritetype *ts,int32_t *dax,int32_t *day)
 void alterang(short a)
 {
     short aang, angdif, goalang,j;
-    int32_t ticselapsed, *moveptr;
+    int32_t ticselapsed, moveptr;
 
-    moveptr = (int32_t *)g_t[1];
+    moveptr = g_t[1];
 
     ticselapsed = (g_t[0])&31;
 
     aang = g_sp->ang;
 
-    g_sp->xvel += (*moveptr-g_sp->xvel)/5;
-    if(g_sp->zvel < 648) g_sp->zvel += ((*(moveptr+1)<<4)-g_sp->zvel)/5;
+    g_sp->xvel += (script_read(moveptr)-g_sp->xvel)/5;
+    if(g_sp->zvel < 648) g_sp->zvel += ((script_read(moveptr+4)<<4)-g_sp->zvel)/5;
 
     if(a&seekplayer)
     {
@@ -1824,7 +1825,7 @@ void alterang(short a)
 
 void move()
 {
-    int32_t l, *moveptr;
+    int32_t l, moveptr;
     short a, goalang, angdif;
     int32_t daxvel;
 
@@ -1891,10 +1892,10 @@ void move()
         return;
     }
 
-    moveptr = (int32_t *)g_t[1];
+    moveptr = g_t[1];
 
-    if(a&geth) g_sp->xvel += (*moveptr-g_sp->xvel)>>1;
-    if(a&getv) g_sp->zvel += ((*(moveptr+1)<<4)-g_sp->zvel)>>1;
+    if(a&geth) g_sp->xvel += (script_read(moveptr)-g_sp->xvel)>>1;
+    if(a&getv) g_sp->zvel += ((script_read(moveptr+4)<<4)-g_sp->zvel)>>1;
 
     if(a&dodgebullet)
         dodge(g_sp);
@@ -2030,7 +2031,7 @@ void parseifelse(int32_t condition)
     }
     else
     {
-        insptr = (int32_t *) *(insptr+1);
+        insptr = script_from_word(*(insptr+1));
         if(*insptr == 10)
         {
             insptr+=2;
@@ -2180,9 +2181,9 @@ uint8_t  parse(void)
         case 24:
             insptr++;
             g_t[5] = *insptr;
-            g_t[4] = *(int32_t *)(g_t[5]);       // Action
-            g_t[1] = *(int32_t *)(g_t[5]+4);       // move
-            g_sp->hitag = *(int32_t *)(g_t[5]+8);    // Ai
+            g_t[4] = script_read(g_t[5]);       // Action
+            g_t[1] = script_read(g_t[5]+4);       // move
+            g_sp->hitag = script_read(g_t[5]+8);    // Ai
             g_t[0] = g_t[2] = g_t[3] = 0;
             if(g_sp->hitag&random_angle)
                 g_sp->ang = TRAND&2047;
@@ -2217,7 +2218,7 @@ uint8_t  parse(void)
                 hittype[g_i].timetosleep = SLEEPTIME;
             break;
         case 10:
-            insptr = (int32_t *) *(insptr+1);
+            insptr = script_from_word(*(insptr+1));
             break;
         case 100:
             insptr++;
@@ -2572,7 +2573,7 @@ uint8_t  parse(void)
 
                 tempscrptr = insptr+2;
 
-                insptr = (int32_t *) *(insptr+1);
+                insptr = script_from_word(*(insptr+1));
                 while(1) if(parse()) break;
                 insptr = tempscrptr;
             }
@@ -3158,13 +3159,13 @@ void execute(short i,short p,int32_t x)
     if(g_t[4])
     {
         g_sp->lotag += TICSPERFRAME;
-        if(g_sp->lotag > *(int32_t *)(g_t[4]+16) )
+        if(g_sp->lotag > script_read(g_t[4]+16) )
         {
             g_t[2]++;
             g_sp->lotag = 0;
-            g_t[3] +=  *(int32_t *)( g_t[4]+12 );
+            g_t[3] +=  script_read( g_t[4]+12 );
         }
-        if( klabs(g_t[3]) >= klabs( *(int32_t *)(g_t[4]+4) * *(int32_t *)(g_t[4]+12) ) )
+        if( klabs(g_t[3]) >= klabs( script_read(g_t[4]+4) * script_read(g_t[4]+12) ) )
             g_t[3] = 0;
     }
 

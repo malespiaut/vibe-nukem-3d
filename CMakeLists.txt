@@ -35,7 +35,7 @@ if(DN3D_COVERAGE)
     add_link_options(--coverage)
 endif()
 
-# -no-pie: CON code keeps pointers in 32-bit slots. M3-09 removes it.
+# -no-pie: the renderer and SE 21 keep pointers in 32-bit slots (M5-15, M3-22).
 add_compile_options(-std=c17 -Wpedantic -D_DEFAULT_SOURCE ${OPT} -fwrapv -fno-strict-aliasing
                     $<$<C_COMPILER_ID:GNU>:-fno-aggressive-loop-optimizations>
                     -fcommon -no-pie)
@@ -229,8 +229,16 @@ set_tests_properties(script_word_read_low PROPERTIES PASS_REGULAR_EXPRESSION
 set_tests_properties(script_word_read_high PROPERTIES PASS_REGULAR_EXPRESSION
     "${SCRIPT_WORD_C}:26: assertion failed: word <= SCRIPT_END - 4")
 
+# The compiler on gamedef.c and game.c, with the definitions and include directories the build
+# gives them: a cast between a pointer and an integer of another size is an error.
+set(PTRCAST_CC ${CMAKE_C_COMPILER} -std=c17 -fsyntax-only -D_DEFAULT_SOURCE -DPLATFORM_UNIX
+    -I${CMAKE_SOURCE_DIR}/Engine/src -I${CMAKE_SOURCE_DIR}/Game/src
+    -I${CMAKE_SOURCE_DIR}/Platform/src
+    -Werror=pointer-to-int-cast -Werror=int-to-pointer-cast)
+add_test(NAME ptrcast_con COMMAND ${PTRCAST_CC} ${CMAKE_SOURCE_DIR}/Game/src/gamedef.c
+         ${CMAKE_SOURCE_DIR}/Game/src/game.c)
 set_tests_properties(script_word script_word_low script_word_high script_word_zero
-                     script_word_odd script_word_read_low script_word_read_high
+                     script_word_odd script_word_read_low script_word_read_high ptrcast_con
                      PROPERTIES LABELS unit)
 
 # The tests below run on the host: a cross build leaves them out.
