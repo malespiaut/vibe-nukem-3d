@@ -2555,6 +2555,8 @@ in it.
 | `PLAIN.TXT/more` | `plain.txt/more` |
 
 - A null pointer returns.
+- The test puts a byte it knows after the terminating zero of each name and finds it there
+  after the call.
 - The absolute case holds where no directory above the test's has, beside it, a name that
   differs from its own by case alone and that `readdir` gives first. The test's comment says
   so.
@@ -2564,9 +2566,20 @@ in it.
   buffer holds after the name (measured: `plain.txt/more/at`, `at` left by an earlier name).
   `plat_path_fix` leaves the zero. No name on disk matches either result.
 
-Known before it starts: this change has not been made in a scratch tree yet. The coordinator
-makes it on the tree with M2-16 and M2-19, runs the acceptance command before and after, and
-writes what it measured here before this issue starts.
+**Measured** on 2026-12-13, GCC 16.2.1, with this change in a scratch tree that held the
+changes of M2-16 and M2-19 as they stood that day, neither of them merged.
+
+- Before the change the acceptance command exits 1 after 251 seconds from a clean tree: 19
+  of 19 tests, 51 plays `identical`, `Game/src/global.c: 69 of 295 lines`,
+  `Engine/src/filesystem.c: 186 of 326 lines`, then the five names: `access`, `closedir`,
+  `opendir` and `readdir` in `global.c.o`, `close` in `filesystem.c.o`.
+- With it the command exits 0 after 225 seconds on a built tree: 20 of 20 tests, 51 plays
+  `identical`, `Game/src/global.c: 45 of 259 lines`, `Engine/src/filesystem.c: 186 of 326
+  lines`, no line printed as not run, nothing from the `nm` part.
+- `converge.py --check`: the counts hold, that of `Game/src/global.c` among them.
+  `baseline.py --check` and `style.py --check`: `not worse`. `licences.py`: no finding in 326
+  files. `ctest -L replay -j8`: 120 of 120.
+- Not measured: a break of each case; `bincmp.sh`; a second run on what the first left.
 
 - Tested by the acceptance command: each row of the table and the null pointer; the two
   results of `plat_access`; a changed line of a simulation file that no play runs, the
