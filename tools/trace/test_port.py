@@ -16,6 +16,7 @@ from tracelib import short_line  # noqa: E402
 NAME = "1.5/demo1"
 REPLAY = "1.5/demo1@E2L3"
 DEMO = bytes(range(16))  # the install's demo: made up, not a shipped one
+CON = {"GAME.CON": b"game\n", "USER.CON": b"user\n"}  # made up; test_con puts them in the install
 WAIT_S = 120
 TERM_S = 10
 
@@ -70,6 +71,20 @@ with open(demo, "rb") as f:
         sys.exit(1)
 """ + PLAY
 
+# Exits at once unless GAME.CON and USER.CON of its directory are links with the bytes of CON
+# and no DEFS.CON is there, a dangling link included; else PLAY.
+CONS = """
+import os, sys
+for name in ("GAME.CON", "USER.CON"):
+    if not os.path.islink(name):
+        sys.exit(1)
+    with open(name, "rb") as f:
+        if f.read() != CON[name]:
+            sys.exit(1)
+if os.path.lexists("DEFS.CON"):
+    sys.exit(1)
+""" + PLAY
+
 
 def alive(pid):
     try:
@@ -101,6 +116,7 @@ class Port(unittest.TestCase):
         # The install, under the directory port.py is started in.
         self.cwd = os.path.join(top.name, "cwd")
         install = os.path.join(self.cwd, "gamefiles", "1.5", "c-drive", "DUKE3D")
+        self.install = install
         os.makedirs(install)
         open(os.path.join(install, "DUKE3D.GRP"), "wb").close()
         with open(os.path.join(install, "DEMO1.DMO"), "wb") as f:
@@ -126,8 +142,8 @@ class Port(unittest.TestCase):
         if exe is None:
             os.makedirs(os.path.join(self.tree, "build"))
             exe = os.path.join(self.tree, "build", "duke3d")
-        head = "#!%s\nPIDFILE = %r\nTRACE = %r\nTICS = %d\nDEMO = %r\n" % (
-            sys.executable, self.pidfile, self.trace, self.tics, DEMO)
+        head = "#!%s\nPIDFILE = %r\nTRACE = %r\nTICS = %d\nDEMO = %r\nCON = %r\n" % (
+            sys.executable, self.pidfile, self.trace, self.tics, DEMO, CON)
         with open(exe, "w") as f:
             f.write(head + body)
         os.chmod(exe, 0o755)
@@ -189,6 +205,17 @@ class Port(unittest.TestCase):
                    str(self.tics))
         out, _ = self.proc.communicate(timeout=WAIT_S)
         self.assertFalse(os.path.exists(os.path.join(self.tree, "build", "duke3d")))
+        self.assertEqual(out, "equal\n")
+        self.assertEqual(self.proc.returncode, 0)
+
+    def test_con(self):
+        # The install has GAME.CON and USER.CON and no DEFS.CON.
+        for name, data in CON.items():
+            with open(os.path.join(self.install, name), "wb") as f:
+                f.write(data)
+        self.standin(CONS)
+        self.start(os.path.join(self.cwd, "gamefiles"), "--equal-tics", str(self.tics))
+        out, _ = self.proc.communicate(timeout=WAIT_S)
         self.assertEqual(out, "equal\n")
         self.assertEqual(self.proc.returncode, 0)
 

@@ -76,7 +76,7 @@ int32_t initgroupfile(const char  *filename)
 	//groupfil_memory[numgroupfiles] = NULL; // addresses of raw GRP files in memory
 	//groupefil_crc32[numgroupfiles] = 0;
     
-	archive->fileDescriptor = open(filename,O_BINARY|O_RDONLY,S_IREAD);
+	archive->fileDescriptor = plat_open(filename,O_BINARY|O_RDONLY,S_IREAD);
     
     if (archive->fileDescriptor < 0){
         printf("Error: Unable to open file %s.\n",filename);
@@ -85,7 +85,7 @@ int32_t initgroupfile(const char  *filename)
     }
     
     
-    read(archive->fileDescriptor,buf,16);
+    plat_read(archive->fileDescriptor,buf,16);
     
     //FCS   : The ".grp" file format is just a collection of a lot of files stored into 1 big one.
 	//KS doc: I tried to make the format as simple as possible: The first 12 bytes contains my name,
@@ -116,7 +116,7 @@ int32_t initgroupfile(const char  *filename)
     archive->filesizes = kmalloc(archive->numFiles * sizeof(int32_t));
     
     // Load the full index 16 bytes per file (12bytes for name + 4 bytes for the size).
-    read(archive->fileDescriptor,archive->gfilelist, archive->numFiles * 16);
+    plat_read(archive->fileDescriptor,archive->gfilelist, archive->numFiles * 16);
     
     //Initialize all file offset and pointers.
     j = 12 + 4 + archive->numFiles * sizeof(grpIndexEntry_t);
@@ -136,13 +136,13 @@ int32_t initgroupfile(const char  *filename)
     
 	// Compute CRC32 of the whole grp and implicitely caches the GRP in memory through windows caching service.
     // Rewind the fileDescriptor
-	lseek(archive->fileDescriptor, 0, SEEK_SET);
+	plat_lseek(archive->fileDescriptor, 0, SEEK_SET);
     
 	//i = 1000000;
 	//groupfil_memory[numgroupfiles] = malloc(i);
     
     //Load the full GRP in RAM.
-	while((j=read(archive->fileDescriptor, crcBuffer, sizeof(crcBuffer)))){
+	while((j=plat_read(archive->fileDescriptor, crcBuffer, sizeof(crcBuffer)))){
 		archive->crc32 = crc32_update(crcBuffer,j,archive->crc32);
 	}
     
@@ -289,7 +289,7 @@ int32_t kopen4load(const char  *filename, int openOnlyFromGRP){
     //Try to look in the filesystem first. In this case fd = filedescriptor.
     if(!openOnlyFromGRP){
         
-        openFiles[newhandle].fd = open(filename,O_BINARY|O_RDONLY);
+        openFiles[newhandle].fd = plat_open(filename,O_BINARY|O_RDONLY);
         
         if (openFiles[newhandle].fd != -1){
             openFiles[newhandle].type = SYSTEM_FILE;
@@ -337,20 +337,20 @@ int32_t kread(int32_t handle, void *buffer, int32_t leng){
     
     //FILESYSTEM ? OS takes care of it !
     if (openFile->type == SYSTEM_FILE){
-        return(read(openFile->fd,buffer,leng));
+        return(plat_read(openFile->fd,buffer,leng));
     }
     
     //File is actually in the GRP
     archive = & grpSet.archives[openFile->grpID];
         
-    lseek(archive->fileDescriptor,
+    plat_lseek(archive->fileDescriptor,
           archive->fileOffsets[openFile->fd] + openFile->cursor,
           SEEK_SET);
     
     //Adjust leng so we cannot read more than filesystem-cursor location.
     leng = min(leng,archive->filesizes[openFile->fd]-openFile->cursor);
     
-    leng = read(archive->fileDescriptor,buffer,leng);
+    leng = plat_read(archive->fileDescriptor,buffer,leng);
     
     openFile->cursor += leng;
 	
@@ -413,7 +413,7 @@ int32_t klseek(int32_t handle, int32_t offset, int whence){
 #if defined(__APPLE__) || defined(__linux__)
 int32_t filelength(int32_t fd){
     struct stat stats;
-    fstat(fd, &stats);
+    plat_fstat(fd, &stats);
     return (int32_t )stats.st_size;
 }
 #endif

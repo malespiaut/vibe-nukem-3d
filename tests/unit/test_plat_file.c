@@ -92,8 +92,12 @@ static void test_descriptor(void)
     assert(plat_read(fd, back, 4) == 4);
     assert(memcmp(back, "cdef", 4) == 0);
     assert(plat_lseek(fd, 0, SEEK_END) == 6);
+    assert(plat_fstat(fd, &st) == 0);
+    assert(S_ISREG(st.st_mode));
+    assert(st.st_size == 6);
     assert(plat_close(fd) == 0);
     assert(plat_close(fd) == -1);
+    assert(plat_fstat(fd, &st) == -1);
 }
 
 static void write_stream(void)
