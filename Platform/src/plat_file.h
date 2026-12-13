@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later WITH AdditionRef-Build-linking-exception
-// The file and directory functions of the C library. Each calls the function of its name with
-// the arguments it got and returns its result.
+// The file and directory functions of the C library. Without _WIN32 each calls the function of its
+// name with the arguments it got and returns its result; plat_file.c has the Windows arms.
 #ifndef PLAT_FILE_H
 #define PLAT_FILE_H
 
@@ -18,7 +18,7 @@ i64 plat_lseek(i32 fd, i64 offset, i32 whence);
 i32 plat_stat(const char *name, struct stat *out);
 i32 plat_fstat(i32 fd, struct stat *out);
 i32 plat_access(const char *name, i32 mode);
-// mkdir with the mode 0777.
+// mkdir with the mode 0777; with no mode under _WIN32.
 i32 plat_mkdir(const char *name);
 i32 plat_unlink(const char *name);
 
