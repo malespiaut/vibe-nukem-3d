@@ -194,6 +194,10 @@ is a bug to fix first, in its own pull request. Lines no input can reach go into
 not touch a listed line. `--check` passes when every executable line is covered or listed. File
 this issue once per file if one pull request is too large.
 
+Known since M3-03 (2026-12-13): no corpus line runs the statement of `movefallers` that M3-05
+restores, `s->xvel = (32+TRAND&63);`. M3-03, under "Not here", names the sprites of the 1.5
+maps that its drafting agent found able to reach it and what each needs; none was tried.
+
 ## M11-06 Split one long function (filed once per function)
 
 - Kind: refactor

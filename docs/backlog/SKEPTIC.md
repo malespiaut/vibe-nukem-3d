@@ -277,6 +277,15 @@ Notes: <observations that are not on the list>
 - A break run without the network (`unshare -rn`) has no loopback either until
   `ip link set lo up` has run in it: a test that waits on 127.0.0.1 else fails for another
   reason than the one it tests.
+- `baseline.py --check` under the exception of AGENTS.md section 6. The tool exits 1 and
+  prints, for warnings, the line the issue gives (the file, its count before and after) and
+  no other. The skeptic takes the compiler's warnings of that file on `base` and on `head` as
+  the tool takes them (the file's line of `build/compile_commands.json` without `-w` and its
+  outputs, with the tool's `WARN_FLAGS`) and sees that each warning `head` has more stands on
+  a line the issue makes equal to the source. Then that exit status is neither row 12 nor row
+  17, and the verdict gives it as it is. A rise in another file, a warning more on another
+  line, a count the issue does not give, or a long function more is those rows as before.
+  (M3-04, M3-05.)
 - The rules do not change under a running skeptic: it reads them at the commit it was given.
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.

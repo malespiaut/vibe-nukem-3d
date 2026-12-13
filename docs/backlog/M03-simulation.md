@@ -1019,6 +1019,17 @@ read (`G/game.c:4424-4430`, 2003: `GAME.C:3942`), the `bossmove` over-read (`G/g
 each, read in the 1.5 EXE which memory the access reaches (the address of the array and of what
 lies beside it) and write that as named code: the neighbour's value, not a host out-of-range read.
 
+Known since M3-03 and M3-04 were brought to standard (2026-12-13), to be read in the sources
+and the EXE when this issue is: the corpus line `own/holo` (M3-03) leaves the EXE at tic 151 in
+the column `hit` and, with the fix of M3-04 applied to `bd95553`, in no other column
+(`port.py own/holo`: `first divergence at tic 151: hit differ`, the coordinator's run). Tic
+150 makes the holoduke decoy with `EGS(...,-1,10)`, an owner of -1 (`RECON: SECTOR.C:2879-2883`),
+and `EGS` reads `sprite[s_ow].picnum`, `hittype[s_ow].floorz` and `hittype[s_ow].ceilingz`
+(`RECON: GAME.C:3246`, `3259-3260`). The drafting agent of M3-03 took those reads of index -1
+for the cause; nobody read what the tree does there or what the EXE holds before `sprite[]`
+and `hittype[]`. Whether this is the third place above or a fifth is to be said then. The
+line that shows it is in the corpus: this issue moves `own/holo` to `equal`, or says why not.
+
 ## M3-08 CON compiler as the original
 
 - Kind: fix

@@ -122,7 +122,9 @@ your issue says so.
 - GCC and Clang only, always with `-fwrapv -fno-strict-aliasing`. On Windows that means MinGW-w64.
   MSVC, 32-bit hosts and big-endian hosts are refused at compile time.
 - New files compile with `-Wall -Wextra -Wpedantic -Wconversion -Werror`. Original files have a
-  warning count per file that may only fall, measured against the base commit.
+  warning count per file that may only fall, measured against the base commit. One exception: a
+  line that an issue makes equal to the 1.5 source text (section 5) may bring the warnings that
+  text has, when the issue names the file and its count before and after.
 - CMake. SDL3 is pinned by hash, built from source and linked statically.
 - This is the state M2 reaches. Until then the original files build as issue M1-05 says.
 - Tools and tests outside C: Python 3 with the standard library only, or POSIX `sh`. Formatting:
