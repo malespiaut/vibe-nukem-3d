@@ -2545,6 +2545,23 @@ and more files than the counts above: the author gives the counts of its own bas
   diff; macOS, Windows and Clang (M2-12): `S_IREAD` and `strcasecmp` come from the C library
   of each.
 
+Settled from what its author raised (pull request 191):
+
+- In `platform.h` the four includes stand first and the ten definitions after them, in the
+  order of the table, with one empty line between the two groups. An empty line names
+  nothing: it is within "nothing the table does not name".
+- Where lines 74 to 76 of `duke3d.h` stood, two empty lines now follow each other. The
+  issue says that the three lines go, and no more.
+- The author's numbers on its head, which merges `0a356fe`, beside those above: before the
+  change the command exits 1 after 85 seconds, `bincmp: 367 objects equal`, then the five
+  names; with it, exit 0 in 66 to 77 seconds, 367 objects equal, the 22 cases,
+  `licences: no finding in 322 files`. The compiler gives 155 warnings before and after;
+  the 11 for `FP_OFF` name its definition in `platform.h` where they named
+  `unix_compat.h:28`, and `baseline.py --check` says `not worse`. The 43 objects of the
+  tree's own build are the same bytes.
+- The author ran no trace test: for this kind the compiled code is the proof (AGENTS.md,
+  section 5). The review runs them (`SKEPTIC.md`, rows 2 and 3).
+
 Not here: the other branches under `PLATFORM_WIN32`, `PLATFORM_DOS` and `PLATFORM_MACOSX`
 (`G/duke3d.h:58-64` and `70-72`, `G/global.c`, `G/global.h`, `E/display.c`, `E/engine.c`); the
 `assert` of the original files, whichever macro it is; `G/dukeunix.h` itself.
