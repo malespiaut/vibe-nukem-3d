@@ -2154,13 +2154,14 @@ Settled from what its author raised (pull request 194):
 ## M2-12 Builds on three systems on GitHub
 
 - Kind: non-simulation
-- Depends: M2-02, M2-03, M2-10, M2-11
+- Depends: M2-02, M2-03, M2-10, M2-11, M2-20
 - Traces: unchanged
 - Acceptance: `sh tools/check/ci_green.sh build.yml`
 - Runs on: any
 
 `.github/workflows/build.yml` on GitHub-hosted runners: Ubuntu with GCC and with Clang, macOS with
-Clang, Windows with MinGW-w64 GCC through MSYS2. Each builds and runs `ctest -L unit`,
+Clang, Windows with MinGW-w64 GCC through MSYS2, on the tree that M2-20 builds. Each builds
+and runs `ctest -L unit`,
 `tools/backlog/check.py`, `tools/check/layers.py`, `tools/check/licences.py`. Actions pinned by
 commit. Trigger: pull requests and pushes to `master`. The Linux jobs install what SDL's
 configure needs for X11 and Wayland; measured in `ubuntu:24.04` on 2026-12-06, with these it
@@ -2172,22 +2173,20 @@ every job; it exits 1 when there is no run. No step caches or uploads `build/`: 
 `tools/check/fetch_refs.sh`, `build/refs/` holds CON, MAP and EXE files of the reference
 repositories (`SKEPTIC.md`, row 16).
 
-Known before it starts: `tests/unit/test_plat_frame.c` (M2-04) uses `setenv` and `unsetenv`,
-which MinGW-w64 does not declare. `plat_fseek` (M2-08) gives an `i64` to `fseek`, whose
-`long` has 32 bits there. SDL3 is compiled with no optimisation level (M2-05, seen by its
+Known before it starts: SDL3 is compiled with no optimisation level (M2-05, seen by its
 review): the tree sets no `CMAKE_BUILD_TYPE` and gives its `-O2` after the fetch. A build
 type would also define `NDEBUG`, which turns off the library's `assert` in the original
-files that still use it: the level is given to SDL3 without one. `README.md` names GCC as
-the one compiler that builds the tree (M2-10, after its first review): this issue adds
-Clang and MinGW-w64 to that sentence once they build.
+files that still use it: the level is given to SDL3 without one. `README.md` names the compilers
+that build the tree (M2-10; M3-01 adds Clang to that sentence): this issue adds to it what
+its jobs show beyond that. On MSYS2 `CMAKE_CROSSCOMPILING` is off, so `regen_test`,
+`trace_tools` and `frame_tools`, which M2-20 leaves out of a cross build, are registered
+there; whether the job runs them is this issue's.
 
 Known since M2-18 (seen by its review): the test `plat_path` fails at its absolute row when
-`TMPDIR` ends with `/`, which is the default of macOS, and when it is relative. The test
-also makes a file with `\` in its name, which Windows cannot. `plat_path_fix` stands where a
-body under `PLATFORM_UNIX` stood, and `CMakeLists.txt` defines that macro for every build:
-on Windows, whose file system ignores case and takes `\` as a separator, the present
-function did nothing wherever the macro was not defined. What the function and its test do
-there is decided with the build for Windows.
+`TMPDIR` ends with `/`, which is the default of macOS, and when it is relative. The Windows
+half is M2-20's: `plat_path_fix` is the same code there and leaves a name that `access`
+finds as it is, which on Windows is each name that differs by case or by `\`; the test
+leaves out the file with `\` in its name and expects such a name unchanged.
 
 Measured on 2026-12-06 on `989f110`, to be used when this issue is brought to standard. Each
 compile line of `build/compile_commands.json` was given to the other compiler with
@@ -2197,49 +2196,17 @@ compile line of `build/compile_commands.json` was given to the other compiler wi
   passes but `Engine/src/engine.c`, with the 130 errors M2-02 removes. So after M2-02 a Clang
   build needs that flag given to GCC alone. M3-01 has the sentence; this issue needs it
   first.
-- MinGW-w64 GCC 16.2, with the SDL 1.2 headers of the Linux host. First layer: the two
-  headers for Microsoft's compiler stop 26 files (M2-10 removes them), and
-  `E/unix_compat.h:59` includes `sys/uio.h`, which MinGW-w64 lacks (28 files).
-- Behind those, with both out of the way, 20 errors are left in 6 files: `G/global.h:46`
-  stops with "Please define your platform", no `BYTE_ORDER` being defined (5 files);
-  `G/global.c` defines `strlwr`, `strupr`, `itoa`, `ltoa` and `ultoa` (lines 796 to 854)
-  with other types than MinGW-w64 declares; `G/dukeunix.h:96` gives `mkdir` two arguments (3
-  files); and the two calls of `tests/unit/test_plat_frame.c`.
-- Not measured: the link; SDL3 built for MinGW-w64; where Windows loads the program and
-  its heap, while CON code and the renderer keep pointers in 32 bits (M3-09); which tests of
-  the label `unit` can run on Windows (the tool tests use `sh`, Python and signals). Wine
-  and MinGW-w64 are on the local machine, so each can be measured there.
 
 Measured again on 2026-12-13, in scratch trees, nothing of it committed. What the block
-above says of Clang and of the first layer under MinGW-w64 is of an older tree.
+above says of Clang is of an older tree.
 
 - Clang 23.1.5 on `5bceac9`, with the line `-fno-aggressive-loop-optimizations` taken out of
   `CMakeLists.txt`: `cmake -B build-clang -S . -DCMAKE_C_COMPILER=clang` and the build exit
   0 with no error and 473 warnings (233 of them `-Winvalid-utf8`, 98 `-Wstrict-prototypes`);
   `ctest --test-dir build-clang -L unit` with `DN3D_GAMEFILES` unset: 19 of 19. The trace
   tests were not run there (M3-01).
-- MinGW-w64 GCC 16.2.0, cross-compiled on Linux, on the head of pull request 191 (M2-17 on
-  `0a356fe`), with a build that goes on after an error. The configure needs the C, the C++
-  and the resource compiler named (`-DCMAKE_SYSTEM_NAME=Windows`): SDL3's build asks for a
-  C++ compiler and takes the host's when none is named, which stops it. SDL3 3.4.22 then
-  builds, and so do `sound_off`, `trace`, `plat_sdl` and two tests.
-- First layer, 285 errors: `platform.h` defines `__int64` as `int64_t` (M2-17, from its
-  table; `draw.c` alone reads it, on five lines), and the headers of MinGW-w64 use
-  `__int64` themselves.
-- Behind it, with `int64_t` written in those five lines, the definition gone, and
-  `BYTE_ORDER`, `LITTLE_ENDIAN` and `BIG_ENDIAN` given on the command line
-  (`G/global.h` stops at "Please define your platform" without them), 10 errors in 3 files:
-  `Platform/src/plat_file.c` (`read` and `write` take a count of 32 bits, `mkdir` takes one
-  argument, `fseek` a `long` of 32 bits); `Game/src/global.c` (`strlwr`, `strupr`, `itoa`,
-  `ltoa`, `ultoa`, which MinGW-w64 declares with other types); `Game/src/game.c` in
-  `findGRPToUse`, in an arm under `_WIN32`, which that compiler defines itself and no build
-  has compiled so far.
-- The arms a compiler switches by itself, on that head: `_WIN32` in `G/game.c` (two),
-  `__APPLE__` in `G/global.h` (three), `__APPLE__` or `__linux__` in `E/filesystem.c` and
-  `E/filesystem.h` (one each: `filelength`).
-- Not measured: what stands behind those 10 errors (`libplat.a`, `libGame.a` and the tests
-  that link them were not built); the link; a run under Wine; macOS.
-
+- The measurements with MinGW-w64, of both dates, are M2-20's now: it built the tree to
+  its link and ran it under Wine. Not measured: macOS, and a native build on MSYS2.
 
 ## M2-13 Project types in the trace files
 
@@ -3331,3 +3298,240 @@ Seen by its review, left as it is (pull request 190, accepted, merged as `7ed1a4
 
 Not here: the other files the install holds beside its GRP (`DUKE.RTS`); the 1.3D and 1.4
 lines, which `port.py` does not play.
+
+## M2-20 MinGW-w64 builds the tree
+
+- Kind: non-simulation
+- Depends: M2-08, M2-15, M2-17, M2-18
+- Traces: unchanged
+- Acceptance: `sh -c 'cmake -B build-mingw -S . -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++ && cmake --build build-mingw -j8 && ctest --test-dir build-mingw -L unit --no-tests=error --output-on-failure -j8 && ! ctest --test-dir build-mingw -N | grep -q -E ": (regen_test|trace_tools|frame_tools|trace_[0-9]|frames_)" && x86_64-w64-mingw32-objdump -p build-mingw/duke3d.exe > build-mingw/duke3d.pe && grep -q -E "^ImageBase[[:space:]]+0000000000400000$" build-mingw/duke3d.pe && grep -q -E "^DllCharacteristics[[:space:]]+00000100$" build-mingw/duke3d.pe && ! grep "DLL Name" build-mingw/duke3d.pe | grep -v -i -E "(kernel32|user32|gdi32|advapi32|imm32|ole32|oleaut32|setupapi|shell32|version|winmm|api-ms-win-crt-[a-z-]+-l1-1-0)\.dll$" | grep -q . && { sh tools/check/bincmp.sh "$(git merge-base origin/master HEAD)" HEAD > build-mingw/bincmp.out; [ $? -le 1 ]; } && ! grep -E "^[^ ]+: differs" build-mingw/bincmp.out | grep -v -E "^(CMakeFiles/plat\.dir/Platform/src/plat_frame\.c\.o|CMakeFiles/test_plat_(file|frame|path)\.dir/tests/unit/test_plat_(file|frame|path)\.c\.o|test_plat_(frame|path)): differs" | grep -q .'`
+- Runs on: any
+
+Split off M2-12, which keeps the workflow on GitHub. Goal: MinGW-w64 GCC, run on Linux, builds the
+tree and links `duke3d.exe`; the tests of the label `unit` that such a build registers, 19 today,
+run and pass under Wine; the compiled code of the Linux build is the same except in the files the
+table below names, which `bincmp.sh` shows. A Windows build of the tree is then something a command
+makes and checks, and M2-12 and M3-21 start from it.
+
+**What the tree has.** Measured on 2026-12-13 on `fc3ca91`: MinGW-w64 GCC 16.2.0 with the
+UCRT, Wine 11.23, CMake 4.5.1, on Linux. Counts of errors are of `cmake --build ... -- -k` with
+`-j1`, which goes on after an error.
+
+- Configure. `-DCMAKE_SYSTEM_NAME=Windows` alone stops at the test compile of the C compiler (the
+  host's GCC links for Linux); with the C compiler named it stops at the test compile of the C++
+  compiler, which SDL3's build asks for; with both named it configures, in 28 seconds on a
+  directory with no SDL3. CMake finds `x86_64-w64-mingw32-windres` by itself.
+- SDL3 3.4.22, from the pinned archive, builds as a static library for this target
+  (`libSDL3.a`, 6,873,848 bytes). Its target gives the link `-lkernel32 -luser32 -lgdi32
+  -lwinmm -limm32 -lole32 -loleaut32 -lversion -luuid -ladvapi32 -lsetupapi -lshell32
+  -ldinput8`; the tree names none. `duke3d.exe` imports 11 DLLs of Windows (`KERNEL32`,
+  `USER32`, `GDI32`, `ADVAPI32`, `IMM32`, `ole32`, `OLEAUT32`, `SETUPAPI`, `SHELL32`,
+  `VERSION`, `WINMM`) and 12 `api-ms-win-crt-*` DLLs (the UCRT, part of Windows 10 and later);
+  none of `libgcc_s`, `libwinpthread` or `libstdc++`.
+- The flags `CMakeLists.txt` gives every compiler, each taken out in turn and the tree built
+  again with the other changes of this issue in place: `-fcommon` is needed, the link stops
+  with `multiple definition of 'typebuf'` (then `mymembuf`, `_argv`, `_argc`); `-no-pie` as a
+  compile option changes nothing (the build and the first demo are as with it); as a link option
+  it clears `DYNAMICBASE` and `HIGH_ENTROPY_VA` (`DllCharacteristics` 0x160 becomes 0x100),
+  and without it the first demo writes no trace line under Wine, with the image base below;
+  `-fno-aggressive-loop-optimizations` is accepted, and the first demo is `identical` without it
+  (that tells nothing of the other two, nor of other compilers: it stays, M3-01 has it);
+  `PLATFORM_UNIX` is read by `Game/src/dukeunix.h`, and without it 14 errors name `STUBBED`,
+  `getch`, `printchrasm` and `Z_AvailHeap`: on Windows too the macro means "the POSIX arms of the
+  tree", and no arm of the tree is for Windows (`PLATFORM_WIN32` is defined by no build; the
+  `_WIN32` of the compiler is what the table below handles).
+- Errors of `fc3ca91`, in the order met: 56 error lines in 7 files. `Engine/src/tiles.c` 41 (the
+  headers of MinGW-w64 define `__int64` as `long long`, and `Engine/src/platform.h` as
+  `int64_t`); `Game/src/global.h` stops five files at `#error Please define your platform`
+  (`filesystem.c`, `game.c`, `global.c`, `rts.c`, `sounds.c`: MinGW-w64 defines no `BYTE_ORDER`);
+  `Game/src/global.c` 5 more (`strlwr`, `strupr`, `itoa`, `ltoa`, `ultoa`, which the C library
+  declares with other types); `Game/src/game.c` 1 more, in the arm under `_WIN32` that no build
+  has compiled (`findGRPToUse` of Microsoft's file functions, with `windows.h` and `getch`);
+  `Platform/src/plat_file.c` 4 (`read` and `write` take an `unsigned` count, `mkdir` one
+  argument, `fseek` a `long`). With the first two groups out of the way, 10 errors are left
+  in 3 files (`game.c` 1, `global.c` 5, `plat_file.c` 4); then 3 in 2 tests
+  (`test_plat_frame.c`: `setenv` and `unsetenv`; `test_plat_path.c`: `mkdir`); then the tree
+  links.
+- Warnings: 139 classed lines on the whole build, against 149 on the Linux build of `fc3ca91`. No
+  file and class pair is new; `Game/src/global.c` has 6 `-Wpointer-sign` fewer and
+  `Engine/src/fixedPoint_math.c` one `-Woverflow` fewer, since the five functions of
+  `global.c` are not compiled; `Game/src/dukeunix.h` gives 33 `-Wpedantic` and not 36. The 24
+  warnings `'O_BINARY' redefined` that the unchanged `platform.h` gives are a new class: the
+  C library defines `O_BINARY` as 0x8000 and `platform.h` as 0.
+- What `O_BINARY` and the mode do to a file on Windows, by a run under Wine of a program of 40
+  lines: `fopen(name, "w")` writes `a LF b LF` as 6 bytes and `"wb"` as 4; `fopen(name, "r")`
+  and `open(name, 0)` read 3 of 8 bytes where a Ctrl-Z stands and `open(name, 0x8000)` reads 8.
+  The C library's `O_BINARY` is 0x8000, so `platform.h`'s 0 is the text mode. In the port, with
+  `platform.h` as it was, no binary mode and `duke3d.exe` linked as below, the first demo ran for
+  300 seconds at 94 percent of a core, wrote no trace line and did not end; with the library's
+  `O_BINARY` and no binary mode in the platform layer, it ended `identical: 2706 tics`.
+- Where Windows puts the program. Linked as it stands, `duke3d.exe` has the image base
+  0x140000000 (`-no-pie` clears the flags that let Windows move it), and the first demo ends
+  at a page fault in `clearbufbyte`: `engine.c` gives `FP_OFF` a pointer to 32 bits, 0x1404d7ca0
+  becoming 0x404d7ca0. With `-Wl,--image-base=0x400000` the image is below 4 GB, and the
+  play ends. GNU `ld` for this target does not take `--disable-large-address-aware`
+  (`unrecognized option`), so no link option measured here brings the heap down. Under Wine a
+  program of 20 lines linked at 0x400000 had its static data at 0x5280A0 and its stack, its
+  process heap, `malloc` and `VirtualAlloc` between 0x5C3A5FE5C and 0x5C8850000, above 4 GB. The
+  three 1.5 demos and the 120 replays play with the heap there (below).
+- Plays under Wine, `SDL_VIDEODRIVER=dummy` through the prefix's registry (below), with
+  `tools/trace/port.py` and the program in place of `build/duke3d` (a script of three lines that
+  starts `wine duke3d.exe`): `1.5/demo1` `identical: 2706 tics` in 8 seconds, `1.5/demo2`
+  `identical: 3936 tics` in 17, `1.5/demo3` `identical: 3237 tics` in 10; and `status.py` on the
+  120 replays of the corpus, 8 at a time, in 155 seconds: each exits 0, so each gives the line
+  that `tests/corpus-status.txt` holds. The temporary directories of `port.py` were removed.
+- Tests. Of the 22 tests of the label `unit` on Linux, 19 are programs of the tree or compiler
+  commands: `test_trace`, `plat_frame`, `plat_file`, `plat_path`, `plat_clock`,
+  `plat_clock_untimed`, `input`, `input_sdl`, `input_sdl_no_stick`, `plat_video`, `plat_video_sdl`,
+  `sound_off`, `types_sizes`, `types_assert`, and the five `types_msvc`, `types_32bit`,
+  `types_big_endian`, `types_must_use` and `types_printf`, which run `x86_64-w64-mingw32-gcc` itself
+  on the host as they stand. The other 3 are `regen_test`, `trace_tools` and `frame_tools`, which
+  need `sh` and Python (`tools/oracle/regen_test.sh` and the `unittest` of `tools/trace` and
+  `tools/frame`) and nothing of the build. The 14 programs, each run under `wine` by hand, fail in
+  these places, in the order met: `test_plat_file` at the mode of a file made with 0640 (Windows
+  gives 0666) and at "nothing on disk until the flush" after `plat_fprintf` (the C library's
+  `vfprintf` of MinGW-w64 flushes the stream); `test_plat_path` at the file with `\` in its name
+  (the file system takes `\` as a separator), then at 15 of its 26 table rows and the absolute row
+  (an `access` that finds a name in any case and with `\` leaves it as it is, which is what
+  `plat_path.h` says), then at removing its directory (Windows does not remove the current
+  directory); `test_plat_video_sdl` at the driver (`window creation failed`: Wine takes
+  `SDL_VIDEODRIVER`, `SDL_AUDIODRIVER`, `SDL_VIDEO_DRIVER`, `SDL_AUDIO_DRIVER` and `TMPDIR` out of
+  the environment of a Windows program; a value in `HKCU\Environment` of the prefix reaches it). The
+  other programs pass as they stand.
+- `plat_fseek` and `plat_lseek` with an offset of 4,294,967,296: the first cuts it to a `long`
+  of 32 bits, the second to an `off_t`; `_fseeki64` and `_lseeki64` take it.
+
+**The change.** Each row says what it is: a call into the platform layer; a type spelling; an arm
+of the preprocessor that a compiler switches by itself, with what stands in it; a definition of
+`platform.h` that fights the system's headers; a function the tree defines and the system
+declares otherwise.
+
+| File | Change | What it is |
+|---|---|---|
+| `CMakeLists.txt` | after `FetchContent_MakeAvailable`: `if(CMAKE_CROSSCOMPILING)` sets `CMAKE_CROSSCOMPILING_EMULATOR` to `env -u DISPLAY -u WAYLAND_DISPLAY WINEPREFIX=${CMAKE_BINARY_DIR}/wineprefix WINEDEBUG=-all wine`; writes `${CMAKE_BINARY_DIR}/wine-env.reg` (`SDL_VIDEODRIVER` and `SDL_AUDIODRIVER` set to `dummy` under `HKEY_CURRENT_USER\Environment`); removes the prefix; imports the file with `wine regedit /S`, with `COMMAND_ERROR_IS_FATAL ANY`. A comment above it says why: Wine takes those variables out of the environment | build |
+| `CMakeLists.txt` | after the link options of `duke3d`: `if(WIN32)` gives it `-Wl,--image-base=0x400000`, with a comment: the same as `-no-pie` on Linux, the default image base does not fit 32 bits | build |
+| `CMakeLists.txt` | `if(NOT CMAKE_CROSSCOMPILING)` from `regen_test` to the end of the file: `regen_test`, `trace_tools`, `frame_tools` and every loop over the corpus (`trace_`, `frames_`, the replays, and the loop of `own` once M3-02 has landed), with a comment: they run on the host. The `-fcommon`, `-no-pie`, `-fno-aggressive-loop-optimizations` and `PLATFORM_UNIX` lines stay as they are | build |
+| `Engine/src/platform.h` | `#ifndef __int64` and `#endif` around `#define __int64 int64_t`; `#ifndef O_BINARY` and `#endif` around `#define O_BINARY 0`. `draw.c` is not touched: it spells `__int64` as before, and MinGW-w64 gives that name `long long` | definition that fights the system |
+| `Game/src/global.h` | `#if PLATFORM_WIN32` becomes `#if PLATFORM_WIN32 \|\| defined(_WIN32)`; in the arm, `BYTE_ORDER` is `LITTLE_ENDIAN`, which the same file has defined as 1234 above it | arm |
+| `Game/src/game.c` | the two `#ifdef _WIN32` (the include of `windows.h`, and the arm of `findGRPToUse` for `FindFirstFile`) become `#ifdef PLATFORM_WIN32`, so that Windows takes the other arm, the one with `plat_opendir` and `d_namlen` | arm |
+| `Game/src/global.c` | `#if PLATFORM_UNIX` before `strlwr` becomes `#if PLATFORM_UNIX && !defined(_WIN32)`: the five functions go; nothing in the tree calls them and the C library has them | function the system declares otherwise |
+| `Platform/src/plat_file.c` | `#include <limits.h>` and `<string.h>`; `HOST_COUNT(count)`: the count clamped to `INT_MAX` under `_WIN32`, as it stands elsewhere, used by `plat_read` and `plat_write`; `HOST_BINARY`: `_O_BINARY` under `_WIN32`, 0 elsewhere, ORed to the flags in both `open` calls of `plat_open`; `plat_lseek` calls `_lseeki64`, `plat_mkdir` `mkdir(name)`, `plat_fseek` `_fseeki64`, under `_WIN32`; `plat_fopen` puts a `b` after the mode when it has none (`assert` on a mode of 7 characters or more), under `_WIN32`. A comment says what text mode does | platform layer |
+| `Platform/src/plat_frame.c` | `fopen(path, "a")` becomes `fopen(path, "ab")`, and the comment above says why | platform layer |
+| `tests/unit/test_plat_file.c`, `test_plat_path.c`, `test_plat_frame.c` | as the three tables below say | test |
+| No other file | `plat_path.c`, `plat_clock.c`, `plat_host_sdl.c`, `plat_input.c`, `plat_video.c`, the headers of `Platform/src` and `draw.c` build and pass as they are; no file of `Game/src` or `Engine/src` outside the rows above | |
+
+`plat_path_fix` does what its header says on Windows without a change: a name that `access`
+finds is left alone, and Windows finds a name in any case and with `\` for `/`. A name it does
+not find is looked up as on Linux (`readdir` and `strcasecmp`, which MinGW-w64 has). `plat_clock`
+and `plat_host_sdl.c` ask for nothing: their tests pass under Wine.
+
+**The tests.** `tests/unit/test_plat_file.c`:
+
+| Case | Value on Windows | Value elsewhere |
+|---|---|---|
+| mode of a file made with 0640 under `umask(0)` | 0666 | 0640 |
+| size after `plat_fopen("w")`, `plat_fwrite` of the 4 bytes `a`, LF, `b`, LF, `plat_fclose` | 4 | 4 |
+| bytes `x`, CR, LF, `y`, 0x1A, `z`, CR, LF written with `"wb"`, read with `plat_fopen("r")` and `plat_fread` of 16 | 8, equal to what was written | 8, equal |
+| the same file, `plat_open(O_RDONLY)` and `plat_read` of 16 | 8 | 8 |
+| `plat_lseek(fd, 4294967296, SEEK_SET)` on a new file | 4294967296 | 4294967296 |
+| after `plat_write` of 1 byte there, `plat_lseek(fd, 0, SEEK_END)` | 4294967297 | 4294967297 |
+| `plat_fseek(f, 4294967296, SEEK_SET)` on a new stream `"wb"`, 1 byte written, closed, then `plat_lseek(fd, 0, SEEK_END)` on the file | 0, then 4294967297 | 0, then 4294967297 |
+| size of the stream's file after 8 bytes and before `plat_fprintf` | 0 | 0 |
+| size of the same after `plat_fprintf` and before `plat_fflush` | not asked | 0 |
+| the directory for temporary files | the variable `TEMP` | `TMPDIR`; `/tmp` when the variable is not there |
+
+The two offset rows make a sparse file of 4 GiB under the directory for temporary files, and
+`st_size` is not read: `struct stat` of MinGW-w64 holds a `long`. `test_binary` runs before
+`test_big_offset`, which runs before `test_dir`; every other row stays where it was.
+
+`tests/unit/test_plat_path.c`:
+
+| Case | Value on Windows | Value elsewhere |
+|---|---|---|
+| files made | `plain.txt`, `UPPER.CON`, `Sub/File.TXT`, `Sub/Deep/x.dat` (4) | those and `back\slash.txt` (5) |
+| rows of the table | 26: the row `back\slash.txt` is left out | 27 |
+| a row whose given name `access(given, F_OK)` finds | the name given, unchanged (15 of the 26 rows: `PLAIN.TXT`, `upper.con`, `SUB/FILE.txt`, `sub\file.txt`, `Sub\File.TXT`, `SUB\DEEP\X.DAT`, `sub/deep`, `SUB\`, `sub/DEEP/`, `SUB/deep\`, `SUB//FILE.TXT`, `./PLAIN.TXT`, `Sub/../PLAIN.TXT`, `SUB/../UPPER.con`, `\`) | the table's second column |
+| a row it does not find (11 of the 26: `""`, `plain.txt`, `missing.txt`, `Sub/File.TXT`, `sub/missing.txt`, `sub\missing\x.dat`, `nope\x\y`, `SUB/`, `PLAIN.TXT/more/x`, `PLAIN.TXT/more/x\y`, `/`) | the table's second column | the same |
+| the absolute row, `<dir>/SUB/FILE.TXT` | unchanged | `<dir>/Sub/File.TXT` |
+| `PLAIN.TXT/more` | `plain.txt/more` | `plain.txt/more` |
+| the directories of the test | made by `plat_mkdir`, which is `mkdir(name, 0777)` on Linux | the same |
+| removal | `chdir("..")` before `rmdir` of the directory, on every system | the same |
+| the directory for temporary files | `TEMP` | `TMPDIR`, else `/tmp` |
+
+`tests/unit/test_plat_frame.c`: under `_WIN32`, `setenv(name, value, overwrite)` is
+`_putenv_s(name, value)` and `unsetenv(name)` is `_putenv_s(name, "")`, which removes the
+variable; the file the test reads is opened with `"rb"`, so that a CR LF in it shows.
+
+**Measured** on 2026-12-13, with this change in a scratch tree at `fc3ca91`, MinGW-w64 GCC
+16.2.0, Wine 11.23.
+
+- Before the change the acceptance command exits 2 after 37 seconds, at `cmake --build`:
+  `plat_file.c` has the four errors above. After it, in a clean directory, it exits 0 in 179
+  seconds (the archive of SDL3 is fetched and built in it); the second time, with the tree built,
+  exit 0 in 115 seconds, of which `bincmp.sh` takes about 80.
+- `ctest -L unit` of the cross build: 19 of 19 in 5 seconds with `-j8`; one after the other each
+  test takes 4.5 seconds, which is Wine's start.
+- `bincmp.sh fc3ca91 HEAD` on the Linux build names exactly: `plat_frame.c.o` (the mode `"ab"`),
+  `test_plat_file.c.o`, `test_plat_frame.c.o`, `test_plat_path.c.o` and the program
+  `test_plat_path`. With the three tests and `plat_frame.c` taken back to `fc3ca91` it gives
+  `bincmp: 372 objects equal`: no object of `Game/src`, `Engine/src` or `plat_file.c` moves.
+- On Linux, as before: `ctest -L "unit|retail|selfframes"` and `ctest -L replay -j8` (counts
+  below).
+- Breaks, 24 changes of the tree each run through the acceptance command: 22 make it exit
+  non-zero (among them: the image base, `-no-pie`, a DLL, each arm of `plat_file.c`, each arm
+  of the tests, the guard of `__int64`, the tests of the host in a cross build, a move of an
+  object of `Game/src`); 2 leave it at 0: the guard of `O_BINARY` in `platform.h` and the
+  variable `TEMP` in the tests (Wine sets the counterpart of `TMPDIR` too).
+
+- Tested by the acceptance command: the build for Windows to its link, each error above (an arm, a
+  definition, a call that is put back stops the build); the 19 tests under Wine, and so each Windows
+  arm of `plat_file.c` that a row reaches (the binary mode of both open calls, the 64-bit offsets of
+  `plat_lseek` and `plat_fseek`, `mkdir` with one argument), the rule of `plat_path_fix` there,
+  `setenv` of the test, the drivers of the prefix; the image base, the flags that clear
+  `DYNAMICBASE`, and the DLLs `duke3d.exe` imports; that the tests of the host are left out of a
+  cross build (their names are not among its tests); that no object of `Game/src`, `Engine/src` or
+  the rest of `Platform/src` changes on Linux.
+- Not tested by it: that no other test is left out of a cross build (the 19 names above are read in
+  `ctest --test-dir build-mingw -N`); a real Windows; a real window; what Wine does not show (the
+  NTFS rules for a sparse file, the rights of a file, `TEMP` on a machine that has none); the clamp
+  of `HOST_COUNT` (a count over 2,147,483,647 bytes needs a buffer of 2 GiB); `plat_stat` of a file
+  over 2 GiB (`struct stat` of MinGW-w64); that `platform.h` guards `O_BINARY` (without the guard
+  the build gives 24 warnings and the same code); `TEMP` against `TMPDIR` (a break of it survives);
+  the effect of `-fno-aggressive-loop-optimizations`; a play (it needs the game files; M3-21 puts
+  the traces under Wine into CTest).
+
+Not here: the workflow on GitHub and the native build on MSYS2 (M2-12); macOS and Clang; the 32-bit
+pointers in script slots (M3-09) and in the renderer (`FP_OFF` and the 26 casts of M2-02, no
+issue), which this issue does not remove and which the image base only lets work, with the heap
+above 4 GB; the traces and frames of a Windows build in CTest (M3-21); the installer, and the
+UCRT of a Windows older than 10.
+
+Known before it starts: this text was measured on `fc3ca91`, and `master` is `917791f`, which
+differs from it in `docs/` alone. Three changes on their way touch `CMakeLists.txt`: M2-11
+(pull request 194) takes out the two lines that link `Game` and `Engine` to SDL3; M3-02 (pull
+request 195) adds a loop for the label `own` after the loop of the replays, which then stands
+inside the `if(NOT CMAKE_CROSSCOMPILING)` too; M3-01 gives
+`-fno-aggressive-loop-optimizations` to GCC alone, and MinGW-w64 GCC is GCC and keeps it.
+M2-11 brings `tools/check/layers.py`: the calls this change adds stand in
+`Platform/src/plat_file.c`, where that tool looks for none, and the author runs it once it
+is there. A test of the label `unit` that another issue adds changes the number 19 and
+nothing else of this text.
+
+Decided by the coordinator:
+
+- The acceptance command names the host's tests that a cross build must not have; the draft
+  of this text counted the tests, which another issue's new test would have broken.
+- A cross build needs Wine at its configure step: the prefix is made there, and a failure
+  stops the configure. Nobody needs a cross build without its tests today.
+- A comment this change adds says what the C library of Windows does, as measured above (CR
+  LF for LF, the end at Ctrl-Z, a count of 32 bits), and says nothing of other systems.
+- `README.md` does not change: MinGW-w64 GCC is GCC, and M2-12 says what its jobs show.
+
+By the coordinator, on 2026-12-13: the command above on the scratch change (`1bcc232`, never
+pushed, over `fc3ca91`), with `build-mingw` already there: exit 0 in 82 seconds, `100% tests
+passed out of 19`, the image base 0x400000, `DllCharacteristics` 0x100, 23 DLL names, and
+none of the host's tests among those of `build-mingw`. On `121c4e2`, the code of `917791f`:
+exit 2 in 30 seconds at `cmake --build`, with the four errors of `plat_file.c`. On the scratch
+change `style.py --check fc3ca91` and `baseline.py --check fc3ca91` exit 0 (`not worse than`),
+`licences.py` exits 0 (329 files) and `converge.py --check` exits 0. A `build-mingw` holds 582
+MB, 380 of them the Wine prefix.
