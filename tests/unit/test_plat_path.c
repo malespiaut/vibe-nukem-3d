@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// plat_path_fix on the names of a table, in a directory made under TMPDIR (/tmp without it) and
-// removed, also when an assertion fails.
+// plat_path_fix on the names of a table, in a directory made under the directory for temporary
+// files (TEMP on Windows, TMPDIR elsewhere, /tmp without it) and removed, also when an assertion
+// fails.
 #define _POSIX_C_SOURCE 200809L // mkdtemp, rmdir, chdir
 
 #include <fcntl.h>
@@ -11,6 +12,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include <plat_file.h>
 #include <plat_path.h>
 #include <plat_types.h>
 
@@ -21,8 +23,12 @@ static const char GUARD = '#';
 
 // What the test makes in its directory, directories before what they hold.
 static const char *const DIRS[] = {"Sub", "Sub/Deep"};
+// Windows takes \ as a separator: no file has it in its name there.
 static const char *const FILES[] = {
-    "plain.txt", "UPPER.CON", "Sub/File.TXT", "Sub/Deep/x.dat", "back\\slash.txt",
+    "plain.txt", "UPPER.CON", "Sub/File.TXT", "Sub/Deep/x.dat",
+#ifndef _WIN32
+    "back\\slash.txt",
+#endif
 };
 
 // A name given, then the name after the call. The last two cases of the issue's table are
@@ -52,7 +58,9 @@ static const char *const CASES[][2] = {
     {"SUB/../UPPER.con", "Sub/../UPPER.CON"},
     {"PLAIN.TXT/more/x", "plain.txt/more/x"},
     {"PLAIN.TXT/more/x\\y", "plain.txt/more/x\\y"},
+#ifndef _WIN32
     {"back\\slash.txt", "back\\slash.txt"},
+#endif
     {"\\", "/"},
     {"/", "/"},
 };
@@ -69,8 +77,9 @@ static void join(char *out, const char *name)
 // The full names of FILES, then of DIRS.
 static char made[countof(FILES) + countof(DIRS)][PATH_BYTES];
 
-// Removes what the test made, contents first. Run at the end and from SIGABRT, hence unlink
-// and rmdir alone, on names joined before.
+// Removes what the test made, contents first, from outside it: Windows does not remove the
+// current directory. Run at the end and from SIGABRT, hence unlink, chdir and rmdir alone, on
+// names joined before.
 static void clean(void)
 {
     for (usize i = 0; i < countof(FILES); i++) {
@@ -79,6 +88,10 @@ static void clean(void)
     for (usize i = countof(DIRS); i > 0; i--) {
         rmdir(made[countof(FILES) + i - 1]);
     }
+    // chdir is declared warn_unused_result where _FORTIFY_SOURCE is set; main's last assertion
+    // shows a directory left.
+    i32 up = chdir("..");
+    (void)up;
     rmdir(top);
 }
 
@@ -91,7 +104,11 @@ static void on_abort(i32 signal_number)
 
 static void make_tree(void)
 {
+#ifdef _WIN32
+    const char *tmp = getenv("TEMP");
+#else
     const char *tmp = getenv("TMPDIR");
+#endif
     if (tmp == NULL) {
         tmp = "/tmp";
     }
@@ -104,7 +121,7 @@ static void make_tree(void)
     }
     for (usize i = 0; i < countof(DIRS); i++) {
         join(made[countof(FILES) + i], DIRS[i]);
-        assert(mkdir(made[countof(FILES) + i], 0777) == 0);
+        assert(plat_mkdir(made[countof(FILES) + i]) == 0);
     }
     for (usize i = 0; i < countof(FILES); i++) {
         i32 fd = open(made[i], O_WRONLY | O_CREAT | O_EXCL, 0666);
@@ -114,12 +131,18 @@ static void make_tree(void)
     assert(chdir(top) == 0);
 }
 
-// Fixes a copy of given with GUARD after its zero, and compares.
+// Fixes a copy of given with GUARD after its zero, and compares. A name that access finds is
+// left as it is; Windows finds a name in any case and with \ for /.
 static void check(const char *given, const char *after)
 {
     char name[PATH_BYTES] = {0};
     usize n = strlen(given);
     assert(n + 2 <= sizeof name);
+#ifdef _WIN32
+    if (access(given, F_OK) == 0) {
+        after = given;
+    }
+#endif
     memcpy(name, given, n + 1);
     name[n + 1] = GUARD;
 

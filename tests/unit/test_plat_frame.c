@@ -9,17 +9,23 @@
 #include <plat_frame.h>
 #include <plat_types.h>
 
+#ifdef _WIN32
+// _putenv_s with an empty value removes the variable.
+#define setenv(name, value, overwrite) _putenv_s(name, value)
+#define unsetenv(name) _putenv_s(name, "")
+#endif
+
 enum { WIDTH = 320, HEIGHT = 200, PADDED = 324, PALETTE_BYTES = 1024, LINE_BYTES = 64,
        TEXT_BYTES = 16 * LINE_BYTES };
 
 static u8 frame[PADDED * HEIGHT];
 static u8 palette[PALETTE_BYTES];
 
-// The text of path; "" when it does not exist.
+// The bytes of path; "" when it does not exist. Read in binary mode, so that a CR shows.
 static const char *read_all(const char *path)
 {
     static char text[TEXT_BYTES];
-    FILE *f = fopen(path, "r");
+    FILE *f = fopen(path, "rb");
 
     memset(text, 0, sizeof text);
     if (f == NULL) {
