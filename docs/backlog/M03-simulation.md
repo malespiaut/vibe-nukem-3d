@@ -1070,8 +1070,10 @@ What the port does, started on each install of `gamefiles/` with this change not
 directory with links to the install's GRP as `duke3d.grp`, to its CON files that sit beside the
 GRP, and to its `DEMO1.DMO`, a copy of `tools/oracle/duke3d.cfg`, the command line `/ddemo1`,
 `SDL_VIDEODRIVER=dummy`, `SDL_AUDIODRIVER=dummy`, standard input from `/dev/null`, output
-read from a file, the port killed after 25 seconds. No window opened. The 1.3D installs have no
-CON file beside the GRP other than their own.
+read from a file, the port killed after 25 seconds (`timeout -k 2 25`: without `-k` the port
+that waits at a question is not stopped). No window opened. Each install has its own three CON
+files beside the GRP. This start shows the lines of the table and writes no trace: the counts
+of trace lines further down come from plays with `/ddemo1.dmo` and `DN3D_UNTIMED=1`.
 
 | Install | SHA-1 of its GRP | What `d95c416` does |
 |---|---|---|
@@ -1079,7 +1081,7 @@ CON file beside the GRP other than their own.
 | 1.4, its CON files beside the GRP | `61e70f88...` | `GRP identified as: PLUTONIUM 1.4`; `Con version: Looks like v15` (64832 bytes, 1795 labels); asks `Reload normal GRP internal *.CON files? (Y/N)` and waits |
 | 1.4, the GRP alone | `61e70f88...` | the same question (64840 bytes, 1794 labels: the size test wants 16208 words and fires on neither CON set) |
 | registered 1.3D | `3d508eaf...` | `GRP identified as: FULL 1.3D`; `Con version: Looks like v13`; plays no demo: `demo1.dmo is a demo version 1. We want v. 27, 28, 29 or 119` |
-| shareware 1.3D | `5166d6e4...` | CRC32 912E1E8D is none of the four (the tree's shareware constant has 11035779 bytes, this GRP 10442980): `The content of your original BASE *.GRP is corrupted`, asks `Do you want to continue anyway? (Y/N)` and waits; answered `y`, it stops at the compile of its own `GAME.CON` |
+| shareware 1.1 (the install `1.3d-sw`) | `5166d6e4...` | CRC32 912E1E8D is none of the four (the tree's shareware constant has 11035779 bytes, this GRP 10442980): `The content of your original BASE *.GRP is corrupted`, asks `Do you want to continue anyway? (Y/N)` and waits; answered `y`, it stops at the compile of its own `GAME.CON` |
 | a 16-byte GRP made for the test | `3121a752...` | the same question |
 
 "Waits": the port was still in its read of standard input when it was killed, 25 seconds
@@ -1112,12 +1114,13 @@ files are compiled as they are. The SHA-1 of the four GRPs of `gamefiles/`, by `
 | none yet | | `1.3d-sw/c-drive/DUKE3D/DUKE3D.GRP` | `5166d6e4dbba2b8abb2fda48257f0fcbdbf17626` | 10442980 | no |
 
 `preflight.sh` has three GRP lines, not four: the old text of this issue counted four. Shareware
-1.3D has no row here: the tree has no checksum of the file that M9-01 will download, and
-`VOLUMEONE` has 47 readers whose shareware behaviour M9-03 decides from the shareware EXE. Its
-row, its enum value and the meaning of `VOLUMEONE` come together there. Until then the shareware
-GRP is unknown data. It starts no better with `/y1.3d` than it did before: `d95c416`, asked
-`(Y/N)` and answered `y`, and this change with `/y1.3d`, both stop at the compile of the GRP's own
-`GAME.CON` (`ERROR in CON(GAME.CON)`, exit status 0).
+1.3D has no row here: its GRP is not in `gamefiles/` (`1.3d-sw` holds shareware 1.1, which is
+out of scope: `docs/evidence/README.md`, "Two things are not what the directory names suggest"),
+and `VOLUMEONE` has 47 readers whose shareware behaviour M9-03 decides from the shareware EXE.
+Its row, its enum value and the meaning of `VOLUMEONE` come together there. Until then a
+shareware GRP is unknown data. The one of `1.3d-sw` starts no better with `/y1.3d` than it did
+before: `d95c416`, asked `(Y/N)` and answered `y`, and this change with `/y1.3d`, both stop at
+the compile of the GRP's own `GAME.CON` (`ERROR in CON(GAME.CON)`, exit status 0).
 
 "Unknown data": the base GRP, the first `duke3d*.grp` that `findGRPToUse` finds
 (`G/game.c:8059-8094`, unchanged), whose SHA-1 is no row of the table or which cannot be read to
@@ -1272,8 +1275,8 @@ spike `62b8842` (14 files, 741 lines added, 198 removed).
   shareware 0.05 s.
 - `tools/check/covered.py d95c416 HEAD`: the 51 plays identical; it exits 1 and names six
   lines of `Game/src/game.c` no play runs: 7081 (the help line), 7231, 7233, 7234 (`case 'y'`),
-  7822 (`buf[1]`, the netgame packet) and 8160 (`Error(2, "")`, refusal). The first four and
-  8160 are run by `version_port`; 7822 by no test.
+  7822 (`buf[1]`, the netgame packet) and 8160 (`Error(2, "")`, refusal). The three of
+  `case 'y'` and 8160 are run by `version_port`; 7081 and 7822 by no test.
 - `style.py --check d95c416`, `baseline.py --check d95c416`, `converge.py --check` (counts
   unchanged: `gamedef.c` 77, `global.c` 38), `licences.py` (335 files): exit 0.
 - Break series (one edit, build, run, restore): 28 edits. The tests that kill them are the first
@@ -1293,12 +1296,15 @@ spike `62b8842` (14 files, 741 lines added, 198 removed).
 | `VOLUMEALL` as `== 1.5` | SURVIVED: its one reader (`G/game.c`) is run by no test |
 
 **Tested by the acceptance command**: the SHA-1 of the vectors and of three files, the table (the
-three rows, a flipped first and last bit, the shareware digest, zeros), the names, the five
-messages, the three installs' SHA-1 and version (when `DN3D_GAMEFILES` is set), the refusal of
+three rows, a flipped first and last bit, the digest of `1.3d-sw`, zeros), the names, five
+messages (the two lines of unknown data, the bad value of `/y`, `as /y says`, `Cannot read`),
+the three installs' SHA-1 and version (when `DN3D_GAMEFILES` is set), the refusal of
 unknown data with status 2 and no read of standard input, `/y` with a good and a bad value, and
 that the 120 replays, `own/walk` and the unit, retail and frame tests give what they gave.
 
-**Not tested by it**: `VOLUMEALL`'s one reader; the netgame packet byte (`G/game.c:7822`); that a
+**Not tested by it**: `VOLUMEALL`'s one reader; the netgame packet byte (`G/game.c:7822`); the
+text of the line `Game version 1.5, from the SHA-1 of NAME.` (it needs a GRP of the game, and
+no test compares it); the line of `comlinehelp`; that a
 1.3D or 1.4 install plays like its EXE (M4, M8); that the digests equal those of
 `tools/ci-runner/preflight.sh` (no tool compares them); the 1.4 demos 2 and 3 apart from demo 1;
 `findGRPToUse` taking the first `duke3d*.grp` in directory order; the other reads of standard
@@ -1351,6 +1357,38 @@ of the drafting agent (never pushed).
 - On `6e294ab`, a build being there: `ctest --test-dir build -R "^version" --no-tests=error`
   exits 8 with `No tests were found!!!`: the command stops at its third part.
 - Not run by the coordinator: `covered.py`, the breaks, the plays of the 1.4 and 1.3D installs.
+
+Settled from what its author raised (pull request 200):
+
+- The install `1.3d-sw` of `gamefiles/` holds shareware 1.1, not shareware 1.3D: the first
+  table of this issue named it wrongly, and the digest `5166d6e4...` is that of a GRP of 10442980
+  bytes that no version of this project plays. The test keeps it as one digest that has no row.
+  The GRP of shareware 1.3D has 11035779 bytes and is in `docs/evidence/README.md` with the
+  SHA-1 of one download; M9-01 pins it and M9-03 gives it its row. Found by the coordinator
+  while M9-01 was prepared; the code of the pull request names no version for that digest.
+- The help line (`G/game.c` 7081 at the base) is run by no test: `/y1.6` is a known letter with
+  a bad value and prints no help. The sentence above is corrected.
+- The message of a success from the SHA-1 is compared by no test: the lists above say so now.
+  A case for it would need a GRP of the game in a test of the label `retail`; not asked here.
+- The recipe of "What the port does" gave `/ddemo1`, which writes no trace line in 25 seconds
+  on any install, and `timeout 25`, which did not stop the base port at its question: both
+  corrected above. The author's plays used `DN3D_UNTIMED=1`, `timeout -k 2 25`, a second run
+  with standard input a file of 4096 bytes whose offset is read afterwards (0 with the change,
+  4096 on the base), and a third with `/ddemo1.dmo` for the traces.
+- `version_select` returns a `struct version_result`, as section 8 of `AGENTS.md` asks of a
+  function that can fail; its `ok` is the 0 or 1 this text gives as the result.
+- `version_select` flushes standard output after its line, so that a port killed later with
+  its output in a pipe has shown it.
+- The switch is the lower-case letter alone: `/Y1.5` is no switch of the port.
+- A test case that a helper or a loop shares prints its input before the assertion.
+- The author's numbers on `f6c3711`, to be compared with the review's: the command exits 0 in
+  389 seconds from a tree with no `build/` and in 368 on what that left: 4 of 4, 33 of 33, 120
+  of 120 each time. On `f69b404` it exits 8 after 34 seconds at its third part with
+  `No tests were found!!!`. The 124 traces of the port for 1.5 are the same bytes from base and
+  head. `covered.py f69b404 HEAD` exits 1 and names six lines of `game.c`: 7214, 7215, 7216
+  (`case 'y'`) and 8161 (`Error(2, "")`), run by `version_port`; 7081 and 7822, run by no test.
+  Its breaks: each killed, but for `VOLUMEALL` as `== VERSION_1_5` and a change to the text of
+  the success line from the SHA-1, which "Not tested by it" names.
 
 ## M3-11 Demo files in the 1.5 format, both ways
 
