@@ -2141,7 +2141,8 @@ Settled from what its author raised (pull request 194):
   makes another identifier, which the list lacks. "Does not stand after a letter, digit or
   `_`" is its own check for the digit alone (the case "name after a digit"). A break of the
   letter and `_` parts of that check changes no result: it is no survivor of a tested thing.
-  For the rule `sdl` all three parts of the check count.
+  For the rule `sdl` each of the three parts changes what the tool finds; the table has a
+  name for the letter (`xSDL_y`) and for `_` (`my_SDL_x`) and none for a digit.
 - The author's numbers, to be compared with the review's, on `91da252` (the change is
   `e766807`, then the merge of `cbe33fb`, which moved in `docs/` alone): the command exits 0
   in 166 seconds from a tree with no `build/` and in 145 on what that left, with `self-test
@@ -2150,6 +2151,32 @@ Settled from what its author raised (pull request 194):
   failing the self-test; seven were made a second time, three because their text stands
   twice in the tool (the list of names is copied in the self-test) and four because their
   first form changed nothing a case sees.
+
+Seen by its review, left as it is (pull request 194, accepted, merged as `a01b398`):
+
+- No row. 172 single changes of the tool, each judged by the self-test of the changed copy,
+  each exit 1: 24 of the rule `sdl`, 16 of what is blanked, 17 of the rule `call` and each
+  of the 70 names taken out of the list alone, 20 of the rule `up`, 13 of the allowance
+  file, 12 of what is read and printed. Each of the 57 rows and the base say `FAILED` under
+  a break made for it. Each of the six rows of the allowance file taken away gives that
+  finding and no other; a link line put back fails the `grep`; the `plat_sdl` link line
+  taken away gives 194 undefined references at three links; a changed constant of
+  `Engine/src/cache.c` fails `bincmp.sh`. The 123 traces of the port are the same bytes on
+  base and head, and so are `.text` and `.data` of `build/duke3d`.
+- Two single changes pass the whole command. With the digit taken out of the check before
+  `SDL_`, no case fails: the table has no name such as `a1SDL_x`. With the text of the
+  tool's constant `USAGE` changed, the cases "an argument" and "two arguments" pass: the
+  self-test takes their line from that constant, while the tables above state the line.
+- Not named above as tested, and passing when taken away: the check that a tracked file is a
+  file on disk (no case has a tracked file gone from disk), and the two signal handlers of
+  the self-test. TERM, HUP and INT sent to the self-test at four moments each: its directory
+  is gone in 12 of 12 runs.
+- `#define myopen(x) open(x)` in a file of `Engine/src` is a finding of the kind `call` at
+  the line of the definition: "it does not see a call through a macro" holds for the use.
+- By the coordinator on `a01b398`, `DN3D_GAMEFILES` unset: the command exits 0 in 124
+  seconds, `self-test passed`, `layers: no finding in 100 files`, `100% tests passed out of
+  22`, `bincmp: 372 objects equal`. On `master` the last part compares the commit with
+  itself.
 
 ## M2-12 Builds on three systems on GitHub
 
@@ -3506,16 +3533,15 @@ issue), which this issue does not remove and which the image base only lets work
 above 4 GB; the traces and frames of a Windows build in CTest (M3-21); the installer, and the
 UCRT of a Windows older than 10.
 
-Known before it starts: this text was measured on `fc3ca91`, and `master` is `917791f`, which
-differs from it in `docs/` alone. Three changes on their way touch `CMakeLists.txt`: M2-11
-(pull request 194) takes out the two lines that link `Game` and `Engine` to SDL3; M3-02 (pull
-request 195) adds a loop for the label `own` after the loop of the replays, which then stands
-inside the `if(NOT CMAKE_CROSSCOMPILING)` too; M3-01 gives
+Known before it starts: this text was measured on `fc3ca91`. Since then M2-11 has landed
+(`a01b398`): it took the two lines that link `Game` and `Engine` to SDL3 out of
+`CMakeLists.txt` and brought `tools/check/layers.py`; the calls this change adds stand in
+`Platform/src/plat_file.c`, where that tool looks for none. Two changes on their way touch
+`CMakeLists.txt`: M3-02 (pull request 195) adds a loop for the label `own` after the loop of
+the replays, which then stands inside the `if(NOT CMAKE_CROSSCOMPILING)` too; M3-01 gives
 `-fno-aggressive-loop-optimizations` to GCC alone, and MinGW-w64 GCC is GCC and keeps it.
-M2-11 brings `tools/check/layers.py`: the calls this change adds stand in
-`Platform/src/plat_file.c`, where that tool looks for none, and the author runs it once it
-is there. A test of the label `unit` that another issue adds changes the number 19 and
-nothing else of this text.
+A test of the label `unit` that another issue adds changes the number 19 and nothing else
+of this text.
 
 Decided by the coordinator:
 
@@ -3534,4 +3560,6 @@ none of the host's tests among those of `build-mingw`. On `121c4e2`, the code of
 exit 2 in 30 seconds at `cmake --build`, with the four errors of `plat_file.c`. On the scratch
 change `style.py --check fc3ca91` and `baseline.py --check fc3ca91` exit 0 (`not worse than`),
 `licences.py` exits 0 (329 files) and `converge.py --check` exits 0. A `build-mingw` holds 582
-MB, 380 of them the Wine prefix.
+MB, 380 of them the Wine prefix. The scratch change merged with `a01b398` (no conflict), from
+a tree with no `build-mingw/`: exit 0 in 112 seconds, 19 of 19, `bincmp.sh` naming the five
+files above and no other; `layers.py` exits 0 there, `no finding in 100 files`.
