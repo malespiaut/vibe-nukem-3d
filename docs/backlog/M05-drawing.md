@@ -49,8 +49,9 @@ alone, at tics 492, 738, 1197, 1875 and 2490; the frames of `1.5/demo2` and `1.5
 traces of the 124 lines are the same. It follows one object: the Clang build linked with
 `engine.c.o` of the GCC build draws the frames of `tests/selfframes/1.5/demo1.txt`, which were
 written from a GCC build; `engine.c` compiled by Clang at `-O0` and at `-O1` draws as its
-`-O2` build. A lead of the review, not tested: pointers cut to 32 bits through `FP_OFF`
-(`E/engine.c` 694, 1866, 3062, 3108, 4777, 8941 at `14966bc`). Which of the two builds draws
+`-O2` build. A lead of the review, not tested: pointers cut to 32 bits, through `FP_OFF`
+at `E/engine.c` 1866, 3062, 3108, 4777 and 8941 and by a cast of `globalpalwritten` to
+`int32_t` at 694 (lines of `14966bc`). Which of the two builds draws
 those frames as the EXE does is not known: no frame of the port is held against the EXE yet.
 This issue's frame test runs on both builds, `build` and `build-clang`; a frame that the two
 draw differently is not called equal before both equal the EXE, and the cause is found here

@@ -374,6 +374,27 @@ the third run alone. It names the kind of each file: both are tools, no file the
 built from or reads changes, and `sh tools/oracle/selftest.sh` is the test of the tool the
 protocol asks for.
 
+Settled from what its author raised (pull request 203):
+
+- The script sends the signal as soon as the file `ram` is there, about a second after the
+  tool starts; the table above was measured 8 seconds after it. Both are moments at which
+  the emulator runs.
+- The docstring names `SIGTERM` and `SIGHUP` as handled once the directory is made, `SIGINT`
+  where it is not ignored, and the moments it does not speak for: while the directory is
+  made or deleted, while the emulator is started or stopped, a second signal.
+- The case "no process names that `TMPDIR`" is broken so that the two first runs still end:
+  the kill of the emulator in `run` is skipped only while a `SystemExit` is handled. With
+  that kill removed outright the emulators of the two first runs stay, three at once.
+- The author changed `selftest.sh` in the work tree while a run of the command on the base
+  was reading it, and put the text back during that run: the failing state on the base rests
+  on the coordinator's run below, not on that one.
+- The author's numbers on `b720fa4`, to be compared with the review's: the command exits 0
+  in 49 seconds from a tree with no `build/` and in 44 on what that left, each with the line
+  asked for before the last. With the third run on the unchanged tool (`c473ac7`), the
+  script exits 1 in 43 seconds: `selftest: FAIL: run 3 left in its TMPDIR:` with the name of
+  a directory `dn3d-oracle-*` and the number of a process, and nothing is left after it.
+  Five breaks, each killed. `sh tools/oracle/regen_test.sh`: 9 lines `ok`, exit 0.
+
 **By the coordinator**, 2026-12-13, on `48a1fbe` with the game files: the acceptance command
 exits 1 in 58 seconds. The script passes there with its three lines (`mkboot: build/boot.img
 ok`, `selftest: two runs in 57s`, and its last line); the line asked for is not among them.

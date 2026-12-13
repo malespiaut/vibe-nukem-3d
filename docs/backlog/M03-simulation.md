@@ -304,6 +304,21 @@ Settled after its first review (pull request 198, rejected on rows 2 and 22, one
   head 71 of the 124 traces of the port differ: the 69 replays that become `equal`, and
   `1.5/demo1@E4L9` and `1.5/demo2@E4L9`.
 
+Seen by its second verdict, left as it is (pull request 198, accepted, merged as `bd95553`):
+
+- No row under the rules of `515230c`, by the skeptic that rejected, resumed: the head had
+  not moved, its runs stood, and nothing was built again for the verdict. In `build-clang`
+  the 124 tests of `retail`, `replay` and `own` pass on the head and in the merged tree, and
+  `frames_1.5/demo1` fails there as reported (M5-02).
+- `master` moved with code twice before the merge (M3-08, then M2-20). The merged tree was
+  made again each time, without conflict, and the command run in it: exit 0 in 347 and in 359
+  seconds, `100% tests passed out of 126` in `build` and in `build-clang`, the two tests of
+  M3-08 among them; `selfframes` 3 of 3 in `build`, 2 of 3 in `build-clang`.
+- By the coordinator on `bd95553`, with kept build directories: the command exits 0 in 388
+  seconds, `100% tests passed out of 126` in `build` and in `build-clang`.
+- Counted by the review in the sources: 39 pieces between `;`, `{` and `}` hold two or more
+  calls of `krand` on the base, and one on the head, the one whose `if` orders them.
+
 ## M3-02 Demo maker
 
 - Kind: non-simulation

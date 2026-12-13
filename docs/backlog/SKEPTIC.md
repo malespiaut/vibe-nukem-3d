@@ -197,8 +197,9 @@ Notes: <observations that are not on the list>
   it judged at steps 2 to 6. It is given the commit of `master` that holds the rules by then,
   and is told that the author does not dispute. It reads the new text as step 7 says, runs
   again what it needs to judge that text, and goes on with steps 8 and 9; when `origin/master`
-  has moved it makes `merged` again before the verdict. If the head has moved, a new skeptic
-  starts from step 1.
+  has moved it does before the verdict what step 9 says of such a move. It keeps its copy of
+  the text it judged, to hold the new one against. If the head has moved, a new skeptic
+  starts from step 1, but for the one case of a merge of `origin/master` given below.
 - A rejection whose cause is the issue (a value left open, a sentence nothing says is tested, a
   rule the issue contradicts) is answered in the issue text first, by an agent of the skeptics'
   kind that reviewed none of the rounds. After three rejections of one pull request that agent
