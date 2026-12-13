@@ -253,15 +253,97 @@ request and move one declaration per commit.
 - Kind: non-simulation
 - Depends: M1-20
 - Traces: unchanged
-- Acceptance: `python3 tools/check/baseline.py --self-test`
+- Acceptance: `sh -c 'mkdir -p build && python3 tools/check/baseline.py --self-test > build/baseline-selftest.out && test "$(grep -c -E "^self-test --fell " build/baseline-selftest.out)" -eq 9 && test "$(grep -c -E "^self-test --zero " build/baseline-selftest.out)" -eq 3 && test "$(grep -c -E "^self-test usage, " build/baseline-selftest.out)" -eq 3'`
 - Runs on: any
 
-`tools/check/baseline.py` gains two options. `--fell COUNT BASE`, `COUNT` being `warnings` or
-`long_functions`: exit 0 when the total of that count is lower than in commit `BASE`, exit 1 when
-it is equal or higher. `--zero`: exit 0 when both totals are 0. M11-06 and M11-08 use the first,
-the exit test of this milestone the second. Tested by `--self-test`: a commit that removes a
-warning passes `--fell warnings`, one that leaves the count equal fails; the same for a long
-function; `--zero` fails with one warning and passes with none.
+`tools/check/baseline.py` gains two options. M11-06 and M11-08 call the first in their
+acceptance commands (`--fell long_functions origin/master`, `--fell warnings origin/master`),
+the exit test of this milestone the second.
+
+**What the tree has**, at `c4e0999`: the usage line `Usage: baseline.py --print | --check
+[BASE] | --self-test`. `--print` ends with `total warnings N` and `total long functions N`,
+the sums over the files of `Engine/src/` and `Game/src/` that `build/compile_commands.json`
+compiles. `--check [BASE]` measures a worktree of BASE with the compile lines of the working
+tree (`measure_base`), compares file by file, and removes that worktree. An argument list
+the tool does not know prints the usage line on stderr and exits 1.
+
+**The change**, in `tools/check/baseline.py` alone:
+
+- The usage line becomes `Usage: baseline.py --print | --check [BASE] | --fell COUNT BASE |
+  --zero | --self-test`, in one line of the docstring.
+- `--fell COUNT BASE`. COUNT is `warnings` or `long_functions`. NOW is the total of the
+  working tree as `--print` gives it. WAS is the sum over the same files in commit BASE,
+  measured as `--check` measures its base; a file BASE does not have counts 0 there. It
+  prints one line, `baseline: total warnings WAS -> NOW since BASE` or `baseline: total long
+  functions WAS -> NOW since BASE`, with BASE as it was given, after the lines `--check`
+  prints for a file of the base measured with its own flags. Exit 0 when NOW is lower than
+  WAS, 1 when it is equal or higher. The worktree of BASE is removed as `--check` removes
+  it. What `do_check` does to measure a base becomes a function both options call;
+  `--check` prints and returns what it does today.
+- `--zero`. Measures the working tree as `--print` does, prints the two total lines of
+  `--print` and no other, and exits 0 when both totals are 0, else 1.
+- Usage errors: `--fell` with a COUNT of another name, or with other than two arguments after
+  it; `--zero` with an argument. Each prints the usage line on stderr and nothing on stdout
+  and exits 1, as the tool does today. The exit status does not tell a usage error from a
+  count that did not fall; the printed line does, and the cases below hold it.
+- A file that does not compile, a BASE git does not know: as `--check` has them today.
+- The docstring says what each option compares and its limit: the totals are over the files
+  the working tree builds, so a file that BASE builds and the tree does not is counted on
+  neither side, and deleting a file is no fall.
+
+**The cases of `--self-test`.** The lines it prints today stay as they are, in their order:
+13 lines of cases, then `self-test passed`. Fifteen lines of cases come before that last
+line, each `self-test NAME: ` followed by what was got and what was wanted. Whether they run
+in the repository the self-test has or in one of their own is the author's. A `--fell` case
+holds the exit status and both totals of the printed line; a `--zero` case the exit status
+and both total lines; a usage case the exit status, the usage line on stderr and an empty
+stdout.
+
+| NAME | The tree against its base | Exit |
+|---|---|---|
+| `--fell warnings, one removed` | one warning fewer | 0 |
+| `--fell warnings, equal` | the base itself | 1 |
+| `--fell warnings, one added` | one warning more | 1 |
+| `--fell warnings, one removed and one added` | in two files | 1 |
+| `--fell warnings, two removed and one added` | in two files | 0 |
+| `--fell warnings, a long function removed` | no warning removed | 1 |
+| `--fell long_functions, one removed` | a function of 71 lines cut to 70 | 0 |
+| `--fell long_functions, equal` | the base itself | 1 |
+| `--fell long_functions, a warning removed` | no long function removed | 1 |
+| `usage, --fell with another count` | `--fell errors BASE` | 1 |
+| `usage, --fell without BASE` | `--fell warnings` | 1 |
+| `usage, --zero with an argument` | `--zero x` | 1 |
+| `--zero, one warning` | no long function | 1 |
+| `--zero, one long function` | no warning | 1 |
+| `--zero, none` | neither | 0 |
+
+**Tested by the acceptance command**, each a single change of the new code that must fail
+`--self-test`, the first part of the command. Nobody has made this change yet: each line
+below is to be seen by the author and by the review, and one that survives is reported.
+
+- The comparison of `--fell` as lower or equal: the two cases `equal` fail.
+- `--fell` judging file by file, exit 0 as soon as one file fell: `one removed and one added`
+  fails. Exit 1 as soon as one file rose: `two removed and one added` fails.
+- `long_functions` reading the warnings, or `warnings` the long functions: `a long function
+  removed` and `a warning removed` fail.
+- The two totals of the printed line in the other order: each `--fell` case whose totals
+  differ fails.
+- `--zero` judging one total alone: `one warning` or `one long function` fails.
+- A COUNT of another name taken for `warnings`: `usage, --fell with another count` fails.
+
+The three counts of the command hold that the fifteen lines are printed: before the change
+no line of the self-test starts with `self-test --fell `.
+
+**Not tested by it:** the two options on the real tree, which takes minutes of compiling
+(M11-06, M11-08 and the exit test run them there). A BASE git does not know. A file that does
+not compile. The words of the docstring.
+
+**Not here:** the commands of M11-06 and M11-08. `--check` and `--print`: what they print and
+return does not change, and the 13 lines of today hold that.
+
+**By the coordinator**, 2026-12-13, on `46a371c`, whose `baseline.py` has the bytes of
+`c4e0999`: the command exits 1 in 2 seconds. `--self-test` passes and prints its 14 lines;
+the first count finds 0 lines for 9.
 
 ## M11-11 style.py: cycles of calls, unbalanced braces
 
