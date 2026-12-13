@@ -460,6 +460,28 @@ an error. With the flag always true `test_signal_keeps_empty_dir` fails and no o
 call left out of `main`, `test_main_real_address_pins` and no other. With `wb` for `xb`: 26
 tests, `OK`.
 
+Settled from what its author raised in its answer (pull request 201, head `1c427f0`):
+
+- One commit on `be5b241`, in `tools/shareware/fetch.py` and `tools/shareware/test_fetch.py`
+  alone. The branch holds no merge of a later `origin/master`; it merges into `68f3c3c`.
+- Besides the two texts above the author reworded three: the first docstring of the file and
+  the docstring of `install`, which now say what is removed, made and renamed, and the comment
+  of the handler, which said "Unwinds through install's finally" and now says that
+  `SystemExit` runs that `finally` when the signal comes inside its `try`. The docstring of
+  `download` says "Reads the address into memory; writes no file."
+- The rows of the table that the author ran by hand with the real archive, and `--check` on
+  the game files, were run on `b96c7c7` and not again on `1c427f0`, to spare the address
+  another download. The pull request's text says which commit each ran on. The review may
+  run them again.
+- The author's numbers on `1c427f0`, to be compared with the review's: the new test on the
+  tool of `be5b241` exits 1 with `Ran 26 tests` and three failures, the cases of `Links` with
+  a `.part` name; on `1c427f0` `Ran 26 tests`, `OK`, in 1.5 seconds. The command exits 0 in
+  5.2 seconds with `build/` there and `build/shareware` not (`written`, then `ok`) and in 2.6
+  on what that left (`ok` twice). 44 breaks of the code, each killed, with the loopback up
+  in a namespace without the network; the 3 of the registration are those made on `b96c7c7`.
+  Of the signals: with `SIGTERM` out of the names the three cases of `Signals` fail, with
+  `SIGHUP` or `SIGINT` out `test_signal_leaves_nothing` alone.
+
 ## M9-02 Oracle on the shareware EXE
 
 - Kind: non-simulation
