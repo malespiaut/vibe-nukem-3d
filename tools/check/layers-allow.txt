@@ -1,0 +1,7 @@
+# FILE KIND NAME REASON: a row takes away every finding of that file, kind and name
+Engine/src/cache.c up Game/src/cvar_defs.h bincmp: cache.c.o differs without both includes
+Engine/src/cache.c up Game/src/types.h bincmp: cache.c.o differs without both includes
+Engine/src/filesystem.c up Game/src/global.h gcc: Error is undeclared without it
+Game/src/global.c call _findfirst bincmp: global.c.o differs without the PLATFORM_WIN32 arm
+Game/src/global.c call _findnext bincmp: global.c.o differs without the PLATFORM_WIN32 arm
+Game/src/global.c call _findclose bincmp: global.c.o differs without the PLATFORM_WIN32 arm
