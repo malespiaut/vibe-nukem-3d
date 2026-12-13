@@ -438,3 +438,21 @@ Changed after the first review (pull request 203, rejected on `b720fa4`), 2026-1
   each as the docstring says, nothing left; `dash -n` and `shellcheck -s sh` find nothing
   on the new lines.
 
+Settled from what its author raised in its answer (pull request 203, head `b56ff82`):
+
+- One commit on `b720fa4`, in the docstring of `tools/oracle/dostrace.py` alone: after the
+  four moments it adds "For a signal that comes from the end of the deletion on, while the
+  trace is written and Python ends, no exit status and no trace is claimed." No code, no
+  change of `selftest.sh`, no merge; the branch merges into `a8b4674`.
+- The author saw the moment once on `b56ff82`: the tool with `--tics 1`, `HUP` to the tool
+  alone as soon as the file of `--out` was there: exit status 1, `dostrace: terminated`, an
+  empty trace file, nothing left. The other outcomes rest on the review's runs.
+- The pull request's text shows a run of the command on the base as the author's, exit 1 in
+  45 seconds. The run that the author disturbed was an earlier one; the coordinator and the
+  review saw the same on the base (58 and 44 seconds). The text may show it.
+- The author's numbers on `b56ff82`: the command exits 0 in 42 seconds, once, on what
+  earlier runs left in `build/`, with the line asked for before the last; `regen_test.sh`
+  9 lines `ok`; `licences.py`, `style.py --check` and `baseline.py --check` against
+  `1a13321` exit 0. `layers.py` and `tools/backlog/check.py` were run on `b720fa4` alone.
+  The breaks are those of `b720fa4`.
+
