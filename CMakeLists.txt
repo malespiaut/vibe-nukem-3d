@@ -54,12 +54,19 @@ set_target_properties(trace PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
 target_include_directories(trace SYSTEM PRIVATE ${NEW_C_INCLUDES})
 # The platform layer names nothing of the engine or the game.
 add_library(plat STATIC Platform/src/plat_frame.c Platform/src/plat_file.c Platform/src/plat_path.c
-            Platform/src/plat_clock.c Platform/src/plat_input.c Platform/src/plat_video.c)
+            Platform/src/plat_clock.c Platform/src/plat_input.c Platform/src/plat_video.c
+            Platform/src/plat_sha1.c)
 set_target_properties(plat PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
 # The platform layer's calls of SDL. plat names no SDL.
 add_library(plat_sdl STATIC Platform/src/plat_host_sdl.c)
 set_target_properties(plat_sdl PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
 target_link_libraries(plat_sdl PUBLIC SDL3::SDL3-static)
+
+# The version of the game data (Game/src/version.h). Not named version: under the build for
+# Windows SDL3 links a system library of that name.
+add_library(game_version STATIC Game/src/version.c)
+set_target_properties(game_version PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
+target_include_directories(game_version PRIVATE Game/src Platform/src)
 
 # The calls the game makes into the audio library, each doing nothing. Platform/src is not
 # SYSTEM, so that a warning in plat_types.h stops the build.
@@ -76,7 +83,7 @@ if(NOT EXISTS ${CMAKE_BINARY_DIR}/main.c)
 endif()
 add_executable(duke3d ${CMAKE_BINARY_DIR}/main.c)
 target_link_options(duke3d PRIVATE -no-pie -Wl,-u,main)
-target_link_libraries(duke3d PRIVATE Game trace sound_off Engine Game plat plat_sdl m)
+target_link_libraries(duke3d PRIVATE Game trace sound_off Engine Game game_version plat plat_sdl m)
 
 enable_testing()
 add_executable(test_trace tests/unit/test_trace.c)
@@ -146,6 +153,31 @@ target_link_libraries(test_plat_video_sdl PRIVATE plat plat_sdl)
 add_test(NAME plat_video_sdl COMMAND test_plat_video_sdl ${CMAKE_BINARY_DIR}/plat_video_sdl.bmp)
 set_tests_properties(plat_video_sdl PROPERTIES LABELS unit
                      ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
+
+# plat_sha1.c and version.c, then the port on a GRP no row names. version_grps reads the GRPs of
+# $DN3D_GAMEFILES and is skipped without it.
+add_executable(test_version tests/unit/test_version.c)
+set_target_properties(test_version PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
+target_include_directories(test_version PRIVATE Game/src Platform/src)
+target_link_libraries(test_version PRIVATE game_version plat)
+add_test(NAME version COMMAND test_version version)
+add_test(NAME version_messages COMMAND test_version messages)
+add_test(NAME version_grps COMMAND test_version grps)
+set(VERSIONS "The versions are 1\\.3d, 1\\.4 and 1\\.5\\.")
+set_tests_properties(version_messages PROPERTIES PASS_REGULAR_EXPRESSION
+    "Unknown game data: [^\n]*/abc\\.grp has SHA-1 a9993e364706816aba3e25717850c26c9cd0d89d\\.\n\
+${VERSIONS} To play it as one of them, give /y and its name, as /y1\\.5\\.\n\
+/y1\\.6 is not a game version\\. ${VERSIONS}\n\
+/y is not a game version\\. ${VERSIONS}\n\
+Game version 1\\.4, as /y says\\.\n\
+Cannot read the game data file [^\n]*/abc\\.grp\\.\n\
+Game version 1\\.3d, as /y says\\.\n\
+messages ok\n")
+set_tests_properties(version_grps PROPERTIES SKIP_RETURN_CODE 77)
+add_test(NAME version_port
+         COMMAND python3 ${CMAKE_SOURCE_DIR}/tests/unit/test_version_port.py $<TARGET_FILE:duke3d>)
+set_tests_properties(version version_messages version_port PROPERTIES LABELS unit)
+set_tests_properties(version_grps PROPERTIES LABELS retail)
 
 add_executable(test_sound_off tests/unit/test_sound_off.c)
 set_target_properties(test_sound_off PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")

@@ -426,35 +426,6 @@ char  *grpVersion2char_from_crc(unsigned int crc32_grp_to_identify)
 	return(id);
 }
 
-char  *grpVersion2char(uint8_t  grp_to_identify)
-{
-	char  *id;
-
-	switch(grp_to_identify)
-	{
-		case DUKEITOUTINDC_GRP:
-			id = "v1.5 DC PACK";
-			break;
-		case SHAREWARE_GRP13:
-			id = "v1.3 SHAREW.";
-			break;
-		case ATOMIC_GRP14_15:
-			id = "v1.5 ATOMIC";
-			break;
-		case REGULAR_GRP13D:
-			id = "v1.3D FULL";
-			break;
-		case UNKNOWN_GRP:
-			id = "vX.X UNKNOWN";
-			break;
-		default:
-			Error(EXIT_FAILURE,"Failed the GRP Identification\n");
-			break;
-	}
-
-	return(id);
-}
-
 //This is a function from the Engine module, used in getpackets.
 void sampletimer(void);
 
@@ -7107,6 +7078,7 @@ void comlinehelp(char  **argv)
     puts(" /f#           Send fewer packets (1, 2, 4) (multiplayer only)");
     puts(" /gFILE, /g... Use multiple group files (must be last on command line)");
     puts(" /xFILE        Compile FILE (default GAME.CON)");
+    puts(" /yVERSION     Play the game data as VERSION: 1.3d, 1.4 or 1.5");
     puts(" /u#########   User's favorite weapon order (default: 3425689071)");
     puts(" /#            Load and run a game (slot 0-9)");
     puts(" /z            Skip memory check");
@@ -7115,6 +7087,9 @@ void comlinehelp(char  **argv)
     puts(" -net          Net mode game");
     printf("\n");
 }
+
+// The text after /y, the last one given; NULL without /y.
+static const char *version_forced = NULL;
 
 void checkcommandline(int argc,char  **argv)
 {
@@ -7235,6 +7210,10 @@ void checkcommandline(int argc,char  **argv)
                 c++;
                 switch(*c)
                 {
+                    // The project's own switch (docs/DIRECTION.md, decision 5).
+                    case 'y':
+                        version_forced = c + 1;
+                        break;
                     case 'x':
                     case 'X':
                         c++;
@@ -7840,7 +7819,7 @@ void getnames(void)
     {
 
         buf[0] = 6;
-        buf[1] = grpVersion;
+        buf[1] = game_version;
 
         buf[l+2] = 0;
         l += 3;
@@ -8095,11 +8074,11 @@ void findGRPToUse(char * groupfilefullpath){
 
 #endif
 
-static int load_duke3d_groupfile(void)
+// groupfilefullpath, 512 bytes, gets the path of the base GRP.
+static int load_duke3d_groupfile(char *groupfilefullpath)
 {
 	// FIX_00032: Added multi base GRP manager. Use duke3d*.grp to handle multiple grp.
     
-	char  groupfilefullpath[512];
     groupfilefullpath[0] = '\0';
     
     findGRPToUse(groupfilefullpath);
@@ -8117,9 +8096,9 @@ int main(int argc,char  **argv)
 {
     int32_t i, j;
 	int32_t filehandle;
+	char  groupfilefullpath[512];
 
 	
-	uint8_t  kbdKey;
 	uint8_t  *exe;
 
 
@@ -8149,7 +8128,7 @@ int main(int argc,char  **argv)
 	// FIX_00033: Fake multi and AI are now fully working
 	ud.multimode = 1;  // xduke: must be done before checkcommandline or that will prevent Fakeplayer and AI
 	
-    if (!load_duke3d_groupfile())
+    if (!load_duke3d_groupfile(groupfilefullpath))
     {
         Error(EXIT_SUCCESS, "Could not initialize any original BASE duke3d*.grp file\n"
 							"Even if you are playing a custom GRP you still need\n"
@@ -8157,80 +8136,6 @@ int main(int argc,char  **argv)
 							"the v1.5 ATOMIC GRP file. Such a file seems to be missing\n"
 							"or is corrupted\n");
     }
-
-	// FIX_00022: Automatically recognize the shareware grp (v1.3) + full version (1.3d) +
-	//            atomic (1.4/1.5 grp) and the con files version (either 1.3 or 1.4) (JonoF's idea)
-
-	// Detecting grp version
-	// We keep the old GRP scheme detection for 19.6 compliance. Will be obsolete.
-	filehandle = kopen4load("DUKEDC9.MAP",1);
-	kclose(filehandle);
-
-	if (filehandle == -1) // not DC pack
-	{
-		filehandle = kopen4load("DUKESW.BIN",1);
-		kclose(filehandle);
-
-		if (filehandle == -1) // not Shareware version 1.3
-		{
-			filehandle = kopen4load("E4L11.MAP",1);
-			kclose(filehandle);
-
-			if (filehandle == -1) // not Atomic Edition 1.4/1.5
-			{
-				filehandle = kopen4load("E3L11.MAP",1);
-				kclose(filehandle);
-
-				if (filehandle == -1) // not Regular version 1.3d
-				{
-					grpVersion = UNKNOWN_GRP;
-				}
-				else
-				{
-					grpVersion = REGULAR_GRP13D;
-				}
-			}
-			else
-			{
-				grpVersion = ATOMIC_GRP14_15;
-			}
-		}
-		else
-		{
-			grpVersion = SHAREWARE_GRP13;
-		}
-	}
-	else
-	{
-		grpVersion = DUKEITOUTINDC_GRP;
-	}
-
-	// FIX_00062: Better support and identification for GRP and CON files for 1.3/1.3d/1.4/1.5
-	if (	groupefil_crc32[0]==CRC_BASE_GRP_SHAREWARE_13 ||
-				groupefil_crc32[0]==CRC_BASE_GRP_FULL_13 ||
-				groupefil_crc32[0]==CRC_BASE_GRP_PLUTONIUM_14 ||
-				groupefil_crc32[0]==CRC_BASE_GRP_ATOMIC_15 )
-	{
-		printf("GRP identified as: %s\n", grpVersion2char_from_crc(groupefil_crc32[0]));
-	}
-	else
-	{
-		printf(	"The content of your original BASE *.GRP is corrupted. CRC=%X\n"
-			"You may run in troubles. Official GRP are:\n\n", groupefil_crc32[0]);
-
-		for(i=0; i<MAX_KNOWN_GRP; i++)
-			printf("%s -> CRC32=%X  Size=%d bytes\n", crc32lookup[i].name, crc32lookup[i].crc32, crc32lookup[i].size);
-
-		printf(	"\nYou should try to get one of these GRP only as a base GRP\n"
-				"Do you want to continue anyway? (Y/N): ");
-		do
-			kbdKey = getch() | ' ';
-		while(kbdKey != 'y' && kbdKey != 'n');
-		printf("%c\n", kbdKey);
-
-		if(kbdKey == 'n')
-			Error(EXIT_SUCCESS,"");
-	}
 
 	// computing exe crc
 	ud.exeCRC[0] = 0;
@@ -8250,6 +8155,11 @@ int main(int argc,char  **argv)
 
 
 	checkcommandline(argc,argv);
+
+	// The version: from /y, else from the SHA-1 of the base GRP; refused, the game stops here.
+	if (!version_select(groupfilefullpath, version_forced).ok) {
+		Error(2, "");
+	}
 
     _platform_init(argc, argv, "Duke Nukem 3D", "Duke3D");
 

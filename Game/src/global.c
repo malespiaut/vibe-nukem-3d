@@ -50,7 +50,6 @@ crc32_t crc32lookup[] = {
 	};
 
 uint8_t  conVersion = 13;
-uint8_t  grpVersion = 0;
 
 // FIX_00015: Backward compliance with older demos (down to demos v27, 28, 116 and 117 only)
 
