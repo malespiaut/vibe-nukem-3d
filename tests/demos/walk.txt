@@ -1,0 +1,15 @@
+# One player on E1L1, 600 tics. fvel and svel are the velocity on the map's x and y axes.
+volume 0
+level 0
+skill 2
+name DUKE
+
+tic 60                                  # stand
+tic 100 fvel=350 svel=1230              # walk: vel 40 at the start angle, 422
+tic 30 fvel=350 svel=1230 bits=4        # walk and fire, bit 2
+tic 40 bits=4                           # fire
+tic 60 fvel=350 svel=1230 avel=8        # walk and turn
+tic 100 fvel=-1160 svel=-2280 bits=32   # run, bit 5
+tic 30 fvel=-1160 svel=-2280 bits=36    # run and fire
+tic 80 fvel=-1140 svel=580              # step to the left
+tic 100                                 # stand

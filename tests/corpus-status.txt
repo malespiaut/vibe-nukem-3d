@@ -118,3 +118,4 @@
 1.5/demo3@E4L9 441
 1.5/demo3@E4L10 equal
 1.5/demo3@E4L11 1069
+own/walk equal
