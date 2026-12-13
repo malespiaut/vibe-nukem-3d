@@ -2326,54 +2326,290 @@ code is that of `e64d9de`.
 Not here: the seven calls left (M2-18); the layer check (M2-11); `Engine/src/unix_compat.h`
 and the other headers (M2-17).
 
-## M2-18 The file calls no corpus run reaches
-
-- Kind: refactor
-- Depends: M2-16
-- Traces: unchanged
-- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L "unit|retail" --no-tests=error --output-on-failure && python3 tools/check/covered.py "$(git merge-base origin/master HEAD)" HEAD && ! nm -A -u build/libGame.a build/libEngine.a build/libtrace.a build/libsound_off.a | grep -E " U (close|access|opendir|readdir|closedir)$"'`
-- Runs on: data
-
-Found by M2-16. Seven calls of the C library stay beneath loading because the corpus does not
-run three of them (measured at `e64d9de`, 51 plays): the `close` of `kclose` for a file opened
-from disk (`E/filesystem.c:457`), the second `opendir` of `FixFilePath` (`G/global.c:270`),
-and the `access` of `SafeFileExists` under `PLATFORM_WIN32` (`G/global.c:571`). The four
-others (`G/global.c:239`, 261, 281, 291, 573) are in the same two functions and wait with them.
-A refactor may not change a line no demo runs (AGENTS.md, section 5).
-
-To settle when this issue is brought to standard, each by a measurement:
-
-- What makes a play close a file it opened from disk before its last trace line: a file the
-  port loads from disk when it finds one there (a CON file or a map beside the demo, taken out
-  of the GRP into the play's temporary directory), and whether the run of the DOS EXE that
-  gives the reference then needs the same file.
-- Whether `FixFilePath` moves whole into `Platform/` with a unit test of its own, in place
-  of five renamed calls, and what its callers that no play runs (`G/global.c:351`, 549, 584,
-  608) then need.
-- What proves the line under `PLATFORM_WIN32`, which no run on Linux executes.
-
 ## M2-17 Headers no build includes
 
 - Kind: rename
 - Depends: M2-05, M2-16
 - Traces: unchanged
-- Acceptance: `sh -c 'sh tools/check/bincmp.sh "$(git merge-base origin/master HEAD)" HEAD && ! git ls-files | grep -E "(win32_compat|macos_compat|unix_compat|dukewin|DbgHelp)\.h$"'`
+- Acceptance: `sh -c 'sh tools/check/bincmp.sh "$(git merge-base origin/master HEAD)" HEAD && ! git ls-files | grep -E "(win32_compat|macos_compat|unix_compat|dukewin|DbgHelp)\.h$" && ! git grep -q -E "include *<assert\.h>" -- "*.h" && ! grep -q NOTICE_EXEMPT tools/check/licences.py && python3 tools/check/licences.py --self-test && python3 tools/check/licences.py'`
 - Runs on: any
 
-`Engine/src/win32_compat.h`, `Engine/src/macos_compat.h`, `Game/src/dukewin.h` and
-`Game/src/DbgHelp.h` go, with the branches that include them (`E/platform.h:4-13`, which also
-names a `doscmpat.h` the tree does not have; `G/duke3d.h:75` and `79`). CMake defines
-`PLATFORM_UNIX` on every host, so no build reads them; `DbgHelp.h` is a Microsoft header no
-file includes.
-
-No header that other files include keeps `#include <assert.h>` (`G/dukeunix.h:39`,
-`E/unix_compat.h:56`): it replaces the `assert` of `plat_types.h` in a new file (M2-01, seen by
-its review). A file that asserts includes it itself. The compiled code stays the same, which
+Goal: five headers go, `E/platform.h` defines itself what a build read of one of them, and no
+header gives `<assert.h>` to the files that include it. The compiled code stays the same, which
 `bincmp.sh` shows.
 
-Known before it starts: `Engine/src/unix_compat.h` goes too. Its author marked it "(GPLv3+)"
-(line 6), which is none of the licences of AGENTS.md section 12 (`docs/evidence/README.md`,
-"What limits a release"). `E/platform.h` then defines itself what the build reads of that
-header, written from what the code needs and not copied from it, and the row of
-`tools/check/licences.py` that names the file goes (M2-10). To measure when this issue is
-brought to standard: which of its definitions and includes a build reads.
+**What the tree has.** Lines of `57d788e`.
+
+- `E/platform.h:8-18` chooses a header by platform. CMake defines `PLATFORM_UNIX` on every
+  host and nothing in the tree defines `PLATFORM_WIN32`, so a build reads
+  `Engine/src/unix_compat.h` (65 lines) and never `Engine/src/win32_compat.h` (106 lines),
+  `Engine/src/macos_compat.h` (64) or `doscmpat.h`, which the tree does not have.
+- `G/duke3d.h:74-76` includes `Game/src/dukewin.h` (72 lines) under `PLATFORM_WIN32`.
+  `Game/src/DbgHelp.h` (2437 lines) is a Microsoft header no file includes.
+- The author of `unix_compat.h` marked it "(GPLv3+)" (line 6), which is none of the licences
+  of AGENTS.md section 12 (`docs/evidence/README.md`, "What limits a release").
+  `tools/check/licences.py` holds it to no rule: `NOTICE_EXEMPT` (M2-10).
+- `<assert.h>` is included by `E/unix_compat.h:56` and `G/dukeunix.h:39`: 28 of the 40
+  translation units of the tree read it through them (`gcc -H`). It replaces the `assert` of
+  `plat_types.h` in a file that includes that header first (M2-01, seen by its review). Two
+  files assert through the two headers alone: `E/cache.c:201` and `G/menues.c:1342`
+  (`G/scriplib.c` and `E/display.c` include `<assert.h>` themselves). In `cache.c` the macro in
+  effect is the project's already: `display.h` comes after `platform.h` and brings
+  `plat_types.h`. In `menues.c` it is the library's: `plat_file.h` comes first and `duke3d.h`
+  after it.
+
+**What a build reads of `unix_compat.h`.** Measured on 2026-12-13 at `57d788e`, GCC 16.2.1,
+glibc: each definition and each include was taken out in turn, top to bottom, and left out
+when the tree still built and its 40 objects were the same bytes. Fourteen are read:
+
+| Line | What | The build fails in |
+|---|---|---|
+| 13 | `PLATFORM_SUPPORTS_SDL`, no value | `display.c`, at its `#error` |
+| 17 | `kmalloc(x)`, which is `malloc(x)` | `filesystem.c` |
+| 18 | `kkmalloc(x)`, which is `malloc(x)` | `engine.c` |
+| 20 | `kkfree(x)`, which is `free(x)` | `display.c`, `engine.c` |
+| 28 | `FP_OFF(x)`, the pointer `x` cast to `int32_t` | `engine.c` |
+| 30-32 | `max(x, y)`, the larger of the two | `engine.c` |
+| 34-36 | `min(x, y)`, the smaller of the two | `engine.c` |
+| 38 | `<inttypes.h>` | `platform.h` itself, line 24 |
+| 39 | `__int64`, which is `int64_t` | `draw.c` |
+| 41 | `O_BINARY`, which is 0 | `engine.c`, `filesystem.c` |
+| 52 | `stricmp`, which is `strcasecmp` | `config.c` |
+| 60 | `<unistd.h>` | `filesystem.c` (`close`, `lseek`, `read`) |
+| 61 | `<fcntl.h>` | `filesystem.c` (`open`, `O_RDONLY`) |
+| 63 | `<string.h>` | `filesystem.c` (`memset`, `strncpy`) |
+
+Eleven are not: `<stdlib.h>` (15), `kfree` (19), `UDP_NETWORKING` (43), `PLATFORM_UNIX` (45,
+which the command line defines), `strcmpi` (53, which `G/dukeunix.h:60-62` defines), `S_IREAD`
+(55, which glibc defines), `<assert.h>` (56), `<sys/types.h>` (57), `<sys/stat.h>` (58),
+`<sys/uio.h>` (59, which MinGW-w64 lacks) and `<dirent.h>` (62).
+
+**The change.**
+
+- The five files go: `Engine/src/win32_compat.h`, `Engine/src/macos_compat.h`,
+  `Engine/src/unix_compat.h`, `Game/src/dukewin.h`, `Game/src/DbgHelp.h`.
+- `Engine/src/platform.h`: in place of lines 8 to 18, the four includes and the ten
+  definitions of the table, each with the meaning the table gives, `max` and `min` with their
+  arguments and their result in parentheses. They are written from the table, not copied
+  from `unix_compat.h`. No `#if`, no `#ifndef`, nothing the table does not name.
+- `Game/src/duke3d.h`: lines 74 to 76 go.
+- `Game/src/dukeunix.h`: line 39 goes.
+- `Game/src/menues.c`: line 36, which is empty, becomes `#include <assert.h>`. The assert of
+  line 1342 keeps the library's macro and its line number, and both are in the compiled
+  code. No line is added to a `.c` file or taken out of one.
+- `tools/check/licences.py`: `NOTICE_EXEMPT` goes, with the sentence of the docstring that
+  names it, its comment, the test `or path in NOTICE_EXEMPT` and the case "unix_compat.h
+  without notice" of `--self-test`, which leaves 22 cases.
+- No other file.
+
+**Measured** on 2026-12-13, with this change in a scratch tree at `57d788e`.
+
+- Before the change the acceptance command exits 1 after 83 seconds: `bincmp: 364 objects
+  equal`, then the names of the five files.
+- With it the command exits 0 after 79 seconds: `bincmp: 364 objects equal`, the 22 cases and
+  `self-test passed`, `licences: no finding in 318 files`.
+- The 40 objects of the tree itself are the same files byte for byte before and after, with
+  154 warnings from the compiler both times. `baseline.py --check` and `style.py --check`:
+  `not worse`.
+- Without the line in `menues.c`, `menues.c.o` differs, and no other object.
+
+Known before it starts: the table was measured on the tree before M2-16, which takes `open`,
+`read` and `lseek` out of `filesystem.c`. The coordinator measures it again on the tree with
+M2-16 before this issue starts, and the table then says what `platform.h` holds.
+
+- Tested by the acceptance command: the compiled code, object by object (a definition with
+  another meaning, a missing one, the line of `menues.c`); the five files; a header that
+  includes `<assert.h>`; `NOTICE_EXEMPT`; the licence rules on the tree as it then is.
+- Not tested by it: that nothing is in `platform.h` beyond the table, which is read in the
+  diff; macOS, Windows and Clang (M2-12): `S_IREAD` and `strcasecmp` come from the C library
+  of each.
+
+Not here: the other branches under `PLATFORM_WIN32`, `PLATFORM_DOS` and `PLATFORM_MACOSX`
+(`G/duke3d.h:58-64` and `70-72`, `G/global.c`, `G/global.h`, `E/display.c`, `E/engine.c`); the
+`assert` of the original files, whichever macro it is; `G/dukeunix.h` itself.
+
+## M2-18 The file calls no corpus run reaches
+
+- Kind: refactor
+- Depends: M2-16, M2-19
+- Traces: unchanged
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L "unit|retail" --no-tests=error --output-on-failure && python3 tools/check/covered.py "$(git merge-base origin/master HEAD)" HEAD && ! nm -A -u build/libGame.a build/libEngine.a build/libtrace.a build/libsound_off.a | grep -E " U (close|access|opendir|readdir|closedir)$"'`
+- Runs on: data
+
+Goal: the seven calls of the C library that M2-16 leaves beneath loading go through the
+platform layer. A refactor may not change a line no demo runs (AGENTS.md, section 5): M2-19
+makes the plays run one of them, and the function that holds five others moves into
+`Platform/`, where a unit test runs every line of it.
+
+**What the tree does.** Lines of `57d788e`. Runs over the 51 plays of `covered.py`: on
+`master`, and with the change of M2-19 in a scratch tree (both on 2026-12-13).
+
+| Line | Call | Function | Runs | With M2-19 |
+|---|---|---|---|---|
+| `E/filesystem.c:457` | `close` | `kclose` | 0 | 153 |
+| `G/global.c:239` | `access` | `FixFilePath` | 306 | 306 |
+| `G/global.c:261` | `opendir` | `FixFilePath` | 204 | 102 |
+| `G/global.c:270` | `opendir` | `FixFilePath` | 0 | 0 |
+| `G/global.c:281` | `readdir` | `FixFilePath` | 2040 | 1581 |
+| `G/global.c:291` | `closedir` | `FixFilePath` | 204 | 102 |
+| `G/global.c:571` | `access` | `SafeFileExists` | not compiled | not compiled |
+| `G/global.c:573` | `access` | `SafeFileExists` | 153 | 153 |
+
+- `FixFilePath` (`G/global.c:230-303`) is the port's own: `RECON: GLOBAL.C` has none, and DOS
+  needs none, its file system ignoring case. Given a name, it makes it the spelling the file
+  system has. Its second `opendir` runs for a name with a directory in it that `access` does
+  not find. Tried by hand on 2026-12-13: with `/xSUB/GAME.CON` and the file at
+  `sub/game.con`, the line runs once and the port then stops with "CON(SUB/GAME.CON) not
+  found": `SafeFileExists` corrects a copy of the name and `loadefs` opens the name as
+  given. The other callers that give a directory do so under `-game_dir`, an option of xDuke
+  (AGENTS.md, section 15). So no play that the port keeps reaches the line, and the function
+  moves instead.
+- Line 571 is under `PLATFORM_WIN32`, which nothing in the tree defines. `covered.py` passes
+  over a changed line that gcov does not call executable.
+
+**The change.**
+
+- `Engine/src/filesystem.c`, `kclose`: `plat_close(` where it calls `close(`.
+- `Game/src/global.c`, `SafeFileExists`: `plat_access(` where it calls `access(`, on both
+  lines, the one no build compiles included. `i32 plat_access(const char *name, i32 mode);`
+  in `Platform/src/plat_file.h` after `plat_fstat` (M2-16): it calls `access`, as the first
+  comment of that header says. In `tests/unit/test_plat_file.c`: `plat_access` with `F_OK`
+  is 0 for a file the test made and -1 for a name it did not make.
+- `Game/src/global.c`, `FixFilePath`: its body, from `#if PLATFORM_UNIX` to `#endif`, becomes
+  the one line `plat_path_fix(filename);`. No caller changes.
+- `Platform/src/plat_path.h` and `plat_path.c`, in the library `plat`:
+  `void plat_path_fix(char *name);`, written to the rules of new code from what the present
+  function does (below). `tests/unit/test_plat_path.c`, CTest test `plat_path`, label `unit`,
+  linked with `plat` alone.
+- `tools/check/converge.py --check` must pass: if the count of `Game/src/global.c` fell, it
+  is committed with `--count`.
+
+**What `plat_path_fix` does**, read in the present function and measured with it, compiled
+alone, on 2026-12-13.
+
+1. A null pointer, an empty name, or a name that `access` finds with `F_OK`: nothing.
+2. The name is read from left to right. Each `\` met becomes `/`. A component ends at a
+   separator or at the end of the name.
+3. A separator in the first place is passed over; the first directory read is then `/`, and
+   `./` otherwise.
+4. A separator that is the last character ends the work at once: the component before it
+   is not looked up.
+5. A component is looked up among the entries of the directory that the name before it
+   gives. The first entry `readdir` returns that equals it under `strcasecmp` takes its
+   place.
+6. A directory that cannot be opened, or no such entry: the work ends, and what comes after
+   stays as given.
+
+Cases of `plat_path`. The test makes a directory with the directories `Sub` and `Sub/Deep`
+and the empty files `plain.txt`, `UPPER.CON`, `Sub/File.TXT` and `Sub/Deep/x.dat`, and works
+in it.
+
+| Name given | Name after |
+|---|---|
+| the empty name | the same |
+| `plain.txt` | the same |
+| `PLAIN.TXT` | `plain.txt` |
+| `upper.con` | `UPPER.CON` |
+| `missing.txt` | the same |
+| `Sub/File.TXT` | the same |
+| `SUB/FILE.txt` | `Sub/File.TXT` |
+| `sub\file.txt` | `Sub/File.TXT` |
+| `Sub\File.TXT` | `Sub/File.TXT` |
+| `SUB\DEEP\X.DAT` | `Sub/Deep/x.dat` |
+| `sub/deep` | `Sub/Deep` |
+| `sub/missing.txt` | `Sub/missing.txt` |
+| `sub\missing\x.dat` | `Sub/missing/x.dat` |
+| `nope\x\y` | `nope/x\y` |
+| `SUB/` | the same |
+| `SUB\` | `SUB/` |
+| `sub/DEEP/` | `Sub/DEEP/` |
+| `SUB/deep\` | `Sub/deep/` |
+| `SUB//FILE.TXT` | `Sub//FILE.TXT` |
+| `./PLAIN.TXT` | `./plain.txt` |
+| `Sub/../PLAIN.TXT` | `Sub/../plain.txt` |
+| `SUB/../UPPER.con` | `Sub/../UPPER.CON` |
+| `PLAIN.TXT/more/x` | `plain.txt/more/x` |
+| `\` | `/` |
+| `/` | the same |
+| the directory of the test, then `/SUB/FILE.TXT` | that directory, then `/Sub/File.TXT` |
+| `PLAIN.TXT/more` | `plain.txt/more` |
+
+- A null pointer returns.
+- The absolute case holds where no directory above the test's has, beside it, a name that
+  differs from its own by case alone and that `readdir` gives first. The test's comment says
+  so.
+- The last row is the one departure from the present function. There the directory
+  `plain.txt` cannot be opened while the component in hand ends the name, and the present
+  function writes `/` over the terminating zero: what the caller then reads is whatever its
+  buffer holds after the name (measured: `plain.txt/more/at`, `at` left by an earlier name).
+  `plat_path_fix` leaves the zero. No name on disk matches either result.
+
+Known before it starts: this change has not been made in a scratch tree yet. The coordinator
+makes it on the tree with M2-16 and M2-19, runs the acceptance command before and after, and
+writes what it measured here before this issue starts.
+
+- Tested by the acceptance command: each row of the table and the null pointer; the two
+  results of `plat_access`; a changed line of a simulation file that no play runs, the
+  `plat_close` of `kclose` among them (`covered.py` exits 1 and prints it); one of the five
+  names still imported; the three shipped demos against DOS.
+- Not tested by it: the 120 replays (label `replay`, which the review runs); line 571,
+  which no build compiles and which is read in the diff; macOS and Windows.
+
+Not here: `-game_dir` and the callers that use it; the other branches under
+`PLATFORM_WIN32`; the layer check (M2-11).
+
+## M2-19 Plays read the CON files beside the demo
+
+- Kind: non-simulation
+- Depends: M1-13
+- Traces: unchanged
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && grep -q "def test_con" tools/trace/test_port.py && ctest --test-dir build -L "unit|retail|selfframes" --no-tests=error --output-on-failure && ctest --test-dir build -L replay -j8 --no-tests=error'`
+- Runs on: data
+
+Found by M2-16. The DOS run that gives each reference trace has `DEFS.CON`, `GAME.CON` and
+`USER.CON` beside its EXE: `tools/oracle/dostrace.py` copies the whole install, and the game
+opens a file on disk before it looks in the GRP (`KEN: CACHE1D.C:322`; `loadefs` opens its
+files that way, `2003: GAMEDEF.C:1481` and `707`). A play of the port has the GRP, the
+demo and the config alone (`run_port` of `tools/trace/port.py`): the port compiles the CON
+files of the GRP and closes no file it opened from disk before its last trace line. The
+`close` of `kclose` (`KEN: CACHE1D.C:420`, `E/filesystem.c:457`) runs in no play, and M2-18
+may not change it.
+
+In the 1.5 install the three files have the bytes of the GRP's own (compared on 2026-12-13).
+
+**The change.**
+
+- `tools/trace/port.py`, `run_port`: the play's directory gets a link to `DEFS.CON`, to
+  `GAME.CON` and to `USER.CON` of the install, under those names, each when the install has
+  the file. The docstring of the file names them where it names the links to the GRP and to
+  the demo.
+- `tools/trace/test_port.py`: the case `test_con`. The install of the test gets `GAME.CON`
+  and `USER.CON`, of a few bytes the test makes up, and no `DEFS.CON`. Its stand-in for the
+  port exits at once unless `GAME.CON` and `USER.CON` of its directory are links with those
+  bytes and no `DEFS.CON` is there, a dangling link included; else it plays as the others do.
+  The result is `equal` and exit 0.
+- No other file.
+
+**Measured** on 2026-12-13, GCC 16.2.1, with this change in a scratch tree at `57d788e`.
+
+- Before the change the acceptance command exits 1 at its `grep`, one second after a build
+  that had nothing to do.
+- With it the command exits 0 in 241 seconds on a built tree: 22 of 22 tests, then 120 of
+  120 replays.
+- `tools/trace/status.py --check` exits 0. The 51 plays of `covered.py` are `identical` and
+  its table is the one of `master`.
+- Counted by gcov over those 51 plays, with the number on `master` in brackets: the `close`
+  of `kclose` 153 (0); the `read` of `kread` for a file on disk, `E/filesystem.c:340`, 1326
+  (1173); the `fstat` of `filelength` 306 (153); the first `opendir` of `FixFilePath` 102
+  (204).
+- `test_con` alone fails without the change of `port.py` and passes with it.
+
+- Tested by the acceptance command: the two links and the file the install lacks
+  (`test_con`, in the test `trace_tools`); the three shipped demos against DOS, the port's
+  frames against its own (`tools/frame/selfframes.py` plays through `port.py`), and the 120
+  replays against `tests/corpus-status.txt`, all played with the links.
+- Not tested by it: that the `close` then runs, which the command of M2-18 shows; an
+  install whose CON files differ from its GRP's (none of 1.5 here does).
+
+Not here: the other files the install holds beside its GRP (`DUKE.RTS`); the 1.3D and 1.4
+lines, which `port.py` does not play.
