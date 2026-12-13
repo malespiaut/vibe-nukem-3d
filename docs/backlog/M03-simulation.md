@@ -737,16 +737,189 @@ lies beside it) and write that as named code: the neighbour's value, not a host 
 
 - Kind: fix
 - Depends: M1-10
-- Traces: unchanged: the trace turns script pointers into indexes, and names are not simulation state
-- Acceptance: `python3 tools/trace/script.py 1.5`
+- Traces: unchanged: only name bytes and the cut of the CON text change, and the trace holds no name
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && python3 tools/trace/script.py 1.5 && python3 tools/trace/script.py 1.5 --oracle && ctest --test-dir build -L "unit|retail|replay|own" -j8 --no-tests=error --output-on-failure && python3 tools/trace/status.py --check'`
 - Runs on: data
 
-Three departures (evidence 1a, 1c): `gamestartup` leaves `script[]` two words short (2003:
-`GAMEDEF.C:1399`); on Unix the tree keeps the CR of every volume, skill and level name and cuts one
-byte, not two, at the end of a CON file (`G/gamedef.c:1158, 1185, 1215, 1251, 1571`; 2003:
-`GAMEDEF.C:1135, 1158, 1184, 1216, 1503`). `tools/trace/script.py VERSION`: the oracle reads
-`script[]` and the name tables from the EXE's memory after start-up, the port writes its own with
-`DN3D_SCRIPT=FILE`; pointers become word indexes on both sides; exit 0 when equal.
+Goal: what the CON compiler leaves in memory after start-up is what the 1.5 EXE leaves, table by
+table, and one command shows it. Measured on `5e2ec7e`, the tree differs from the EXE on Unix in
+two ways and in nothing else: the volume, skill and level names keep the CR of the CON file's
+line end, and the end of a CON file is cut one byte short. The old text of this issue named a
+third, a `script[]` two words short after `gamestartup`; the measurement below finds none.
+
+**What the tree has**, at `5e2ec7e`; `Game/src/gamedef.c` is the same file at `3655f9a`. Five
+`PLATFORM_UNIX` branches in it, each the original line with a Unix line beside it. `converge.py`
+reads `PLATFORM_UNIX` as undefined, so it sees the original line and never the departure. The
+original opens the GRP and a CON file beside it as binary (`KEN: CACHE1D.C:256`, `:324`,
+`O_BINARY`), so CR LF reaches the compiler whole. The sources decide all five: no EXE address
+is cited and none is read for this issue.
+
+| Tree, `Game/src/gamedef.c` | What it stores | The original |
+|---|---|---|
+| volume name, in `case 14` | `[i]`, the CR stays last | `[i-1]`; `2003: GAMEDEF.C:1135`, `RECON: GAMEDEF.C:7378` |
+| skill name, in `case 15` | `[i]` | `[i-1]`; `2003: GAMEDEF.C:1158`, `RECON: GAMEDEF.C:7401` |
+| level name, after the file name | `[i]` | `[i-1]`, an original line that ends the file name; `2003: GAMEDEF.C:1184`, `RECON: GAMEDEF.C:7427` |
+| level name, at its end | `[i]` | `[i-1]`; `2003: GAMEDEF.C:1216`, `RECON: GAMEDEF.C:7459` |
+| end of the text, in `loadefs` | `textptr[fs-1] = 0` | `textptr[fs-2] = 0`; `2003: GAMEDEF.C:1503`, `RECON: GAMEDEF.C:8874` |
+
+The five tree lines stand at 1159, 1186, 1216, 1252 and 1575 of `Game/src/gamedef.c`.
+
+**What the compile fills.** `tools/trace/scriptlib.py` holds the list; counts are those of 1.5.
+
+| Table | Entries | Entry | Read per tic |
+|---|---|---|---|
+| `script` | the compiled words | 4 bytes | yes |
+| `actorscrptr` | 6144 | 4 bytes, a pointer | yes |
+| `actortype` | 6144 | 1 byte | yes |
+| `volume_names` | 4 | 33 bytes | no |
+| `skill_names` | 5 | 33 bytes | no |
+| `level_names` | 44 | 33 bytes | no |
+| `level_file_names` | 44 | 128 bytes | no |
+| `partime`, `designertime` | 44 each | 4 bytes | no |
+| `music_fn` | 44 | 13 bytes | no |
+| `env_music_fn` | 4 | 13 bytes | no |
+| `fta_quotes` | 192 | 64 bytes | no |
+| `sounds` | 450 | 14 bytes | no |
+| `soundps`, `soundpe`, `soundvo` | 450 each | 2 bytes | no |
+| `soundm`, `soundpr` | 450 each | 1 byte | no |
+| `betaname` | 1 | 80 bytes | no |
+| `startup`: the 30 `gamestartup` values in the order of `case 60`, then `labelcnt` | 31 | 4 bytes | the values, yes |
+
+Pointers in `script` and `actorscrptr` become word indexes by the rule of
+`tools/trace/tracelib.py`: a value inside the table is `0x80000000` plus its word index. The
+labels live in memory the game reuses after start-up (`sector[]`, `sprite[]`) and the CON text in
+`hittype[]`; they are not compared.
+
+**The tool, `tools/trace/script.py VERSION`.** Output word for word:
+
+| Mode | Output | Exit |
+|---|---|---|
+| default: the port runs the first tic of its demo with `DN3D_SCRIPT=FILE`; each table is summed and held against `tests/script/1.5.txt` | `equal: 20 tables` | 0 |
+| the same, a table differs | `differ: NAME`, one line each | 1 |
+| the port wrote no file | `differ: no dump` | 1 |
+| `--tail`: the port reads a copy of `GAME.CON` with ` 99` after its last line, in a temporary directory | `equal: 20 tables`, or the lines above | 0, 1 |
+| `--oracle`: the EXE under the emulator, stopped at the `domovethings()` entry of tic 0 | the same lines | 0, 1 |
+| `--oracle --write`: makes `tests/script/1.5.txt` from the EXE | `written: 20 tables` | 0 |
+| `--diff`: the port against the EXE, entry by entry | `NAME ENTRIES DIFFER`, then `  NAME index I: KIND`, then `differ: N entries` | 0, 1 |
+| 1.4 and 1.3d | `script.py: 1.4: the port does not play it` on stderr | 2 |
+| bad version, `DN3D_GAMEFILES` unset, a file missing | `script.py: ...` on stderr | 2 |
+
+`tests/script/1.5.txt` holds one CRC-32 per table of the canonical bytes, made by the oracle and
+committed; it is 20 numbers, not game data. The port writes its dump from `script_dump()` in
+`Game/src/script_dump.c`, called once at the top of `domovethings()`, silent unless
+`DN3D_SCRIPT` is set. `tools/oracle/dostrace.py --script FILE` writes the EXE's dump from
+`tools/oracle/addr/1.5.json`, which gains 40 variable addresses.
+
+The dump, of the port and of the EXE alike, and the copy of `GAME.CON` that `--tail` makes are
+game data. `script.py` writes them in a temporary directory of its own and removes it on every
+way out, a signal included; no line it prints holds a byte of a table; no test, log or workflow
+step keeps a dump. `--oracle` builds `build/boot.img` with `tools/oracle/mkboot.sh` when it is
+missing, as `regen.sh` and `selftest.sh` do, and starts one emulator.
+
+**The change, line by line.**
+
+- `Game/src/gamedef.c`: the five branches become the original lines, each with a comment citing
+  its source line. The comment of the third says it is an original bug that is kept.
+- `Game/src/script_dump.c`, `script_dump.h`: new. `Game/src/game.c` gains one include and one
+  line, `script_dump();`, before `trace_tic();` in `domovethings()`.
+- `CMakeLists.txt`: the file joins the trace library; tests `script_1.5` and `script_1.5_tail`,
+  label `retail`.
+- `tools/trace/scriptlib.py`, `script.py`, `test_script.py` (27 unit tests, run by
+  `trace_tools`); `tools/oracle/dostrace.py` and `addr/1.5.json`; `tests/script/1.5.txt`;
+  `docs/trace-format.md`, section "Script dump".
+
+**Measured**, on `5e2ec7e` and on the change (a local commit, never pushed), 2026-12-13.
+
+- The port with the five lines as on the base, against the EXE, `script.py 1.5 --diff`: 52
+  entries differ, all one kind, a byte 13 at the end of the entry: volume_names 4 of 4,
+  skill_names 4 of 5, level_names 44 of 44. The other 17 tables are equal. With the change,
+  `equal: 20 tables`; the EXE held against the file gives `equal: 20 tables` too (30 s a run).
+- The EXE on two more demos: no table differs from the file.
+- The cut at the end cannot be seen on the shipped CONs. `--tail` adds ` 99`: the EXE cuts it
+  as `fs-2` does, and the port with `fs-1` stops with an error and writes no dump.
+- The acceptance command on the change exits 0 in 201, 194 and 162 s (three runs). On `5e2ec7e`
+  it exits 2 at once: `tools/trace/script.py` is not there. The command then had neither the
+  `--oracle` part nor the label `own`.
+- With only the five lines as on the base: `script.py 1.5` prints `differ: volume_names`,
+  `differ: skill_names`, `differ: level_names`, exit 1.
+- The port's trace of each of the 123 1.5 corpus lines is equal from `5e2ec7e` and from
+  the change. `ctest -L "unit|retail|replay"`: 147 of 147 pass. `status.py --check`: exit 0.
+  `ctest -L selfframes`: 3 of 3 pass.
+- `covered.py 5e2ec7e HEAD`: exit 0, 127 s; `gamedef.c` 1422 of 1866 lines.
+- `converge.py --check`, `style.py --check 5e2ec7e`, `baseline.py --check 5e2ec7e`,
+  `licences.py`, `layers.py`, `tools/backlog/check.py`: exit 0. Warnings: `gamedef.c` 137 before
+  and after, `game.c` 390 before and after, `script_dump.c` 0. The longest function of
+  `gamedef.c` goes from 1042 to 1030 lines.
+
+**Tested by the acceptance command.**
+
+- Any byte of the 20 tables of the port that differs from the EXE's: `script.py 1.5` and the test
+  `script_1.5`.
+- The CR at the end of a volume name, of a skill name and of a level name: each of the three
+  lines put back to `[i]` gives its `differ:` line.
+- The cut at the end of the text: `fs-1` is seen by the test `script_1.5_tail` alone.
+- The reference file against the EXE, `script.py 1.5 --oracle`: a digit of
+  `tests/script/1.5.txt` changed, or an address of `addr/1.5.json` moved: 4 bytes in `gc`,
+  `max_ammo_amount` or `labelcnt` give `differ: startup`, 1 byte in `soundm` gives
+  `differ: soundm`; 4 bytes in `level_names` or `actorscrptr` are killed too (the drafting
+  agent's table names no line for them).
+- The tool's rules: the two bounds of the pointer rule and a section left out of the
+  comparison, by its unit tests in `trace_tools`; the shift, the flag bit and `actorscrptr`
+  left as pointers, by `script.py 1.5`.
+- The traces: the replays, `own/walk` and `status.py --check`.
+
+**Not tested by it.** The write after the file name of a level (the third line of the table):
+put back to `[i]` it gives `equal: 20 tables`, since the write at the end of the name covers
+it on the shipped CON files; it is the original's line and is kept as its text. `betaname` is
+all zeros in both dumps (the drafting agent's note): an address or a section that reads other
+zero bytes in its place compares equal. The 1.4 and 1.3D compiles. CON files other than the 1.5
+install's.
+
+**Not here.** 1.4 and 1.3D: the port plays neither. Pointer width (M3-09). The labels.
+
+**Decided by the coordinator.**
+
+- `Depends: M1-10` stands: the oracle tools this builds on are all in the tree.
+- `tests/script/1.5.txt` is committed: 20 checksums are not game data (row 11 of
+  `docs/backlog/SKEPTIC.md`).
+- `script_dump()` is called from `domovethings()` and not from `trace_tic()`: `test_trace`
+  links `trace.c` alone and defines the globals it reads, and a call from `trace_tic` would
+  make it define those of the 20 tables too.
+- `script.py 1.5 --oracle` is a part of the acceptance command: the reference file is the
+  EXE's only while a run against the EXE says so. It costs one emulator and about 30 seconds.
+- The kind is `fix` with traces unchanged: rows 3 and 10 of `docs/backlog/SKEPTIC.md` reach it
+  ("Limits" there). The failing state is the tool on the tree with `gamedef.c` as the base
+  has it: the pull request shows that run (three `differ:` lines, exit 1; with `--tail`,
+  `differ: no dump`, exit 1).
+- The comments of the five lines cite the source line (`2003:` or `RECON:`; the table above
+  has both) and no EXE address.
+- The port's `MAXTILES` is 9216 and `RECON: BUILD.H:10` has 6144; the dump writes the EXE's
+  6144 entries of `actorscrptr` and of `actortype`. The difference is M3-20's, where it is
+  noted.
+- M3-10 (on its way) removes lines 1607 to 1666 of `gamedef.c` and changes `game.c` and
+  `CMakeLists.txt`; M3-01 changes `game.c` and `CMakeLists.txt`. Whichever lands later merges
+  `master`.
+- `tools/trace/port.py` changed with M3-02 after the spike was made: `run_port` takes the
+  bytes of a made demo (`made`, `None` here) before the number of tics.
+
+**By the coordinator**, 2026-12-13, GCC 16.2.1, `nice -n 19`, with the game files, on the spike
+merged with `3655f9a` (never pushed; conflicts in `CMakeLists.txt` and `dostrace.py`, each side
+adding lines, and the call of `run_port` given its new argument).
+
+- The acceptance command as it stands above, `build/boot.img` being there: exit 0 in 197
+  seconds: `equal: 20 tables` from the port, `equal: 20 tables` from the EXE, `100% tests
+  passed out of 148`, `status.py --check` silent.
+- With `Game/src/gamedef.c` as `3655f9a` has it and the rest of the spike: `script.py 1.5`
+  prints `differ: volume_names`, `differ: skill_names`, `differ: level_names` and exits 1;
+  `script.py 1.5 --tail` prints `differ: no dump` and exits 1. Put back, both print
+  `equal: 20 tables` and exit 0.
+- On the merge, before `run_port` was adapted: `layers.py` no finding in 102 files,
+  `converge.py --check` the counts hold, `style.py --check 3655f9a` and `baseline.py --check
+  3655f9a` not worse, `licences.py` no finding in 341 files.
+- Sources read: `RECON: GAMEDEF.C:7378`, `7401`, `7427`, `7459` and `8874`,
+  `2003: GAMEDEF.C:1135`, `1158`, `1184`, `1216` and `1503`, `KEN: CACHE1D.C:256` and `324` say
+  what the table and the sentence above it say.
+- Not run by the coordinator: `covered.py`, the breaks, `--oracle --write`, `--diff`.
 
 ## M3-09 CON words are 32-bit indexes
 
@@ -1243,6 +1416,10 @@ links its build of 1996-11-12. Converge the functions the simulation calls (`cli
 the rest; list them in `tools/check/engine-sim.txt`, and add the row `Engine/src/engine.c
 build/refs/recon-build/ENGINE.C tools/check/engine-sim.txt` to `tools/check/converge.txt`). Evidence
 1a found them token-identical to Ken's text apart from types, so few hunks are expected.
+
+Found while M3-08 was drafted, not looked into: `Engine/src/build.h` has `MAXTILES` 9216 and
+`RECON: BUILD.H:10` has 6144. Which arrays of that size the simulation reads, and what the EXE
+holds behind its 6144 entries, is for this issue to list.
 
 ## M3-21 Traces on a Windows build and with unsigned char
 
