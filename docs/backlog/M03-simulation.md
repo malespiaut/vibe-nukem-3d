@@ -569,6 +569,17 @@ Decided by the coordinator, from what the draft of this text raised:
 - That the 1.4 and 1.3D tools take the new `--demo-file`: it is read by no line of theirs.
 - A workflow: none runs the label `own` or `replay`; `oracle.yml` plays `own/walk` by the whole
   of `regen.sh --check`.
+- The line number of nine refusals, each of which a case asserts as refused: `not a field`,
+  `needs one value`, `not a key`, `twice:` of a key, `has no =`, `tic needs a COUNT`, `name
+  needs a value`, `name of N characters`, `name holds the character`. With that number one too
+  high in one of them the command exits 0 (the first review, on `2b0b433`). The cases assert
+  the line of five refusals: `1: 0 is not in 1 to 1048576`, `2: more than 1048576 tics`, `2:
+  twice: volume`, `end: no tic line`, `3: not a number: 'x'`.
+- The rule of the minus sign, which `-0` alone reaches and no case has; the character 127 in
+  a name (the cases have the character 1); the check `has no =` (without it `tic 1 fvel` is
+  refused as no number); that `regen.py` makes the demos before `mkboot.sh` runs.
+- `dfwrite` of an item above `LZWSIZE` bytes (`KEN: CACHE1D.C:517`): the tool has no such
+  statement and gives it records of 10 bytes.
 
 **Not here:** the demos M3-03, M3-06 and M3-07 need; recording a demo from the port or reading a
 script from the port (M3-11); two or more players (M10); the user maps `boardfilename` names;
@@ -586,8 +597,9 @@ Settled from what its author raised (pull request 195):
   in `port.py`, `own_demos` in `regen.py`. They are no departure.
 - The cases spell four reasons word for word (`0 is not in 1 to 1048576`, `more than 1048576
   tics`, `twice: volume`, `no tic line`). The text of each other refusal is the tool's own;
-  its case asserts the refusal and the line number. A minus sign before a number whose range
-  has none, `-0` included, is refused as out of its range.
+  its case asserts the refusal, and for `3: not a number: 'x'` alone the reason with its
+  line. A minus sign before a number whose range has none, `-0` included, is refused as out
+  of its range.
 - `test_tics` accepts `tic 1048576` through `parse_script` and does not make the demo of 10 MB.
 - The stand-in of `tools/oracle/regen_test.sh` copies the file `--demo-file` names beside its
   output, so that the case `own` can compare it: a part of the test.
@@ -609,6 +621,27 @@ Settled from what its author raised (pull request 195):
   632 at tic 0 and 581 at tic 1. 23 single changes of `mkdemo.py`, each failing
   `test_mkdemo.py`, and two that pass it: `<=` for `<` in the stored test (see "Not tested by
   it") and the first 256 entries of `lzwbuf3` (above). `licences.py` counts 333 files.
+
+Settled after its first review (pull request 195, rejected on rows 10 and 21, one fact):
+
+- The cause is this text. The paragraph above said of each other refusal that "its case
+  asserts the refusal and the line number". The coordinator wrote that after the author's
+  text, without reading the cases; the author never claimed it. `assert_refused` called
+  without a reason asserts the refusal alone. The sentence is corrected, and the nine line
+  numbers stand under "Not tested by it" with the break that showed them. The change is as
+  the issue is now: no commit is asked for.
+- Row 19 in its letter: `tools/oracle/selftest.sh` tests `dostrace.py`, which the diff
+  touches, and starts two emulators at once; the review's brief allowed one. The resumed
+  review runs it.
+- Two sentences of the author's text are to be corrected. The comment above the stand-in of
+  `regen_test.sh` says that it copies the file of `--demo-file`; the header comment says only
+  that the demo is passed. `status.py` without the `own/` rule is stopped by `status.py
+  --check` (`one line too many: own/walk equal`); `ctest -L own` passes with that break.
+- Seen by that review, on `2b0b433`: 132 breaks of listed things killed, among them each of
+  the 13 refused values and the 9 accepted edges; the 123 traces of the port the same bytes
+  on base and head, and the trace of `own/walk` the committed one; the acceptance command
+  exit 0 on head twice (163 and 135 seconds) and in the merged tree of `5e2ec7e` (183
+  seconds); `regen.sh --check --only '1.4/demo3+'` identical through the changed tools.
 
 ## M3-03 Demos that reach the four altered lines of actors.c
 

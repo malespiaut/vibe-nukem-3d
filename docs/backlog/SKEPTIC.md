@@ -224,6 +224,11 @@ Notes: <observations that are not on the list>
 - A script of the skeptic's that imports a tool of a tree runs with `python3 -B`: an import
   writes `__pycache__` into that tree otherwise. A corpus name holds a `/` (`1.5/demo1`): a
   script that keeps one trace per name makes the directory first.
+- `tools/oracle/selftest.sh` starts two emulators at once. A brief that limits the emulators
+  allows it by name when the diff touches `tools/oracle/dostrace.py` (pull request 195: a
+  brief that did not left row 19 open).
+- A sentence of a paragraph "Settled" or "Decided" that says what a case asserts is a thing
+  the issue says is tested: row 10 breaks it.
 - The rules do not change under a running skeptic: it reads them at the commit it was given.
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.
