@@ -643,6 +643,30 @@ Settled after its first review (pull request 195, rejected on rows 10 and 21, on
   exit 0 on head twice (163 and 135 seconds) and in the merged tree of `5e2ec7e` (183
   seconds); `regen.sh --check --only '1.4/demo3+'` identical through the changed tools.
 
+Seen by its review, left as it is (pull request 195, accepted in its second round, merged as
+`6e294ab`):
+
+- No row. 137 single changes of listed things, each killed; the five reasons a case spells,
+  each broken in its text and killed. `sh tools/oracle/selftest.sh` exits 0 in 46 seconds
+  through the changed `dostrace.py`, and one shipped line, `1.4/demo3+grpcon`, is identical
+  through `regen.sh --check`. The other 131 lines of the corpus were not made again through
+  the changed `regen.py` and `dostrace.py`: read in the diff, no statement of either changes
+  without `own/` and without `--demo-file`.
+- "Each stopped by the first part named" does not hold for `status.py` without the `own/`
+  rule: in the chain `ctest -L "unit|retail"` stops it first (`trace_tools`, `test_own` of
+  `test_status.py`); `status.py --check` run alone exits 1 with `one line too many`.
+- The docstring of `longest` cites `KEN: CACHE1D.C:562-577` as the inner loop of `compress`;
+  the loop is lines 563 to 577, and line 562 is the statement before it, which the function
+  has too.
+- The author's text says of the first 256 entries of `lzwbuf3` that the issue does not name
+  them; the paragraph "Settled from what its author raised" names them.
+- A corpus name that starts with `own/` and holds an `@` would get two tests of one name and
+  `--demo-file` with `--replay`: no line is such. `compress` of no byte raises
+  `UnboundLocalError`; `dfwrite` does not call it so.
+- By the coordinator on `6e294ab`, with the game files: the command exits 0 in 149 seconds,
+  `Ran 20 tests`, `OK`, `100% tests passed out of 25`, `100% tests passed out of 1`,
+  `own/walk: identical: 600 tics`.
+
 ## M3-03 Demos that reach the four altered lines of actors.c
 
 - Kind: non-simulation

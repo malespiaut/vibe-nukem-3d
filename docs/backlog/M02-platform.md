@@ -3331,7 +3331,7 @@ lines, which `port.py` does not play.
 - Kind: non-simulation
 - Depends: M2-08, M2-15, M2-17, M2-18
 - Traces: unchanged
-- Acceptance: `sh -c 'cmake -B build-mingw -S . -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++ && cmake --build build-mingw -j8 && ctest --test-dir build-mingw -L unit --no-tests=error --output-on-failure -j8 && ! ctest --test-dir build-mingw -N | grep -q -E ": (regen_test|trace_tools|frame_tools|trace_[0-9]|frames_)" && x86_64-w64-mingw32-objdump -p build-mingw/duke3d.exe > build-mingw/duke3d.pe && grep -q -E "^ImageBase[[:space:]]+0000000000400000$" build-mingw/duke3d.pe && grep -q -E "^DllCharacteristics[[:space:]]+00000100$" build-mingw/duke3d.pe && ! grep "DLL Name" build-mingw/duke3d.pe | grep -v -i -E "(kernel32|user32|gdi32|advapi32|imm32|ole32|oleaut32|setupapi|shell32|version|winmm|api-ms-win-crt-[a-z-]+-l1-1-0)\.dll$" | grep -q . && { sh tools/check/bincmp.sh "$(git merge-base origin/master HEAD)" HEAD > build-mingw/bincmp.out; [ $? -le 1 ]; } && ! grep -E "^[^ ]+: differs" build-mingw/bincmp.out | grep -v -E "^(CMakeFiles/plat\.dir/Platform/src/plat_frame\.c\.o|CMakeFiles/test_plat_(file|frame|path)\.dir/tests/unit/test_plat_(file|frame|path)\.c\.o|test_plat_(frame|path)): differs" | grep -q .'`
+- Acceptance: `sh -c 'cmake -B build-mingw -S . -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++ && cmake --build build-mingw -j8 && ctest --test-dir build-mingw -L unit --no-tests=error --output-on-failure -j8 && ! ctest --test-dir build-mingw -N | grep -q -E ": (regen_test|trace_tools|frame_tools|trace_|frames_)" && x86_64-w64-mingw32-objdump -p build-mingw/duke3d.exe > build-mingw/duke3d.pe && grep -q -E "^ImageBase[[:space:]]+0000000000400000$" build-mingw/duke3d.pe && grep -q -E "^DllCharacteristics[[:space:]]+00000100$" build-mingw/duke3d.pe && ! grep "DLL Name" build-mingw/duke3d.pe | grep -v -i -E "(kernel32|user32|gdi32|advapi32|imm32|ole32|oleaut32|setupapi|shell32|version|winmm|api-ms-win-crt-[a-z-]+-l1-1-0)\.dll$" | grep -q . && { sh tools/check/bincmp.sh "$(git merge-base origin/master HEAD)" HEAD > build-mingw/bincmp.out; [ $? -le 1 ]; } && ! grep -E "^[^ ]+: differs" build-mingw/bincmp.out | grep -v -E "^(CMakeFiles/plat\.dir/Platform/src/plat_frame\.c\.o|CMakeFiles/test_plat_(file|frame|path)\.dir/tests/unit/test_plat_(file|frame|path)\.c\.o|test_plat_(frame|path)): differs" | grep -q .'`
 - Runs on: any
 
 Split off M2-12, which keeps the workflow on GitHub. Goal: MinGW-w64 GCC, run on Linux, builds the
@@ -3599,3 +3599,7 @@ Settled from what its author raised (pull request 197):
   22 of 22 `unit`, 6 of 6 `retail|selfframes`, 120 of 120 replays. `1.5/demo1` under Wine:
   `identical: 2706 tics`. 28 breaks: 24 killed; the four that pass are the guard of
   `O_BINARY`, `TEMP` in each of the two tests, and the include of `windows.h`.
+- M3-02 landed (`6e294ab`) while the review of this change waited. Its test `trace_own/walk`
+  matched no name of the acceptance command, which had `trace_[0-9]`: the command has
+  `trace_` now, which names each test of the corpus and `trace_tools`, and not `test_trace`
+  (the pattern starts at the colon of the line `ctest -N` prints).
