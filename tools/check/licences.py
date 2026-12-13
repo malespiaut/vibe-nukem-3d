@@ -11,7 +11,6 @@ SPDX line is its first line, or its second under a `#!` line: a comment that end
   source file; a C file under Game/ or Engine/ is held to it only when it has the line;
 - a C file under Engine/src without the line holds lines 17 to 19 of BUILDLIC.TXT, in that
   order, each after its comment mark, and line 25 or the tree's other line;
-  Engine/src/unix_compat.h is held to neither (NOTICE_EXEMPT);
 - Engine/BUILDLIC.TXT and LICENSES/GPL-2.0-or-later.txt are the released texts, by sha256;
 - LICENSES/Build-linking-exception.txt is there and not empty;
 - README.md holds lines 17 to 19 of BUILDLIC.TXT.
@@ -51,10 +50,6 @@ RELEASE_LINES = (
     "This file has been modified from Ken Silverman's original release",
     "This file IS NOT A PART OF Ken Silverman's original release",
 )
-# Files held to no notice rule: path, reason.
-NOTICE_EXEMPT = {
-    "Engine/src/unix_compat.h": "its author marked it GPLv3+; M2-17 replaces it",
-}
 COMMENT_MARKS = ("//", "/*", "*")
 SPDX = re.compile(r".*SPDX-License-Identifier: (\S(?:.*\S)?)\s*$")
 
@@ -158,7 +153,7 @@ def source_findings(path, kind, lines):
     if ident is not None:
         want = expected_id(path, kind)
         return [] if ident == want else [f'SPDX identifier "{ident}", expected "{want}"']
-    if kind != "c" or not path.startswith("Engine/src/") or path in NOTICE_EXEMPT:
+    if kind != "c" or not path.startswith("Engine/src/"):
         return []
     found = []
     if not has_notice(lines):
@@ -294,7 +289,6 @@ def cases(tree):
                                      for e in ("txt", "json", "md", "yml", "trace")}),
         ("C file of Game/src without line", {"Game/src/y.h": "int y;\n"}),
         ("engine file with the other line", {"Engine/src/y.h": NOT_HIS_C}),
-        ("unix_compat.h without notice", {"Engine/src/unix_compat.h": "int u;\n"}),
     ]
     return ([(n, changed(tree, e), [line], 1) for n, e, line in found]
             + [(n, changed(tree, e), None, 0) for n, e in clean])

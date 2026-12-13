@@ -33,7 +33,7 @@ Prepared for public release: 03/21/2003 - Charlie Wiederhold, 3D Realms
 #include "filesystem.h"
 #include "premap.h"
 #include "display.h"
-
+#include <assert.h>
 extern short inputloc;
 extern int recfilep;
 extern uint8_t  vgacompatible;
