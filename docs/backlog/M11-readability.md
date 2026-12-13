@@ -253,7 +253,7 @@ request and move one declaration per commit.
 - Kind: non-simulation
 - Depends: M1-20
 - Traces: unchanged
-- Acceptance: `sh -c 'mkdir -p build && python3 tools/check/baseline.py --self-test > build/baseline-selftest.out && test "$(grep -c -E "^self-test --fell " build/baseline-selftest.out)" -eq 9 && test "$(grep -c -E "^self-test --zero " build/baseline-selftest.out)" -eq 3 && test "$(grep -c -E "^self-test usage, " build/baseline-selftest.out)" -eq 3'`
+- Acceptance: `sh -c 'mkdir -p build && python3 tools/check/baseline.py --self-test > build/baseline-selftest.out && test "$(grep -c -E "^self-test --fell " build/baseline-selftest.out)" -eq 9 && test "$(grep -c -E "^self-test --zero, " build/baseline-selftest.out)" -eq 3 && test "$(grep -c -E "^self-test usage, " build/baseline-selftest.out)" -eq 3'`
 - Runs on: any
 
 `tools/check/baseline.py` gains two options. M11-06 and M11-08 call the first in their
@@ -283,9 +283,10 @@ the tool does not know prints the usage line on stderr and exits 1.
 - `--zero`. Measures the working tree as `--print` does, prints the two total lines of
   `--print` and no other, and exits 0 when both totals are 0, else 1.
 - Usage errors: `--fell` with a COUNT of another name, or with other than two arguments after
-  it; `--zero` with an argument. Each prints the usage line on stderr and nothing on stdout
-  and exits 1, as the tool does today. The exit status does not tell a usage error from a
-  count that did not fall; the printed line does, and the cases below hold it.
+  it; `--zero` with an argument. Each prints on stderr what the tool prints there today for
+  an argument list it does not know, its docstring, which holds the usage line; nothing on
+  stdout; exit 1. The exit status does not tell a usage error from a count that did not
+  fall; the printed line does, and the cases below hold it.
 - A file that does not compile, a BASE git does not know: as `--check` has them today.
 - The docstring says what each option compares and its limit: the totals are over the files
   the working tree builds, so a file that BASE builds and the tree does not is counted on
@@ -296,8 +297,8 @@ the tool does not know prints the usage line on stderr and exits 1.
 line, each `self-test NAME: ` followed by what was got and what was wanted. Whether they run
 in the repository the self-test has or in one of their own is the author's. A `--fell` case
 holds the exit status and both totals of the printed line; a `--zero` case the exit status
-and both total lines; a usage case the exit status, the usage line on stderr and an empty
-stdout.
+and both total lines; a usage case the exit status, the usage line among the lines of
+stderr and an empty stdout.
 
 | NAME | The tree against its base | Exit |
 |---|---|---|
@@ -344,6 +345,16 @@ return does not change, and the 13 lines of today hold that.
 **By the coordinator**, 2026-12-13, on `46a371c`, whose `baseline.py` has the bytes of
 `c4e0999`: the command exits 1 in 2 seconds. `--self-test` passes and prints its 14 lines;
 the first count finds 0 lines for 9.
+
+Changed after its author stopped, 2026-12-13 (no pull request yet; a local commit `e0bca09`):
+
+- The command as first filed counted `^self-test --zero ` with a space, and the names of the
+  table have a comma there: the count was 0 for 3 with the change made. The coordinator's
+  mistake; the pattern is `^self-test --zero, ` now. The author's run of the command as
+  first filed on its change: exit 1 in 4 seconds, 9 lines of `--fell`, 3 of `usage, `, each
+  case as wanted, `self-test passed`.
+- "The usage line on stderr" was said of a tool that prints its whole docstring there. The
+  text above now says so; nothing of that behaviour changes.
 
 ## M11-11 style.py: cycles of calls, unbalanced braces
 
