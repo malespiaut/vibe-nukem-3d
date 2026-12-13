@@ -49,7 +49,7 @@ add_library(Engine STATIC ${E_SRC})
 set(NEW_C_OPTIONS -std=c17 ${OPT} -Wall -Wextra -Wpedantic -Wconversion -Werror -fwrapv
     -fno-strict-aliasing -fcommon)
 set(NEW_C_INCLUDES Engine/src Game/src)
-add_library(trace STATIC Game/src/trace.c)
+add_library(trace STATIC Game/src/trace.c Game/src/script_dump.c)
 set_target_properties(trace PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
 target_include_directories(trace SYSTEM PRIVATE ${NEW_C_INCLUDES})
 # The platform layer names nothing of the engine or the game.
@@ -219,6 +219,15 @@ foreach(LINE IN LISTS CORPUS)
              WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
     set_tests_properties(frames_${NAME} PROPERTIES LABELS selfframes)
 endforeach()
+
+# The tables of the CON compiler of the duke3d of this build directory against
+# tests/script/1.5.txt, and the same with ` 99` after the last line of GAME.CON.
+add_test(NAME script_1.5 COMMAND python3 tools/trace/script.py 1.5 --exe $<TARGET_FILE:duke3d>
+         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+add_test(NAME script_1.5_tail
+         COMMAND python3 tools/trace/script.py 1.5 --tail --exe $<TARGET_FILE:duke3d>
+         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+set_tests_properties(script_1.5 script_1.5_tail PROPERTIES LABELS retail)
 
 # One test per 1.5 replay of the corpus (an @ in its name): status.py plays it with the duke3d
 # of this build directory and fails unless tests/corpus-status.txt has the line it gives.

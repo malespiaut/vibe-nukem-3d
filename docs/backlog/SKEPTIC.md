@@ -232,6 +232,12 @@ Notes: <observations that are not on the list>
   197). A table cell that says "not asked" is broken by making the test ask. The first run
   "from a clean tree" may be made in a second worktree of `head`, where the first holds a
   build the other steps need.
+- Rows 2 and 22 compare a test with itself in one build directory: it passes there on `base`
+  and fails there on `head` or in `merged`. Where `base` cannot make a build directory that
+  `head` makes (a compiler the change brings in), a trace test that fails in it is neither
+  row: the issue says which tests hold in that directory, and a failing test it does not
+  name is reported, and the coordinator gives it an owner in the backlog before the pull
+  request is accepted (seen at pull request 198: `frames_1.5/demo1` under Clang).
 - Rows 3 and 10 reach a fix (since M3-08 and M3-10). A fix whose issue says `Traces:
   unchanged` claims what a refactor claims of the traces, and is held to it. A tool or a test
   that a fix adds is the instrument of its proof: what the issue lists as tested is broken as

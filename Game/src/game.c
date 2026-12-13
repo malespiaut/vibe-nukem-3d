@@ -55,6 +55,7 @@ Prepared for public release: 03/21/2003 - Charlie Wiederhold, 3D Realms
 
 #include "global.h"
 #include "trace.h"
+#include "script_dump.h"
 
 
 #define MINITEXT_BLUE	0
@@ -9500,6 +9501,7 @@ uint8_t  domovethings(void)
     short i, j;
     uint8_t  ch;
 
+    script_dump();
     trace_tic();
 
     for(i=connecthead;i>=0;i=connectpoint2[i])

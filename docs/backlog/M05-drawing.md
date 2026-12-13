@@ -43,6 +43,19 @@ key lists, the second redraw taken, the screen with no demo (evidence 1c, "Pixel
 - CTest label `frames`: one test per frame that `tests/frame-status.txt` calls equal.
 - `tests/selfframes.txt` and its label go.
 
+Known since the review of pull request 198 (M3-01), not looked into. The port built by Clang
+draws 5 of the 901 frames of `1.5/demo1` otherwise than the port built by GCC, in the indexes
+alone, at tics 492, 738, 1197, 1875 and 2490; the frames of `1.5/demo2` and `1.5/demo3` and the
+traces of the 124 lines are the same. It follows one object: the Clang build linked with
+`engine.c.o` of the GCC build draws the frames of `tests/selfframes/1.5/demo1.txt`, which were
+written from a GCC build; `engine.c` compiled by Clang at `-O0` and at `-O1` draws as its
+`-O2` build. A lead of the review, not tested: pointers cut to 32 bits through `FP_OFF`
+(`E/engine.c` 694, 1866, 3062, 3108, 4777, 8941 at `14966bc`). Which of the two builds draws
+those frames as the EXE does is not known: no frame of the port is held against the EXE yet.
+This issue's frame test runs on both builds, `build` and `build-clang`; a frame that the two
+draw differently is not called equal before both equal the EXE, and the cause is found here
+or in the issue of M5-04 to M5-07 whose frame shows it.
+
 ## M5-03 Rocket launcher expression
 
 - Kind: drawing
