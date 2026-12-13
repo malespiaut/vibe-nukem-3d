@@ -47,6 +47,11 @@ i32 plat_stat(const char *name, struct stat *out)
     return stat(name, out);
 }
 
+i32 plat_fstat(i32 fd, struct stat *out)
+{
+    return fstat(fd, out);
+}
+
 i32 plat_mkdir(const char *name)
 {
     return mkdir(name, 0777);
