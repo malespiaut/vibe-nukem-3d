@@ -218,6 +218,12 @@ Notes: <observations that are not on the list>
   can fail (`still running after 10 s`, seen once with a load of 7). When the diff touches
   neither `tools/oracle/` nor a file that test runs, the test is run again alone, and the
   verdict reports both runs. A second failure is a result.
+- A case that takes its expected value from the code it checks (a constant both share, an
+  import) does not check that value. Where the issue states the value, the one change of that
+  case under row 10 is a change of that value (seen at pull request 194: a usage line).
+- A script of the skeptic's that imports a tool of a tree runs with `python3 -B`: an import
+  writes `__pycache__` into that tree otherwise. A corpus name holds a `/` (`1.5/demo1`): a
+  script that keeps one trace per name makes the directory first.
 - The rules do not change under a running skeptic: it reads them at the commit it was given.
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.

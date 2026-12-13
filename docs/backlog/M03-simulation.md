@@ -146,7 +146,12 @@ second.
    change needed 17 lines; one of them is for the closing brace of the block of `gutsdir`,
    which the comparison shows as a hunk of its own. `tools/check/converge.json` does not
    change.
-6. No workflow and nothing under `tools/ci-runner/`: see "Not here". `tools/tracespike/` stays
+6. `README.md`, under "Build": `GCC, the one compiler that builds the tree today,` becomes
+   `GCC or Clang, the two compilers that build the tree today,`. Nothing else of the file.
+   The sentence is M2-10's and this change makes it false; what stands behind the new one is
+   this issue's command, on Linux, with GCC 16.2.1 and Clang 23.1.5. Added on 2026-12-13,
+   after the author had started.
+7. No workflow and nothing under `tools/ci-runner/`: see "Not here". `tools/tracespike/` stays
    as it is; `port-evalorder.patch` there showed the cause and is not the fix.
 
 **Measured.** By the agent that drafted this, on a scratch change (`ceb6ed5`, never pushed)
@@ -495,7 +500,8 @@ horz=7`. The decoder of the test is its own port of `uncompress` (`KEN: CACHE1D.
   differ from tic 0 first at tic 61, 388 distinct positions, 387 tics where it changes, `ang` 61
   values from 422 to 1382; `nspr` is 591 on each tic from 50 to 159 and 594 at tic 162, two
   tics after the first `bits=4` at tic 160, 650 at its largest from 160 to 259; it changes again
-  at the second burst, tics 390 to 419 (591 to 604). The `ps` and `seed` columns change on each
+  at the second burst, tics 390 to 419 (591 at tic 390, 604 at tic 419, 606 at its highest).
+  The `ps` and `seed` columns change on each
   of the 599 steps.
 - `licences.py`, `style.py --check 9917f72` and `baseline.py --check 9917f72` exit 0;
   `python3 tools/backlog/check.py` exits 0 with this text in place of the old one.
@@ -538,7 +544,7 @@ Decided by the coordinator, from what the draft of this text raised:
   `walk.txt` and gives the committed trace; the port gives it too; the status file says so.
 - The label `own` (the separate `ctest -L own` exits 8 when no test has it), and that the status
   file has the line of `own/walk` (`status.py --check`).
-- Breaks, each stopped by the first part named; the list is in `notes.md`. The corpus line:
+- Breaks, each stopped by the first part named. The corpus line:
   removed (`ctest -L own`, exit 8), `TICS` 599 (`regen.sh --check`: `equal for 599 tics, then
   lengths differ: 600 vs 599`), `MAP` `E1L2` (`first divergence at tic 0: sec,wal differ`). The
   script: `fvel=351` in one line, `skill 3` (`ctest -L own`). The status file `own/walk 5`, the
@@ -571,6 +577,38 @@ The session's permission system refused an author's edit of a workflow under M2-
 step is the owner's to add or to allow (`docs/backlog/README.md`, "What only the owner
 does"). A divergence between the port and the EXE on an own line is not fixed here: `walk`
 shows none.
+
+Settled from what its author raised (pull request 195):
+
+- The functions the list of changes names are those other tools and the tests call. The
+  helpers under them are the author's: `number`, `name_value`, `tic_line`, `put_code`,
+  `longest` and `script_error` in `mkdemo.py`, `own_demo` and the argument `made` of `run_port`
+  in `port.py`, `own_demos` in `regen.py`. They are no departure.
+- The cases spell four reasons word for word (`0 is not in 1 to 1048576`, `more than 1048576
+  tics`, `twice: volume`, `no tic line`). The text of each other refusal is the tool's own;
+  its case asserts the refusal and the line number. A minus sign before a number whose range
+  has none, `-0` included, is refused as out of its range.
+- `test_tics` accepts `tic 1048576` through `parse_script` and does not make the demo of 10 MB.
+- The stand-in of `tools/oracle/regen_test.sh` copies the file `--demo-file` names beside its
+  output, so that the case `own` can compare it: a part of the test.
+- `compress` sets `lzwbuf3[i]` to `(i+1)&255` for the first 256 entries, as `KEN: CACHE1D.C`
+  does. The loop reaches an entry of `lzwbuf3` only from a child of `lzwbuf2`, which is 256 or
+  above, so those 256 values are never read: a break of them changes no output and is no
+  survivor of a tested thing.
+- The header comment of `tools/oracle/regen.sh` gives exit 2 "on a usage or corpus error or a
+  failed run". A script of an own line that is refused is an error of the corpus: the comment
+  stands and the file does not change.
+- The author's numbers, to be compared with the review's, on `2b0b433` (the change is
+  `79c8bc6` and `58ce484`, then the merge of `a94f52a`, which moved in `docs/` alone). Before
+  the change, on `cbe33fb` with no `build/`: exit 5 after 29 seconds, `Ran 0 tests`. With it:
+  exit 0 in 175 seconds from a tree with no `build/` and in 147 on what that left (both on
+  `58ce484`), and in 137 on `2b0b433`; 25 of 25 tests of `unit|retail`, 1 of 1 of `own`,
+  `own/walk: identical: 600 tics`. 120 of 120 replays in 154 seconds; `covered.py cbe33fb
+  HEAD` exits 0 with 52 plays. The demo and the trace have the two sha256 values above. From
+  the trace: `pos` x and y first change at tic 61; `ang` first changes at tic 231; `nspr` is
+  632 at tic 0 and 581 at tic 1. 23 single changes of `mkdemo.py`, each failing
+  `test_mkdemo.py`, and two that pass it: `<=` for `<` in the stored test (see "Not tested by
+  it") and the first 256 entries of `lzwbuf3` (above). `licences.py` counts 333 files.
 
 ## M3-03 Demos that reach the four altered lines of actors.c
 
