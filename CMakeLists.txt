@@ -35,7 +35,7 @@ if(DN3D_COVERAGE)
     add_link_options(--coverage)
 endif()
 
-# -no-pie: CON code keeps pointers in 32-bit slots. M3-09 removes it.
+# -no-pie: the renderer and SE 21 keep pointers in 32-bit slots (M5-15, M3-22).
 add_compile_options(-std=c17 -Wpedantic -D_DEFAULT_SOURCE ${OPT} -fwrapv -fno-strict-aliasing
                     $<$<C_COMPILER_ID:GNU>:-fno-aggressive-loop-optimizations>
                     -fcommon -no-pie)
@@ -62,7 +62,7 @@ add_library(Engine STATIC ${E_SRC})
 set(NEW_C_OPTIONS -std=c17 ${OPT} -Wall -Wextra -Wpedantic -Wconversion -Werror -fwrapv
     -fno-strict-aliasing -fcommon)
 set(NEW_C_INCLUDES Engine/src Game/src)
-add_library(trace STATIC Game/src/trace.c Game/src/script_dump.c)
+add_library(trace STATIC Game/src/trace.c Game/src/script_dump.c Game/src/script_word.c)
 set_target_properties(trace PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
 target_include_directories(trace SYSTEM PRIVATE ${NEW_C_INCLUDES})
 # The platform layer names nothing of the engine or the game.
@@ -236,6 +236,40 @@ set_tests_properties(types_must_use PROPERTIES PASS_REGULAR_EXPRESSION "-Wunused
 set_tests_properties(types_printf PROPERTIES PASS_REGULAR_EXPRESSION "-Wformat")
 set_tests_properties(types_sizes types_assert types_msvc types_32bit types_big_endian
                      types_must_use types_printf PROPERTIES LABELS unit)
+
+# Game/src/script_word.c. Each script_word_* test passes when the line of the assertion that
+# stops its call is printed.
+add_executable(test_script_word tests/unit/test_script_word.c)
+set_target_properties(test_script_word PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
+target_include_directories(test_script_word SYSTEM PRIVATE ${NEW_C_INCLUDES})
+target_link_libraries(test_script_word PRIVATE trace)
+add_test(NAME script_word COMMAND test_script_word)
+foreach(CASE low high zero odd read_low read_high)
+    add_test(NAME script_word_${CASE} COMMAND test_script_word ${CASE})
+endforeach()
+set(SCRIPT_WORD_C "script_word\\.c")
+set_tests_properties(script_word_low script_word_zero PROPERTIES PASS_REGULAR_EXPRESSION
+    "${SCRIPT_WORD_C}:33: assertion failed: word >= SCRIPT_BASE")
+set_tests_properties(script_word_high PROPERTIES PASS_REGULAR_EXPRESSION
+    "${SCRIPT_WORD_C}:34: assertion failed: word < SCRIPT_END")
+set_tests_properties(script_word_odd PROPERTIES PASS_REGULAR_EXPRESSION
+    "${SCRIPT_WORD_C}:35: assertion failed: word % 4 == 0")
+set_tests_properties(script_word_read_low PROPERTIES PASS_REGULAR_EXPRESSION
+    "${SCRIPT_WORD_C}:25: assertion failed: word >= SCRIPT_BASE")
+set_tests_properties(script_word_read_high PROPERTIES PASS_REGULAR_EXPRESSION
+    "${SCRIPT_WORD_C}:26: assertion failed: word <= SCRIPT_END - 4")
+
+# The compiler on gamedef.c and game.c, with the definitions and include directories the build
+# gives them: a cast between a pointer and an integer of another size is an error.
+set(PTRCAST_CC ${CMAKE_C_COMPILER} -std=c17 -fsyntax-only -D_DEFAULT_SOURCE -DPLATFORM_UNIX
+    -I${CMAKE_SOURCE_DIR}/Engine/src -I${CMAKE_SOURCE_DIR}/Game/src
+    -I${CMAKE_SOURCE_DIR}/Platform/src
+    -Werror=pointer-to-int-cast -Werror=int-to-pointer-cast)
+add_test(NAME ptrcast_con COMMAND ${PTRCAST_CC} ${CMAKE_SOURCE_DIR}/Game/src/gamedef.c
+         ${CMAKE_SOURCE_DIR}/Game/src/game.c)
+set_tests_properties(script_word script_word_low script_word_high script_word_zero
+                     script_word_odd script_word_read_low script_word_read_high ptrcast_con
+                     PROPERTIES LABELS unit)
 
 # The tests below run on the host: a cross build leaves them out.
 if(NOT CMAKE_CROSSCOMPILING)

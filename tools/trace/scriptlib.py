@@ -106,10 +106,8 @@ def parse(data):
 
 def canon(address, tables):
     """tables with each word v of script and actorscrptr with address <= v < address + 4 *
-    WORDS turned into SCRIPT_WORD | (v - address) >> 2; an address of 0 changes nothing."""
+    WORDS turned into SCRIPT_WORD | (v - address) >> 2."""
     out = dict(tables)
-    if address == 0:
-        return out
     for name in POINTERS:
         words = list(struct.unpack("<%dI" % (len(tables[name]) // 4), tables[name]))
         for i, v in enumerate(words):
