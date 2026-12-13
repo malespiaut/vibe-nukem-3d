@@ -11,7 +11,7 @@ own demos, built with GCC, with Clang, with unsigned `char`, and for Windows.
 - Kind: fix
 - Depends: M1-27
 - Traces: may change: 69 replays leave the EXE at a `dead_flag` under GCC today and become `equal`
-- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && cmake -B build-clang -S . -DCMAKE_C_COMPILER=clang && cmake --build build-clang -j8 && for b in build build-clang; do ctest --test-dir $b -L "retail|replay" -j8 --no-tests=error --output-on-failure || exit 1; done && python3 tools/trace/status.py --check'`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && cmake -B build-clang -S . -DCMAKE_C_COMPILER=clang && cmake --build build-clang -j8 && for b in build build-clang; do ctest --test-dir $b -L "retail|replay|own" -j8 --no-tests=error --output-on-failure || exit 1; done && python3 tools/trace/status.py --check'`
 - Runs on: data
 
 Goal: the port gives the EXE's trace whichever of GCC and Clang builds it. C leaves open the
@@ -224,6 +224,11 @@ By the coordinator, on 2026-12-13:
 owner's (`docs/backlog/README.md`, "What only the owner does"): the session's permission
 system refused an author's edit of a workflow under M2-05. A baseline of Clang's warnings.
 The 1.3D and 1.4 branches. The E4L9 divergence. A check that finds unordered calls by itself.
+
+Known since M3-02 landed (`6e294ab`), by the coordinator: the corpus has one more line,
+`own/walk`, with a test of the label `own`, and `tests/corpus-status.txt` has 121 lines. The
+acceptance command names that label, so that each compiler plays the line. The counts of the
+text above are those of `a94f52a` and of the 120 replays.
 
 ## M3-02 Demo maker
 
