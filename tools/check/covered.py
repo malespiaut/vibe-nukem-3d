@@ -21,20 +21,21 @@ of HEAD in `git diff -U0 BASE HEAD` of those files; one that gcov does not call 
 ignored. Exit 0 when each of the others ran at least once, else each is printed as FILE:LINE
 and the exit status is 1.
 
---reached FILE:LINE[=TEXT]...: FILE is a file of simfiles.txt, LINE a decimal number from 1
-with no leading zero. With =TEXT, the line of the work tree, white space at both ends left out,
-must be TEXT. Builds build-cov as above and plays what BASE HEAD plays and, in addition, each
-line of tests/corpus-status.txt whose name starts with own/, whatever it says; a play of an
-own/ line need not be identical. Prints, for each argument in the order given, `FILE:LINE: N`,
-N the sum of gcov's counts over the plays, or `FILE:LINE: not executed`. Exit 0 when each ran,
-1 when one did not, the other lines printed too. Exit 2 with one line on stderr for: no
-argument; an argument not of that form or whose FILE is outside simfiles.txt; a text that is not
-the line's, or a LINE past the end of FILE; DN3D_GAMEFILES unset or empty; a failed build; a
-play other than of an own/ line that is not identical; a line gcov does not call executable; a
-file without coverage data. Runs no git. An own/ line may be made to diverge from DOS, so a
-count above 0 of its play before a fix is no proof of the fix.
+--reached FILE:LINE[=TEXT]...: FILE is a file of simfiles.txt, LINE a decimal number from 1 with
+no leading zero. With =TEXT, the line of the work tree, white space at both ends left out, must
+be TEXT. Builds build-cov as above and plays what BASE HEAD plays and, in addition, each line of
+tests/corpus-status.txt whose name starts with own/, whatever it says; a play of an own/ line
+need not be identical. Prints, for each argument in the order given, `FILE:LINE: N`, N the sum
+of gcov's counts over the plays, or `FILE:LINE: not executed`. Exit 0 when each ran, 1 when one
+did not, the other lines printed too. Exit 2 with one line on stderr for: no argument; an
+argument not of that form or whose FILE is outside simfiles.txt; a text that is not the line's,
+or with =TEXT a LINE past the end of FILE; DN3D_GAMEFILES unset or empty; a failed build; a play
+other than of an own/ line that is not identical; a line gcov does not call executable; a file
+without coverage data. Runs no git. An own/ line may be made to diverge from DOS, so a count
+above 0 of its play before a fix is no proof of the fix.
 
---self-test: canned gcov data, a canned diff and canned arguments; no build, no game file.
+--self-test: canned gcov data, a canned diff, canned arguments and canned results of plays; no
+build, no game file.
 
 Signals: covered.py sets no handler and stops nothing. A signal ends it as Python does by
 default; each port.py it started ends with its demo, at most 20 seconds later, and removes its
@@ -124,19 +125,35 @@ def play(name):
     return lines[0]
 
 
-def play_all(own):
-    """Play every line of plays(own), JOBS at a time; exit 2 when one that is not an own/ line
-    is not identical."""
+def judge(results, own):
+    """None, or the message of exit 2 for results, [(name, first line of its play)]: a play
+    that is not identical, but for one of an own/ line when own is true."""
     bad = []
+    for name, line in results:
+        if line.startswith("identical"):
+            continue
+        if own and name.startswith("own/"):
+            continue
+        bad.append(name)
+    if not bad:
+        return None
+    return "not identical on the coverage build: " + " ".join(sorted(bad))
+
+
+def play_all(own):
+    """Play every line of plays(own), JOBS at a time; exit 2 with judge(): the BASE HEAD form,
+    own false, lets no play pass that is not identical; --reached, own true, lets those of
+    own/ lines pass."""
+    results = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=JOBS) as pool:
         jobs = {pool.submit(play, n): n for n in plays(own)}
         for job in concurrent.futures.as_completed(jobs):
             line = job.result()
             print("%s: %s" % (jobs[job], line), flush=True)
-            if not line.startswith("identical") and not jobs[job].startswith("own/"):
-                bad.append(jobs[job])
-    if bad:
-        fail("not identical on the coverage build: " + " ".join(sorted(bad)))
+            results.append((jobs[job], line))
+    message = judge(results, own)
+    if message is not None:
+        fail(message)
 
 
 def parse_gcov(text, root):
@@ -336,15 +353,31 @@ def parse_cases():
     return bad
 
 
+def judge_cases():
+    """The names of the cases of judge() that fail, on canned results of plays."""
+    ok = "identical: 600 tics"
+    off = "first divergence at tic 0: seed differ"
+    bad = []
+    if judge([("1.5/demo1", ok), ("own/walk", off)], False) != (
+            "not identical on the coverage build: own/walk"):
+        bad.append("judge BASE HEAD own/walk")
+    if judge([("1.5/demo1", ok), ("own/holo", off)], True) is not None:
+        bad.append("judge reached own/holo")
+    if judge([("1.5/demo1@E1L2", off), ("own/holo", ok)], True) != (
+            "not identical on the coverage build: 1.5/demo1@E1L2"):
+        bad.append("judge reached 1.5/demo1@E1L2")
+    return bad
+
+
 def self_test():
-    """uncovered() of SELF_DIFF and SELF_GCOV is SELF_WANT, and the cases of reached_cases()
-    and parse_cases() hold: exit 0, else 1."""
+    """uncovered() of SELF_DIFF and SELF_GCOV is SELF_WANT, and the cases of reached_cases(),
+    parse_cases() and judge_cases() hold: exit 0, else 1."""
     counts = parse_gcov(SELF_GCOV, SELF_ROOT)
     got = uncovered(parse_diff(SELF_DIFF), counts, SELF_FILES)
     for line in got:
         print(line)
     print("\n".join(table(counts, SELF_FILES)))
-    bad = reached_cases(counts) + parse_cases()
+    bad = reached_cases(counts) + parse_cases() + judge_cases()
     for name in bad:
         print("FAILED: " + name)
     ok = got == SELF_WANT and not bad
