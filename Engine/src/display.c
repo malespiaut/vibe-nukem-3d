@@ -30,12 +30,9 @@
 #define BUILD_SDLDEBUG       "BUILD_SDLDEBUG"
 #define BUILD_RENDERER       "BUILD_RENDERER"
 #define BUILD_GLLIBRARY      "BUILD_GLLIBRARY"
-#define BUILD_USERSCREENRES  "BUILD_USERSCREENRES"
-#define BUILD_MAXSCREENRES   "BUILD_MAXSCREENRES"
 #define BUILD_HALLOFMIRRORS  "BUILD_HALLOFMIRRORS"
 #define BUILD_GLDUMP         "BUILD_GLDUMP"
 
-#include <SDL3/SDL.h>
 #include "build.h"
 #include "display.h"
 #include "fixedPoint_math.h"
@@ -61,19 +58,13 @@
 #include "plat_file.h"
 #include "plat_clock.h"
 #include "plat_input.h"
+#include "plat_video.h"
 
 
 /*
  * !!! remove the surface_end checks, for speed's sake. They are a
  * !!!  needed safety right now. --ryan.
  */
-
-
-#define DEFAULT_MAXRESWIDTH  1600
-#define DEFAULT_MAXRESHEIGHT 1200
-
-
-#define UNLOCK_SURFACE_AND_RETURN  if (SDL_MUSTLOCK(surface)) SDL_UnlockSurface(surface); return;
 
 
     /* !!! move these elsewhere? */
@@ -86,21 +77,11 @@ uint8_t  *screen, vesachecked;
 int32_t buffermode, origbuffermode, linearmode;
 uint8_t  permanentupdate = 0, vgacompatible;
 
-SDL_Surface *surface = NULL; /* This isn't static so that we can use it elsewhere AH */
-static SDL_Window *window = NULL;
-static SDL_Renderer *renderer = NULL;
-static SDL_Texture *texture = NULL;
-static SDL_Palette *sdl_palette = NULL; /* surface's, shown through texture */
-
-static u64 sdl_flags = 0;
 static unsigned int lastkey = 0;
 /* so we can make use of setcolor16()... - DDOI */
 static uint8_t  drawpixel_color=0;
 
 
-
-static char *titleNameLong = NULL;
-static char *titleNameShort = NULL;
 
 void restore256_palette (void);
 void set16color_palette (void);
@@ -110,7 +91,7 @@ void set16color_palette (void);
 #define print_tf_state(str, val) printf("%s: {%s}\n", str, (val) ? "true" : "false" )
 
 void* get_framebuffer(void){
-    return((Uint8 *) surface->pixels);
+    return((uint8_t *) plat_video_pixels());
 }
 
 
@@ -131,20 +112,20 @@ static void init_new_res_vars(int32_t davidoption)
 
     setupmouse();
 
-    xdim = xres = surface->w;
-    ydim = yres = surface->h;
+    xdim = xres = plat_video_width();
+    ydim = yres = plat_video_height();
 
 	printf("init_new_res_vars %d %d\n",xdim,ydim);
 
-    bytesperline = surface->w;
+    bytesperline = plat_video_width();
     vesachecked = 1;
     vgacompatible = 1;
     linearmode = 1;
-	qsetmode = surface->h;
+	qsetmode = plat_video_height();
 	activepage = visualpage = 0;
 
      
-    frameoffset = frameplace = (uint8_t*)surface->pixels;
+    frameoffset = frameplace = (uint8_t*)plat_video_pixels();
 
   	if (screen != NULL)
    	{
@@ -203,63 +184,14 @@ static void init_new_res_vars(int32_t davidoption)
 
 
 
-/* The four objects of create_video, before a new mode is set and before video stops. */
-static void destroy_video(void)
-{
-    SDL_DestroyTexture(texture);
-    SDL_DestroySurface(surface);
-    SDL_DestroyRenderer(renderer);
-    SDL_DestroyWindow(window);
-    texture = NULL;
-    sdl_palette = NULL;
-    surface = NULL;
-    renderer = NULL;
-    window = NULL;
-}
-
-/* The window and its renderer, the 8-bit surface the engine draws on, and a texture that shows
- * it through the surface's palette, scaled to the window. 0 when one of them fails. */
-static b32 create_video(i32 w, i32 h)
-{
-    b32 ok = SDL_CreateWindowAndRenderer(titleNameLong, w, h, sdl_flags, &window, &renderer);
-
-    if (!ok) {
-        return 0;
-    }
-    surface = SDL_CreateSurface(w, h, SDL_PIXELFORMAT_INDEX8);
-    if (surface == NULL) {
-        return 0;
-    }
-    sdl_palette = SDL_CreateSurfacePalette(surface);
-    texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_INDEX8, SDL_TEXTUREACCESS_STREAMING,
-                                w, h);
-    ok = (sdl_palette != NULL) && (texture != NULL);
-    ok = ok && SDL_SetTexturePalette(texture, sdl_palette);
-    ok = ok && SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
-    ok = ok && SDL_SetRenderLogicalPresentation(renderer, w, h,
-                                                SDL_LOGICAL_PRESENTATION_LETTERBOX);
-    return ok;
-}
-
-/* The surface on the screen: what SDL_UpdateRect did. */
-static void present_frame(void)
-{
-    SDL_UpdateTexture(texture, NULL, surface->pixels, surface->pitch);
-    SDL_RenderClear(renderer);
-    SDL_RenderTexture(renderer, texture, NULL, NULL);
-    SDL_RenderPresent(renderer);
-}
-
 static void go_to_new_vid_mode(int davidoption, int w, int h)
 {
     getvalidvesamodes();
-    destroy_video();
-    SDL_ClearError();
-    if (!create_video(w, h))
+    if (!plat_video_open(w, h).ok)
     {
 		Error(EXIT_FAILURE,	"BUILDSDL: Failed to set %dx%d video mode!\n"
 							"BUILDSDL: SDL_Error() says [%s].\n",
-							w, h, SDL_GetError());
+							w, h, plat_video_error());
 	} /* if */
 
     init_new_res_vars(davidoption); // dont be confused between vidoption (global) and davidoption
@@ -274,12 +206,11 @@ void fullscreen_toggle_and_change_driver(void)
 //  Replace attempt_fullscreen_toggle(SDL_Surface **surface, Uint32 *flags)
   	
 	int32_t x,y;
-	x = surface->w;
-	y = surface->h;
+	x = plat_video_width();
+	y = plat_video_height();
 
 	BFullScreen =!BFullScreen;
-	destroy_video();
-	SDL_QuitSubSystem(SDL_INIT_VIDEO);
+	plat_video_quit();
 	_platform_init(0, NULL, "Duke Nukem 3D", "Duke3D");
 	_setgamemode(ScreenMode,x,y);
 	//vscrn();
@@ -300,10 +231,10 @@ static void feed_keys(const struct plat_input_event *event)
 /* What the mouse is to plat_input_next for the next event. */
 static enum plat_mouse_mode mouse_mode(void)
 {
-    if (surface == NULL) {
+    if (plat_video_pixels() == NULL) {
         return PLAT_MOUSE_NO_VIDEO;
     }
-    if (SDL_GetWindowRelativeMouseMode(window)) {
+    if (mouse_grabbed()) {
         return PLAT_MOUSE_GRABBED;
     }
     return PLAT_MOUSE_FREE;
@@ -355,21 +286,6 @@ uint8_t  _readlastkeyhit(void)
 #define __DATE__ "a long, int32_t time ago"
 #endif
 
-/* lousy -ansi flag.  :) */
-static char  *string_dupe(const char  *str)
-{
-    char  *retval = malloc(strlen(str) + 1);
-    if (retval != NULL)
-        strcpy(retval, str);
-    return(retval);
-} /* string_dupe */
-
-
-
-
-
-
-
 void _platform_init(int argc, char  **argv, const char  *title, const char  *iconName)
 {
 	// FIX_00061: "ERROR: Two players have the same random ID" too frequent cuz of internet windows times
@@ -377,13 +293,16 @@ void _platform_init(int argc, char  **argv, const char  *title, const char  *ico
 
 	(void)argc;
 	(void)argv;
+	(void)iconName;
     
     
 
   	
+    if (title == NULL)
+        title = "BUILD";
 
-    if (!SDL_Init(SDL_INIT_VIDEO)){
-        Error(EXIT_FAILURE, "BUILDSDL: SDL_Init() failed!\nBUILDSDL: SDL_GetError() says \"%s\".\n", SDL_GetError());
+    if (!plat_video_init(title, BFullScreen ? PLAT_FULLSCREEN : PLAT_WINDOWED).ok){
+        Error(EXIT_FAILURE, "BUILDSDL: SDL_Init() failed!\nBUILDSDL: SDL_GetError() says \"%s\".\n", plat_video_error());
     } 
     
 
@@ -399,22 +318,12 @@ void _platform_init(int argc, char  **argv, const char  *title, const char  *ico
     // switch instead of the default dll switch.
 	
 
-    if (title == NULL)
-        title = "BUILD";
-
-    if (iconName == NULL)
-        iconName = "BUILD";
-
-    titleNameLong = string_dupe(title);
-    titleNameShort = string_dupe(iconName);
-
-    sdl_flags = BFullScreen ? SDL_WINDOW_FULLSCREEN : 0;
 
 
     
     
 
-	printf("Video Driver: '%s'.\n", SDL_GetCurrentVideoDriver());
+	printf("Video Driver: '%s'.\n", plat_video_driver());
 
 }
 
@@ -425,7 +334,7 @@ int screencapture(char  *filename, uint8_t  inverseit)
 //  Use ./screenshots folder. Screenshot code rerwritten. Faster and
 //  makes smaller files. Doesn't freeze or lag the game anymore.
   
-	SDL_SaveBMP(surface, filename);  
+	plat_video_capture(filename);
 	return 0;
 } /* screencapture */
 
@@ -435,8 +344,7 @@ void setvmode(int mode)
 
     if (mode == 0x3)  /* text mode. */
     {
-        destroy_video();
-        SDL_QuitSubSystem(SDL_INIT_VIDEO);
+        plat_video_quit();
         return;
     } else
         printf("setvmode(0x%x) is unsupported in SDL driver.\n", mode);
@@ -446,8 +354,6 @@ void setvmode(int mode)
 int _setgamemode(uint8_t  davidoption, int32_t daxdim, int32_t daydim)
 {
 	int validated, i;
-	SDL_Surface     *image;
-	Uint32          colorkey;
 
     if (daxdim > MAXXDIM || daydim > MAXYDIM)
     {
@@ -475,77 +381,13 @@ int _setgamemode(uint8_t  davidoption, int32_t daxdim, int32_t daydim)
     // don't override higher-res app icon on OS X
 #ifndef PLATFORM_MACOSX
 	// Install icon, once the window exists
-	image = SDL_LoadBMP_IO(SDL_IOFromConstMem(iconBMP, sizeof(iconBMP)), true);
-	colorkey = 0; // index in this image to be transparent
-    SDL_SetSurfaceColorKey(image, true, colorkey);
-	SDL_SetWindowIcon(window, image);
-	SDL_DestroySurface(image);
+	plat_video_icon(iconBMP, sizeof(iconBMP));
 #endif
 
     qsetmode = 200;
 
     return(0);
 } /* setgamemode */
-
-
-static int get_dimensions_from_str(const char  *str, int32_t *_w, int32_t *_h)
-{
-    char  *xptr = NULL;
-    char  *ptr = NULL;
-    int32_t w = -1;
-    int32_t h = -1;
-
-    if (str == NULL)
-        return(0);
-
-    xptr = strchr(str, 'x');
-    if (xptr == NULL)
-        return(0);
-
-    w = strtol(str, &ptr, 10);
-    if (ptr != xptr)
-        return(0);
-
-    xptr++;
-    h = strtol(xptr, &ptr, 10);
-    if ( (*xptr == '\0') || (*ptr != '\0') )
-        return(0);
-
-    if ((w <= 1) || (h <= 1))
-        return(0);
-
-    if (_w != NULL)
-        *_w = w;
-
-    if (_h != NULL)
-        *_h = h;
-
-    return(1);
-} /* get_dimensions_from_str */
-
-
-static __inline void get_max_screen_res(int32_t *max_w, int32_t *max_h)
-{
-    int32_t w = DEFAULT_MAXRESWIDTH;
-    int32_t h = DEFAULT_MAXRESHEIGHT;
-    const char  *envr = getenv(BUILD_MAXSCREENRES);
-
-    if (envr != NULL)
-    {
-        if (!get_dimensions_from_str(envr, &w, &h))
-        {
-            printf("User's resolution ceiling [%s] is bogus!\n", envr);
-            w = DEFAULT_MAXRESWIDTH;
-            h = DEFAULT_MAXRESHEIGHT;
-        } /* if */
-    } /* if */
-
-    if (max_w != NULL)
-        *max_w = w;
-
-    if (max_h != NULL)
-        *max_h = h;
-}
 
 
 static void add_vesa_mode(const char  *typestr, int w, int h)
@@ -556,112 +398,6 @@ static void add_vesa_mode(const char  *typestr, int w, int h)
     validmodeydim[validmodecnt] = h;
     validmodecnt++;
 } /* add_vesa_mode */
-
-
-/* Let the user specify a specific mode via environment variable. */
-static __inline void add_user_defined_resolution(void)
-{
-    int32_t w;
-    int32_t h;
-    const char  *envr = getenv(BUILD_USERSCREENRES);
-
-    if (envr == NULL)
-        return;
-
-    if (get_dimensions_from_str(envr, &w, &h))
-        add_vesa_mode("user defined", w, h);
-    else
-        printf("User defined resolution [%s] is bogus!\n", envr);
-} /* add_user_defined_resolution */
-
-
-static void remove_vesa_mode(int index, const char  *reason)
-{
-    int i;
-
-    assert(index < validmodecnt);
-    //printf("Removing resolution #%d, %dx%d [%s].\n",index, validmodexdim[index], validmodeydim[index], reason);
-
-    for (i = index; i < validmodecnt - 1; i++)
-    {
-        validmode[i] = validmode[i + 1];
-        validmodexdim[i] = validmodexdim[i + 1];
-        validmodeydim[i] = validmodeydim[i + 1];
-    } /* for */
-
-    validmodecnt--;
-} /* remove_vesa_mode */
-
-
-static __inline void cull_large_vesa_modes(void)
-{
-    int32_t max_w;
-    int32_t max_h;
-    int i;
- 
-    get_max_screen_res(&max_w, &max_h);
-    printf("Setting resolution ceiling to (%dx%d).\n", max_w, max_h);
-
-    for (i = 0; i < validmodecnt; i++)
-    {
-        if ((validmodexdim[i] > max_w) || (validmodeydim[i] > max_h))
-        {
-            remove_vesa_mode(i, "above resolution ceiling");
-            i--;  /* list shrinks. */
-        } /* if */
-    } /* for */
-} /* cull_large_vesa_modes */
-
-
-static __inline void cull_duplicate_vesa_modes(void)
-{
-    int i;
-    int j;
-
-    for (i = 0; i < validmodecnt; i++){
-        for (j = i + 1; j < validmodecnt; j++){
-            if ( (validmodexdim[i] == validmodexdim[j]) &&(validmodeydim[i] == validmodeydim[j]) ){
-                remove_vesa_mode(j, "duplicate");
-                j--;  /* list shrinks. */
-            }
-        }
-    }
-} 
-
-
-#define swap_macro(tmp, x, y) { tmp = x; x = y; y = tmp; }
-
-/* be sure to call cull_duplicate_vesa_modes() before calling this. */
-static __inline void sort_vesa_modelist(void)
-{
-    int i;
-    int sorted;
-    int32_t tmp;
-
-    do
-    {
-        sorted = 1;
-        for (i = 0; i < validmodecnt - 1; i++)
-        {
-            if ( (validmodexdim[i] >= validmodexdim[i+1]) &&
-                 (validmodeydim[i] >= validmodeydim[i+1]) )
-            {
-                sorted = 0;
-                swap_macro(tmp, validmode[i], validmode[i+1]);
-                swap_macro(tmp, validmodexdim[i], validmodexdim[i+1]);
-                swap_macro(tmp, validmodeydim[i], validmodeydim[i+1]);
-            } /* if */
-        } /* for */
-    } while (!sorted);
-} /* sort_vesa_modelist */
-
-
-static __inline void cleanup_vesa_modelist(void)
-{
-    cull_large_vesa_modes();
-    cull_duplicate_vesa_modes();
-    sort_vesa_modelist();
-} /* cleanup_vesa_modelist */
 
 
 static __inline void output_vesa_modelist(void)
@@ -690,10 +426,8 @@ void getvalidvesamodes(void)
 {
     static int already_checked = 0;
     int i;
-    int stdres[][2] = {
-                        {320, 200}, {640, 350}, {640, 480},
-                        {800, 600}, {1024, 768}
-                      };
+    int32_t w = 0;
+    int32_t h = 0;
 
     if (already_checked)
         return;
@@ -703,14 +437,8 @@ void getvalidvesamodes(void)
     vidoption = 1;  /* !!! tmp */
 
         /* fill in the standard resolutions... */
-    for (i = 0; i < sizeof (stdres) / sizeof (stdres[0]); i++)
-        add_vesa_mode("standard", stdres[i][0], stdres[i][1]);
-
-        /* Now add specific resolutions that the user wants... */
-    add_user_defined_resolution();
-
-        /* get rid of dupes and bogus resolutions... */
-    cleanup_vesa_modelist();
+    for (i = 0; plat_video_mode(i, &w, &h); i++)
+        add_vesa_mode("standard", w, h);
 
         /* print it out for debugging purposes... */
     output_vesa_modelist();
@@ -815,13 +543,9 @@ int VBE_setPalette(uint8_t  *palettebuffer)
  *
  * Naturally, the bytes are in the reverse order that SDL wants them...
  *  More importantly, SDL wants the color elements in a range from 0-255,
- *  so we do a conversion.
+ *  so plat_video_palette does the conversion.
  */
 {
-    SDL_Color fmt_swap[256];
-    SDL_Color *sdlp = fmt_swap;
-    uint8_t  *p = palettebuffer;
-    int i;
     //static updated=0;
     
     //if (updated >=1 )
@@ -837,42 +561,13 @@ int VBE_setPalette(uint8_t  *palettebuffer)
     
     plat_frame_palette(palettebuffer);
 
-    for (i = 0; i < 256; i++){
-        sdlp->b = (Uint8) ((((float) *p++) / 63.0) * 255.0);
-        sdlp->g = (Uint8) ((((float) *p++) / 63.0) * 255.0);
-        sdlp->r = (Uint8) ((((float) *p++) / 63.0) * 255.0);
-        sdlp->a = 255;
-        p++;   /* This byte is unused in BUILD. */
-        sdlp++;
-    }
-
-    return(SDL_SetPaletteColors(sdl_palette, fmt_swap, 0, 256));
+    return(plat_video_palette(palettebuffer).ok);
 }
-
-
-int VBE_getPalette(int32_t start, int32_t num, uint8_t  *palettebuffer)
-{
-    SDL_Color *sdlp = sdl_palette->colors + start;
-    uint8_t  *p = palettebuffer + (start * 4);
-    int i;
-
-    for (i = 0; i < num; i++)
-    {
-        *p++ = (Uint8) ((((float) sdlp->b) / 255.0) * 63.0);
-        *p++ = (Uint8) ((((float) sdlp->g) / 255.0) * 63.0);
-        *p++ = (Uint8) ((((float) sdlp->r) / 255.0) * 63.0);
-        *p++ = sdlp->a;   /* This byte is unused in BUILD. */
-        sdlp++;
-    } 
-
-    return(1);
-} 
 
 
 void _uninitengine(void)
 {
-   destroy_video();
-   SDL_QuitSubSystem(SDL_INIT_VIDEO);
+   plat_video_quit();
 } /* _uninitengine */
 
 
@@ -880,10 +575,10 @@ void _uninitengine(void)
 
 int setupmouse(void)
 {
-    if (surface == NULL)
+    if (plat_video_pixels() == NULL)
         return(0);
 
-    SDL_SetWindowRelativeMouseMode(window, true);
+    plat_video_grab(PLAT_GRAB_ON);
 
     plat_mouse_clear();
 
@@ -928,17 +623,17 @@ void readmousebstatus(short *bstatus)
 /* Whether the window holds the mouse. */
 b32 mouse_grabbed(void)
 {
-    return SDL_GetWindowRelativeMouseMode(window);
+    return plat_video_grabbed();
 }
 
 
 /* The mouse held if it was free, freed if it was held. */
 void mouse_grab_toggle(void)
 {
-    if (SDL_GetWindowRelativeMouseMode(window)) {
-        SDL_SetWindowRelativeMouseMode(window, false);
+    if (plat_video_grabbed()) {
+        plat_video_grab(PLAT_GRAB_OFF);
     } else {
-        SDL_SetWindowRelativeMouseMode(window, true);
+        plat_video_grab(PLAT_GRAB_ON);
     }
 }
 
@@ -949,7 +644,7 @@ void _updateScreenRect(int32_t x, int32_t y, int32_t w, int32_t h)
     (void)y;
     (void)w;
     (void)h;
-    present_frame();
+    plat_video_show();
 }
 
 //int counter= 0 ;
@@ -961,7 +656,7 @@ void _nextpage(void)
 
     
     plat_frame_show(frameplace, bytesperline);
-    present_frame();
+    plat_video_show();
     
     //sprintf(bmpName,"%d.bmp",counter++);
     //SDL_SaveBMP(surface,bmpName);
@@ -990,18 +685,15 @@ void setcolor16(uint8_t col)
 
 void drawpixel16(int32_t offset)
 {
-    drawpixel((uint8_t*)surface->pixels + offset, drawpixel_color);
+    drawpixel((uint8_t*)plat_video_pixels() + offset, drawpixel_color);
 } /* drawpixel16 */
 
 
 void fillscreen16(int32_t offset, int32_t color, int32_t blocksize)
 {
-    Uint8 *surface_end;
-    Uint8 *wanted_end;
-    Uint8 *pixels;
-
-	if (SDL_MUSTLOCK(surface))
-        SDL_LockSurface(surface);
+    uint8_t *surface_end;
+    uint8_t *wanted_end;
+    uint8_t *pixels;
 
     pixels = get_framebuffer();
 
@@ -1011,7 +703,7 @@ void fillscreen16(int32_t offset, int32_t color, int32_t blocksize)
 	    offset += 640*336;
     }
 
-    surface_end = (pixels + (surface->w * surface->h)) - 1;
+    surface_end = (pixels + (plat_video_width() * plat_video_height())) - 1;
     wanted_end = (pixels + offset) + blocksize;
 
     if (offset < 0)
@@ -1021,9 +713,6 @@ void fillscreen16(int32_t offset, int32_t color, int32_t blocksize)
         blocksize = ((uint32_t) surface_end) - ((uint32_t) pixels + offset);
 
     memset(pixels + offset, (int) color, blocksize);
-
-    if (SDL_MUSTLOCK(surface))
-        SDL_UnlockSurface(surface);
 
     _nextpage();
 } /* fillscreen16 */
@@ -1041,7 +730,7 @@ static __inline void DrawHorizontalRun (uint8_t  **ScreenPtr, int XAdvance, int 
         *WorkingScreenPtr = Color;
         WorkingScreenPtr += XAdvance;
     }
-    WorkingScreenPtr += surface->w;
+    WorkingScreenPtr += plat_video_width();
     *ScreenPtr = WorkingScreenPtr;
 }
 
@@ -1053,7 +742,7 @@ static __inline void DrawVerticalRun (uint8_t  **ScreenPtr, int XAdvance, int Ru
     for (i=0; i<RunLength; i++)
     {
       	*WorkingScreenPtr = Color;
-    	WorkingScreenPtr += surface->w;
+    	WorkingScreenPtr += plat_video_width();
     }
     WorkingScreenPtr += XAdvance;
     *ScreenPtr = WorkingScreenPtr;
@@ -1065,9 +754,6 @@ void drawline16(int32_t XStart, int32_t YStart, int32_t XEnd, int32_t YEnd, uint
     int WholeStep, InitialPixelCount, FinalPixelCount, i, RunLength;
     uint8_t  *ScreenPtr;
     int32_t dx, dy;
-
-    if (SDL_MUSTLOCK(surface))
-        SDL_LockSurface(surface);
 
 	dx = XEnd-XStart;
     dy = YEnd-YStart;
@@ -1112,7 +798,7 @@ void drawline16(int32_t XStart, int32_t YStart, int32_t XEnd, int32_t YEnd, uint
     }
 
     /* Point to the bitmap address first pixel to draw */
-    ScreenPtr = (uint8_t  *) (get_framebuffer()) + XStart + (surface->w * YStart);
+    ScreenPtr = (uint8_t  *) (get_framebuffer()) + XStart + (plat_video_width() * YStart);
 
     /* Figure out whether we're going left or right, and how far we're going horizontally */
     if ((XDelta = XEnd - XStart) < 0)
@@ -1132,10 +818,10 @@ void drawline16(int32_t XStart, int32_t YStart, int32_t XEnd, int32_t YEnd, uint
         for (i=0; i <= YDelta; i++)
         {
             *ScreenPtr = Color;
-            ScreenPtr += surface->w;
+            ScreenPtr += plat_video_width();
         }
 
-        UNLOCK_SURFACE_AND_RETURN;
+        return;
     }
     if (YDelta == 0)
     {
@@ -1144,16 +830,16 @@ void drawline16(int32_t XStart, int32_t YStart, int32_t XEnd, int32_t YEnd, uint
       	    *ScreenPtr = Color;
     	    ScreenPtr += XAdvance;
     	}
-        UNLOCK_SURFACE_AND_RETURN;
+        return;
     }
     if (XDelta == YDelta)
     {
     	for (i=0; i <= XDelta; i++)
         {
             *ScreenPtr = Color;
-            ScreenPtr += XAdvance + surface->w;
+            ScreenPtr += XAdvance + plat_video_width();
         }
-        UNLOCK_SURFACE_AND_RETURN;
+        return;
     }
 
     /* Determine whether the line is X or Y major, and handle accordingly */
@@ -1186,7 +872,7 @@ void drawline16(int32_t XStart, int32_t YStart, int32_t XEnd, int32_t YEnd, uint
 
          DrawHorizontalRun(&ScreenPtr, XAdvance, FinalPixelCount, Color);
 
-         UNLOCK_SURFACE_AND_RETURN;
+         return;
     } else {	/* Y major line */
     	WholeStep = YDelta / XDelta;
     	AdjUp = (YDelta % XDelta) * 2;
@@ -1213,42 +899,41 @@ void drawline16(int32_t XStart, int32_t YStart, int32_t XEnd, int32_t YEnd, uint
         }
 
         DrawVerticalRun(&ScreenPtr, XAdvance, FinalPixelCount, Color);
-        UNLOCK_SURFACE_AND_RETURN;
+        return;
      }
 } /* drawline16 */
 
 
 void clear2dscreen(void)
 {
-    SDL_Rect rect;
-
-    rect.x = rect.y = 0;
-    rect.w = surface->w;
+    int32_t rows = 0;
 
 	if (qsetmode == 350)
-        rect.h = 350;
+        rows = 350;
 	else if (qsetmode == 480)
 	{
 		if (ydim16 <= 336)
-            rect.h = 336;
+            rows = 336;
         else
-            rect.h = 480;
+            rows = 480;
 	} /* else if */
 
-    SDL_FillSurfaceRect(surface, &rect, 0);
+    if (rows > plat_video_height())
+        rows = plat_video_height();
+    memset(plat_video_pixels(), 0, plat_video_width() * rows);
 } /* clear2dscreen */
 
 
 void _idle(void)
 {
-    if (surface != NULL)
+    if (plat_video_pixels() != NULL)
         _handle_events();
     plat_clock_wait_ms(1);
 } /* _idle */
 
 void *_getVideoBase(void)
 {
-    return((void *) surface->pixels);
+    return((void *) plat_video_pixels());
 }
 
 

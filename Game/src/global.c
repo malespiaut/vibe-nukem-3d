@@ -25,6 +25,7 @@ Prepared for public release: 03/21/2003 - Charlie Wiederhold, 3D Realms
 //-------------------------------------------------------------------------
 
 #include "plat_file.h"
+#include "plat_video.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -489,12 +490,11 @@ int FindDistance3D(int ix, int iy, int iz)
 
    return (ix - (ix>>4) + (t>>2) + (t>>3));
 }
-#include <SDL3/SDL.h>
 void Error (int errorType, char  *error, ...)
 {
    va_list argptr;
 
-   SDL_Quit();
+   plat_video_exit();
 
    //FCS: http://duke3d.m-klein.com is obscolete :/ !
    /*
