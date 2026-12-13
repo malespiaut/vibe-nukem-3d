@@ -132,7 +132,7 @@ citation contradicts is row 13; the others are ignored.
 | 3 | all but fix | A trace file the port writes on `head` differs from the one it wrote on `base`, on any corpus line. A line no tool of `head` plays is listed under "Not checked". |
 | 4 | fix | The acceptance command already passes on `base`: no failing test came first. |
 | 5 | fix | A corpus line that was equal is not, or diverges earlier (`status.py --improved base` fails). |
-| 6 | fix with no demo, or whose issue asks for the disassembly | The disassembly is missing, is not what the EXE holds at that address, or does not do what the C does. |
+| 6 | fix with no demo, or whose issue asks for the disassembly | For 1.4 and 1.5, where a `RECON:` line decides: the line is missing from the pull request or does not show the claim. Where the issue asks for the disassembly, where no source decides, and for 1.3D: the disassembly is missing, is not what the EXE holds at that address, or does not do what the C does. |
 | 7 | refactor | `tools/check/covered.py base head` lists a changed line no corpus demo runs. |
 | 8 | rename | `tools/check/bincmp.sh base head` reports a difference. |
 | 9 | drawing | A named frame is not equal on `head`, was already equal on `base`, or `tools/frame/status.py` got worse. |

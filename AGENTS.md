@@ -87,7 +87,7 @@ Each issue names its kind. The pull request must carry that kind's proof.
 | Kind of change | Proof |
 |---|---|
 | Refactor of simulation code | Traces identical on the whole corpus, and every changed line executed by at least one corpus demo. If a line is not covered, add a demo that reaches it first, in its own pull request. |
-| Fix toward vanilla | A corpus demo that diverged from DOS before the change and matches after. If no demo can reach the code, the EXE address and its disassembly, in the pull request. |
+| Fix toward vanilla | A corpus demo that diverged from DOS before the change and matches after. If no demo can reach the code: for 1.4 and 1.5 the `RECON:` lines; where no source decides (section 3), and for 1.3D, the EXE address and its disassembly, in the pull request. |
 | Non-simulation code | Traces unchanged, plus a test of its own. |
 | Rename-only or format-only | Byte-identical compiled code before and after. |
 | Drawing code | The frame test on the frames named in the issue. |
