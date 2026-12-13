@@ -205,7 +205,7 @@ void CVARDEFS_FunctionName(void* var)
 			//We need to send the version of the game we're running
 			//Since names used to be only sent once, this was where they
 			//Checked that everyone was running the same version
-			tempbuf[1] = grpVersion;
+			tempbuf[1] = game_version;
             //Delimit the buffer with a null character.
 			tempbuf[i+2] =0;
 			//The length will be 1 more than the last index

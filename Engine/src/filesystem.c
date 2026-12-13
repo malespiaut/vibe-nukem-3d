@@ -736,7 +736,3 @@ char*  getGameDir(void){
     return game_dir;
 }
 
-int      getGRPcrc32(int grpID){
-    
-    return grpSet.archives[grpID].crc32;
-}

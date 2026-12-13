@@ -1538,7 +1538,6 @@ void copydefaultcons(void)
 void loadefs(char  *filenam, char  *mptr, int readfromGRP)
 {
     int32_t fs,fp;
-	uint8_t  kbdKey;
 
 	memset(script, 0, sizeof(script));
 
@@ -1593,66 +1592,6 @@ void loadefs(char  *filenam, char  *mptr, int readfromGRP)
         printf("Code Size:%d bytes(%d labels).\n",(int32_t)((scriptptr-script)<<2)-4,labelcnt);
 		ud.conSize[0] = (int32_t)(scriptptr-script)-1;
 
-		// FIX_00062: Better support and identification for GRP and CON files for 1.3/1.3d/1.4/1.5
-		if( ud.conSize[0] == 16208 && labelcnt == 1794 && conVersion == 15)
-			conVersion = 14;
-		printf("Con version: Looks like v%d\n", conVersion);
-
-			// FIX_00022: Automatically recognize the shareware grp (v1.3) + full version (1.3d) +
-			//            atomic (1.4/1.5 grp) and the con files version (either 1.3 or 1.4) (JonoF's idea)
-
-		if(conVersion != 13 && (getGRPcrc32(0)==CRC_BASE_GRP_SHAREWARE_13 ||
-			getGRPcrc32(0)==CRC_BASE_GRP_FULL_13) && !getGRPcrc32(1))
-		{
-			printf(	"\nYou are trying to use a v1.3 Shareware/Full *.GRP with v1.4 or v1.5\n"
-					"external *.CON files. You may run in troubles by doing so and/or get\n"
-					"Out Of Synch errors. You can safely delete those files so xDuke will\n"
-					"always use the GRP internal CON files.\n"
-					"\nReload normal GRP internal *.CON files? (Y/N) : ");
-			do
-				kbdKey = getch() | ' ';
-			while(kbdKey != 'y' && kbdKey != 'n');
-			printf("%c\n", kbdKey);
-
-			if(kbdKey == 'y')
-			{
-				conVersion = 13;
-				loadefs(filenam, mptr, 1); // force GRP con files
-			}
-		}
-		else if(conVersion != 15 && getGRPcrc32(0)==CRC_BASE_GRP_ATOMIC_15 && !getGRPcrc32(1))
-		{
-			printf(	"\nYou are trying to use a v1.5 ATOMIC *.GRP with v1.4 or v1.3\n"
-					"external *.CON files. You may run in troubles by doing so and/or get\n"
-					"Out Of Synch errors. You can safely delete those files so xDuke will\n"
-					"always use the GRP internal CON files.\n"
-					"\nReload normal GRP internal *.CON files? (Y/N) : ");
-			do
-				kbdKey = getch() | ' ';
-			while(kbdKey != 'y' && kbdKey != 'n');
-			printf("%c\n", kbdKey);
-
-			if(kbdKey == 'y')
-			{
-				loadefs(filenam, mptr, 1); // force GRP con files
-			}
-		}else if(conVersion != 14 && getGRPcrc32(0)==CRC_BASE_GRP_PLUTONIUM_14 && !getGRPcrc32(1))
-		{
-			printf(	"\nYou are trying to use a v1.4 PLUTONIUM *.GRP with v1.3 or v1.5\n"
-					"external *.CON files. You may run in troubles by doing so and/or get\n"
-					"Out Of Synch errors. You can safely delete those files so xDuke will\n"
-					"always use the GRP internal CON files.\n"
-					"\nReload normal GRP internal *.CON files? (Y/N) : ");
-			do
-				kbdKey = getch() | ' ';
-			while(kbdKey != 'y' && kbdKey != 'n');
-			printf("%c\n", kbdKey);
-
-			if(kbdKey == 'y')
-			{
-				loadefs(filenam, mptr, 1); // force GRP con files
-			}
-		}
 	}
 }
 
