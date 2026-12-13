@@ -633,7 +633,7 @@ accounts for it.
   the same 106 names and values, `diff` of their `#define` lines prints nothing), but `sc_None`,
   `sc_Bad`, `sc_LastScanCode` and the aliases `sc_Enter` and `sc_Plus`: every other constant is
   made by a key. An extended key goes through 0xE0 and `extscanToSC` (G/keyboard.c:418-432), which
-  gives the constants 0x5A to 0x69.
+  gives 15 constants: 0x5A, 0x5E, 0x5F and 0x61 to 0x6C.
 
 **New files.** `Platform/src/plat_input.h` and `plat_input.c`, in the library `plat`, with the
 options of new code. Neither includes an SDL header or names an SDL function; `libplat.a` imports
@@ -883,7 +883,9 @@ tree as it is, without the change.
 
 - Tested by the acceptance command: each case above, so that a change of one code of the table,
   of a byte, a bit, a mode or a sign of the filters, of a field the host fills, of one of the
-  six joystick functions or of the choice by `BUILD_SDLJOYSTICK` fails it; an object of the
+  six joystick functions or of the choice by `BUILD_SDLJOYSTICK` fails it (the choice by
+  name only where SDL lists another stick before the test's, as on the machine of the first
+  review; the choice of `none` on every machine); an object of the
   engine or the game that still imports one of the 15 names; an SDL symbol in `libplat.a`; a port
   that does not build, whose traces differ from DOS or whose frames differ from its own.
 - Not tested by it: that `handle_events` does what the dispatch above says (it needs the whole
@@ -957,6 +959,24 @@ Settled from what its author raised (pull request 186):
   `display.c.o`, `control.c.o` and `plat_host_sdl.c.o` changed.
 - Not run by the author: the debugger session of "Measured". What the command cannot test
   is read in the diff against the list under "`Engine/src/display.c`".
+
+Settled after the first review (pull request 186, rejected on row 13):
+
+- The comment above the three bytes of the chord in `plat_input_next` said that Right Alt
+  goes down. No byte of the three is a press: 0xE0 is the prefix of an extended key, and
+  each 0xB8 is the code 0x38 of an Alt key with the bit of a release. The comment says
+  that.
+- The comments of `enum plat_mouse_mode` in `plat_input.h` say "a mouse motion", the words
+  of this issue: a ball replaces the count in both modes with a window.
+- `readmousexy` gives its two locals the value 0 before `plat_mouse_take` writes them
+  (AGENTS.md, section 8).
+- The text of the pull request carries the acceptance command itself, beside its output and
+  status (AGENTS.md, section 13).
+- Two sentences of this issue were at fault and are corrected above: `extscanToSC` gives 15
+  constants up to 0x6C, not "0x5A to 0x69"; and the test of the choice by name has a limit,
+  which the sentence "Tested by the acceptance command" now gives.
+- Nothing else changes. The review saw the code, the tests and the traces hold on every
+  other row.
 
 Not here: the window, the grab (`mouse_grabbed`, `mouse_grab_toggle`), the video switch and
 `fullscreen_toggle_and_change_driver` (M2-15); `SDL_Init`,
