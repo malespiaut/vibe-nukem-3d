@@ -1772,6 +1772,20 @@ reads outside `script[]`: none is known in the corpus.
   would compare the new words with host addresses, flag none, and write a file that is not
   the EXE's form.
 
+Known since pull request 200 (M3-10) was merged as `c4e0999`, 2026-12-13, read by the
+coordinator in `git diff bd95553 c4e0999`:
+
+- That pull request changed `Game/src/gamedef.c` in `loadefs` alone and left
+  `Game/src/game.c` 90 lines shorter. The store of `loadefs` in Table A is line 1580 now; the six other lines
+  of Table A are where they were. `animatesprites` starts 29 lines higher. `menues.c`,
+  `trace.c` and `script_dump.c` did not change. The functions and the texts of the tables
+  hold; the line numbers of `game.c` are those of `bd95553`.
+- The drafting agent's change merges into `c4e0999` without a conflict (`git merge-tree`). It
+  was not built or run there by anyone: the measurements above are of `bd95553` and of
+  `3af44c3`.
+- The counts of tests grow by the tests that pull request added, as "By the coordinator"
+  says.
+
 ## M3-10 Version from the data, not from guesses
 
 - Kind: fix
