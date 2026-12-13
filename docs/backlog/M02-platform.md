@@ -3443,7 +3443,7 @@ declares otherwise.
 | `Game/src/game.c` | the two `#ifdef _WIN32` (the include of `windows.h`, and the arm of `findGRPToUse` for `FindFirstFile`) become `#ifdef PLATFORM_WIN32`, so that Windows takes the other arm, the one with `plat_opendir` and `d_namlen` | arm |
 | `Game/src/global.c` | `#if PLATFORM_UNIX` before `strlwr` becomes `#if PLATFORM_UNIX && !defined(_WIN32)`: the five functions go; nothing in the tree calls them and the C library has them | function the system declares otherwise |
 | `Platform/src/plat_file.c` | `#include <limits.h>` and `<string.h>`; `HOST_COUNT(count)`: the count clamped to `INT_MAX` under `_WIN32`, as it stands elsewhere, used by `plat_read` and `plat_write`; `HOST_BINARY`: `_O_BINARY` under `_WIN32`, 0 elsewhere, ORed to the flags in both `open` calls of `plat_open`; `plat_lseek` calls `_lseeki64`, `plat_mkdir` `mkdir(name)`, `plat_fseek` `_fseeki64`, under `_WIN32`; `plat_fopen` puts a `b` after the mode when it has none (`assert` on a mode of 7 characters or more), under `_WIN32`. A comment says what text mode does | platform layer |
-| `Platform/src/plat_file.h` | two comments, each on the lines it stands on, no line added. The first, two lines: `The file and directory functions of the C library. Without _WIN32 each calls the function of its` and `name with the arguments it got and returns its result; plat_file.c has the Windows arms.` The one above `plat_mkdir`: `mkdir with the mode 0777; with no mode under _WIN32.` | comment |
+| `Platform/src/plat_file.h` | two comments. The first, three lines where two stood: `The file and directory functions of the C library. Without _WIN32 each calls the function of its`, `name with the arguments it got and returns its result; plat_mkdir adds a mode and plat_fprintf` and `calls vfprintf. plat_file.c has the Windows arms.` The one above `plat_mkdir`, on the line it stands on: `mkdir with the mode 0777; with no mode under _WIN32.` | comment |
 | `Platform/src/plat_frame.c` | `fopen(path, "a")` becomes `fopen(path, "ab")`, and the comment above says why | platform layer |
 | `tests/unit/test_plat_file.c`, `test_plat_path.c`, `test_plat_frame.c` | as the three tables below say | test |
 | No other file | `plat_path.c`, `plat_clock.c`, `plat_host_sdl.c`, `plat_input.c`, `plat_video.c`, the headers of `Platform/src` and `draw.c` build and pass as they are; no file of `Game/src` or `Engine/src` outside the rows above | |
@@ -3515,12 +3515,15 @@ variable; the file the test reads is opened with `"rb"`, so that a CR LF in it s
   definition, a call that is put back stops the build); the 19 tests under Wine, and so each Windows
   arm of `plat_file.c` that a row reaches (the binary mode of both open calls, the 64-bit offsets of
   `plat_lseek` and `plat_fseek`, `mkdir` with one argument), the rule of `plat_path_fix` there,
-  `setenv` of the test, the drivers of the prefix; the image base, the flags that clear
+  `setenv` of the test, the video driver of the prefix; the image base, the flags that clear
   `DYNAMICBASE`, and the DLLs `duke3d.exe` imports; that the tests of the host are left out of a
   cross build (their names are not among its tests); that no object of `Game/src`, `Engine/src` or
   the rest of `Platform/src` changes on Linux.
 - Not tested by it: the include of `windows.h` in `game.c`, which goes under `PLATFORM_WIN32`
   with the arm of `findGRPToUse` (put back under `_WIN32` the tree builds and the tests pass);
+  the audio driver of the prefix (no test opens an audio device: without the line
+  `SDL_AUDIODRIVER` of `wine-env.reg` the 19 tests pass); the `"rb"` of `test_plat_frame.c`
+  alone (with `"r"` the test passes; with `"rb"` it kills `plat_frame.c` put back to `"a"`);
   that no other test is left out of a cross build (the 19 names above are read in
   `ctest --test-dir build-mingw -N`); a real Windows; a real window; what Wine does not show (the
   NTFS rules for a sparse file, the rights of a file, `TEMP` on a machine that has none); the clamp
@@ -3611,3 +3614,33 @@ Settled from what its author raised (pull request 197):
   `Test #20: trace_own/walk`. On Linux, on the merge `6f64934` whose code `cf4d38a` has: 22 of
   22 `unit`, 6 of 6 `retail|selfframes`, 1 of 1 `own`, 120 of 120 replays. Not made again on
   that head: the play under Wine and the 28 breaks, which stay those of `6d4c047`.
+
+Settled after its first review (pull request 197, rejected on row 13, one sentence):
+
+- The head comment of `tests/unit/test_plat_file.c` said of the test's directory "removed, also
+  when an assertion fails". Under Wine the review saw it left in 10 of 12 failing runs: where a
+  descriptor or a stream of the test is open at the failing assertion, `unlink` of the open file
+  fails and `rmdir` after it, and the directory stays under the prefix's `Temp` with that file
+  in it. The two failing runs that left nothing had no file open. On Linux the sentence held.
+  The comment now says both: removed at the end; when an assertion fails, removed on Windows
+  only where no file of the test is open at it. The cleanup itself does not change: what a
+  failed run leaves is inside the prefix, which the next configure removes.
+- The same words at the head of `tests/unit/test_plat_path.c` stay: the review made 9 failing
+  runs of that test, at assertions of `make_tree` and `check`, and each removed its directory;
+  no file is open at them.
+- The comment above `check_absolute` of `test_plat_path.c`, which the change did not touch,
+  says that each component of the directory is looked up. On Windows `check` expects the name
+  as given, since `access` finds it, and nothing is looked up: the comment gains that case. An
+  older sentence that a change makes false is the change's to correct.
+- The first comment of `Platform/src/plat_file.h` was given by this issue with a false half:
+  `plat_fprintf` calls `vfprintf`, and `plat_mkdir` adds a mode. The table has its new words,
+  on three lines.
+- "The drivers of the prefix" named two things and one test: the video driver is tested, the
+  audio driver is not, and the `"rb"` of `test_plat_frame.c` alone is not. Both lists say so
+  now.
+- No other row. The review's numbers on `cf4d38a`: the command exits 0 in 166 seconds in a
+  clean worktree and in 92 on what that left, 19 of 19, the two header values, 23 DLL names,
+  `bincmp.out` of 95 lines naming the five files; on the base exit 2 in 36 seconds. 124 traces
+  of the port the same bytes from base and head. 47 breaks of listed things, each killed.
+  `1.5/demo1`, `demo2` and `demo3` under Wine: `identical`, 2706, 3936 and 3237 tics.
+

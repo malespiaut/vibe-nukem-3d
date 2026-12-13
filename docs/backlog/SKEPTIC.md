@@ -227,6 +227,11 @@ Notes: <observations that are not on the list>
 - `tools/oracle/selftest.sh` starts two emulators at once. A brief that limits the emulators
   allows it by name when the diff touches `tools/oracle/dostrace.py` (pull request 195: a
   brief that did not left row 19 open).
+- Under Wine a test that fails can leave files in the `Temp` directory of its prefix: after
+  a break, look there when a sentence says what a failed run leaves (seen at pull request
+  197). A table cell that says "not asked" is broken by making the test ask. The first run
+  "from a clean tree" may be made in a second worktree of `head`, where the first holds a
+  build the other steps need.
 - Rows 3 and 10 reach a fix (since M3-08 and M3-10). A fix whose issue says `Traces:
   unchanged` claims what a refactor claims of the traces, and is held to it. A tool or a test
   that a fix adds is the instrument of its proof: what the issue lists as tested is broken as
