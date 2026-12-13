@@ -16,6 +16,7 @@ size plat_write(i32 fd, const void *buffer, usize count);
 i32 plat_close(i32 fd);
 i64 plat_lseek(i32 fd, i64 offset, i32 whence);
 i32 plat_stat(const char *name, struct stat *out);
+i32 plat_fstat(i32 fd, struct stat *out);
 // mkdir with the mode 0777.
 i32 plat_mkdir(const char *name);
 i32 plat_unlink(const char *name);
