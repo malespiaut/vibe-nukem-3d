@@ -1051,6 +1051,36 @@ Changed after the first review (pull request 204, rejected on `f8f6972`), 2026-1
   131 in `build-clang`; the 124 traces the port writes on the base are the same bytes on
   the head; its breaks a to o, each killed by the part this text names.
 
+Settled from what its author raised in its answer (pull request 204, head `3bcb747`):
+
+- One commit on `f8f6972`, in `tools/check/covered.py` alone (`git diff --name-only`, the
+  coordinator's run). No merge; the branch merges into `1f6cf41` (`git merge-tree`).
+- The judgement is a new function, `judge(results, own)`, which returns the message or
+  `None`; `play_all` collects the first line of each play and calls `fail` with the message.
+  The three cases are `judge BASE HEAD own/walk`, `judge reached own/holo` and `judge reached
+  1.5/demo1@E1L2`: the names are the author's. They hold what `judge` returns. That
+  `play_all` exits 2 with that message is run by no case and joins "Not tested by it". The
+  author saw it once with the review's stand-in for `play`: the tool of `f8f6972` exits 0,
+  the tool of `3bcb747` exits 2 with `covered.py: not identical on the coverage build:
+  own/walk`.
+- Two rewordings of the docstring beyond what this text asked, each of a sentence that the
+  code then holds: `--self-test` is said to use canned results of plays too; "a LINE past
+  the end of FILE" is said of an argument with `=TEXT`, where the tool refuses it before the
+  build.
+- "Taken from the `--reached` form [...] the last part of the command exits 2": the author
+  ran that on `f8f6972` (exit 2, naming `own/crane own/holo`) and not on `3bcb747`, where
+  the same break fails `--self-test` with `FAILED: judge reached own/holo`, exit 1. The
+  other break fails it with `FAILED: judge BASE HEAD own/walk`, exit 1.
+- The author's numbers on `3bcb747`: `--self-test` exit 0; the command exits 0 in 343
+  seconds, once, with the lines of before (3 of 3, the three `identical`, 123 plays of which
+  121 `identical`, 8 and 399); `baseline.py --check` and `style.py --check` against
+  `cb6f7f2` and `licences.py` exit 0. Shown on `f8f6972` and not made again: the trace tests
+  beyond `own`, `ctest -L unit`, `build-clang`, `layers.py`, `tools/backlog/check.py`,
+  `converge.py --check`. None of them runs `covered.py`: `CMakeLists.txt` names it in a
+  comment alone.
+- The command starts three emulators at once in `regen.sh --check --only own/`. That is the
+  command; a brief that allows an author two is wrong for it.
+
 ## M3-04 Restore the three IFMOVING statements
 
 - Kind: fix
@@ -2315,6 +2345,31 @@ Settled from what its author raised in its second answer (pull request 200, head
   0, 4 of 4; `style.py --check 48a1fbe` and `licences.py` exit 0. Not made again, as asked:
   the whole command, the cross build, the traces and the other checkers; the text says the
   runs of `6e16607` stand for them. The change is a comment.
+
+Seen by its third review, left as it is (pull request 200, accepted, merged as `c4e0999`):
+
+- The comment at `clean` in `tests/unit/test_version.c`, "Removes what the test made.", has
+  had the same bytes since the first head. Under Wine with a file open `clean` removes
+  nothing. The head comment of the file gives that limit; the one at `clean` stays.
+- Nine failing runs over the three rounds, each as the head comment says: no file made, the
+  file closed, the file open in the test, the file open in `version.c` at three assertions
+  (`hash_file`, `plat_sha1_update`, `plat_sha1_final`), before the handler is set, at the
+  handler; each on Linux and under Wine. Not made to fail with the file open: the
+  assertions of `plat_sha1_init`, `compress`, `rotl`, `round_f` and `round_k`, the others of
+  those three functions, and `fclose` in `write_file`. Not run: `/tmp` without `TMPDIR`,
+  `version_grps` under Wine, a real Windows.
+- The pull request's text says the last head differs "in four comment lines"; `git diff
+  --numstat` gives 3 and 3.
+- The test program of `6e16607` and of `166aa78` is the same: on Linux the same bytes, with
+  MinGW the same `.text`, `.data` and `.rdata`, and four bytes of the header apart (the link
+  date and the checksum).
+- The review's numbers on `166aa78`: the command exits 0 in 633 seconds from a clean tree
+  and in 308 on what that left (4 of 4, 35 of 35, 120 of 120), in 387 in the merged tree of
+  `f93ee74` and in 333 in that of `46a371c` (4 of 4, 36 of 36, 120 of 120); the cross build's
+  `ctest -L unit` 21 of 21. The load was between 18 and 37.
+- The coordinator's run of the command on `c4e0999`, GCC 16.2.1, with the game files: exit
+  0 in 339 seconds on a build directory of before, 4 of 4, 36 of 36, 120 of 120; nothing
+  left in its `TMPDIR`.
 
 ## M3-11 Demo files in the 1.5 format, both ways
 

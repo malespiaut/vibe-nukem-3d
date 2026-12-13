@@ -213,7 +213,10 @@ Notes: <observations that are not on the list>
 - A run the text shows on an earlier commit of the branch counts as shown when the text names
   that commit and the commits after it change no file the run reads (`git diff --stat` of the
   two). A run of the port counts too when `.text` and `.data` of `build/duke3d`, built in
-  one path, are the same bytes on that commit and on `head`.
+  one path, are the same bytes on that commit and on `head`. So does a run of a test program;
+  an `.exe` of MinGW is compared by its sections, since its header holds the link date and a
+  checksum. The acceptance command may be shown in parts, each on a commit after which no
+  file that part reads changed. (Pull request 200.)
 - `tools/ci-runner/preflight.sh` is run on the runner only. Where the game files can be written
   it finds that out by making a file among them. The other steps of a workflow that cannot
   start before the merge are run by hand, in its order.
@@ -287,7 +290,11 @@ Notes: <observations that are not on the list>
   same bytes in the new head; for each such file that has not, one break is made again. An
   answer that changes any other file gets a new skeptic from step 1. The runs of a `base`
   that did not change stand. A case the issue lists as not seen by the author is the
-  skeptic's to make where a sentence of the new diff speaks of it. (Pull request 200.)
+  skeptic's to make where a sentence of the new diff speaks of it: one place for each state
+  the sentence tells apart (no file, a file closed, a file open and where it is held), the
+  other places under "Not checked". A sentence the diff of the round does not change, which
+  a run of a later round contradicts, is a note: the coordinator gives it an owner or says
+  in the issue why it stays. (Pull request 200.)
 - Row 10 where a listed thing can be broken by more than one single change and the issue
   names none: the skeptic fixes one before any is run, and gives the others it ran as notes.
   The coordinator then names the change in the issue. (Pull request 201.)
