@@ -966,8 +966,9 @@ Settled after the first review (pull request 186, rejected on row 13):
   goes down. No byte of the three is a press: 0xE0 is the prefix of an extended key, and
   each 0xB8 is the code 0x38 of an Alt key with the bit of a release. The comment says
   that.
-- The comments of `enum plat_mouse_mode` in `plat_input.h` say "a mouse motion", the words
-  of this issue: a ball replaces the count in both modes with a window.
+- The comments of `PLAT_MOUSE_FREE` and `PLAT_MOUSE_GRABBED` in `plat_input.h` say "a mouse
+  motion", the words of this issue: a ball replaces the count in both. That of
+  `PLAT_MOUSE_NO_VIDEO` keeps "a motion": the mouse's and the ball's are both dropped there.
 - `readmousexy` gives its two locals the value 0 before `plat_mouse_take` writes them
   (AGENTS.md, section 8).
 - The text of the pull request carries the acceptance command itself, beside its output and
@@ -975,8 +976,14 @@ Settled after the first review (pull request 186, rejected on row 13):
 - Two sentences of this issue were at fault and are corrected above: `extscanToSC` gives 15
   constants up to 0x6C, not "0x5A to 0x69"; and the test of the choice by name has a limit,
   which the sentence "Tested by the acceptance command" now gives.
-- Nothing else changes. The review saw the code, the tests and the traces hold on every
-  other row.
+- Three other comments the change added said more than the code under them, and the author
+  narrowed them in its answer: the one at the head of `plat_input.c` (the table holds the
+  codes `keyhandler` takes, Pause as 0x59 among them, not those of a PC keyboard), and the
+  two of the joystick, above `open_stick` in `plat_host_sdl.c` and above
+  `plat_joystick_init` in `plat_input.h` (no stick is opened when SDL lists none or when
+  the open fails).
+- No code changes but the two locals. The first review saw the code, the tests and the
+  traces hold on every other row.
 
 Not here: the window, the grab (`mouse_grabbed`, `mouse_grab_toggle`), the video switch and
 `fullscreen_toggle_and_change_driver` (M2-15); `SDL_Init`,
@@ -1755,6 +1762,36 @@ header (the tests of `plat_sdl` name SDL: M2-06, M2-15), or when a file outside 
 `fopen`, `open`, `socket`, `time`, `clock_gettime` or their kin (AGENTS.md, section 11). It must
 pass on the tree as M2-06 to M2-09, M2-15, M2-16 and M2-18 leave it. `--self-test` with two small
 made-up files.
+
+Measured on 2026-12-13 on `be9bf2e`, to be used when this issue is brought to standard. A
+script of the coordinator read the 80 `.c` and `.h` files of `Game/src` and `Engine/src` with
+comments, strings and character constants blanked; the libraries are those of a GCC build.
+
+- Names of the file system followed by `(`: `open` 2, `read` 5, `lseek` 2, `fstat` 1 and
+  `close` 1 in `E/filesystem.c`; `access` 3, `opendir` 2, `readdir` 1 and `closedir` 1 in
+  `G/global.c`. They are the 18 calls of M2-16 and M2-18. `_findfirst` and `_findnext`, once
+  each, are in the `PLATFORM_WIN32` branch of `G/global.c` (309 to 341), which no build
+  compiles. No `fopen`, `fclose`, `fread`, `fwrite`, `fseek`, `fgets`, `fputs`, `fflush`,
+  `stat`, `mkdir` or `unlink`.
+- `fprintf` 9 times in 5 files, each time to `stderr`. `filelength` 6 times: it is the
+  tree's own function (`E/filesystem.c:414`). Neither is a call of the file system.
+- No name of the clock (`time`, `clock`, `clock_gettime`, `gettimeofday`, `localtime`,
+  `gmtime`, `mktime`, `sleep`, `usleep`, `nanosleep`) and none of sockets (`socket`, `bind`,
+  `listen`, `accept`, `connect`, `send`, `recv`, `sendto`, `recvfrom`, `select`,
+  `setsockopt`, `gethostbyname`, `getaddrinfo`, `closesocket`) is followed by `(`.
+- SDL: `E/display.c` and `G/global.c` include `<SDL3/SDL.h>` and name `SDL_` identifiers;
+  no other file does. M2-06 and M2-15 change both counts.
+- Includes that go up: no file of `Platform/src` includes a header of `Engine/src` or
+  `Game/src`. Three lines of `Engine/src` include a header of `Game/src`: `cache.c` includes
+  `../../Game/src/cvar_defs.h` and `../../Game/src/types.h`, `filesystem.c` includes
+  `../../Game/src/global.h`. `<sys/types.h>` is not `Game/src/types.h`: a header is found by
+  its path, not by its last part.
+- Symbols that go up: `libplat.a` and `libplat_sdl.a` import nothing that `libEngine.a` or
+  `libGame.a` defines. `libEngine.a` imports six names that `libGame.a` defines:
+  `BFullScreen`, `Error`, `SafeFileExists`, `ScreenMode`, `faketimerhandler`, `keyhandler`.
+  A check of the sources does not see them.
+- Not measured: the tree with M2-06, M2-15, M2-16 and M2-18, on which the check must pass;
+  a call made through a macro or a pointer.
 
 ## M2-12 Builds on three systems on GitHub
 
@@ -2555,6 +2592,8 @@ in it.
 | `PLAIN.TXT/more` | `plain.txt/more` |
 
 - A null pointer returns.
+- The test puts a byte it knows after the terminating zero of each name and finds it there
+  after the call.
 - The absolute case holds where no directory above the test's has, beside it, a name that
   differs from its own by case alone and that `readdir` gives first. The test's comment says
   so.
@@ -2564,9 +2603,20 @@ in it.
   buffer holds after the name (measured: `plain.txt/more/at`, `at` left by an earlier name).
   `plat_path_fix` leaves the zero. No name on disk matches either result.
 
-Known before it starts: this change has not been made in a scratch tree yet. The coordinator
-makes it on the tree with M2-16 and M2-19, runs the acceptance command before and after, and
-writes what it measured here before this issue starts.
+**Measured** on 2026-12-13, GCC 16.2.1, with this change in a scratch tree that held the
+changes of M2-16 and M2-19 as they stood that day, neither of them merged.
+
+- Before the change the acceptance command exits 1 after 251 seconds from a clean tree: 19
+  of 19 tests, 51 plays `identical`, `Game/src/global.c: 69 of 295 lines`,
+  `Engine/src/filesystem.c: 186 of 326 lines`, then the five names: `access`, `closedir`,
+  `opendir` and `readdir` in `global.c.o`, `close` in `filesystem.c.o`.
+- With it the command exits 0 after 225 seconds on a built tree: 20 of 20 tests, 51 plays
+  `identical`, `Game/src/global.c: 45 of 259 lines`, `Engine/src/filesystem.c: 186 of 326
+  lines`, no line printed as not run, nothing from the `nm` part.
+- `converge.py --check`: the counts hold, that of `Game/src/global.c` among them.
+  `baseline.py --check` and `style.py --check`: `not worse`. `licences.py`: no finding in 326
+  files. `ctest -L replay -j8`: 120 of 120.
+- Not measured: a break of each case; `bincmp.sh`; a second run on what the first left.
 
 - Tested by the acceptance command: each row of the table and the null pointer; the two
   results of `plat_access`; a changed line of a simulation file that no play runs, the
