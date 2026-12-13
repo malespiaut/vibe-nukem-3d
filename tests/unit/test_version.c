@@ -113,10 +113,19 @@ static struct version_result from_hex(const char *hex)
     return version_from_sha1(digest);
 }
 
-static void expect_none(struct version_result r)
+// Names the case before an assertion fails: a loop or a helper shares the line of one.
+static void expect_none(struct version_result r, const char *what)
 {
+    if (r.ok != 0 || r.version != VERSION_NONE) {
+        fprintf(stderr, "a version for: \"%s\"\n", what);
+    }
     assert(r.ok == 0);
     assert(r.version == VERSION_NONE);
+}
+
+static void expect_no_row(const char *hex)
+{
+    expect_none(from_hex(hex), hex);
 }
 
 static void test_table(void)
@@ -127,10 +136,10 @@ static void test_table(void)
     assert(r.ok == 1 && r.version == VERSION_1_4);
     r = from_hex(sha1_1_5);
     assert(r.ok == 1 && r.version == VERSION_1_5);
-    expect_none(from_hex("4fdef8559e2d35b1727fe92f021df9c148cf696d"));
-    expect_none(from_hex("5fdef8559e2d35b1727fe92f021df9c148cf696c"));
-    expect_none(from_hex("5166d6e4dbba2b8abb2fda48257f0fcbdbf17626"));
-    expect_none(from_hex("0000000000000000000000000000000000000000"));
+    expect_no_row("4fdef8559e2d35b1727fe92f021df9c148cf696d");
+    expect_no_row("5fdef8559e2d35b1727fe92f021df9c148cf696c");
+    expect_no_row("5166d6e4dbba2b8abb2fda48257f0fcbdbf17626");
+    expect_no_row("0000000000000000000000000000000000000000");
 }
 
 static void test_names(void)
@@ -143,7 +152,7 @@ static void test_names(void)
     assert(r.ok == 1 && r.version == VERSION_1_5);
     static const char *const bad[] = {"", "1.3D", "1.5 ", "1.6", "none", "1.3d-sw"};
     for (i32 i = 0; i < countof(bad); i++) {
-        expect_none(version_from_name(bad[i]));
+        expect_none(version_from_name(bad[i]), bad[i]);
     }
     assert(strcmp(version_name(VERSION_NONE), "none") == 0);
     assert(strcmp(version_name(VERSION_1_3D), "1.3d") == 0);
@@ -160,21 +169,21 @@ static void test_files(void)
     char hex[VERSION_HEX_BYTES];
 
     write_file((const u8 *)"abc", 3);
-    expect_none(version_from_grp(file_path, hex));
+    expect_none(version_from_grp(file_path, hex), "abc");
     assert(strcmp(hex, sha1_abc) == 0);
     for (i32 i = 0; i < RAMP_BYTES; i++) {
         ramp[i] = (u8)(i % 251);
     }
     write_file(ramp, sizeof ramp);
-    expect_none(version_from_grp(file_path, hex));
+    expect_none(version_from_grp(file_path, hex), "40000 bytes");
     assert(strcmp(hex, "a42317f69804ad9363a0e993c601e2a1f02fb990") == 0);
     write_file(ramp, 0);
-    expect_none(version_from_grp(file_path, hex));
+    expect_none(version_from_grp(file_path, hex), "no byte");
     assert(strcmp(hex, sha1_empty) == 0);
     assert(unlink(file_path) == 0);
-    expect_none(version_from_grp(file_path, hex));
+    expect_none(version_from_grp(file_path, hex), "no file");
     assert(hex[0] == '\0');
-    expect_none(version_from_grp(".", hex));
+    expect_none(version_from_grp(".", hex), ".");
     assert(hex[0] == '\0');
 }
 
@@ -216,6 +225,9 @@ static i32 test_grps(void)
                          names[i]);
         assert(n > 0 && n < PATH_BYTES);
         struct version_result r = version_from_grp(path, hex);
+        if (r.ok != 1 || r.version != versions[i]) {
+            fprintf(stderr, "not version %s: %s\n", names[i], path);
+        }
         assert(r.ok == 1 && r.version == versions[i]);
         game_version = VERSION_NONE;
         r = version_select(path, NULL);
