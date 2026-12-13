@@ -2688,5 +2688,14 @@ In the 1.5 install the three files have the bytes of the GRP's own (compared on 
 - Not tested by it: that the `close` then runs, which the command of M2-18 shows; an
   install whose CON files differ from its GRP's (none of 1.5 here does).
 
+Settled from what its author raised (pull request 190):
+
+- The sentence of the docstring of `port.py` that names the links is wrapped again, five
+  lines where it had four: that is within "the docstring names them".
+- The author's numbers on its head, beside those above: before the change the command exits
+  1 at its `grep` 25 seconds after a clean tree; with it, exit 0 in 240 to 299 seconds, 22
+  of 22 and 120 of 120; the gcov counts are those above; `bincmp.sh` finds the 364 objects
+  equal, since no compiled file changes.
+
 Not here: the other files the install holds beside its GRP (`DUKE.RTS`); the 1.3D and 1.4
 lines, which `port.py` does not play.
