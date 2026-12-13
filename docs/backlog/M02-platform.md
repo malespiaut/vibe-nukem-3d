@@ -1878,6 +1878,37 @@ compile line of `build/compile_commands.json` was given to the other compiler wi
   the label `unit` can run on Windows (the tool tests use `sh`, Python and signals). Wine
   and MinGW-w64 are on the local machine, so each can be measured there.
 
+Measured again on 2026-12-13, in scratch trees, nothing of it committed. What the block
+above says of Clang and of the first layer under MinGW-w64 is of an older tree.
+
+- Clang 23.1.5 on `5bceac9`, with the line `-fno-aggressive-loop-optimizations` taken out of
+  `CMakeLists.txt`: `cmake -B build-clang -S . -DCMAKE_C_COMPILER=clang` and the build exit
+  0 with no error and 473 warnings (233 of them `-Winvalid-utf8`, 98 `-Wstrict-prototypes`);
+  `ctest --test-dir build-clang -L unit` with `DN3D_GAMEFILES` unset: 19 of 19. The trace
+  tests were not run there (M3-01).
+- MinGW-w64 GCC 16.2.0, cross-compiled on Linux, on the head of pull request 191 (M2-17 on
+  `0a356fe`), with a build that goes on after an error. The configure needs the C, the C++
+  and the resource compiler named (`-DCMAKE_SYSTEM_NAME=Windows`): SDL3's build asks for a
+  C++ compiler and takes the host's when none is named, which stops it. SDL3 3.4.22 then
+  builds, and so do `sound_off`, `trace`, `plat_sdl` and two tests.
+- First layer, 285 errors: `platform.h` defines `__int64` as `int64_t` (M2-17, from its
+  table; `draw.c` alone reads it, on five lines), and the headers of MinGW-w64 use
+  `__int64` themselves.
+- Behind it, with `int64_t` written in those five lines, the definition gone, and
+  `BYTE_ORDER`, `LITTLE_ENDIAN` and `BIG_ENDIAN` given on the command line
+  (`G/global.h` stops at "Please define your platform" without them), 10 errors in 3 files:
+  `Platform/src/plat_file.c` (`read` and `write` take a count of 32 bits, `mkdir` takes one
+  argument, `fseek` a `long` of 32 bits); `Game/src/global.c` (`strlwr`, `strupr`, `itoa`,
+  `ltoa`, `ultoa`, which MinGW-w64 declares with other types); `Game/src/game.c` in
+  `findGRPToUse`, in an arm under `_WIN32`, which that compiler defines itself and no build
+  has compiled so far.
+- The arms a compiler switches by itself, on that head: `_WIN32` in `G/game.c` (two),
+  `__APPLE__` in `G/global.h` (three), `__APPLE__` or `__linux__` in `E/filesystem.c` and
+  `E/filesystem.h` (one each: `filelength`).
+- Not measured: what stands behind those 10 errors (`libplat.a`, `libGame.a` and the tests
+  that link them were not built); the link; a run under Wine; macOS.
+
+
 ## M2-13 Project types in the trace files
 
 - Kind: rename
@@ -2583,6 +2614,31 @@ Settled from what its author raised (pull request 191):
   tree's own build are the same bytes.
 - The author ran no trace test: for this kind the compiled code is the proof (AGENTS.md,
   section 5). The review runs them (`SKEPTIC.md`, rows 2 and 3).
+
+Seen by its review, left as it is (pull request 191, accepted, merged as `e64ec85`):
+
+- No row. Seven breaks, each a commit run through the whole command, each killed. The 123
+  traces of the port are the same bytes on base and head, and `duke3d` is the same file
+  when both are built in one directory.
+- "A missing one": each of the four includes and ten definitions of `platform.h`, made an
+  empty line in turn, stops the build, in the files the table names. No break of that case
+  builds, so the build is what kills it.
+- A comment the change makes false, in a file this issue does not touch: above its last
+  include, `tests/unit/test_sound_off.c` says that the game headers bring in `<assert.h>`.
+  None does now (`gcc -H`: twice on base, not at all on head). M6-08 has the sentence.
+- Beyond the list, one break passed every part after `bincmp.sh`: `unix_compat.h` exempted
+  by the end of its path in place of `NOTICE_EXEMPT`. The file is gone, so nothing is left
+  to exempt.
+- The author showed its run before the change on `fcc2250` and gave that commit to
+  `baseline.py` and `style.py`; the merge base of its head is `0a356fe`. The two differ in
+  `docs/`, `tools/trace/port.py` and `tools/trace/test_port.py` alone, and the review's runs
+  against `0a356fe` say the same.
+- Seen by the coordinator on the head, outside what this issue covers: the headers of
+  MinGW-w64 use `__int64` themselves, and the definition of `platform.h` breaks them. The
+  measurements are under M2-12.
+- On `e64ec85` the acceptance command exits 0 in 80 seconds: `bincmp: 367 objects equal`
+  (the merge base of `master` with itself is the same commit: that part compares nothing
+  there), the 22 cases, `self-test passed`, `licences: no finding in 322 files`.
 
 Not here: the other branches under `PLATFORM_WIN32`, `PLATFORM_DOS` and `PLATFORM_MACOSX`
 (`G/duke3d.h:58-64` and `70-72`, `G/global.c`, `G/global.h`, `E/display.c`, `E/engine.c`); the

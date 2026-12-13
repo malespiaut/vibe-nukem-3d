@@ -5,17 +5,21 @@
 #ifndef _INCLUDE_PLATFORM_H_
 #define _INCLUDE_PLATFORM_H_
 
-#if (defined PLATFORM_WIN32)
-    #include "win32_compat.h"
-#elif (defined PLATFORM_UNIX)
-    #include "unix_compat.h"
-#elif (defined PLATFORM_DOS)
-    #include "doscmpat.h"
-#elif (defined __APPLE__)
-    #include "macos_compat.h"
-#else
-#error Define your platform!
-#endif
+#include <inttypes.h>
+#include <unistd.h>
+#include <fcntl.h>
+#include <string.h>
+
+#define PLATFORM_SUPPORTS_SDL
+#define kmalloc(x) malloc(x)
+#define kkmalloc(x) malloc(x)
+#define kkfree(x) free(x)
+#define FP_OFF(x) ((int32_t)(x))
+#define max(x, y) (((x) > (y)) ? (x) : (y))
+#define min(x, y) (((x) < (y)) ? (x) : (y))
+#define __int64 int64_t
+#define O_BINARY 0
+#define stricmp strcasecmp
 
 #if (!defined __EXPORT__)
     #define __EXPORT__
