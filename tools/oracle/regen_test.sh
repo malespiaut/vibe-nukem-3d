@@ -2,15 +2,16 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
 # regen_test.sh: tools/oracle/regen.sh stops every run on a signal, reports a failing run and a
-# missing corpus, passes --replay for a replay and writes its trace in short form, and compares
-# traces, in a tree of its own made in a temporary directory, with stand-ins for dostrace.py and
-# mkboot.sh. No emulator, no game file, no network. The copy of regen.sh runs under the shell
-# that runs this script. Prints one line per case, `ok NAME` or `FAIL NAME: what it saw`.
+# missing corpus, passes --replay for a replay and writes its trace in short form, passes the demo
+# made from its script for an own line or refuses the script, and compares traces, in a tree of
+# its own made in a temporary directory, with stand-ins for dostrace.py and mkboot.sh. No
+# emulator, no game file, no network. The copy of regen.sh runs under the shell that runs this
+# script. Prints one line per case, `ok NAME` or `FAIL NAME: what it saw`.
 #
 # Exit status: 0 every case ok, 1 a case failed, 2 the set-up failed (the top of the tree not
 # found; no temporary directory, with one line on stderr; a directory, a copy, a stand-in, a
-# committed or an expected trace not made), 130 on a signal. A missing regen.py is said on
-# stderr and is no failure of the set-up.
+# committed or an expected trace, a script or an expected demo not made), 130 on a signal. A
+# missing regen.py is said on stderr and is no failure of the set-up.
 
 LC_ALL=C
 export LC_ALL
@@ -90,11 +91,14 @@ EOF
 # reads its options in pairs, as regen.sh passes them, a last flag aside; --demo says what it
 # does. SLEEP lasts 60 s, and it and its child ignore HUP, INT and TERM; WAIT lasts 60 s; FAIL
 # fails after 1 s with two lines on stderr; SILENT fails after 1 s with none; TRACE writes TICS
-# lines to --out. Like dostrace.py with its emulator, it kills its child when it ends.
+# lines to --out. It copies the file of --demo-file, when given, to $UP.dmo. Like dostrace.py
+# with its emulator, it kills its child when it ends.
 cat >"$tree/tools/oracle/dostrace.py" <<'EOF' || exit 2
-import os, signal, sys, time
+import os, shutil, signal, sys, time
 arg = dict(zip(sys.argv[1::2], sys.argv[2::2]))
 demo = arg['--demo']
+if '--demo-file' in arg:
+    shutil.copyfile(arg['--demo-file'], os.environ['UP'] + '.dmo')
 if demo == 'SLEEP':
     for s in (signal.SIGHUP, signal.SIGINT, signal.SIGTERM):
         signal.signal(s, signal.SIG_IGN)
@@ -414,5 +418,49 @@ if ! cmp -s "$tmp/want" "$tmp/out"; then
     seen="$seen; stdout: $(excerpt "$tmp/out")"
 fi
 report replay "$seen"
+
+# own: a corpus of two lines, the first made from tests/demos/t.txt. Its run gets --demo-file
+# with the bytes mkdemo.py makes of the script and no --replay, the other run neither; its trace
+# is what its stand-in wrote. Then the script `tic 0`: exit 2 and one line naming it.
+mkdir -p "$tree/tests/demos" || exit 2
+printf 'skill 2\ntic 5 fvel=3\n' >"$tree/tests/demos/t.txt" || exit 2
+python3 "$tree/tools/trace/mkdemo.py" "$tree/tests/demos/t.txt" "$tmp/want_own.dmo" \
+    >/dev/null || exit 2
+corpus "own/t 1.5 TRACE E1L1 5" "ow/b 1.5 TRACE E1L1 7"
+rm -f "$tmp/up.dmo"
+start --only o
+finish 0
+args_o=$(cat "$tmp"/up/* | grep -e '--tics 5 ')
+args_b=$(cat "$tmp"/up/* | grep -e '--tics 7 ')
+case $args_o in
+    *--replay*) seen="$seen; --replay passed to own/t" ;;
+esac
+case $args_o in
+    *--demo-file*) ;;
+    *) seen="$seen; no --demo-file passed to own/t" ;;
+esac
+case $args_b in
+    *--replay* | *--demo-file*) seen="$seen; --replay or --demo-file passed to ow/b" ;;
+esac
+if ! cmp -s "$tmp/want_own.dmo" "$tmp/up.dmo"; then
+    seen="$seen; the file of --demo-file is not what mkdemo.py makes"
+fi
+if ! cmp -s "$tmp/want_rp/a" "$tree/tests/traces/own/t.trace"; then
+    seen="$seen; own/t.trace is not what its stand-in wrote"
+fi
+written=$seen
+printf 'tic 0\n' >"$tree/tests/demos/t.txt" || exit 2
+start --only own/
+finish 2
+seen="$written$seen"
+lines=$(($(wc -l <"$tmp/err")))
+case $lines:$(cat "$tmp/err") in
+    1:"regen.sh: "*tests/demos/t.txt:1:\ *) ;;
+    *) seen="$seen; stderr: $(excerpt "$tmp/err")" ;;
+esac
+if [ -n "$(ls -A "$tmp/up")" ]; then
+    seen="$seen; a run started for a refused script"
+fi
+report own "$seen"
 
 exit "$failed"
