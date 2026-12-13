@@ -5,8 +5,9 @@
 Usage: status.py NAME [--exe PATH] | --write [--exe PATH] | --check | --improved BASE
        | --all-equal
 
-The file has one line for each replay (a 1.5 line whose name has an @), in the corpus's order:
-`NAME equal`, or `NAME TIC` with the first tic that differs or that the port did not reach.
+The file has one line for each replay (a 1.5 line whose name has an @ or starts with own/), in
+the corpus's order: `NAME equal`, or `NAME TIC` with the first tic that differs or that the port
+did not reach.
 
 NAME: plays the replay by calling main of port.py in this process, with --exe passed on, so the
 port, the temporary directory, the signals and their limits are those of port.py. Prints the
@@ -73,13 +74,13 @@ def parse(argv):
 
 
 def replays():
-    """[(NAME, TICS)] of the replays of the corpus, in its order."""
+    """[(NAME, TICS)] of the 1.5 lines of the corpus whose name has an @ or starts with own/."""
     out = []
     with open(os.path.join(ROOT, "tests", "corpus.txt")) as f:
         for line in f:
             fields = line.split()
-            if fields and not fields[0].startswith("#") and "@" in fields[0] \
-                    and fields[1] == "1.5":
+            if fields and not fields[0].startswith("#") \
+                    and ("@" in fields[0] or fields[0].startswith("own/")) and fields[1] == "1.5":
                 out.append((fields[0], int(fields[4])))
     return out
 

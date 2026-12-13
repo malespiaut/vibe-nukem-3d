@@ -8,9 +8,14 @@ Run through tools/oracle/regen.sh, which names itself in the messages:
                                      under tests/
 Each line kept is a run of tools/oracle/dostrace.py in a session of its own, with its TMPDIR
 inside the script's temporary directory, and with --replay for a replay: a line whose name has
-an @, whose trace is written in the short form of docs/trace-format.md. The script waits for
-the runs in the order it started them and learns that one failed when it waits for that one;
-from then on no run is started.
+an @, whose trace is written in the short form of docs/trace-format.md. For a line whose name
+starts with own/, the demo is made before any run starts, by demo_from_script of
+tools/trace/mkdemo.py from the file SCRIPT, tests/demos/ and the rest of the name with .txt
+added, into the script's temporary directory, and passed with --demo-file; its trace is written
+in full form, as for a line with no @. A SCRIPT that cannot be read or is refused gives exit 2
+and one line, `regen.sh: SCRIPT:LINE: REASON` or `regen.sh: SCRIPT: ` and the system's text.
+The script waits for the runs in the order it started them and learns that one failed when it
+waits for that one; from then on no run is started.
 Exit 1 when a checked line is not identical or on a signal noted before the signals are blocked
 at the end; 2 on a usage or corpus error or a failed run, with one line on stderr; the status of
 mkboot.sh when the boot floppy cannot be made or fails its check. Needs $DN3D_GAMEFILES. Builds
@@ -47,6 +52,7 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "tools", "trace"))
 from tracelib import short_line  # noqa: E402
+import mkdemo  # noqa: E402
 
 CORPUS = "tests/corpus.txt"
 BOOT = "build/boot.img"
@@ -146,12 +152,28 @@ def boot():
         raise Quit(st)
 
 
+def own_demos(tmp, kept):
+    """Write tmp/i.dmo for each line i of kept whose name starts with own/, from its script."""
+    for i, fields in enumerate(kept, 1):
+        if not fields[0].startswith("own/"):
+            continue
+        path = os.path.relpath(mkdemo.script_path(ROOT, fields[0]), ROOT)
+        try:
+            demo = mkdemo.demo_from_script(path)
+        except (mkdemo.Refused, OSError, UnicodeError) as e:
+            die(mkdemo.script_error(path, e))
+        with open(os.path.join(tmp, "%d.dmo" % i), "wb") as f:
+            f.write(demo)
+
+
 def start(tmp, i, fields):
     """Start run i in a session of its own: TMPDIR tmp/i, stderr tmp/i.log, trace tmp/i.trace."""
     name, version, demo, map_name, tics = fields
     args = ["python3", "tools/oracle/dostrace.py", "--version", version,
             "--map", map_name + ".MAP", "--demo", demo, "--tics", tics, "--timeout", "1800",
             "--boot", BOOT, "--out", os.path.join(tmp, "%d.trace" % i)]
+    if name.startswith("own/"):
+        args += ["--demo-file", os.path.join(tmp, "%d.dmo" % i)]
     if name.endswith("+grpcon"):
         args.append("--grpcon")
     if "@" in name:
@@ -304,6 +326,7 @@ def regen(argv, runs, tmp):
     # The temporary directory holds the new traces, the logs and each run's TMPDIR.
     tmp.append(make_tmp())
     kept = read_corpus(prefix)
+    own_demos(tmp[0], kept)
     boot()
     failed = supervise(tmp[0], kept, runs)
     if failed is not None:

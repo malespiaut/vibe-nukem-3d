@@ -12,7 +12,8 @@ duke3d.cfg beside this file as DUKE3D.CFG, the CD image and the boot floppy into
 directory, which is deleted at exit. QEMU's own temporary files go there too (TMPDIR). With
 --grpcon, GAME.CON and USER.CON of the copy are replaced by the files of those names in its GRP.
 With --replay, bytes 5 and 6 of the copy's demo, the volume and the level it plays counted from 0
-(RECON: GAME.C:8537 and 8538), are set from --map: E2L3.MAP gives 1 and 2.
+(RECON: GAME.C:8537 and 8538), are set from --map: E2L3.MAP gives 1 and 2. With --demo-file FILE,
+FILE is copied into the copy as the file --demo names; --demo-file with --replay is a usage error.
 
 addr/VERSION.json holds the link-time addresses of each EXE, found by disassembly (LE object
 bases: code 0x10000; data 0xd0000 / 0xc0000). head is the first bytes of domovethings(),
@@ -266,6 +267,8 @@ def prepare(a, tmp):
         for name in ('GAME.CON', 'USER.CON'):
             with open(os.path.join(cdrive, 'DUKE3D', name), 'wb') as f:
                 f.write(grp_file(os.path.join(cdrive, 'DUKE3D', 'DUKE3D.GRP'), name))
+    if a.demo_file:
+        shutil.copyfile(a.demo_file, os.path.join(cdrive, 'DUKE3D', a.demo))
     if a.replay:
         set_map(os.path.join(cdrive, 'DUKE3D', a.demo), a.map)
     counts = map_counts(grp_file(os.path.join(src, 'DUKE3D.GRP'), a.map))
@@ -317,6 +320,8 @@ def main():
                     help="replace GAME.CON and USER.CON of the install's copy by the GRP's own")
     ap.add_argument('--replay', action='store_true',
                     help="make the copy's demo play --map: bytes 5 and 6 set from it")
+    ap.add_argument('--demo-file',
+                    help="file copied into the install's copy as the file --demo names")
     ap.add_argument('--raw', help='also write the raw state stream here (large; for debugging)')
     ap.add_argument('--boot', default=os.path.join(HERE, '..', '..', 'build', 'boot.img'),
                     help='boot floppy of tools/oracle/mkboot.sh (default build/boot.img)')
@@ -329,6 +334,8 @@ def main():
         ap.error('DN3D_GAMEFILES is not set and --gamefiles is not given')
     if a.tics < 1:
         ap.error('--tics must be at least 1')
+    if a.demo_file and a.replay:
+        ap.error('--demo-file and --replay exclude each other')
     a.deadline = time.time() + a.timeout
     signal.signal(signal.SIGTERM, lambda *_: sys.exit('dostrace: terminated'))   # still clean up
     with tempfile.TemporaryDirectory(prefix='dn3d-oracle-') as tmp:
