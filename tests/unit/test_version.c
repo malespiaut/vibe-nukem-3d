@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // plat_sha1 and version.c. Usage: test_version version | messages | grps
-// Files are written in a directory made under TMPDIR and removed, also when an assertion fails.
-#define _POSIX_C_SOURCE 200809L // mkdtemp, rmdir
+// Files are written in a directory made under the directory for temporary files (TEMP on
+// Windows, TMPDIR elsewhere, /tmp without it). It is removed at the end, and on SIGABRT once
+// make_top has set the handler: a failed assertion removed it on Linux and under Wine, but under
+// Wine one of write_file, where the file is open, left it with that file in it.
+#define _POSIX_C_SOURCE 200809L // mkdtemp
 
 #include <signal.h>
 #include <string.h>
@@ -37,7 +40,11 @@ static void on_abort(i32 signal_number)
 
 static void make_top(void)
 {
+#ifdef _WIN32
+    const char *tmp = getenv("TEMP");
+#else
     const char *tmp = getenv("TMPDIR");
+#endif
     if (tmp == NULL) {
         tmp = "/tmp";
     }
