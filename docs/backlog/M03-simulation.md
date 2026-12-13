@@ -1500,6 +1500,21 @@ Settled from what its author raised (pull request 200):
   (`case 'y'`) and 8161 (`Error(2, "")`), run by `version_port`; 7081 and 7822, run by no test.
   Its breaks: each killed, but for `VOLUMEALL` as `== VERSION_1_5` and a change to the text of
   the success line from the SHA-1, which "Not tested by it" names.
+- M3-08 and M2-20 landed while the review of `f6c3711` ran, and that head no longer merged:
+  one conflict, in `CMakeLists.txt`. The author merged `48a1fbe` into the branch: the head is
+  `75abd20`, and `CMakeLists.txt` is the one file that is not git's own merge. In it
+  `game_version` stands in the link line of `duke3d`, after M2-20's block; `version_port` is
+  inside `if(NOT CMAKE_CROSSCOMPILING)`, after the tests of the tools, with a comment of its
+  own; `version`, `version_messages` and `version_grps` stay outside. M3-08's include moves
+  the lines of `game.c` named above by one (7082, 7215 to 7217, 7823, 8162).
+- The author's numbers on `75abd20`, to be compared with the review's: the command exits 0 in
+  528 seconds from a tree with no `build/` and in 481 on what that left: 4 of 4, 35 of 35, 120
+  of 120 each time; `python3 tools/trace/script.py 1.5` says `equal: 20 tables`; the cross
+  build of M2-20 with `DN3D_GAMEFILES` unset configures, builds and passes `ctest -L unit`,
+  21 of 21, `version` and `version_messages` among them, and of its 22 tests `version_grps`
+  is skipped and none is `version_port`. Not made again by the author on that head:
+  `covered.py`, the traces of base against head, the plays of the installs, the breaks, and
+  the parts of M2-20's command after `ctest`.
 
 ## M3-11 Demo files in the 1.5 format, both ways
 
