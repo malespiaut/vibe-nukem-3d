@@ -370,7 +370,12 @@ that `TMPDIR`; no trace is written.
 Not tested by it: `SIGTERM` and `SIGINT` (the table above; the change leaves their code as
 it is); a signal to the process group; a signal before the emulator starts or while the
 directory is deleted; a second signal; `script.py` and `regen.py`, which start the tool;
-the two runs of the script stopped by a signal to the script.
+the two runs of the script stopped by a signal to the script. Added after the first review:
+a signal once the directory is deleted, while the trace is written and Python ends; a signal
+to the script during its third run (read by the review: the script's directory goes, the
+tool and its emulator stay for at most the 300 seconds of `--timeout`); a tool that has
+ended before the script sends `HUP` (read by the review: `kill` fails under `set -e` and
+the script ends on the shell's message, without `selftest: FAIL:`).
 
 The pull request shows the script with its third run on the tool as `48a1fbe` has it, failing
 on the directory that is left, then passing with the change; the first of its commits adds
@@ -385,7 +390,9 @@ Settled from what its author raised (pull request 203):
   the emulator runs.
 - The docstring names `SIGTERM` and `SIGHUP` as handled once the directory is made, `SIGINT`
   where it is not ignored, and the moments it does not speak for: while the directory is
-  made or deleted, while the emulator is started or stopped, a second signal.
+  made or deleted, while the emulator is started or stopped, a second signal, and from the
+  end of the deletion on, while the trace is written and Python ends (added after the first
+  review, below).
 - The case "no process names that `TMPDIR`" is broken so that the two first runs still end:
   the kill of the emulator in `run` is skipped only while a `SystemExit` is handled. With
   that kill removed outright the emulators of the two first runs stay, three at once.
@@ -402,3 +409,32 @@ Settled from what its author raised (pull request 203):
 **By the coordinator**, 2026-12-13, on `48a1fbe` with the game files: the acceptance command
 exits 1 in 58 seconds. The script passes there with its three lines (`mkboot: build/boot.img
 ok`, `selftest: two runs in 57s`, and its last line); the line asked for is not among them.
+
+Changed after the first review (pull request 203, rejected on `b720fa4`), 2026-12-13:
+
+- The one reason, row 13: the docstring of `dostrace.py` says "Once the directory is made,
+  after SIGTERM or SIGHUP the emulator is stopped, the directory deleted and the exit status
+  is 1; after SIGINT, where it is not ignored, the same is done and the tool dies of the
+  signal", and leaves out four moments. A fifth is not among them. The review sent a first
+  signal to the tool alone after its directory was deleted and its trace written, while
+  Python ended (the tool ends 15 ms after the trace file is there): `HUP` 0.1 ms after it
+  gives exit status 0, `HUP` 2 and 5 ms after it death by signal 1, `TERM` death by signal
+  15, `INT` 0.1 ms after it exit status 0. In each run the `TMPDIR` is empty and no emulator
+  is left. This text shared the cause: its "Settled" gave the list of moments, without that
+  one.
+- The answer, in the docstring of `tools/oracle/dostrace.py` alone: the sentence gives its
+  limit for that moment too. From the end of the deletion on, the review saw the tool end
+  with status 0, with status 1 and by the signal, and the trace file whole and empty (status
+  1 and the empty file with a stand-in for the emulator); the directory was gone and no
+  emulator left. The docstring claims no status and no trace for a signal that comes then.
+  The words are the author's; the docstring of `tools/oracle/regen.py` names the like
+  moment ("nor while Python ends").
+- No change of the code and none of `selftest.sh`: the acceptance command and its cases
+  stand as they are.
+- Seen by the review with the tool of `b720fa4`, to be compared with a later one: the
+  command exits 1 on `1a13321` in 44 seconds and 0 on the head in 48 and 43, and 0 in the
+  merged tree of `09fefb7` in 46; five breaks of the four cases and of the handler, each
+  killed; 13 runs with `TERM`, `HUP` and `INT` at four moments while the directory is there,
+  each as the docstring says, nothing left; `dash -n` and `shellcheck -s sh` find nothing
+  on the new lines.
+

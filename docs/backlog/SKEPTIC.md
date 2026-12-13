@@ -299,6 +299,15 @@ Notes: <observations that are not on the list>
   17, and the verdict gives it as it is. A rise in another file, a warning more on another
   line, a count the issue does not give, or a long function more is those rows as before.
   (M3-04, M3-05.)
+- Where the diff touches no file that a build compiles or a trace test reads, and the verdict
+  says with which command that was seen, rows 2 and 3 and the trace tests of row 22 are
+  judged by the diff and no build of the game is made: step 3's and step 4's trace tests
+  and build directories are for the other diffs. The acceptance command still runs on
+  `base`, on `head` twice and in `merged`. (Pull request 203.)
+- Row 13 and the moments of a signal: a sentence that says what a tool does after a signal
+  is held at every moment the signal can come, the end of the tool included, when the tool
+  has removed what it made and Python puts the default handlers back. That stretch is no
+  edge of another limit: the sentence names it or is false there. (Pull request 203.)
 - The rules do not change under a running skeptic: it reads them at the commit it was given.
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.
