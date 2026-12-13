@@ -58,3 +58,58 @@ One line per tic, line 1 for tic 0, holding the CRC32 of the full line's text wi
 is about 130 bytes per tic, a short one 9. `tools/trace/tracediff.py A B` compares two traces in
 either form; a full trace is reduced to its short form when the other is short. Exit 0 if equal, 1 at
 the first divergent tic, 1 if the lengths differ, 2 with a usage line if not given two files. Against a short trace only the tic is named.
+
+## Script dump
+
+Code: `tools/trace/scriptlib.py` and `tools/trace/script.py`. Test: `tools/trace/test_script.py`.
+What the CON compiler leaves in memory, read at the entry of the first `domovethings()`: by the
+port with `DN3D_SCRIPT=FILE` (`Game/src/script_dump.c`, called at the top of `domovethings()`),
+by the oracle with `dostrace.py --script FILE`. One file, little-endian: three u32
+(`0x43534e44`, the address `script[]` has in the memory read, its size in words), then
+sections, each a name of 24 bytes padded with zeros, a u32 length and the bytes. The tables are
+those of the 1.5 EXE in its layout, 6144 entries for `actorscrptr[]` and `actortype[]`
+(`MAXTILES` of `RECON: BUILD.H:10`; the port's is larger). The dump is game data: `script.py`
+keeps it in a temporary directory it removes.
+
+Canonical form: in `script` and `actorscrptr`, a u32 `v` with `script <= v < script + 4 *
+20460` becomes `0x80000000 | (v - script) >> 2`, as for `temp_data` above. A CON constant that
+falls in the range of one side's addresses is turned too: the two sides then differ, and
+`script.py` says so. A header address of 0 says that the side wrote its pointer words as
+`0x80000000 | index` itself; the port does. `tests/script/1.5.txt` holds one line `NAME CRC32`
+per section (zlib CRC32 of its canonical bytes, 8 lowercase hex digits), made by
+`script.py 1.5 --oracle --write` from the EXE.
+
+| Section | Entries x bytes | EXE 1.5 | Instruction that names it | RECON: `GLOBAL.C` declares, `GAMEDEF.C` writes |
+|---|---|---|---|---|
+| `script` | 20460 x 4 | 0x13f0e8 | 0x3b2f5 `mov [0x13f0e8], eax` (`*script = scriptptr`) | 111; 8889 (`*script`), the rest through `scriptptr` |
+| `actorscrptr` | 6144 x 4 | 0x139088 | 0x3a43e `mov [edx*4 + 0x139088], eax` | 112; 5741, 5880 |
+| `actortype` | 6144 x 1 | 0x137888 | 0x3a5a7 `mov [eax + 0x137888], bl` | 115; 5881 |
+| `volume_names` | 4 x 33 | 0x185310 | 0x3a8b4 and 0x3a8fe, displacement 0x18530f | 62; 7368, 7378 |
+| `skill_names` | 5 x 33 | 0x189359 | 0x3a973 and 0x3a9bd, displacement 0x189358 | 63; 7391, 7401 |
+| `level_names` | 44 x 33 | 0x185398 | 0x3abd4 and 0x3ac24, displacement 0x185397 | 60; 7427, 7449, 7459 |
+| `level_file_names` | 44 x 128 | 0xee690 | 0x3aa39, displacement 0xee68f | 60; 7417 |
+| `partime` | 44 x 4 | 0xf0418 | 0x3ab02 `mov [edx*4 + 0xf0418], ecx` | 61; 7431 |
+| `designertime` | 44 x 4 | 0xee560 | 0x3ab7e `mov [edx*4 + 0xee560], ecx` | 61; 7438 |
+| `music_fn` | 44 x 13 | 0x185cf4 | 0x39e0b `mov [eax + 0x185cf4], dl` | 120; 5535, 5538 |
+| `env_music_fn` | 4 x 13 | 0x185f40 | 0x39e9d `mov [edx + 0x185f40], al` | 121; 5558, 5561 |
+| `fta_quotes` | 192 x 64 | 0x1594c8 | 0x3acfe `mov [ecx + edi + 0x1594c8], bh` | 47; 7478, 7488 |
+| `sounds` | 450 x 14 | 0x185f88 | 0x3adeb `mov [ecx + eax*2 + 0x185f88], dh` | 70; 7506, 7517 |
+| `soundps` | 450 x 2 | 0x184f8c | 0x3ae07 | 68; 7520 |
+| `soundpe` | 450 x 2 | 0x184c08 | 0x3ae24 | 68; 7523 |
+| `soundpr` | 450 x 1 | 0x187a22 | 0x3ae40 | 69; 7526 |
+| `soundm` | 450 x 1 | 0x187860 | 0x3ae5a | 69; 7529 |
+| `soundvo` | 450 x 2 | 0x185944 | 0x3ae77 | 68; 7532 |
+| `betaname` | 1 x 80 | 0xee510 | 0x3a821 `mov [ebx + 0xee510], ch` | 58; 7344, 7347 |
+| `startup` | 31 x 4 | see below | 0x3af2b to 0x3b05a, the cases of the jump table at 0x396e4 | 7601 to 7657 |
+
+`startup` holds, as u32, the 30 values `gamestartup` sets in the order of its parameters
+(`RECON: GAMEDEF.C:7591-7663`), then `labelcnt`; a `char` is zero-extended, a `short` and a
+`long` sign-extended. Addresses of the EXE, each the operand of the store of its case:
+`ud.const_visibility` 0x189983 (0x3af2d), `impact_damage` 0x187850, `max_player_health` 0x187844,
+`max_armour_amount` 0x18783c, `respawnactortime` 0xd8338, `respawnitemtime` 0xd833c,
+`dukefriction` 0xd8360, `gc` 0x187840, `rpgblastradius` 0x184bbc, `pipebombblastradius` 0x184bc4,
+`shrinkerblastradius` 0x184bb0, `tripbombblastradius` 0x184bc0, `morterblastradius` 0x184bd0,
+`bouncemineblastradius` 0x184bb4, `seenineblastradius` 0x184bc8, `max_ammo_amount[1]` to `[9]` and
+`[11]` from 0x15e328 (0x3aff4 and 0x3afe2), `camerashitable` 0x189d6d (1 byte), `numfreezebounces`
+0xd836c, `freezerhurtowner` 0xd8364 (1 byte), `spriteqamount` 0xd8334 (2 bytes), `lasermode`
+0x189d6a (1 byte), `labelcnt` 0x187824 (0x39888).
