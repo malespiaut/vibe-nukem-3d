@@ -2415,26 +2415,29 @@ header gives `<assert.h>` to the files that include it. The compiled code stays 
   `plat_types.h`. In `menues.c` it is the library's: `plat_file.h` comes first and `duke3d.h`
   after it.
 
-**What a build reads of `unix_compat.h`.** Measured on 2026-12-13 at `57d788e`, GCC 16.2.1,
-glibc: each definition and each include was taken out in turn, top to bottom, and left out
-when the tree still built and its 40 objects were the same bytes. Fourteen are read:
+**What a build reads of `unix_compat.h`.** Measured on 2026-12-13, GCC 16.2.1, glibc, at
+`57d788e` and again at `bd573be`, the head of M2-16's pull request before its merge: each
+definition and each include was taken out in turn, top to bottom, and left out when the tree
+still built and its 40 objects were the same bytes. Both times fourteen are read. The last
+column is from `bd573be`, with a build that goes on after an error
+(`cmake --build build -j8 -- -k`): the files in which the compiler reports one.
 
-| Line | What | The build fails in |
+| Line | What | Errors in |
 |---|---|---|
 | 13 | `PLATFORM_SUPPORTS_SDL`, no value | `display.c`, at its `#error` |
 | 17 | `kmalloc(x)`, which is `malloc(x)` | `filesystem.c` |
-| 18 | `kkmalloc(x)`, which is `malloc(x)` | `engine.c` |
+| 18 | `kkmalloc(x)`, which is `malloc(x)` | `engine.c`, `tiles.c` |
 | 20 | `kkfree(x)`, which is `free(x)` | `display.c`, `engine.c` |
 | 28 | `FP_OFF(x)`, the pointer `x` cast to `int32_t` | `engine.c` |
-| 30-32 | `max(x, y)`, the larger of the two | `engine.c` |
-| 34-36 | `min(x, y)`, the smaller of the two | `engine.c` |
-| 38 | `<inttypes.h>` | `platform.h` itself, line 24 |
+| 30-32 | `max(x, y)`, the larger of the two | `engine.c`, `tiles.c` |
+| 34-36 | `min(x, y)`, the smaller of the two | `engine.c`, `filesystem.c` |
+| 38 | `<inttypes.h>` | `platform.h` itself (line 24), `fixedPoint_math.h`, `fixedPoint_math.c`, `network.h`, `network.c` |
 | 39 | `__int64`, which is `int64_t` | `draw.c` |
 | 41 | `O_BINARY`, which is 0 | `engine.c`, `filesystem.c` |
-| 52 | `stricmp`, which is `strcasecmp` | `config.c` |
-| 60 | `<unistd.h>` | `filesystem.c` (`close`, `lseek`, `read`) |
-| 61 | `<fcntl.h>` | `filesystem.c` (`open`, `O_RDONLY`) |
-| 63 | `<string.h>` | `filesystem.c` (`memset`, `strncpy`) |
+| 52 | `stricmp`, which is `strcasecmp` | `config.c`, `game.c`, `keyboard.c`, `menues.c` |
+| 60 | `<unistd.h>` | `filesystem.c` (`close`) |
+| 61 | `<fcntl.h>` | `filesystem.c` (`O_RDONLY`) |
+| 63 | `<string.h>` | `filesystem.c`, `tiles.c` (`memset`, `strcpy`, `strncpy`) |
 
 Eleven are not: `<stdlib.h>` (15), `kfree` (19), `UDP_NETWORKING` (43), `PLATFORM_UNIX` (45,
 which the command line defines), `strcmpi` (53, which `G/dukeunix.h:60-62` defines), `S_IREAD`
@@ -2469,10 +2472,14 @@ which the command line defines), `strcmpi` (53, which `G/dukeunix.h:60-62` defin
   154 warnings from the compiler both times. `baseline.py --check` and `style.py --check`:
   `not worse`.
 - Without the line in `menues.c`, `menues.c.o` differs, and no other object.
+- The same change on `bd573be`, with `bincmp.sh bd573be HEAD` as the first part of the
+  command: exit 0 after 90 seconds, `bincmp: 364 objects equal`, the 22 cases,
+  `licences: no finding in 318 files`; `baseline.py --check` and `style.py --check`:
+  `not worse`. The run before the change was not made again there.
 
-Known before it starts: the table was measured on the tree before M2-16, which takes `open`,
-`read` and `lseek` out of `filesystem.c`. The coordinator measures it again on the tree with
-M2-16 before this issue starts, and the table then says what `platform.h` holds.
+Known before it starts: M2-18 takes `close` out of `filesystem.c`, the one name for which
+the table has `<unistd.h>`. This issue writes the four includes of the table whichever of
+the two lands first; what `platform.h` needs after M2-18 was not measured.
 
 - Tested by the acceptance command: the compiled code, object by object (a definition with
   another meaning, a missing one, the line of `menues.c`); the five files; a header that
