@@ -2127,6 +2127,30 @@ on `printf`, `getenv`, `exit` or the allocator; a rule that the game includes th
 the platform layer; the files of `tools/` and `tests/` beyond the SDL rule; the 1.3D and 1.4
 lines.
 
+Settled from what its author raised (pull request 194):
+
+- The self-test runs the base first and then the 57 cases: 58 runs, a line for each, and the
+  line `self-test passed`, which are the 59 lines measured. The base is none of the 57.
+- A line of the allowance file that holds white space alone is not empty: it is a row with
+  fewer than four fields, one line on stderr and exit 2. `tools/check/style.py` reads such a
+  line of its own file as no row; the two tools differ there, and no case has such a line.
+- A backslash at the end of a line inside a string literal or a character constant: the
+  literal ends before it, the backslash stays as it is, and the next line is read as code. A
+  `//` comment alone goes on over a line end. No case has it.
+- The rule `call` takes a whole identifier, so a letter or `_` before a name of the list
+  makes another identifier, which the list lacks. "Does not stand after a letter, digit or
+  `_`" is its own check for the digit alone (the case "name after a digit"). A break of the
+  letter and `_` parts of that check changes no result: it is no survivor of a tested thing.
+  For the rule `sdl` all three parts of the check count.
+- The author's numbers, to be compared with the review's, on `91da252` (the change is
+  `e766807`, then the merge of `cbe33fb`, which moved in `docs/` alone): the command exits 0
+  in 166 seconds from a tree with no `build/` and in 145 on what that left, with `self-test
+  passed`, `layers: no finding in 100 files`, `100% tests passed out of 22` and `bincmp: 372
+  objects equal`; before the change it exits 2 (no `layers.py`). 94 breaks of the tool, each
+  failing the self-test; seven were made a second time, three because their text stands
+  twice in the tool (the list of names is copied in the self-test) and four because their
+  first form changed nothing a case sees.
+
 ## M2-12 Builds on three systems on GitHub
 
 - Kind: non-simulation
