@@ -456,3 +456,53 @@ Settled from what its author raised in its answer (pull request 203, head `b56ff
   `1a13321` exit 0. `layers.py` and `tools/backlog/check.py` were run on `b720fa4` alone.
   The breaks are those of `b720fa4`.
 
+Changed after the second review (pull request 203, rejected on `b56ff82`), 2026-12-13:
+
+- The one reason, row 13 again, on the same sentence of the docstring at a moment it does
+  not name: while `make_boot` writes the boot floppy (`mtype`, then `mcopy`), the directory
+  made and the emulator not started. The review sent one `HUP` to the tool alone 0 to 6
+  milliseconds after `boot.img` was there, 1677 times on 1.3D and 1400 times on 1.5. Three
+  tools hung (no output, no status, the directory left with the copy of the install; one
+  still ran 113 seconds after the signal with `--timeout 100`; stopped, they stood at `with
+  self._waitpid_lock:` of `subprocess.py`), and four went on as if no signal had come
+  (`Exception ignored while calling deallocator` or `weakref callback`, with `SystemExit:
+  dostrace: terminated` under it; the trace written, exit status 0). The other 3070 ended
+  with status 1 and an empty `TMPDIR`.
+- The cause is Python's and no place in the tool: an exception that a signal handler raises
+  inside a destructor or a callback is printed and dropped, and one raised just after
+  `subprocess` has taken its lock leaves the lock taken. A list of moments stays short of
+  it, and this text shared the fault twice by giving such a list. The handler is not
+  changed here: the like of it serves `SIGTERM` on the base, and a handler that does the
+  cleaning itself is another change with tests of its own, which no issue has.
+- The docstring says what the tool does and that it is a best effort. From "Once the
+  directory is made" to "no exit status and no trace is claimed." its words become these,
+  word for word, the line breaks the author's: "Before it makes the directory, the tool
+  gives SIGTERM and SIGHUP a handler that raises SystemExit; SIGINT is left to Python, which
+  raises KeyboardInterrupt where the signal is not ignored. The exception is a best effort
+  to stop the emulator and delete the directory on the way out, and no guarantee. Python
+  can drop it (raised in a destructor or a callback: the tool goes on) or hang on it (raised
+  inside a lock of subprocess), and it can come while the directory or the emulator is set
+  up or taken down, while another signal is handled, or when the tool ends: what is left
+  then, and the exit status, are not claimed. selftest.sh sends one SIGHUP once the
+  emulator's file ram is there and fails unless the exit status is not 0, no trace is
+  written and nothing is left." This replaces what "The change", both "Settled" parts and
+  the first "Changed" part say of the docstring's words; what they say of the code and of
+  `selftest.sh` stands.
+- Held against the code of `b56ff82` by the coordinator: the loop that gives `SIGTERM` and
+  `SIGHUP` the handler `sys.exit('dostrace: terminated')` stands before `with
+  tempfile.TemporaryDirectory`; the file names `SIGINT` in its docstring alone; the third
+  run of `selftest.sh` waits for a file `ram`, sends `HUP`, and fails on a status of 0, on
+  what is left in its `TMPDIR`, on a process that names it and on a file written. The two
+  things Python can do are the review's runs above.
+- No other line of `dostrace.py` changes and no other file. The pull request's text says of
+  signals what the docstring says, gives the review's numbers as the review's, and lists as
+  not checked: `TERM` and `INT` in those windows, another Python.
+- From the review, left as they are: the command does not reach the moment (it sends `HUP`
+  once `ram` is there) and passed in each run: exit 1 on the base in 45 seconds, exit 0 on
+  `b56ff82` in 47 and in 42, and in the merged trees of `0b04f22` and `3af44c3` in 47. Twice
+  of the 3070 an emulator of the tool's group still ran when the tool had ended with status
+  1: the signal came while the emulator was started. `q.wait()` in the `finally` of `run`
+  takes the same lock of `subprocess` (read, not run). Known and left: the tool can hang
+  with its directory when a signal comes in such a window; `timeout -k` around a run ends
+  it, and the directory stays.
+

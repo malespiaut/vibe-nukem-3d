@@ -315,6 +315,13 @@ Notes: <observations that are not on the list>
   signal the program raises itself, the `SIGABRT` of a failed assertion: a sentence on what
   a handler removes is held at each place an assertion can fail, a file open or not, on each
   system it names. (Pull requests 203, 200.)
+- A sentence may give its limit by kind in place of a list of moments: it says that what it
+  describes is a best effort and by what it fails (Python dropping an exception raised in a
+  destructor, a file that is open under Wine). A run that shows a failure of a kind it names
+  is then a note. How far to look: the moments the skeptic can name from the code (each call
+  that waits, each step that sets up or removes something). A search by random timing is not
+  asked; what one finds rejects a sentence that gives no limit of that kind, and is a note
+  under one that does. (Pull request 203: 7 of 3077 hang-ups, in windows of microseconds.)
 - "Writes outside what it says it writes" (the bound of rows 13 and 21) is said of the
   change's own writes. A file the interpreter or a library writes for an environment
   variable of its own (`SSLKEYLOGFILE`, `PYTHONPYCACHEPREFIX`) is a note. (Pull request 201.)
