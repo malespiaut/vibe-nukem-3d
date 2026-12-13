@@ -769,16 +769,348 @@ cannot run before they are gone.
 
 ## M3-10 Version from the data, not from guesses
 
-- Kind: non-simulation
-- Depends: M1-10
-- Traces: unchanged
-- Acceptance: `sh -c 'cmake --build build -j && ctest --test-dir build -L "unit|retail" --output-on-failure'`
+- Kind: fix
+- Depends: M1-10, M1-13, M1-16, M2-08
+- Traces: unchanged: what is removed asks and prints, and the macros keep their 1.5 values
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -R "^version" --no-tests=error --output-on-failure && ctest --test-dir build -L "unit|retail|selfframes|own" --no-tests=error --output-on-failure && ctest --test-dir build -L replay -j8 --no-tests=error'`
 - Runs on: data
 
-`Game/src/version.c`: the version is an enum chosen from the sha1 of the GRP (the four in
-`tools/ci-runner/preflight.sh` plus shareware 1.3D later), with a command-line switch to force it.
-Remove xDuke's identification by CRC and by compiled CON size and its question on standard input
-(`G/gamedef.c:1585-1637`, `FIX_00022`). Unknown data: refuse with a message. Unit test on the table.
+Goal: the port takes the version of the game data from the SHA-1 of the base GRP, against a table
+of three rows (registered 1.3D, 1.4, 1.5), or from the switch `/y`. A GRP no row names is refused
+with one message and exit status 2. Nothing is asked on standard input to decide it. The tree
+decides today by the CRC32 of the GRP, by the names of four files inside it, and by the size of the
+compiled CON files, and it asks three kinds of question (below). This issue replaces those with the
+table and removes them. What differs between the versions is M4's, M8's and M9's: this issue
+decides and stores the version, and changes no behaviour of the original on any of the three
+installs.
+
+Kind: a fix toward vanilla, as M3-12 is. What is removed stands partly in simulation files (the
+block at the end of `loadefs`, and three macros of `duke3d.h` that simulation code reads) and is
+no line of the original (`RECON:` lines below). No corpus demo shows a difference: on the 1.5
+data the removed code prints, asks nothing and writes no simulation state. The proof is those
+`RECON:` lines (AGENTS.md section 5) and traces that are the same bytes as before (row 3 of
+`docs/backlog/SKEPTIC.md`). The new code (the hash, the table, the switch, the refusal) is
+outside the simulation and has tests of its own: the review breaks each thing under "Tested by
+the acceptance command" once (row 10). The proof of a refactor cannot be given: `covered.py`
+names six changed lines no play runs, all outside the simulation (the command line, its help,
+the refusal in `main`, a netgame packet).
+
+**What the tree has**, at `d95c416`. Measured on 2026-12-13, GCC 16.2.1. `G/` is `Game/src/`,
+`E/` is `Engine/src/`. No file of `Game/`, `Engine/` or `Platform/` differs between `d95c416`
+and `3655f9a`: the line numbers below hold there.
+
+Where the tree decides which version the data is, or asks:
+
+- `G/game.c:8164-8206`, in `main`: four names looked up in the GRP with `kopen4load`
+  (`DUKEDC9.MAP`, `DUKESW.BIN`, `E4L11.MAP`, `E3L11.MAP`) set `grpVersion`.
+- `G/game.c:8208-8233`: `groupefil_crc32[0]`, the CRC32 that `E/filesystem.c:145-151` takes over
+  the whole GRP, against four constants (`G/duke3d.h:105-108`). A match prints `GRP identified
+  as: NAME`. No match prints the four official CRC32 and sizes and asks `Do you want to continue
+  anyway? (Y/N)`, read with `getch()` (`G/dukeunix.h:84` defines it as `getchar`). `n` ends the
+  program with `Error(EXIT_SUCCESS,"")`: status 0.
+- `G/gamedef.c:1607-1610`, in `loadefs`: the size of the compiled CON (`ud.conSize[0] == 16208`
+  and `labelcnt == 1794`) turns `conVersion` from 15 into 14; then `Con version: Looks like v%d`.
+- `G/gamedef.c:1612-1666`: three more questions (`Reload normal GRP internal *.CON files?
+  (Y/N)`), each when `conVersion` differs from what the GRP's CRC32 says, each read with
+  `getch()`.
+- `G/gamedef.c:1387`: `conVersion = 15` when the 26th parameter of `gamestartup` is a number. This
+  guesses from the CON content, not from the data: it stays here and goes with the guessed 1.3
+  constants of M3-17 (`G/gamedef.c:1380-1477`).
+- `G/duke3d.h:110-114`: `VOLUMEONE` is `getGRPcrc32(0)==CRC_BASE_GRP_SHAREWARE_13`, `VOLUMEALL`
+  the CRC32 of 1.3D or `conVersion == 13` with none of the three others, `PLUTOPAK` neither of
+  those.
+
+Readers, counted with `git grep -cw NAME d95c416 -- Game/src Engine/src`: `VOLUMEONE` 47 uses in
+`actors.c` 8, `config.c` 1, `game.c` 14, `menues.c` 17, `player.c` 5, `premap.c` 2 (and its two
+lines in `duke3d.h`); `PLUTOPAK` 16 in `game.c` 5, `menues.c` 10, `sector.c` 1; `VOLUMEALL` 1 in
+`game.c`; `conVersion` 15; `grpVersion` 10 (two read it into a packet byte, `G/game.c:7843`,
+`G/cvar_defs.c:208`); `getGRPcrc32` 4 in `gamedef.c`.
+
+What the port does, started on each install of `gamefiles/` with this change not made. How: a new
+directory with links to the install's GRP as `duke3d.grp`, to its CON files that sit beside the
+GRP, and to its `DEMO1.DMO`, a copy of `tools/oracle/duke3d.cfg`, the command line `/ddemo1`,
+`SDL_VIDEODRIVER=dummy`, `SDL_AUDIODRIVER=dummy`, standard input from `/dev/null`, output
+read from a file, the port killed after 25 seconds. No window opened. The 1.3D installs have no
+CON file beside the GRP other than their own.
+
+| Install | SHA-1 of its GRP | What `d95c416` does |
+|---|---|---|
+| 1.5 | `4fdef855...` | CRC32 matches: `GRP identified as: ATOMIC 1.5`; plays the three demos |
+| 1.4, its CON files beside the GRP | `61e70f88...` | `GRP identified as: PLUTONIUM 1.4`; `Con version: Looks like v15` (64832 bytes, 1795 labels); asks `Reload normal GRP internal *.CON files? (Y/N)` and waits |
+| 1.4, the GRP alone | `61e70f88...` | the same question (64840 bytes, 1794 labels: the size test wants 16208 words and fires on neither CON set) |
+| registered 1.3D | `3d508eaf...` | `GRP identified as: FULL 1.3D`; `Con version: Looks like v13`; plays no demo: `demo1.dmo is a demo version 1. We want v. 27, 28, 29 or 119` |
+| shareware 1.3D | `5166d6e4...` | CRC32 912E1E8D is none of the four (the tree's shareware constant has 11035779 bytes, this GRP 10442980): `The content of your original BASE *.GRP is corrupted`, asks `Do you want to continue anyway? (Y/N)` and waits; answered `y`, it stops at the compile of its own `GAME.CON` |
+| a 16-byte GRP made for the test | `3121a752...` | the same question |
+
+"Waits": the port was still in its read of standard input when it was killed, 25 seconds
+(exit 124) or 27 (exit 137) after it started. The 1.4 and 1.3D lines of the original EXEs do not
+ask any of this.
+
+**What the originals do.** Each DOS EXE is one version and chooses nothing at run time.
+`RECON:` builds an EXE from `MAKEFILE` with `appver_exedef` set once (`MAKEFILE:10-14`,
+`DOBUILD.BAT:30`), which sets `APPVER_DN3DREV` to one of the dates of `GAMEVER.H:12-31`; the
+game files define `VOLUMEALL` and `PLUTOPAK` and leave `VOLUMEONE` out (`RECON: DUKE3D.H:42-45`).
+`loadefs` ends by printing `Code Size` (`RECON: GAMEDEF.C:8954-8967`) and asks nothing about a
+version. It does ask one thing on a CON file with errors (`RECON: GAMEDEF.C:8929-8950`): the tree
+dropped that question as `FIX_00071`; it is not this issue's. The 1.3D EXE was not read for this
+issue. The choice of a version at run time is the project's (`docs/DIRECTION.md`, decision 5).
+The command line of the original answers a letter it does not know with its help and `exit(0)`
+(`RECON: GAME.C:7212-7216`).
+
+**The table.** The version is the SHA-1 of the base GRP alone, not of the GRP and the CON files.
+The EXE does not look at its CON files either, a user may edit them, and the 1.4 install has CON
+files beside the GRP that are not the GRP's, which the EXE reads first (evidence 1e, M4-01): one
+GRP, two CON sets, one version. A known GRP with other CON files is that version, and the CON
+files are compiled as they are. The SHA-1 of the four GRPs of `gamefiles/`, by `sha1sum` on
+2026-12-13:
+
+| Version | Name | File under `gamefiles/` | SHA-1 | Bytes | In `preflight.sh` |
+|---|---|---|---|---|---|
+| `VERSION_1_3D` | `1.3d` | `1.3d/c-drive/DUKE3D/DUKE3D.GRP` | `3d508eaf3360605b0204301c259bd898717cf468` | 26524524 | yes |
+| `VERSION_1_4` | `1.4` | `1.4/c-drive/DUKE3D/DUKE3D.GRP` | `61e70f883df9552395406bf3d64f887f3c709438` | 44348015 | yes |
+| `VERSION_1_5` | `1.5` | `1.5/c-drive/DUKE3D/DUKE3D.GRP` | `4fdef8559e2d35b1727fe92f021df9c148cf696c` | 44356548 | yes |
+| none yet | | `1.3d-sw/c-drive/DUKE3D/DUKE3D.GRP` | `5166d6e4dbba2b8abb2fda48257f0fcbdbf17626` | 10442980 | no |
+
+`preflight.sh` has three GRP lines, not four: the old text of this issue counted four. Shareware
+1.3D has no row here: the tree has no checksum of the file that M9-01 will download, and
+`VOLUMEONE` has 47 readers whose shareware behaviour M9-03 decides from the shareware EXE. Its
+row, its enum value and the meaning of `VOLUMEONE` come together there. Until then the shareware
+GRP is unknown data. It starts no better with `/y1.3d` than it did before: `d95c416`, asked
+`(Y/N)` and answered `y`, and this change with `/y1.3d`, both stop at the compile of the GRP's own
+`GAME.CON` (`ERROR in CON(GAME.CON)`, exit status 0).
+
+"Unknown data": the base GRP, the first `duke3d*.grp` that `findGRPToUse` finds
+(`G/game.c:8059-8094`, unchanged), whose SHA-1 is no row of the table or which cannot be read to
+its end. Group files given with `/g` are not looked at. The port then prints two lines on
+standard output and exits with status 2, as `Error(2, "")` does, before it opens a window, a sound
+device or a CON file. The status is the one M7-01 gives for the missing GRP. The lines, with
+NAME the file's name as `findGRPToUse` gave it and SHA1 its 40 lowercase hex digits:
+
+- `Unknown game data: NAME has SHA-1 SHA1.`
+- `The versions are 1.3d, 1.4 and 1.5. To play it as one of them, give /y and its name, as /y1.5.`
+
+A GRP that cannot be read gets one line, `Cannot read the game data file NAME.`, and status 2. A
+success prints one line, `Game version 1.5, from the SHA-1 of NAME.` The text claims that the
+GRP was read and that the SHA-1 and the name are those; the message does not claim the file is
+genuine, complete or the one the user meant.
+
+**The switch.** `/yVERSION`, with the name attached as `/gFILE` and `/xFILE` take theirs: `1.3d`,
+`1.4` or `1.5`, lower case, nothing else. `y` is no case of the original's `checkcommandline`
+(`RECON: GAME.C:7217-7490`), which answers it with its help: the switch is the project's own
+(`docs/DIRECTION.md`, decision 5, "with a switch to override") and when it is absent the port does
+what it did. It overrides for unknown data too, and for known data: the GRP is not read then, and
+`/y1.4` on the 1.5 GRP plays the 1.5 data as 1.4. A bad value (`/y1.6`, `/y`, `/y1.3D`) prints
+`/yTEXT is not a game version. The versions are 1.3d, 1.4 and 1.5.` and exits with status 2. When
+`/y` is given twice, the last counts, as with the other switches. `comlinehelp` gains one line,
+`/yVERSION`, after `/xFILE`.
+
+**SHA-1.** AGENTS.md section 2 forbids a new dependency, so the hash is written here:
+`Platform/src/plat_sha1.c` and `plat_sha1.h`, in the library `plat`. It is a pure function of
+bytes, as `plat_crc32` of `plat_frame.c` is, and `plat` is below `Game`, so that `Engine` can use
+it later (the handshake of M10 compares data checksums). `Game/src/version.c` reads the GRP
+through `plat_open`, `plat_read` and `plat_close` (M2-08), in chunks of 16384 bytes on the stack,
+at most 65536 chunks: no allocation, a loop with a bound. It opens with `O_RDONLY` alone: the
+binary mode Windows needs is `plat_open`'s own, which M2-20 gives it.
+Vectors, from FIPS 180-4 and RFC 3174, checked here with `sha1sum`:
+
+| Message | SHA-1 |
+|---|---|
+| the empty message | `da39a3ee5e6b4b0d3255bfef95601890afd80709` |
+| `abc` | `a9993e364706816aba3e25717850c26c9cd0d89d` |
+| `abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq` (56 bytes) | `84983e441c3bd26ebaae4aa1f95129e5e54670f1` |
+| one million `a` | `34aa973cd4c4daa4f61eeb2bdbad27316534016f` |
+
+**The interface.** `Game/src/version.h`, in the library `game_version` (new, with the new-file flags
+of `NEW_C_OPTIONS`; `duke3d` links it after `Game` and before `plat`; `CMakeLists.txt` adds
+`plat_sha1.c` to `plat`):
+
+| Name | Result |
+|---|---|
+| `enum version` | in order of release: `VERSION_NONE` (0), `VERSION_1_3D`, `VERSION_1_4`, `VERSION_1_5`. The numbers are never stored |
+| `struct version_result` | `{ b32 ok; enum version version; }`, 8 bytes |
+| `enum version game_version` | what the game plays; `VERSION_NONE` until `version_select` says yes |
+| `version_from_sha1(const u8 *digest)` | the row of a 20-byte digest, `ok` 0 for none |
+| `version_from_name(const char *name)` | `ok` 1 for the three names of `version_name`, 0 for any other text |
+| `version_from_grp(const char *path, char *hex)` | the row of the SHA-1 of the file; `hex` gets its 40 digits and a zero byte, or `""` when the file cannot be read to its end |
+| `version_name(enum version)` | `1.3d`, `1.4`, `1.5`; `none` for `VERSION_NONE` |
+| `version_select(const char *grp_path, const char *forced_name)` | sets `game_version` from `forced_name` when it is not NULL, else from the file; prints the line above; 0 after printing why not, with `game_version` unchanged |
+
+The order of the enum is for "1.4 or later" as one comparison, as `APPVER_DN3DREV >=` of `RECON:`
+is (`GAMEVER.H:12-19`); M4's branches (`spawn`, the demo version of M4-04, the CON files beside
+the GRP of M4-01) read `game_version` and need nothing else. M9-03 inserts its value after
+`VERSION_1_3D`. The result types and the functions are `ATTR_MUST_USE`.
+
+**The change, file by file.**
+
+- `Platform/src/plat_sha1.h`, `plat_sha1.c`: new. `plat_sha1_init`, `plat_sha1_update`,
+  `plat_sha1_final` (it resets the state).
+- `Game/src/version.h`, `version.c`: new. The table holds the three digests as 40-character
+  strings, so that they can be searched for in `tools/ci-runner/preflight.sh`; a comment says the
+  digests are the ones of that file, which is a statement of the code, not checked by a tool.
+- `Game/src/duke3d.h`: `#include "version.h"`. `extern ... grpVersion`, the enum `UNKNOWN_GRP`
+  to `DUKEITOUTINDC_GRP`, the comment on `FIX_00022` and the three macros go. Their replacements:
+  `VOLUMEONE (0)`, `VOLUMEALL (game_version == VERSION_1_3D)`,
+  `PLUTOPAK (game_version >= VERSION_1_4)`, with a comment that no row is shareware yet. Stay:
+  the four `CRC_BASE_GRP_*`, `MAX_KNOWN_GRP`, `crc32_t`, `crc32lookup`, `conVersion`.
+- `Game/src/game.c`: `grpVersion2char` goes (no caller). `load_duke3d_groupfile` fills a buffer
+  of `main` with the GRP's path. The block from `FIX_00022` to the question (`G/game.c:8161-8233`)
+  goes. `checkcommandline` gets `case 'y'` that keeps the text after the letter, and the line of
+  `comlinehelp`. After `checkcommandline`, `main` calls `version_select` and ends with
+  `Error(2, "")` when it says 0. `buf[1] = grpVersion` becomes `game_version`. The unused
+  `kbdKey` goes with its use.
+- `Game/src/gamedef.c`: `G/gamedef.c:1607-1666` goes (the size test, `Con version: Looks like`,
+  the three questions), and `kbdKey` of `loadefs`. `ud.conSize[0]` is still set: packets read it.
+- `Game/src/global.c`: `grpVersion` goes. `Game/src/cvar_defs.c`: `tempbuf[1] = game_version`.
+- `Engine/src/filesystem.c`, `filesystem.h`: `getGRPcrc32` goes, no caller left.
+- `CMakeLists.txt`: the library `game_version`, `plat_sha1.c`, `test_version` with its three tests,
+  `version_port`, the link line.
+- `tests/unit/test_version.c`, `tests/unit/test_version_port.py`: new.
+- No other file. `tools/trace/port.py`, the workflows and `preflight.sh` stay: the GRPs the
+  port is started on are the three rows.
+
+Packets: the byte a netgame sends in packet 6 was `grpVersion`, a number of 0 to 4 read off four
+file names, and is now `game_version`, 1 to 3. The receiver compares it with two obsolete numbers
+only (`G/game.c:642`). No test sends it. M10 replaces the packets.
+
+**The cases of the unit test** (CTest label `unit`, each test a case list of `test_version`, a
+binary of `tests/unit/test_version.c`; `version_grps` has label `retail`).
+
+`version`:
+
+- SHA-1 of the four messages of the table above, and of `abc` given in three updates of one byte,
+  after the state was reset by the digest of the million `a`.
+- `version_from_sha1`: the three rows give 1.3D, 1.4, 1.5 with `ok` 1. No row, `ok` 0 and
+  `VERSION_NONE`: the 1.5 digest with its last hex digit `c` made `d`; with its first digit `4`
+  made `5`; the shareware digest `5166d6e4dbba2b8abb2fda48257f0fcbdbf17626`; twenty zero bytes.
+- `version_from_name`: `1.3d`, `1.4`, `1.5` give their versions; `""`, `1.3D`, `1.5 ` (a trailing
+  space), `1.6`, `none`, `1.3d-sw` give `ok` 0. `version_name` of the four values: `none`,
+  `1.3d`, `1.4`, `1.5`. `VERSION_1_3D < VERSION_1_4 < VERSION_1_5`.
+- `version_from_grp` on files the test writes: `abc` (3 bytes): `ok` 0, `hex` is the SHA-1 of
+  `abc`; 40000 bytes, byte i being i mod 251 (two full chunks and a short one):
+  `a42317f69804ad9363a0e993c601e2a1f02fb990`; no byte: the SHA-1 of the empty message; the file
+  removed: `ok` 0 and `hex[0]` is 0; the directory `.`: the same.
+
+`version_messages`: `version_select` is called on a file of the test's own with `abc` in it
+and prints, in this order and with nothing between, the lines the regular expression of
+`CMakeLists.txt` names: no switch: the two lines of unknown data, with that file's name and
+`a9993e364706816aba3e25717850c26c9cd0d89d`, result 0; `/y1.6`: `/y1.6 is not a game version. ...`,
+0; the empty text: `/y is not a game version. ...`, 0; `1.4`: `Game version 1.4, as /y says.`, 1
+and `game_version` is `VERSION_1_4`; the file removed and no switch: `Cannot read the game data
+file NAME.`, 0; `1.3d` with the file removed: `Game version 1.3d, as /y says.`, 1. In each 0
+case `game_version` is as it was before the call. The last line the test prints is `messages ok`;
+the expression needs it, since `PASS_REGULAR_EXPRESSION` makes CTest ignore the exit status.
+
+`version_grps` (needs `DN3D_GAMEFILES`; without it the test prints `DN3D_GAMEFILES is not set; no
+GRP read` and exits 77, which CTest reports as skipped): for `1.3d`, `1.4` and `1.5` under
+`$DN3D_GAMEFILES/V/c-drive/DUKE3D/DUKE3D.GRP`, `version_from_grp` gives `ok` 1 and the version of
+the name, and `version_select` sets `game_version` to it.
+
+`version_port` (`tests/unit/test_version_port.py DUKE3D`): in a new directory a `duke3d.grp` of
+the 16 bytes `KenSilverman` and four zero bytes, SHA-1 `3121a752b7623b6f78757a32ac7b10e3179abcd0`.
+`duke3d` is started there with SDL's dummy drivers, a pipe on standard input that is held open and
+never written to, and a kill after 20 seconds. No argument: exit 2 and the two lines of unknown
+data, with `duke3d.grp` and that SHA-1. `/y1.6`: exit 2 and the line of the bad name. `/y1.5`:
+the line `Game version 1.5, as /y says.` and no `Unknown game data`; what the port does after that
+line is not tested.
+
+**Measured**, 2026-12-13, GCC 16.2.1, `nice -n 19`, a shared and loaded machine, base `d95c416`,
+spike `62b8842` (14 files, 741 lines added, 198 removed).
+
+- The acceptance command on `d95c416`: exit 8 after 1 s (`No tests were found!!!` at the first
+  `ctest -R "^version" --no-tests=error`). On the spike: exit 0 in 290 s and 322 s (two runs on
+  the final commit): `^version` 4 of 4, `unit|retail|selfframes` 32 of 32, `replay` 120 of 120. The
+  command then had no label `own`: M3-02 had not landed.
+- `version_port` on the `d95c416` binary: the three runs time out (exit -9), so the test fails
+  there. The 1.5, 1.4 and 1.3D installs on the spike: see the table above for the base; the spike
+  prints `Game version 1.5, from the SHA-1 of duke3d.grp.` (9879 trace lines for the three
+  demos, as the base), and for 1.4 asks nothing and plays demo 1: its 3808 trace lines equal
+  `tests/traces/1.4/demo1.trace`, with the CON files beside the GRP and with the GRP alone
+  (against the `+grpcon` trace). 1.3D prints its line and still cannot play a version-1 demo.
+  The shareware GRP and the 16-byte GRP exit with status 2 and the two lines, no read of
+  standard input.
+- Time to hash the 44356548-byte GRP: 0.213 to 0.227 s (three runs, warm cache); 1.3D 0.13 s,
+  shareware 0.05 s.
+- `tools/check/covered.py d95c416 HEAD`: the 51 plays identical; it exits 1 and names six
+  lines of `Game/src/game.c` no play runs: 7081 (the help line), 7231, 7233, 7234 (`case 'y'`),
+  7822 (`buf[1]`, the netgame packet) and 8160 (`Error(2, "")`, refusal). The first four and
+  8160 are run by `version_port`; 7822 by no test.
+- `style.py --check d95c416`, `baseline.py --check d95c416`, `converge.py --check` (counts
+  unchanged: `gamedef.c` 77, `global.c` 38), `licences.py` (335 files): exit 0.
+- Break series (one edit, build, run, restore): 28 edits. The tests that kill them are the first
+  four of this list.
+
+| Edit | Result |
+|---|---|
+| a digit of each of the three rows; the 1.4 row given 1.5; the 1.3D row removed | killed, `version`, `version_grps` |
+| SHA-1: `rotl` 5 to 6, length times 7, length at 55, a round constant, no reset after final | killed, `version` |
+| `hash_file` adds a whole chunk; a read error taken as end of file | killed, `version` |
+| `/y` name by prefix; `1.3D` accepted | killed, `version` |
+| `/y` ignored; refusal removed; bad name returns 1; text changed (3 edits); no `Cannot read` | killed, `version_messages` |
+| a read of standard input on refusal | killed, `version_port` only |
+| `Error(2)` to `Error(0)`; `case 'y'` empty; `version_select` called without the switch | killed, `version_port` |
+| `version_select` never called | killed, `version_port` |
+| `PLUTOPAK` as `== 1.4`; `VOLUMEONE` as 1 | killed, by replay and trace tests |
+| `VOLUMEALL` as `== 1.5` | SURVIVED: its one reader (`G/game.c`) is run by no test |
+
+**Tested by the acceptance command**: the SHA-1 of the vectors and of three files, the table (the
+three rows, a flipped first and last bit, the shareware digest, zeros), the names, the five
+messages, the three installs' SHA-1 and version (when `DN3D_GAMEFILES` is set), the refusal of
+unknown data with status 2 and no read of standard input, `/y` with a good and a bad value, and
+that the 120 replays, `own/walk` and the unit, retail and frame tests give what they gave.
+
+**Not tested by it**: `VOLUMEALL`'s one reader; the netgame packet byte (`G/game.c:7822`); that a
+1.3D or 1.4 install plays like its EXE (M4, M8); that the digests equal those of
+`tools/ci-runner/preflight.sh` (no tool compares them); the 1.4 demos 2 and 3 apart from demo 1;
+`findGRPToUse` taking the first `duke3d*.grp` in directory order; the other reads of standard
+input (`G/game.c` `/disableautoaim`, `E/filesystem.c` five `getchar` waits, `G/tiles.c:142`);
+the build of M2-20 for Windows (below, by the coordinator).
+
+**Not here**: shareware (M9-03); the guesses from CON content (`conVersion`, M3-17); the
+demo-version and checksum blocks (`FIX_00062` at `G/game.c:8643`, `8736`, M3-11); the packets of
+M10; behaviour that differs by version (M4, M8, M9); any change to the question at CON errors
+(`FIX_00071`); a choice among several `duke3d*.grp`; the removal of `crc32lookup`.
+
+**Decided by the coordinator.**
+
+- The switch is `/yVERSION`. That there is a switch is `docs/DIRECTION.md`, decision 5 ("with a
+  switch to override"); the letter is the coordinator's, and the owner may name another.
+- Shareware has no row and no enum value, and `VOLUMEONE` is 0, until M9-03, whose text has it.
+- A known GRP with other CON files is that version. Unknown data: the lines go to standard
+  output, the status is 2, nothing is read.
+- The types have tags and no `typedef`, as `Platform/src/plat_video.h` has `struct plat_ok`.
+- The library target is `game_version` and not `version`. Under M2-20's build for Windows SDL3
+  links the system library `version`, and a target of the tree with that name takes its place:
+  CMake stops at its generate step with `export called with target "SDL3-static" which requires
+  target "version" that is not in any export set`.
+- `version_port` starts the port of the host. Where M2-20 has landed before this change, it
+  stands inside `if(NOT CMAKE_CROSSCOMPILING)` with the other tests that do; `version`,
+  `version_messages` and `version_grps` stay outside and run under Wine too.
+- `version_grps` exits 77 without `DN3D_GAMEFILES` and CTest reports it as skipped: this issue
+  asks for that skip (row 12 of `docs/backlog/SKEPTIC.md`).
+- The pull request shows, beside the acceptance command, `ctest --test-dir build -R "^version"
+  --no-tests=error` on its base (exit 8, `No tests were found!!!`), and cites the `RECON:`
+  lines of "What the originals do" for what it removes.
+- M2-20 (pull request 197) and M3-01 are on their way and touch `CMakeLists.txt` and `game.c`;
+  M3-08 will touch `gamedef.c` and `game.c`. Whichever lands later merges `master`. With M2-20
+  the one conflict is the line `target_link_libraries(duke3d ...)` of `CMakeLists.txt`.
+
+**By the coordinator**, 2026-12-13, GCC 16.2.1, `nice -n 19`, with the game files, on the spike
+of the drafting agent (never pushed).
+
+- Merged with `9e1c7fb` (M3-02 in): the command without the label `own` exits 0 in 307
+  seconds: 4 of 4, 32 of 32, 120 of 120; `ctest -L own` 1 of 1. `layers.py`: no finding in 105
+  files. `status.py --check`, `style.py --check 9e1c7fb`, `baseline.py --check 9e1c7fb` and
+  `licences.py` (341 files): exit 0.
+- That tree merged with the branch of pull request 197 (the code of `cf4d38a`), the library
+  target renamed and `version_port` inside the `if`: the acceptance command as it stands above
+  exits 0 in 293 seconds: 4 of 4, 33 of 33, 120 of 120. `layers.py`: no finding in 105 files.
+  `converge.py --check`: the counts hold. The build of M2-20 (`build-mingw`, then `ctest -L
+  "unit|retail"` under Wine with no game files given): `100% tests passed out of 22`,
+  `version` and `version_messages` among them, `version_grps` skipped. With the target named
+  `version`: the CMake message above, and no build.
+- On `6e294ab`, a build being there: `ctest --test-dir build -R "^version" --no-tests=error`
+  exits 8 with `No tests were found!!!`: the command stops at its third part.
+- Not run by the coordinator: `covered.py`, the breaks, the plays of the 1.4 and 1.3D installs.
 
 ## M3-11 Demo files in the 1.5 format, both ways
 
