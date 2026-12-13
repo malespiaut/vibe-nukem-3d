@@ -2285,6 +2285,28 @@ measurements above:
 - The speed of a shown frame, and Clang, MinGW-w64 and macOS: the tree does not build under
   Clang until M3-01, and M2-12 builds the other two.
 
+Settled from what its author raised (pull request 192):
+
+- `display.c` has 32 warnings where this text says 31, and 110 for the rule `type` of
+  `style.py` where the scratch change had 112. The row of `clear2dscreen` gives the size of
+  its `memset` as a product of two `int32_t`, which the compiler reports once under
+  `-Wsign-conversion`; the scratch change cast both factors to `size_t`, which the row does
+  not ask. The row decides: 32 and 110 stand. The base has 37 and 139.
+- `plat_host_video_open` asserts that no window is open, and `plat_host_video_show` that a
+  surface exists. The table of host functions names neither. Both are within AGENTS.md
+  section 9 for new code: `plat_video_open` closes before it opens, and the tree's
+  `present_frame` read `surface->pixels`, so a missing surface stopped the port there too.
+- Under the dummy driver a full-screen window did not get the size the test asked for
+  (seen by the author, who did not keep the size). The case of the window opened again
+  checks its title and its flag, as this text asks, and not its size.
+- The author's numbers on its head, which merges `0a356fe`, beside those above: before the
+  change the command exits 8 after 30 seconds, and its first `nm` part alone lists the 32
+  imports; with it, exit 0 in 142 seconds from a clean tree and 113 on what that left, 2 of
+  2 and 27 of 27; 120 of 120 replays; no `SDL_` import in the four libraries nor in
+  `libplat.a`, 46 in `libplat_sdl.a` (20 before); `licences: no finding in 331 files`.
+- The author ran no debugger session: the counts this text gives from one are the
+  coordinator's, made on the scratch change.
+
 Not here, each seen by the inventory of this issue and left to the owner named:
 
 - Nothing owns these two, which are one change: a palette change shows on DOS when it is
@@ -2544,6 +2566,23 @@ and more files than the counts above: the author gives the counts of its own bas
 - Not tested by it: that nothing is in `platform.h` beyond the table, which is read in the
   diff; macOS, Windows and Clang (M2-12): `S_IREAD` and `strcasecmp` come from the C library
   of each.
+
+Settled from what its author raised (pull request 191):
+
+- In `platform.h` the four includes stand first and the ten definitions after them, in the
+  order of the table, with one empty line between the two groups. An empty line names
+  nothing: it is within "nothing the table does not name".
+- Where lines 74 to 76 of `duke3d.h` stood, two empty lines now follow each other. The
+  issue says that the three lines go, and no more.
+- The author's numbers on its head, which merges `0a356fe`, beside those above: before the
+  change the command exits 1 after 85 seconds, `bincmp: 367 objects equal`, then the five
+  names; with it, exit 0 in 66 to 77 seconds, 367 objects equal, the 22 cases,
+  `licences: no finding in 322 files`. The compiler gives 155 warnings before and after;
+  the 11 for `FP_OFF` name its definition in `platform.h` where they named
+  `unix_compat.h:28`, and `baseline.py --check` says `not worse`. The 43 objects of the
+  tree's own build are the same bytes.
+- The author ran no trace test: for this kind the compiled code is the proof (AGENTS.md,
+  section 5). The review runs them (`SKEPTIC.md`, rows 2 and 3).
 
 Not here: the other branches under `PLATFORM_WIN32`, `PLATFORM_DOS` and `PLATFORM_MACOSX`
 (`G/duke3d.h:58-64` and `70-72`, `G/global.c`, `G/global.h`, `E/display.c`, `E/engine.c`); the
