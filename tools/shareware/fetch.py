@@ -6,7 +6,8 @@
                          archive is read into memory and refused unless its size and sha256 are
                          the pinned ones; the two files are taken from its member DN3DSW13.SHR,
                          a zip, and refused unless each has its pinned sha256. Only then is DIR
-                         written: DIR/NAME.part, renamed onto DIR/NAME.
+                         written: what has the name DIR/NAME.part is removed, the file is made
+                         anew under that name and renamed onto DIR/NAME.
   fetch.py --check DIR   one line for each of the two files that is missing or has another sha256.
 
 Exit 0 done, 1 refused or failed, 2 usage. The lines ok and written go to standard output, the
@@ -70,7 +71,7 @@ def unpack(data, pins):
 
 
 def download(url, pins):
-    """The pinned files' bytes, or Refused. Reads only memory; writes nothing."""
+    """The pinned files' bytes, or Refused. Reads the address into memory; writes no file."""
     try:
         data = read_url(url, pins.archive_size)
     except (OSError, http.client.HTTPException) as err:
@@ -104,14 +105,21 @@ def problems(dest, pins):
 
 
 def install(dest, files):
-    """Write each file as NAME.part, then rename each onto NAME. On the way out remove the .part
-    files, and dest if this call made it and did not finish and dest is empty."""
+    """Remove what has the name NAME.part, make it a new file holding the bytes, then rename each
+    onto NAME. On the way out remove the .part files, and dest if this call made it and did not
+    finish and dest is empty."""
     created = not os.path.isdir(dest)
     done = False
     try:
         os.makedirs(dest, exist_ok=True)
         for name, data in files.items():
-            with open(os.path.join(dest, name + ".part"), "wb") as handle:
+            part = os.path.join(dest, name + ".part")
+            # A link under the .part name is removed, not followed; "x" makes a new file.
+            try:
+                os.remove(part)
+            except FileNotFoundError:
+                pass
+            with open(part, "xb") as handle:
                 handle.write(data)
         for name in files:
             os.replace(os.path.join(dest, name + ".part"), os.path.join(dest, name))
@@ -156,7 +164,7 @@ def check(dest, pins):
 
 
 def stop(_signo, _frame):
-    # Unwinds through install's finally.
+    # SystemExit runs the finally of install when the signal comes inside its try.
     raise SystemExit(1)
 
 

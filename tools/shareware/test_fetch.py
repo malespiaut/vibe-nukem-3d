@@ -150,7 +150,7 @@ class Fetch(Base):
                          "%s sha256 is %s, not %s" % (name, got, want))
 
     def test_no_answer(self):
-        socket.setdefaulttimeout(10)  # a read with no timeout of its own ends, and fails here
+        socket.setdefaulttimeout(10)  # bounds this test's wait if the code passes no timeout
         self.addCleanup(socket.setdefaulttimeout, None)
         with socket.socket() as quiet:  # accepts the connection in the kernel, never answers
             quiet.bind(("127.0.0.1", 0))
@@ -232,12 +232,15 @@ class Command(Base):
             return io.BytesIO(make_archive())
 
         out, err = io.StringIO(), io.StringIO()
+        handlers = mock.Mock()  # the test's process keeps its own handlers
         with mock.patch("urllib.request.urlopen", answer), mock.patch("sys.stdout", out), \
-                mock.patch("sys.stderr", err):
+                mock.patch("sys.stderr", err), \
+                mock.patch.object(fetch, "install_signal_handlers", handlers):
             status = fetch.main(["fetch.py", self.dest])
         self.assertEqual((status, out.getvalue(), err.getvalue()),
                          (1, "", "fetch.py: archive is not 5924374 bytes\n"))
         self.assertEqual(asked, [(fetch.URL, 60)])
+        handlers.assert_called_once_with()
         self.assertIsNone(self.listing())
 
 
@@ -283,6 +286,70 @@ sys.exit(fetch.fetch(dest, pathlib.Path(src).as_uri(), pins))
                                str(int(signal.SIGTERM))], capture_output=True, text=True)
         self.assertEqual((done.returncode, done.stdout, done.stderr), (1, "", ""))
         self.assertEqual(self.listing(), ["NOTES"])
+
+    def test_signal_keeps_empty_dir(self):
+        src = os.path.join(self.tmp.name, "a.zip")
+        with open(src, "wb") as out:
+            out.write(make_archive())
+        os.mkdir(self.dest)
+        code = self.CHILD % (HERE, GRP_SHA, EXE_SHA)
+        done = subprocess.run([sys.executable, "-B", "-c", code, src, self.dest,
+                               str(int(signal.SIGTERM))], capture_output=True, text=True)
+        self.assertEqual((done.returncode, done.stdout, done.stderr), (1, "", ""))
+        self.assertEqual(self.listing(), [])
+
+
+@unittest.skipIf(sys.platform == "win32", "a symbolic link needs a privilege there")
+class Links(Base):
+    def setUp(self):
+        super().setUp()
+        archive = make_archive()
+        self.pins = pins_of(archive)
+        self.url = self.serve(archive)
+        self.outside = os.path.join(self.tmp.name, "outside")
+        os.mkdir(self.dest)
+
+    def put_outside(self):
+        with open(self.outside, "wb") as out:
+            out.write(b"x" * 18)
+
+    def written(self):
+        """Exit 0, the written line, and DIR holds the two files of the test, neither a link."""
+        status, out, err = self.run_fetch(self.url, self.pins)
+        self.assertEqual((status, out, err), (0, "fetch.py: %s written\n" % self.dest, ""))
+        self.assertEqual(self.listing(), ["DUKE3D.EXE", "DUKE3D.GRP"])
+        for name, data in (("DUKE3D.GRP", GRP), ("DUKE3D.EXE", EXE)):
+            path = os.path.join(self.dest, name)
+            self.assertFalse(os.path.islink(path), name)
+            with open(path, "rb") as got:
+                self.assertEqual(got.read(), data, name)
+
+    def assert_outside_kept(self):
+        with open(self.outside, "rb") as got:
+            self.assertEqual(got.read(), b"x" * 18)
+
+    def test_part_is_a_link(self):
+        self.put_outside()
+        os.symlink(self.outside, os.path.join(self.dest, "DUKE3D.GRP.part"))
+        self.written()
+        self.assert_outside_kept()
+
+    def test_part_is_a_dangling_link(self):
+        os.symlink(self.outside, os.path.join(self.dest, "DUKE3D.EXE.part"))
+        self.written()
+        self.assertFalse(os.path.lexists(self.outside))
+
+    def test_part_is_a_hard_link(self):
+        self.put_outside()
+        os.link(self.outside, os.path.join(self.dest, "DUKE3D.GRP.part"))
+        self.written()
+        self.assert_outside_kept()
+
+    def test_final_is_a_link(self):
+        self.put_outside()
+        os.symlink(self.outside, os.path.join(self.dest, "DUKE3D.GRP"))
+        self.written()
+        self.assert_outside_kept()
 
 
 if __name__ == "__main__":
