@@ -461,6 +461,13 @@ Notes: <observations that are not on the list>
   trace tests of the first round stand, said under "Not checked". A routine of the EXE is
   read from its entry to its last `ret` (`tools/tracespike/ledis.py`): a scan for the
   byte of a call is no list of calls. (Pull request 223, second round.)
+- Where an early part of the acceptance command stops every change of a file (a count
+  that `converge.py` takes of its tokens), a thing the issue gives to a later part (the
+  corpus traces) is judged by that part alone, run by hand, and the verdict says so. A
+  range of `RECON:` lines in the text that ends one line short of a changed line, where
+  the issue's row holds that line, is a note. One sentence that many allowlist lines share
+  is read by its letter on each line. A `git fetch` that fails on the network is run again:
+  it is no result. (Pull request 225.)
 - The rules do not change under a running skeptic: it reads them at the commit it was given.
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.

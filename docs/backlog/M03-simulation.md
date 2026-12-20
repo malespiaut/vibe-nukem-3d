@@ -3932,6 +3932,27 @@ coordinator on the author's head `4b8db97`, GCC 16.2.1.
 - `baseline.py --check`, `style.py --check` and `covered.py` take `cc86199`, the merge base
   of that head.
 
+**Seen by its review** (pull request 225, accepted and merged as `8cd199a`), 2026-12-20:
+nothing against the change. The command by the coordinator on `master` at `8cd199a`: exit
+0 in 202 seconds, `converge.py: the counts of tools/check/converge.json hold`, `equal: 20
+tables`, `100% tests passed out of 171` (pull request 223 added one test).
+
+- Read by the review and not run: `kopen4load` gives -1 for a file it does not find, which
+  the source's `fp == 0` (`Game/src/gamedef.c` 718 and 1480 on `8cd199a`) does not catch. For
+  an `include` that is missing, and for a CON in neither the directory nor the GRP, the
+  port goes on to `kfilelength(-1)`, which reads `openFiles[-1]` (`Engine/src/filesystem.c`);
+  before this change the tree stopped there with `gameexit` or `Error`. The coordinator read
+  the three places. "Not tested by it" lists the `Error` paths; M3-26 owns what the EXE does.
+- The sentence "Tested by the acceptance command: the corpus traces" names a part that no
+  change of `gamedef.c` reaches: the `grep` on the count stops the command first. The
+  review ran the trace tests by hand for that break: 3 of 6 of `retail` fail.
+- 31 of the 40 new allowlist lines share one sentence, `%ld of a 32-bit value printed %d
+  (%hd of a short)`. It holds on each line read as two cases; on 29 lines one of the two
+  does not occur. The issue gave no words for the citations. M3-14 to M3-16 and M3-18 give
+  them.
+- `baseline.py --check` prints a second line beside the one the issue names, `baseline:
+  worse than` with the base.
+
 ## M3-18 Converge premap.c and global.c
 
 - Kind: fix
@@ -4455,3 +4476,29 @@ it (a place where the source sets `ud.fta_on` round the call is one case, a mess
 original does not show with the messages off is another); `p->fta` and `p->ftq` are in the
 player record of the trace, so the Traces line is measured, not assumed; and the acceptance
 command gets a part that fails on the tree as it is.
+
+## M3-26 A CON file that is not found
+
+- Kind: fix
+- Depends: M3-17
+- Traces: unchanged: no line of the corpus plays without its CON files
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L "retail|replay|own|unit" -j8 --no-tests=error --output-on-failure'`
+- Runs on: data
+
+Not brought to standard. Found by the review of pull request 225 (M3-17), read and not
+run. `loadefs` and the `include` of `parsecommand` test `fp == 0` as the 1.5 source does
+(`Game/src/gamedef.c` 718 and 1480 on `8cd199a`), and `kopen4load` gives -1 for a file it
+does not find. A CON that is in neither the directory nor the GRP, and an `include` that is
+missing, go on to `kfilelength(-1)`: the port's `Engine/src/filesystem.c` then reads
+`openFiles[-1]`, memory outside its array, and prints a message of its own or goes on with
+what lies there. The original reads before an array of its own in the same call, so what
+the EXE does depends on what the compiled layout puts there.
+
+Before an author starts: what the EXE does for each of the two cases, by version, read in
+the engine's group-file code (`KEN:`) and then in the EXE for what lies before the array
+(AGENTS.md section 3: a result that depends on the compiled layout), and run once under
+the emulator with an install that lacks the file; the explicit code that gives the same
+on 64 bits, with the EXE address (section 7); a test of its own that starts the port
+without the file; and the acceptance command gets a part that fails on the tree as it is.
+M3-24 owns the questions `loadefs` asks at the console and M3-20 the engine's simulation
+functions: the draft says where this meets each.
