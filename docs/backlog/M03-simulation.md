@@ -1460,7 +1460,7 @@ lines shorter.
 **Place 2: the guard in `operatesectors`, case 23** (`Game/src/sector.c`, lines 885 to 889,
 under "Why would this ever be -1?", closed by "FIXME: CRASH HERE").
 
-- The source, `RECON: SECTOR.C:864-880`, has no guard. When no effector 11 of the sector is
+- The source, `RECON: SECTOR.C:864-882`, has no guard. When no effector 11 of the sector is
   idle the search ends with `i` of -1 and `j` of -1, and `l = sector[SECT].lotag&0x8000;`
   reads `sprite[-1].sectnum`. `l` is used under `if(j >= 0)` alone.
 - The EXE: 0x5a39d, `movsx edx,word [eax+0x2258bc]`, reads `sprite[i].sectnum` and 0x5a3ad
@@ -1648,6 +1648,33 @@ Settled after the author's report, before the review of pull request 221:
 - The branch is two commits on `8f67fb2`; the line numbers of "Known since pull request 214"
   hold there.
 
+Seen by its review (pull request 221, accepted at the first round, merged as `0fca494`),
+2026-12-20, GCC 16.2.1 and Clang 23.1.7, load 27 to 50:
+
+- The command on the head: exit 0 twice (306 and 344 seconds), `identical: 171 tics`, 163 of
+  163; in two merged trees (255 and 282 seconds), 169 of 169; on the base exit 1 after 37
+  seconds with `first divergence at tic 151: hit differ`. By the coordinator at `138074a`
+  (`0fca494` and one commit in `docs/`): exit 0 in 274 seconds, 169 of 169.
+- One trace of the port for each of the 126 lines of 1.5, from the base and from the head:
+  125 are the same bytes; `own/holo` differs at tics 151 to 170, in `hit` alone, and on the
+  head is the committed trace byte for byte.
+- The five breaks fail as the issue says. The guard of `cheatkeys` taken out also fails
+  `converge.py --check` (`Game/src/sector.c: 41 not allowed, committed 42`). `floorz` and
+  `ceilingz` of `EGS` put back to `hittype[s_ow]`, which the issue lists as not tested:
+  `identical: 171 tics`.
+- Each instruction the text shows is the one the EXE has at that address, and each `RECON:`
+  line says what the issue says of it, but one: `if(j >= 0)` is `SECTOR.C:882`, and the
+  range of place 2 is corrected above from `864-880`.
+- The words at offsets 14, 24 and 26 of the last 44 bytes of the palette are 22, 17 and
+  10496 in the GRP of every version under `gamefiles`: `sector[17]` is in range with each.
+- Left as it is, each with its owner: the comment of `cheatkeys` names two cases of `j`
+  above 11, and the previous-weapon key leaves 0xffffffff too, with the detonator in hand
+  or when the loop ends at `i == 10`; the guard sends it the same way (M3-16 completes the
+  comment). `sprite_m1` declares `spritetype s;` and fills it whole with `memcpy`, where
+  AGENTS.md section 8 says to zero-initialise first; no checker looks (M3-19, which changes
+  `Game/src/duke3d.h`).
+- Not run by it: an emulator; places 2 and 4 and the two reads of `hittype[-1]` by a play
+  (no corpus line reaches them with another result); 1.4 and 1.3D.
 
 ## M3-08 CON compiler as the original
 
@@ -3502,6 +3529,11 @@ As M3-14, for `Game/src/player.c` against RECON `PLAYER.C`. The drawing half of 
 
 As M3-14, for `Game/src/sector.c` against RECON `SECTOR.C`.
 
+Known since the review of pull request 221 (M3-07): the comment before the `j < MAX_WEAPONS`
+guard of `cheatkeys` names two cases of `j` above 11. There is a third: the previous-weapon
+key leaves 0xffffffff too, with the detonator in hand or when the loop ends at `i == 10`.
+The guard sends it the same way. This issue completes the comment.
+
 ## M3-17 Converge gamedef.c
 
 - Kind: fix
@@ -3859,6 +3891,10 @@ merged), not looked into:
   of the size check M3-12 puts after `struct player_struct`.
 - A game the port records, traced by a local change of `trace.c` that was never committed,
   differs from the play of its file at tic 0 in `ps` and `spr`, before M3-12 and after.
+
+Known since the review of pull request 221 (M3-07): `sprite_m1` of `Game/src/duke3d.h`
+declares `spritetype s;` and fills it whole with `memcpy`. AGENTS.md section 8 asks for the
+zero-initialisation first. One line, in this issue, which changes that file.
 
 ## M3-20 Engine simulation functions against the 1996-11-12 engine
 

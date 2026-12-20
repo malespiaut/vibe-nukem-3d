@@ -407,6 +407,11 @@ Notes: <observations that are not on the list>
   directories where `base` has the tool. `gh pr view --json mergeable` can say `UNKNOWN`
   just after `origin/master` moved: `git merge-tree --write-tree` decides row 20. (Pull
   request 215, second round.)
+- Row 3 keeps the port's traces from `build`; the other build directories are held by
+  their trace tests. Row 11 for disassembly in the text is bounded by the routines the
+  issue names, not by a list in a brief. A rule of AGENTS.md sections 6 to 12 that no
+  command shows (zero-initialise, then assign) is read in the diff: a departure the issue
+  does not ask for is a note, and the coordinator gives it an owner. (Pull request 221.)
 - The rules do not change under a running skeptic: it reads them at the commit it was given.
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.
