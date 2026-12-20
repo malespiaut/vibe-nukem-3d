@@ -16,6 +16,9 @@ sectortype sector[MAXSECTORS];
 walltype wall[MAXWALLS];
 i16 numsectors, numwalls;
 i32 randomseed;
+volatile i32 totalclock;
+i32 lockclock, lastvisinc;
+i32 g_iTicksPerFrame = 26, g_iTickRate = 120;
 struct weaponhit hittype[MAXSPRITES];
 i32 script[MAXSCRIPTSIZE];
 

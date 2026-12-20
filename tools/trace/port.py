@@ -24,6 +24,10 @@ tic the port did not reach differs.
 For an own line that has the file tests/demos/ and the rest of the name with .cfg, duke3d.cfg is a
 copy of that file (mkdemo.config_path), not of tools/oracle/duke3d.cfg.
 
+With DN3D_FRAME_TICS in the environment, the copy of the configuration file, whichever it is, has
+the keys ScreenGamma = 0 and Crosshairs = 0 added (frame_config): the EXE's defaults for a frame,
+which the port's are not yet (M6-05).
+
 DN3D_KEEP_TRACES=DIR, set and not empty: before the comparison, whatever it finds, the lines the
 port wrote (complete lines, at most TICS) are written to DIR/NAME.trace, each with its newline,
 the directories made as needed; a relative DIR is read from the directory port.py was started in.
@@ -152,6 +156,20 @@ def demo_file(name, path):
         usage_error("%s: %s" % (path, e.strerror))
 
 
+def frame_config(config):
+    """config with the keys that give the EXE's defaults for a frame: ScreenGamma = 0 under
+    [Screen Setup] and Crosshairs = 0 under a [Misc] added at the end.
+
+    The port's defaults are brightness 16 and a crosshair; the EXE's are brightness 0 (not set
+    by RECON: CONFIG.C:274-292; its palettes equal the port's with ScreenGamma = 0) and no
+    crosshair (RECON: CONFIG.C:290). The oracle's file has neither key, and the port's defaults
+    are not the source's yet.
+    """
+    assert config.count("[Screen Setup]\n") == 1 and "[Misc]" not in config
+    config = config.replace("[Screen Setup]\n", "[Screen Setup]\nScreenGamma = 0\n")
+    return config + "\n[Misc]\nCrosshairs = 0\n"
+
+
 def run_port(exe, install, demo, replay_map, made, config, tics, tmp):
     """The complete lines the port wrote in tmp, at most tics of them.
 
@@ -171,7 +189,12 @@ def run_port(exe, install, demo, replay_map, made, config, tics, tmp):
         os.symlink(os.path.join(install, demo), os.path.join(tmp, demo_file))
     else:
         copy_replay(os.path.join(install, demo), os.path.join(tmp, demo_file), replay_map)
-    shutil.copyfile(config, os.path.join(tmp, "duke3d.cfg"))
+    with open(config) as f:
+        config_text = f.read()
+    if "DN3D_FRAME_TICS" in os.environ:
+        config_text = frame_config(config_text)
+    with open(os.path.join(tmp, "duke3d.cfg"), "w") as f:
+        f.write(config_text)
     trace = os.path.join(tmp, "port.trace")
     if stopped:
         return []

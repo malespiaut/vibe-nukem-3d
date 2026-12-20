@@ -108,6 +108,16 @@ with open("duke3d.cfg") as f:
         sys.exit(1)
 """ + PLAY
 
+# Exits at once unless duke3d.cfg of its directory is the file of tests/demos/t.cfg with the two
+# keys of a frame added; else PLAY.
+FRAME_CFG_FILE = """
+import sys
+WANT = "[Screen Setup]\\nScreenGamma = 0\\nMessages = 0\\n\\n[Misc]\\nCrosshairs = 0\\n"
+with open("duke3d.cfg") as f:
+    if f.read() != WANT:
+        sys.exit(1)
+""" + PLAY
+
 # Writes the TICS lines of TRACE with 0 put before the seed of the last: a play that diverges.
 DIVERGED = """
 import os
@@ -181,7 +191,7 @@ class Port(unittest.TestCase):
             f.write(head + body)
         os.chmod(exe, 0o755)
 
-    def start(self, gamefiles, *options, name=NAME, keep=None):
+    def start(self, gamefiles, *options, name=NAME, keep=None, frame_tics=None):
         env = dict(os.environ, DN3D_GAMEFILES=gamefiles, TMPDIR=self.tmp)
         # Exported by a caller, the variable would put a stand-in's lines in its DIR.
         env.pop("DN3D_KEEP_TRACES", None)
@@ -189,6 +199,9 @@ class Port(unittest.TestCase):
             env["DN3D_KEEP_TRACES"] = keep
         env.pop("DN3D_UNTIMED", None)  # test_untimed shows port.py sets it itself
         env.pop("DN3D_TRACE_TICS", None)  # and test_trace_tics this one
+        env.pop("DN3D_FRAME_TICS", None)  # and test_frame_keys this one
+        if frame_tics is not None:
+            env["DN3D_FRAME_TICS"] = frame_tics
         port = os.path.join(self.tree, "tools", "trace", "port.py")
         self.proc = subprocess.Popen([sys.executable, port, name, *options], cwd=self.cwd, env=env,
                                      stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
@@ -344,6 +357,18 @@ class Port(unittest.TestCase):
         self.assertEqual(out, "identical: %d tics\n" % self.tics)
         self.assertEqual(self.proc.returncode, 0)
 
+    def test_frame_keys(self):
+        """With DN3D_FRAME_TICS the keys of a frame are added to the line's own file, whichever
+        file the line has."""
+        made = mkdemo.demo_from_script(self.own_tree(OWN_SCRIPT))
+        with open(os.path.join(self.tree, "tests", "demos", "t.cfg"), "w") as f:
+            f.write("[Screen Setup]\nMessages = 0\n")
+        self.standin(FRAME_CFG_FILE, made=made)
+        self.start(os.path.join(self.cwd, "gamefiles"), name=OWN, frame_tics="20")
+        out, _ = self.proc.communicate(timeout=WAIT_S)
+        self.assertEqual(out, "identical: %d tics\n" % self.tics)
+        self.assertEqual(self.proc.returncode, 0)
+
     def test_own_refused(self):
         self.own_tree("tic 0\n")
         self.standin(HANG)
@@ -405,6 +430,19 @@ class Port(unittest.TestCase):
         self.proc.communicate(timeout=WAIT_S)
         self.assertEqual(self.proc.returncode, 0)
         self.assertFalse(os.path.exists(keep), "a stand-in's lines were kept")
+
+
+class FrameConfig(unittest.TestCase):
+    def test_keys(self):
+        # The oracle's file plus two keys: the keys, and nothing else, are what a frame adds.
+        import port
+        with open(os.path.join(ROOT, "tools", "oracle", "duke3d.cfg")) as f:
+            oracle = f.read()
+        text = port.frame_config(oracle)
+        self.assertEqual(text.split("\n")[1], "ScreenGamma = 0")
+        self.assertTrue(text.endswith("\n[Misc]\nCrosshairs = 0\n"))
+        plain = text.replace("ScreenGamma = 0\n", "", 1).removesuffix("\n[Misc]\nCrosshairs = 0\n")
+        self.assertEqual(plain, oracle)
 
 
 if __name__ == "__main__":
