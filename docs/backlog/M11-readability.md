@@ -840,19 +840,58 @@ once; a second signal; KILL; macOS and Windows.
 - Kind: non-simulation
 - Depends: M11-13
 - Traces: unchanged
-- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -R "^trace_tools$" --no-tests=error --output-on-failure'`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && python3 -B tools/trace/test_status.py Status.test_keep_exported && python3 -B tools/trace/test_port.py Port.test_keep_exported && ctest --test-dir build -R "^trace_tools$" --no-tests=error --output-on-failure && python3 -B tools/check/style.py --check "$(git merge-base origin/master HEAD)"'`
 - Runs on: data
 
-Not brought to standard. Seen by the first review of pull request 215 (M11-13): with
-`DN3D_KEEP_TRACES=DIR` exported, `python3 -B -m unittest discover -s tools/trace -p
-"test_*.py"` leaves `1.5/demo1@E2L3.trace`, `1.5/demo1@E2L4.trace` and `own/t.trace` in DIR,
-10 lines of a stand-in each: `tools/trace/test_status.py` hands the environment on to the
-`port.py` it starts. A `ctest` over the label `unit` and the trace labels under the variable
-would keep a stand-in's lines under the name of a replay. The test takes the variable out, as
-`test_port.py` does, and a case shows it. Before an author starts, the acceptance command
-gets a part that fails on the tree as it is.
+Goal: a caller that exports `DN3D_KEEP_TRACES` and runs the tests of `tools/trace/` gets no
+line of a stand-in in its DIR, and one case in each of the two test files that start
+`port.py` shows it.
 
-Known since the second review of pull request 215: the `pop` of `tools/trace/test_port.py`
-has no case either. With its two lines out the 120 cases pass, and with an absolute DIR
-exported the 12 cases of that file leave `1.5/demo1.trace`, `1.5/demo1@E2L3.trace` and
-`own/t.trace` there, 2706 lines of a stand-in each. One case for each of the two files.
+Seen by the two reviews of pull request 215 (M11-13). `tools/trace/test_status.py` hands the
+environment on to the `port.py` that `status.py` starts. `tools/trace/test_port.py` takes
+the variable out (the `pop` in `start`), and no case shows that: with its two lines out
+the cases pass. A `ctest` over the label `unit` and the trace labels under the variable
+would keep a stand-in's lines under the name of a replay.
+
+**The change.** Two files and no other.
+
+- `tools/trace/test_status.py`: `run_status` gives `status.py` the environment of the test
+  without `DN3D_KEEP_TRACES`, under the comment `test_port.py` has at its `pop`, word for
+  word: `Exported by a caller, the variable would put a stand-in's lines in its DIR.` A case
+  `test_keep_exported`: the variable, naming a directory beside the test's `tmp`, is put
+  into the environment the test got; one play that is `equal`; status 0 and no such
+  directory.
+- `tools/trace/test_port.py`: a case `test_keep_exported`: `start` is called with no `keep`
+  while `os.environ` holds the variable, naming a directory in the test's `cwd`
+  (`unittest.mock.patch.dict`); the play ends with status 0 and no such directory. No
+  other line of the file changes.
+
+**By the coordinator**, 2026-12-20, a trial on `1046fa3`, `TMPDIR` its own and the variable
+not set unless said:
+
+- On the tree as it is, `python3 -B tools/trace/test_status.py Status.test_keep_exported`
+  and the same of `test_port.py Port`: status 1 each, `AttributeError: type object 'Status'
+  has no attribute 'test_keep_exported'` and the like for `Port`. The command fails at the
+  first. `python3 -B -m unittest discover -s tools/trace -p "test_*.py"`: `Ran 128 tests`,
+  `OK (skipped=1)`; with `DN3D_KEEP_TRACES=DIR` exported, the same, and DIR holds
+  `1.5/demo1@E2L3.trace`, `1.5/demo1@E2L4.trace` and `own/t.trace`.
+- With the change: each of the two cases `Ran 1 test`, `OK`, 0.6 second; the whole
+  `Ran 130 tests`, `OK (skipped=1)`, 28 seconds; with the variable exported the same, and
+  DIR is not made.
+- `style.py --check 1046fa3`: exit 0.
+- Not run by the coordinator: the command as one command; the trial has no build directory.
+
+**Tested by the acceptance command.** The author breaks each once and says what fails:
+
+| Break | Seen by the coordinator on the trial |
+|---|---|
+| `run_status` gives `self.env` as it is | `Status.test_keep_exported`: `a stand-in's lines were kept` |
+| the `pop` of `start` taken out of `test_port.py` | `Port.test_keep_exported`: `a stand-in's lines were kept` |
+
+**Not tested by it:** a third test that would start `port.py` with the caller's environment
+(the run over all of `tools/trace/` with the variable exported is the coordinator's, not
+the command's); the tests of `tools/oracle/` and `tools/frame/`, which start no
+`tools/trace/port.py` today (`tools/frame/test_selfframes.py` writes a stand-in for it).
+
+**Not here:** `tools/trace/port.py` and `status.py`; a change of what the variable does.
+
