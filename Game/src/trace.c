@@ -16,6 +16,8 @@
 #include "script_word.h"
 #include "trace.h"
 
+extern i32 lastvisinc;
+
 enum {
     SPRITE_BYTES = 44,
     SECTOR_BYTES = 40,
@@ -417,6 +419,13 @@ void trace_tic(void)
     i32 this_tic = tic;
     tic++;
     plat_frame_tic(tic);
+
+    // A frame is wanted at the entry of this tic: the clock on a tic boundary and no muzzle-flash
+    // fade left by earlier frames, as steps 1 and 2 of tools/oracle/frames.py have them.
+    if (plat_frame_hold(this_tic)) {
+        totalclock = lockclock + TICSPERFRAME;
+        lastvisinc = 0;
+    }
     if (file == NULL) {
         return;
     }

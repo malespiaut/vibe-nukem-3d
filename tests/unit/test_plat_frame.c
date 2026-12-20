@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// plat_frame_show: the lines it appends to $DN3D_FRAME. Usage: test_plat_frame FILE
+// plat_frame_show: the lines it appends to $DN3D_FRAME. Usage: test_plat_frame FILE [held|off]
 #define _POSIX_C_SOURCE 200809L // setenv, unsetenv
 
 #include <stdio.h>
@@ -125,10 +125,66 @@ static void one_change(const char *path)
     assert(strcmp(word(path, 2), "f5a0f415") != 0);
 }
 
+// A held tic: its clock is held from plat_frame_hold to the second redraw, which alone writes a
+// line, with the held tic whatever plat_frame_tic said.
+static void held(const char *path)
+{
+    assert(setenv("DN3D_FRAME", path, 1) == 0);
+    assert(setenv("DN3D_FRAME_TICS", "0,5", 1) == 0);
+
+    // Tic 0 is a tic like another: wanted, held, written as 0.
+    plat_frame_tic(1);
+    assert(plat_frame_hold(0));
+    assert(plat_frame_holding());
+    show(WIDTH);
+    assert(plat_frame_holding());
+    assert(strcmp(read_all(path), "") == 0);
+    show(WIDTH);
+    assert(!plat_frame_holding());
+    assert(strcmp(read_all(path), "0 7dc291ab f5a0f415\n") == 0);
+
+    // A tic not in the list is not held; its redraws write nothing.
+    plat_frame_tic(4);
+    assert(!plat_frame_hold(3));
+    assert(!plat_frame_holding());
+    show(WIDTH);
+    assert(strcmp(read_all(path), "0 7dc291ab f5a0f415\n") == 0);
+
+    plat_frame_tic(6);
+    assert(plat_frame_hold(5));
+    show(WIDTH);
+    show(WIDTH);
+    assert(strcmp(last_line(path), "5 7dc291ab f5a0f415") == 0);
+    assert(!plat_frame_hold(5));
+}
+
+// DN3D_FRAME_TICS without DN3D_FRAME wants no tic.
+static void off(void)
+{
+    assert(unsetenv("DN3D_FRAME") == 0);
+    assert(setenv("DN3D_FRAME_TICS", "1", 1) == 0);
+    assert(!plat_frame_hold(1));
+    assert(!plat_frame_holding());
+}
+
 i32 main(i32 argc, char **argv)
 {
-    assert(argc == 2);
+    assert(argc == 2 || argc == 3);
     const char *path = argv[1];
+
+    if (argc == 3 && strcmp(argv[2], "off") == 0) {
+        off();
+        puts("plat_frame off: ok");
+        return 0;
+    }
+    if (argc == 3) {
+        assert(strcmp(argv[2], "held") == 0);
+        (void)remove(path);
+        held(path);
+        assert(remove(path) == 0);
+        puts("plat_frame held: ok");
+        return 0;
+    }
 
     (void)remove(path);
     no_line(path);
