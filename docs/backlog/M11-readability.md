@@ -659,3 +659,52 @@ Seen by its third review, left as it is (pull request 203, accepted, merged as `
 - The coordinator's run of the command on `46a371c`, with the game files: exit 0 in 42
   seconds, the line asked for before the last, the `TMPDIR` empty after it.
 
+
+## M11-13 port.py keeps the port's traces of a test run
+
+- Kind: non-simulation
+- Depends: M3-03
+- Traces: unchanged
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -R "^trace_tools$" --no-tests=error --output-on-failure && rm -rf build/kept1 build/kept2 && DN3D_KEEP_TRACES="$PWD/build/kept1" ctest --test-dir build -L "retail|replay|own" -j8 --no-tests=error && DN3D_KEEP_TRACES="$PWD/build/kept2" ctest --test-dir build -L "retail|replay|own" -j8 --no-tests=error && diff -r build/kept1 build/kept2 && test "$(find build/kept1 -name "*.trace" | wc -l)" -eq "$(grep -c -E "^[^# ]+ 1\.5 " tests/corpus.txt)"'`
+- Runs on: data
+
+Goal: one command keeps the trace the port writes for every line of 1.5 in the corpus, so
+that the traces of two builds can be compared with `diff -r`.
+
+Row 3 of `docs/backlog/SKEPTIC.md` rejects a change after which a trace the port writes
+differs from the one it wrote before, on any corpus line. The trace tests do not show that:
+the committed trace of a replay is short, and a line the port does not play to the end is
+compared up to its first divergence. No tool of the tree keeps what the port wrote:
+`tools/trace/port.py` removes its temporary directory. The author of M3-09 and its review
+each wrote a script around `port.run_port` for it.
+
+**The change.**
+
+- `tools/trace/port.py`, `main`: where the environment has `DN3D_KEEP_TRACES`, a directory,
+  the lines the port wrote for NAME (what `run_port` returns: complete lines, at most TICS)
+  are written to `DIR/NAME.trace`, each with its newline, the directories made as needed,
+  before the comparison and whatever it finds. Without the variable nothing changes. A run
+  stopped by a signal writes none. The docstring says so.
+- `tools/trace/test_port.py`: with the variable, the file holds the lines of the stand-in
+  port, for a play that is identical and for one that diverges; without it no file is made.
+- No other file. An environment variable and no option: the tests call `status.py NAME`,
+  which calls `main` of `port.py`, and `ctest` hands the environment on.
+
+**By the coordinator**, 2026-12-20, on `9d8050d`, with nine lines added to `main` as a trial
+and taken out again, GCC 16.2.1, other agents running: `DN3D_KEEP_TRACES=DIR ctest --test-dir
+build -L "retail|replay|own" -j8`, two runs into two directories: exit 0 in 196 and 161
+seconds, 126 files of 48 MB in each, `diff -r` of the two exit 0. The corpus has 126 lines
+of 1.5. On `9d8050d` the command above exits 2 after 518 seconds, the machine loaded, at
+`diff -r`: `diff: build/kept1: No such file or directory`.
+
+**Tested by the acceptance command:** that each line of 1.5 gives a file (the count); that
+two runs give the same bytes; by `test_port.py`, that the file holds the port's lines, also
+where the comparison fails, and that nothing is written without the variable. The author
+breaks each once: the write left out; the write after the comparison's `return`; the
+variable read where it is not set.
+
+**Not tested by it:** the traces of two builds that differ. The lines of 1.4 and 1.3D: no
+tool plays them.
+
+**Not here:** `docs/backlog/SKEPTIC.md`, which the coordinator changes after the merge: row 3
+then names this command. Kept traces are not committed.
