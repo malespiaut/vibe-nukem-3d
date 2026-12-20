@@ -3097,6 +3097,23 @@ savegame and packet lines; `BYTEVERSION` by version (M4-04, M8); the unquoted na
 the wait of the exit screen, which the 1.5 EXE ends after 2400 ticks and the tree does not
 (`RECON: GAME.C:2129`); a step of a workflow, which is the owner's.
 
+Seen by its second review (pull request 213, accepted, merged as `962c11b`), 2026-12-20, the
+same skeptic resumed on an answer in one file:
+
+- The answer changes comments and docstrings of `tools/trace/record.py` and nothing else:
+  the code of the two heads is the same without them. The docstring of `Failed`, the comment
+  over `PORT_FIELDS` and two more sentences the author reworded hold against the code and
+  runs: the port records `respawn_monsters` 1 for the skills 4 and 9 of ten played, and
+  `XDUKE` with a configuration that has no `PlayerName`.
+- The command on the head: exit 0 twice and once in the merged tree. By the coordinator on
+  `master` at `962c11b`: exit 0 in 328 seconds.
+- Left as it is: a signal sent in the stretch where `main` has blocked the three and has
+  not yet looked is not noted, so the run ends as one without a signal (status 1 with the
+  text of `Failed` on stderr, or status 0 with `the same bytes`); a port file that cannot be
+  executed ends `record.py` with a traceback and status 1, nothing left behind.
+- For M3-23: a script with `skill 4` and `respawn_monsters 1` is refused with
+  `respawn_monsters 1: the port records 0`, and for that skill the port records 1.
+
 ## M3-12 Input bits and player fields xDuke added
 
 - Kind: fix
@@ -3988,6 +4005,14 @@ records such a script with another header: under `--same` a script with `skill 4
 `first difference at offset 14`, exit 1, and without `--same` the file differs from the
 script without a word. The comment over `PORT_FIELDS` then needs no limit. `trace_tools`,
 which the acceptance command runs, holds the two cases; the author breaks each once.
+
+Known since pull requests 214 (M3-04) and 213 (M3-11) were merged:
+
+- The port equals DOS on `own/crane` now: the author runs the tool on it once and reports
+  what it prints. `own/holo` waits for M3-07.
+- The refusal of a `skill` above 3 comes before the check of `PORT_FIELDS`: a script with
+  `skill 4` and `respawn_monsters 1` was refused with `respawn_monsters 1: the port records
+  0`, which is false for that skill.
 
 ## M3-24 The console questions of loadefs
 
