@@ -526,6 +526,16 @@ Notes: <observations that are not on the list>
   gives word for word for a comment is held against the source, the EXE and the port: true
   of the first two and not yet of the port, with the issue that mends it named, it is a
   note; the coordinator records it. (Pull request 237.)
+- A line number of a `RECON:` file is the one `sed -n` and `grep -n` give. A script reads the
+  file as bytes and splits at the line feed alone: `GAME.C` holds four carriage returns that
+  stand alone (lines 7149, 7150, 7338, 7339) and `MENUES.C` one (line 528), and Python's text
+  mode counts each as a line end: `GAME.C` then stands four lines off from line 7340 on, and
+  five rows of a table looked wrong that were right. A skeptic that stops its own run to hold a
+  brief's limit of emulators stops it at the `tools/oracle/dostrace.py` that carries `--boot`
+  and nowhere else: a hold at a script that calls `tools/oracle/mkboot.sh` stopped a download,
+  and a hold at every `dostrace.py` caught the test `oracle_tools`, which calls that tool
+  without game files; three runs were lost so. The break by hand from a clean tree that row 10
+  asks for may have a worktree of its own. (Pull request 239.)
 - The rules do not change under a running skeptic: it reads them at the commit it was given.
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.

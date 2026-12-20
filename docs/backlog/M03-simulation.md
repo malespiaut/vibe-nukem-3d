@@ -5970,6 +5970,37 @@ lines 2 and 3 of `tests/demos/holster.txt` are true of the port as well.
   (`G/sector.c:2928`) keeps the tree's comment `// secret place found` after it: no step takes
   a comment out, and `converge.py` compares none.
 
+**Seen by its review** (pull request 239 on the head `5da3822`, accepted and merged as
+`3d62ae2`), 2026-12-20: nothing against the change. The command by the coordinator on `master`
+at `3d62ae2`: exit 0 once, in 273 seconds, with `converge.py: the counts of
+tools/check/converge.json hold`, `identical: 260 tics` of `port.py` and of the round trip and
+`100% tests passed out of 174`; `git status` clean and `TMPDIR` empty after it.
+
+- 22 breaks, none survives: the ten of "Breaks" and twelve for the things under "Tested by
+  the acceptance command". Each of the 81 rows was held against its `RECON:` line by a script
+  of the review, with the preprocessor block the line lies in.
+- The 126 other traces the port writes are the same bytes on the base and on the head; that
+  of `own/holster` differs on 161 lines, tics 61 to 221, in the column `ps` alone, and the
+  head's is the committed file, which `regen.sh --check --only own/holster` finds identical
+  to the EXE's. `status.py --improved` against `50294ad` and against `ff0a15c`: exit 0.
+- `build-clang` and `build-uchar` 174 of 174, `build-mingw` under Wine 166 of 166.
+- "Measured by the drafting agent" has "stores (0 of 4)" for the base: the count there is 2,
+  as "Breaks" says.
+- "Breaks", the block round a call: the count of stores is 5 for a block on one line and 6
+  for one on several; the part fails either way.
+- "Tested by the acceptance command", the stores of `ud.fta_on`: the count looks for
+  `ud.fta_on =`. A store written `ud.fta_on |= 1;` and `ud.fta_on &= 0;` round a call leaves
+  it at 4 (read on the text by the review, not built): that no call sets the switch round
+  itself in that spelling is not tested by the command.
+- "The warnings", "the long functions of the list are the same 11": `baseline.py --print`
+  lists 123 long functions on the base and on the head, the same but for `nonsharedkeys`,
+  479 lines and then 485; which 11 the sentence means is not said.
+- Step 8 asks for `--improved` against the commit that merged M3-27; the pull request shows
+  it against `50294ad`, which differs from `ff0a15c` in `docs/` alone.
+- Not checked by the review: the 74 changed lines no play reaches, at run time (read against
+  the source); the base in the three other build directories; the corpus lines of 1.4 and
+  1.3D, which no tool plays in the port.
+
 ## M3-26 A CON file that is not found
 
 - Kind: fix
