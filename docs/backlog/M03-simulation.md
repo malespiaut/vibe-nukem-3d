@@ -5720,11 +5720,11 @@ with the same configuration, in the port of the change of M3-25, is identical fo
    sentence is added at the end of the paragraph of the docstring that names the options:
    `With --cfg FILE, FILE is copied as DUKE3D.CFG in place of the duke3d.cfg beside this file.`
 3. `tools/oracle/regen.py` `start`: an own line's run gets `--cfg` and `mkdemo.config_path(ROOT,
-   name)`. The docstring of the file says so: `the run gets --cfg with tests/demos/ and the
-   rest of the name with .cfg when that file exists (mkdemo.config_path);` between `passed with
-   --demo-file;` and `its trace is written in full form, as for a line with no @.` (the
-   docstring is the existing text with those words; the author keeps its own line breaks at 100
-   columns).
+   name)`. The docstring of the file says so: `the run gets --cfg with the file
+   mkdemo.config_path gives: tests/demos/ and the rest of the name with .cfg when that file
+   exists, else tools/oracle/duke3d.cfg;` between `passed with --demo-file;` and `its trace is
+   written in full form, as for a line with no @.` (the docstring is the existing text with
+   those words; the author keeps its own line breaks at 100 columns).
 4. `tools/trace/port.py`: `run_port` takes `config` before `tics`, and line 172 copies it to
    `tmp/duke3d.cfg`; its docstring gets `config is the file copied to tmp/duke3d.cfg.`; `main`
    passes `mkdemo.config_path(ROOT, a.name)`. The module's docstring ends its first paragraph
@@ -5733,8 +5733,9 @@ with the same configuration, in the port of the change of M3-25, is identical fo
 5. `tools/trace/script.py:133`: the one other caller of `run_port` passes
    `tools/oracle/duke3d.cfg`, so that `script_1.5` and `script_1.5_tail` play as before (the
    first run of the spike without this line failed those two tests and `trace_tools`).
-6. `tests/demos/holster.txt`, the script (made by the project; 12 lines; the file is in the
-   drafting agent's products). Its first three lines, word for word: `# One player on E1L1, 260
+6. `tests/demos/holster.txt`, the script (made by the project; 14 lines: three of comment,
+   five of head, an empty one and five of tics; the file is in the drafting agent's
+   products). Its first three lines, word for word: `# One player on E1L1, 260
    tics: lower the weapon and raise it again (input bit 19, twice). The` / `# line plays with
    tests/demos/holster.cfg, Messages = 0: ud.fta_on is 0, and FTA then shows` / `# nothing
    (RECON: GAME.C:2082).`
@@ -5756,13 +5757,18 @@ with the same configuration, in the port of the change of M3-25, is identical fo
     `test_own_cfg` (the stand-in port fails unless its `duke3d.cfg` is the copy of
     `tests/demos/t.cfg`); `tools/oracle/regen_test.sh` (its stand-in `dostrace.py` copies the
     file of `--cfg` to `$UP.cfg`; the own test checks that it is `duke3d.cfg` without
-    `t.cfg` and `t.cfg` with it). Their comments, word for word: `# Exits at once unless
+    `t.cfg` and `t.cfg` with it; the run with `t.cfg` keeps what the case found before it, as
+    the case's last run does: `written=$seen` before the line that writes `t.cfg`, and
+    `seen="$written$seen"` after that run's `finish 0`, because `finish` empties `seen`). Their
+    comments, word for word: `# Exits at once unless
     duke3d.cfg of its directory is the text of tests/demos/t.cfg; else PLAY.`;
     `Each committed .cfg is the oracle's file with one line added: Messages = 0.`;
     `The copy of tests/demos/t.cfg is the port's duke3d.cfg, not the oracle's.`;
-    `No file for a shipped line, nor for an own line without a .cfg.`; `# is what its stand-in
-    wrote. Both get --cfg: tools/oracle/duke3d.cfg, and for own/t the file` / `#
-    tests/demos/t.cfg once it exists. Then the script `tic 0`: exit 2 and one line naming it.`
+    `No file for a shipped line, nor for an own line without a .cfg.`; and the last two lines
+    of the comment that heads the own case become three: `# is what its stand-in wrote. Its
+    run gets --cfg with tools/oracle/duke3d.cfg and, started again` / `# alone once
+    tests/demos/t.cfg exists, with that file. Then the script `tic 0`: exit 2 and one` / `#
+    line naming it.`
 12. `tools/oracle/roundtrip.sh`: the EXE gets the file `port.py` copies. After the line that
     refuses a missing `build/duke3d`, an empty line and then, word for word:
 
@@ -5874,6 +5880,27 @@ passed out of 166` in 221 seconds; `trace_own/holster` and `record_bytes_own/hol
 both. In `build` the count is then 174, not 173 (`char_sign`). The acceptance command does not
 run the two directories; the author merges `origin/master`, runs both once and shows them in
 the pull request. M3-25 is the one issue that waits for this one.
+
+**Settled after the author's report, before its review** (pull request 237 on the head
+`e72511d`), 2026-12-20. The author raised three points and the text above now has them.
+
+- The script has 14 lines, not 12 (step 6). The trace made from it has the sum of step 9.
+- `tools/oracle/regen_test.sh`: `finish` empties `seen` (line 264 on that head), so the trial's
+  run with `t.cfg` dropped every failure the own case had found before it, the checks of
+  `--demo-file` among them. Step 11 now asks for the two lines that keep them. Seen in the
+  author's logs: with `regen.py` passing no `--cfg`, the script without the two lines prints
+  `FAIL own: own/t with t.cfg: --cfg is not tests/demos/t.cfg` and with them the case
+  without `t.cfg` as well, on one line.
+- The comment of the own case said "Both get --cfg", after a sentence about the two runs of the
+  case: `regen.py` gives `--cfg` to an own line only, and `ow/b` is none. The words of step 11
+  now speak of the run of `own/t`. The sentence of `regen.py`'s docstring (step 3) said which
+  file the run gets when the `.cfg` exists and left the other case to `mkdemo.config_path`: it
+  now names both, as the test asks for both.
+- The author's runs on `e72511d`, which holds a merge of `61861a1`: the command exits 0 twice,
+  `100% tests passed out of 174`; in `build-uchar` 174 of 174, in `build-mingw` under Wine 166
+  of 166 (its logs; 319 and 283 seconds by its report). The eight breaks are caught as "Breaks"
+  says. The words of steps 3 and 11 changed after those runs: the author runs the command again
+  on the head that has them.
 
 ## M3-28 The other locals the source leaves unset
 
