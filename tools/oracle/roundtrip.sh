@@ -1,21 +1,24 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# roundtrip.sh VERSION NAME: the port records the script of the own line NAME of
-# tests/corpus.txt (tools/trace/record.py), the DOS EXE plays that file (dostrace.py
-# --demo-file), the port plays it (port.py NAME --demo-file), and tracediff.py compares the
-# DOS trace with the port's. TICS, DEMO and MAP come from the corpus line. Prints the line of
-# mkboot.sh --check, one line for each of the three steps, the last its tool printed, then what
-# tracediff.py prints. Makes build/boot.img with mkboot.sh when it is missing.
+# roundtrip.sh VERSION NAME: the port records the script of the own line NAME of tests/corpus.txt
+# (tools/trace/record.py), the DOS EXE plays that file (dostrace.py --demo-file), the port plays it
+# (port.py NAME --demo-file), and tracediff.py compares the DOS trace with the port's. TICS, DEMO
+# and MAP come from the corpus line. Prints the line of mkboot.sh --check, one line for each of the
+# three steps, the last its tool printed, then what tracediff.py prints. Makes build/boot.img with
+# mkboot.sh when it is missing, which prints a line of its own first.
 #
 # Exit 0 when the two traces are identical and each step succeeds; 1 when they differ or a step
-# fails, port.py failing also where the port's trace is not tests/traces/NAME.trace; 2 with one
-# line on stderr for a usage error, a VERSION other than 1.5, a NAME that is no own line of the
-# corpus, DN3D_GAMEFILES not set or build/duke3d missing. The recorded demo, the traces and the
-# files of the steps are made in a directory of mktemp -d, which is TMPDIR for the steps; on
-# exit the step that runs is sent TERM and waited for, and the directory is removed. HUP, INT
-# or TERM makes it exit 1: at once while a step runs, once it has ended while mkboot.sh or
-# tracediff.py runs. A signal ignored when the shell starts stays ignored.
+# fails, port.py failing also where the port's trace is not tests/traces/NAME.trace; 2 with one line
+# on stderr for a usage error, a VERSION other than 1.5, a NAME that is no own line of the corpus,
+# DN3D_GAMEFILES not set or empty, or build/duke3d missing. The recorded demo, the traces and the
+# files of the steps are made in a directory of mktemp -d, which is TMPDIR for the steps. The traps
+# are set once that directory is made. From then on an exit sends TERM to the step that runs, waits
+# for it and removes the directory, and HUP, INT or TERM makes the tool exit 1: at once while a step
+# runs, once it has ended while tracediff.py runs. Before the traps are set (the checks, mkboot.sh,
+# mktemp) a signal acts as the shell's default; during the removal at exit it is ignored. In the
+# commands next to either edge the directory can stay. A signal ignored when the shell starts stays
+# ignored.
 set -eu
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)

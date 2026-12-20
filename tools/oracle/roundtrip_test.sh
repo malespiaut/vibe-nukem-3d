@@ -1,8 +1,9 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# roundtrip_test.sh: tools/oracle/roundtrip.sh refuses what it cannot run, and a run stopped
-# by HUP leaves nothing. Prints one line per case, `ok NAME` or `FAIL NAME: what it saw`.
+# roundtrip_test.sh: tools/oracle/roundtrip.sh refuses what it cannot run, and a run sent HUP
+# while its emulator runs leaves nothing. Prints one line per case, `ok NAME` or `FAIL NAME: what
+# it saw`.
 #
 # The refusals run a copy of roundtrip.sh in a tree of its own, which holds tests/corpus.txt and
 # no build/duke3d: each must exit 2 with one line on stderr that names the reason, nothing on
