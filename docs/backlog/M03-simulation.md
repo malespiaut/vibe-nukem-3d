@@ -4110,22 +4110,474 @@ patch applies. The counts of tests are the tree's: M5-02, in work, adds three.
   of `moveexplosions`. What AGENTS.md section 9 and `baseline.py` hold is the number of long
   functions: 123 on both. The pull request's text says the same of that number.
 
-## M3-15 Converge player.c
+## M3-15 Converge player.c as far as the rules go
 
 - Kind: fix
-- Depends: M1-16, M3-12
-- Traces: may change: only where a line the tree had altered runs; each is listed with its RECON line
-- Acceptance: `sh -c 'python3 tools/check/converge.py Game/src/player.c --zero && ctest --test-dir build -L "retail|replay|own" --output-on-failure'`
+- Depends: M1-16, M3-06, M3-12, M3-25
+- Traces: unchanged: of the lines that go, the corpus runs none that changes a value of the simulation: the declarations come back, the tests of `VOLUMEONE` are dead (`VOLUMEONE` is `(0)`), the lines of `getinput`, of `computergetinput` and of the FIX_00076 test never run in a play (`covered.py --reached` at `06b1b36`; the one live test, FIX_00026's, is true in every play); every line of the corpus stays `equal`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py Game/src/player.c | tail -n 1 | grep -x "Game/src/player.c: 11 not allowed, 20 allowed" && python3 -B tools/check/converge.py --check && python3 -B tools/trace/status.py --check && ctest --test-dir build -L "retail|replay|own|unit|selfframes" -j8 --no-tests=error --output-on-failure'`
 - Runs on: data
 
-As M3-14, for `Game/src/player.c` against RECON `PLAYER.C`. The drawing half of the file
-(`displayweapon` and the rest) converges here too; its pixels are M5's.
+Goal: `Game/src/player.c` equals `RECON: PLAYER.C` built as 1.5, apart from hunks on
+`tools/check/allowlist/player.c.txt`, each with one of the five reasons of AGENTS.md section 5 and
+a citation, and apart from 11 hunks that no reason of the five fits (listed under "What stays").
+The count of `player.c` in `tools/check/converge.json` falls from 58 to 11; M3-25, merged before
+this issue starts, took it from 65 to 58. This issue does not reach `--zero`: of the 11, 2 are
+M3-28's (`x2`, `y2`, `z2` of `computergetinput`), 6 are M3-20's (`tiles[].dim.height` for
+`tilesizy[]` in `shoot`) and 3 are M5-03's (drawing lines that move a frame of the port). The
+rulings of the coordinator apply: `pointer` only for a pointer the EXE keeps in 32 bits, `version`
+only for a branch that cites an EXE address, `bug` only with an address. The proof is
+`converge.py --check` with the committed count, the last line of the tool for this file, which
+the command holds with `grep -x` (it sees an allowlist line whose hunk is gone, which `--check`
+does not), and the traces.
 
-Known since M3-09 was brought to standard (the note stood in M3-14, whose file reads no word
-of the script): a word that holds a script address holds `SCRIPT_BASE` plus 4 times the word
-index (`Game/src/script_word.h`). A line made equal to the source that reads such a word as
-an address goes through `script_read`, or `script_from_word` for a jump, with a line of
-reason `pointer` on the allowlist; M3-16 too.
+This issue is for the author who has read AGENTS.md and this text and nothing else.
+
+**What the tree has**, at `06b1b36` (`50294ad`, `master`, with the coordinator's trial of M3-25;
+never pushed), measured by the drafting agent on 2026-12-20 with GCC 16.2.1 and Clang 23.1.7.
+`G/` is `Game/src/`, `RECON:` is `build/refs/recon` after `sh tools/check/fetch_refs.sh`. The
+drafting agent listed every `#if`, `#ifdef`, `#ifndef`, `#else` and `#endif` of `PLAYER.C` with a
+script and read each cited `RECON:` line with the block it lies in; the blocks that matter are
+under "The preprocessor" below. M3-25 is merged since (pull request 239, `3d62ae2`): "Measured
+by the coordinator" says what holds on that `master`.
+
+- `python3 -B tools/check/converge.py Game/src/player.c` prints `58 not allowed, 2 allowed`;
+  `tools/check/converge.json` holds 58; `tools/check/allowlist/player.c.txt` has 2 lines
+  (`c710b81bc7ff5e37` `bug` `EXE 1.5 0x49914`, the `krand` calls of `tracers`; `70ff5f7e43abb361`
+  `bug` `EXE 1.5 0x501ef, 0x50202`, those of `dead_flag` in `processinput`). `G/player.c` has 4430
+  lines, `RECON: PLAYER.C` 6611.
+- The file has two halves. What `domovethings()` runs (`RECON: GAME.C:9294`): `processinput`
+  (`RECON: GAME.C:9447`), with `doincrements`, `checkweapons` (`RECON: GAMEDEF.C:9605`),
+  `incur_damage`, `shoot`, `tracers`. What `faketimerhandler` runs and `domovethings()` does not:
+  `getinput` (`RECON: GAME.C:729`) and `computergetinput` (`RECON: GAME.C:759`, under
+  `ud.playerai`), with `getspritescore` and `fdmatrix`. `faketimerhandler` returns at `RECON:
+  GAME.C:720` when `ready2send` is 0; no play of the corpus runs a line of the two. The drawing
+  half:
+  `displayweapon` and `displaymasks` (`RECON: GAME.C:2500`, `2502`).
+- The only lines of this file that read the compiled script are the two that read
+  `*actorscrptr[atwith]` (`RECON: PLAYER.C:619` and `734`, in `shoot`, outside every `#if`): the
+  first word of the actor's code, a number, read through a table of host pointers. They are the
+  tree's lines too (`G/player.c:565`, `680`) and make no hunk. So the note of M3-15 on
+  `script_read` and `script_from_word` has no line to serve here: no `pointer` reason.
+- `rand()`: the 1.5 build calls it in this file (`RECON: PLAYER.C:1933`, `1947`, `1950`, `1956`,
+  `2231`, `2232`, `2447`, `2448`, `2908`, `6350`, `6354`, `6534`); the tree has the same twelve
+  calls and no hunk lies on them. The ones of `displayweapon` are the frame test's (M5-02);
+  M5-18 gives every call the EXE's generator through `G/duke3d.h` and changes no line here.
+- The clock: `totalclock` is read at the same lines in both texts (`RECON: PLAYER.C:2519`,
+  `2520`, `2906`, `5182`, `5446`, `5660`, `5783`, `5855`, `5899`, `6011`, `6165`, `6386`, `6581`);
+  no hunk lies on one.
+- `python3 -B tools/check/baseline.py --print`: `player.c` 188 warnings and 7 long
+  functions (`aim`, `shoot`, `displayweapon`, `getinput`, `doincrements`, `processinput`,
+  `computergetinput`); 1898 warnings and 123 long functions in all.
+- Clang 23.1.7 with `-Wuninitialized -Wsometimes-uninitialized -Wconditional-uninitialized` on
+  `G/player.c` prints no warning: the tree gives `x2`, `y2`, `z2` of `computergetinput` a value
+  (rows 3 and 4), so the read the source makes of them unset (`RECON: PLAYER.C:6270`) is not
+  visible to the tool. The source's other locals were not looked at one by one; M3-28 holds the
+  list. The tool's silence is not a proof that no other unset read exists.
+
+**What the original does**, hunk by hunk. The table has one row per hunk, in the order
+`converge.py` prints them at `06b1b36`: 60 rows, the 58 not allowed and the 2 allowed (rows 36
+and 60). Class: 1 a spelling that compiles on 64 bits to what the source's text does; 2 a pointer
+the EXE keeps in 32 bits; 3 a call into the platform layer; 4 a change of behaviour the tree
+made; 5 code the source has and the tree lacks; 6 an original bug that needs explicit code on 64
+bits. A hunk with one line of class 4 is class 4. `G/` is the line of `06b1b36`; End says what the
+hunk is after this issue. Rows with `none` under `RECON:` have no line of the source in that
+place; rows with the tree's lines `-` are lines the tree lacks.
+
+| # | Unit | Hash | What differs | Class | End | RECON: | G/ at 06b1b36 |
+|---|---|---|---|---|---|---|---|
+| 1 | (file) | d149c2ed5761d3c7 | `fdmatrix` initialiser nested in 12 brace pairs, the source's is flat | 1 | goes; `-Wmissing-braces` comes | 6224-6237 | 4038-4051 |
+| 2 | checkweapons | 94688b6a38126843 | local `j` missing | 1 | goes | 2931 | 2306 |
+| 3 | computergetinput | 79a2ab5db8310b0a | `z2 = y2 = x2 = 0;`: the source leaves `x2`, `y2`, `z2` unset until the first `cansee` | 6 | stays, no reason (M3-28) | none | 4073-4074 |
+| 4 | computergetinput | ccec15fbe6366a98 | stores of `x2`, `y2`, `z2` from the goal player before the first `cansee`: the source leaves them unset there | 4 | stays, no reason (M3-28) | none | 4085-4087 |
+| 5 | computergetinput | 59a1e814d380472e | `max_player_health` for 100 | 4 | goes | 6297-6298 | 4116-4117 |
+| 6 | displaymasks | a7e733efdff943f9 | local `i` missing | 1 | goes | 1401 | 1215 |
+| 7 | displaymasks | 8c896ba17e9b8368 | `tiles[].dim.height` for `tilesizy[]`; the parentheses give `192 - h*65536` where the source gives `(192 - h)*65536` | 4 | M5-03 changes the text; stays, no reason (M3-20) | 1412-1413 | 1226-1227 |
+| 8 | displaymasks | 0ff381be773a6ed6 | as row 7, the `else` branch | 4 | M5-03 changes the text; stays, no reason (M3-20) | 1417-1418 | 1231-1232 |
+| 9 | displayweapon | b1c4bd38fd32e9ff | locals `x1`, `y1`, `x2` missing | 1 | goes | 1479 | 1293 |
+| 10 | displayweapon | 1c4fcf638f8b71e4 | FIX_00026: the weapon hidden by `ud.hideweapon`, a block round the `switch` | 4 | goes | 1565-1566 | 1370-1376 |
+| 11 | displayweapon | 1d34e04cdde2e00e | parentheses of the index: `768 + ((kb<<7)&2047)` for `(768 + (kb<<7))&2047` | 4 | stays, no reason (M5-03) | 1637 | 1428 |
+| 12 | displayweapon | dca565b37ba48196 | the two closing braces of row 10 | 4 | goes | none | 1771-1772 |
+| 13 | doincrements | e5ba0b47ea0e21b9 | local `i` missing | 1 | goes | 2737 | 2116 |
+| 14 | getinput | 77eb55dfa98cfe1e | FIX_00038: three `static fixed` for the mouse remainders | 4 | goes | none | 1801-1805 |
+| 15 | getinput | f5e1b3a0720877c9 | FIX_00021: `info.dz = 0;` | 4 | goes | none | 1811-1813 |
+| 16 | getinput | 5ce61dcedd41fa9a | `ACTION` for `BUTTON` | 3 | stays `platform` | 2521-2523 | 1828-1831 |
+| 17 | getinput | 389e8c904bb32b4b | `ACTION` for `BUTTON` | 3 | stays `platform` | 2526 | 1834 |
+| 18 | getinput | 76ab572e38cd7b4d | `ACTION` for `BUTTON`, 8 lines | 3 | stays `platform` | 2542-2554 | 1850-1858 |
+| 19 | getinput | bdb152a3cbf30355 | `ACTION` for `BUTTON`, 12 lines; `if (!VOLUMEONE) {` for `#ifndef VOLUMEONE` | 4 | the test goes; `ACTION` stays `platform` (dcb47febeae06edc) | 2557-2583 | 1861-1889 |
+| 20 | getinput | a45a57316ff88082 | `ACTION` for `BUTTON`; `ud.gitdat_mdk` test round the medkit bit; FIX_00026 and FIX_00056 `Hide_Weapon` block | 4 | the class 4 lines go; `ACTION` stays `platform` (7517bb22564880c6) | 2587-2594 | 1892-1913 |
+| 21 | getinput | 9cf8fb6149b649cd | `ACTION` for `BUTTON` | 3 | stays `platform` | 2596 | 1915 |
+| 22 | getinput | fe46cae302c8f79e | `ACTION` for `BUTTON`, 2 lines | 3 | stays `platform` | 2598-2599 | 1917-1918 |
+| 23 | getinput | d8e1d44f4ce64968 | `ACTION` for `BUTTON`, 4 lines | 3 | stays `platform` | 2601-2604 | 1920-1923 |
+| 24 | getinput | a76a5e80317a7696 | `ACTION` for `BUTTON` | 3 | stays `platform` | 2606-2607 | 1925-1926 |
+| 25 | getinput | e0200501705a558c | braces round `info.dz *= 2`; the `Strafe` lines with the mouse remainder; the `myaimmode` block (FIX_00021, FIX_00038) | 4 | the class 4 lines go; `ACTION` stays `platform` (33e91a33992ff806) | 2609-2623 | 1928-1933 |
+| 26 | getinput | c48c084d41d19669 | `svel -= info.dx` replaced by the remainders and `svel = -info.dx>>6` (FIX_00038) | 4 | goes | 2625-2626 | 1935-1950 |
+| 27 | getinput | 66d9665f84067c20 | `switch(ControllerType)` with the mouse and joystick pitch (xDuke) | 4 | goes | none | 1953-1996 |
+| 28 | getinput | 21a1a2019d4fd6a2 | `ACTION` for `BUTTON` | 3 | stays `platform` | 2639-2643 | 2010-2014 |
+| 29 | getinput | 2f9f3462306ceaf7 | `ACTION` for `BUTTON` | 3 | stays `platform` | 2646-2647 | 2017-2018 |
+| 30 | getinput | c3e9a559365706d2 | `ACTION` for `BUTTON` | 3 | stays `platform` | 2653-2654 | 2024-2025 |
+| 31 | getinput | f28d4a7d6b0a245a | `ACTION` for `BUTTON` | 3 | stays `platform` | 2665-2666 | 2036-2037 |
+| 32 | getinput | 09b922dd4169ca20 | `ACTION` for `BUTTON`; `angvel` stored by the two strafe keys (FIX_00038) | 4 | the class 4 lines go; `ACTION` stays `platform` (2f26037cdf69467b) | 2682-2693 | 2053-2070 |
+| 33 | getspritescore | acd42944f6637939 | `static` and the return type `i32` where the source has implicit int | 1 | stays `type` (989f62900a28fdc9) | 6179-6184 | 3993-3998 |
+| 34 | incur_damage | 291879b8de8baed5 | locals `i`, `damage_source` missing | 1 | goes | 63 | 55 |
+| 35 | processinput | 10221e949629c1e3 | local `u8 text[512]` | 1 | goes | none | 2334 |
+| 36 | processinput | 70ff5f7e43abb361 | `TRAND` calls of `dead_flag` in locals | 6 | allowed `bug`, as before | 3199-3201 | 2546-2553 |
+| 37 | processinput | 67e92b3d7c564f8e | FIX_00076: `else if(screenpeek == p->frag_ps)` for `else` | 4 | goes | 3230-3231 | 2582-2584 |
+| 38 | processinput | 7d2f2086109e67ac | `%d` for `%ld` (`KILLED BY PLAYER`) | 1 | stays `type` | 3240 | 2593 |
+| 39 | processinput | 837f9aa7d396d527 | FIX_00076 `else if(screenpeek == p->frag_ps)` for `else`; `%d` for `%ld` (`KILLED PLAYER`) | 4 | the FIX_00076 line goes; the `%d` stays `type` (102ee66a77f34279) | 3243-3245 | 2596-2598 |
+| 40 | processinput | d323e3791f9cb3cc | `text` for `tempbuf` | 1 | goes | 3254-3255 | 2607-2608 |
+| 41 | processinput | d3aba127b8cf634d | `ksgn` for `sgn` | 1 | goes | 3832-3834 | 3100-3102 |
+| 42 | processinput | 2230f9cc8b55fcfd | braces round the inner `if` of the walking sound | 1 | goes; `-Wdangling-else` comes | 3934-3937 | 3202-3206 |
+| 43 | processinput | 5b34626869c1e45a | braces of the `else` | 1 | goes | 3965-3966 | 3234-3240 |
+| 44 | processinput | 367a32afdbad2f22 | `if (VOLUMEONE) break;` in `case TRIPBOMB_WEAPON` for `#ifndef VOLUMEONE` | 4 | goes | 4501-4507 | 3566-3570 |
+| 45 | processinput | 6b07e984194a6246 | the same in `case SHRINKER_WEAPON: case GROW_WEAPON` | 4 | goes | 4551-4578 | 3608-3613 |
+| 46 | processinput | ce92902516abdca2 | the same in `case FREEZE_WEAPON` | 4 | goes | 4592-4599 | 3626-3630 |
+| 47 | processinput | 05132d371d26cd6a | the same in `case DEVISTATOR_WEAPON` | 4 | goes | 4611-4617 | 3635-3638 |
+| 48 | processinput | ef9e8207fb986ff5 | braces of the `RPG_WEAPON` body missing | 1 | goes | 4630-4642 | 3644-3647 |
+| 49 | processinput | f5f96ca89f0f616d | braces of the `KNEE_WEAPON` body missing | 1 | goes | 4644-4655 | 3649-3651 |
+| 50 | processinput | 56ceeefcb793fa2c | braces round `p->visibility = 0; lastvisinc = totalclock+32;` of `GROW_WEAPON` missing (opening) | 1 | goes | 5774-5780 | 3880-3881 |
+| 51 | processinput | f9aba5ef3664ff32 | the closing one | 1 | goes | 5784 | 3881 |
+| 52 | processinput | 56ceeefcb793fa2c | the same braces in `DEVISTATOR_WEAPON` (opening) | 1 | goes | 5896 | 3909-3910 |
+| 53 | processinput | f9aba5ef3664ff32 | the closing one | 1 | goes | 5900 | 3910 |
+| 54 | shoot | 518b3dbc03e8b271 | `tiles[].dim.height` for `tilesizy[]` | 1 | stays, no reason (M3-20) | 345 | 338 |
+| 55 | shoot | dffe39dfe8b2d6c0 | the same | 1 | stays, no reason (M3-20) | 515 | 496 |
+| 56 | shoot | 3407184d3542270e | the same | 1 | stays, no reason (M3-20) | 781 | 725 |
+| 57 | shoot | 104c27e611e4b4ac | the same | 1 | stays, no reason (M3-20) | 869 | 813 |
+| 58 | shoot | dffe39dfe8b2d6c0 | the same | 1 | stays, no reason (M3-20) | 1070 | 994 |
+| 59 | shoot | f3ea5188eb8d8fef | the same | 1 | stays, no reason (M3-20) | 1165 | 1085 |
+| 60 | tracers | c710b81bc7ff5e37 | `krand` calls of `tracers` in locals | 6 | allowed `bug`, as before | 137-138 | 128-136 |
+
+Counts of the 58 not allowed: class 1: 25, class 3: 11, class 4: 21, class 6: 1 (row 3), classes
+2 and 5: 0. After this issue 29 are gone (rows 1, 2, 5, 6, 9, 10, 12, 13, 14, 15, 26, 27, 34, 35,
+37, 40 to 53), 18 have an allowlist line (15 `platform`, 3 `type`) and 11 stay not allowed (rows
+3, 4, 7, 8, 11, 54 to 59). A hunk of four rows (19, 20, 25, 32) mixes class 4 lines with `ACTION`
+lines: the class 4 lines go and what is left is a hunk with a new hash, which is the one the
+allowlist carries. The two allowed rows stay.
+
+**The preprocessor.** `RECON: DUKE3D.H:45` has `VOLUMEONE` commented out, `converge.py` predefines
+`APPVER_DN3DREV` as `AV_DR_DN3D15` (199612110, `RECON: GAMEVER.H:15`), `WW2`, `WW2WEAPON`, `NAM`
+and `EDUKE` are undefined. So: `RECON: PLAYER.C:2548-2552` has the `EDUKE` line 2549 not compiled
+and the `#else` line 2551 compiled; 2575-2584 (`#ifndef VOLUMEONE`, row 19) is compiled;
+4500-4631 (`#ifndef VOLUMEONE`, rows 44 to 47) is compiled, with the `#else` of each `WW2` pair
+(4504, 4574, 4596, 4606, 4614, 4625) compiled and the `WW2` line not; 4636-4641 and 4649-4654 (rows
+48 and 49) are `WW2` blocks not compiled; 5777-5779 is `#if (APPVER_DN3DREV >= AV_DR_WW2GI10)`
+(`RECON: GAMEVER.H:17`, 199902280): false, so the `{` of 5780 and the `}` of 5784 (rows 50 and
+51) belong to the 1.5 text and the `if` of 5778 does not; 5893-5895 is `#ifdef WW2`, not compiled,
+so 5896 and 5900 (rows 52, 53) are the braces; 1159-1170 is `#ifdef NAM`
+with its `#else` (1161), and row 59 (1165) lies in the `#else`, compiled. No other cited
+line lies in a block.
+
+**The class 4 lines**, what the source says, and who runs them. "Reached" was measured at
+`06b1b36` with `python3 -B tools/check/covered.py --reached` on the line named, the plays being
+the three shipped 1.5 demos, the replays and the `own/` demos (the number is the sum of gcov's
+counts); "not executed" is the tool's word.
+
+- Row 10 and 12, FIX_00026: the tree draws the weapon only `if(!ud.hideweapon || cw==KNEE_WEAPON ||
+  cw == HANDREMOTE_WEAPON)` in a block round the `switch` of `displayweapon` (`G/player.c:1373`);
+  the source has `else switch(cw)` (`RECON: PLAYER.C:1565`). The test line ran 77766 times and
+  was true each time: `ud.hideweapon` is 0 in the plays. After this issue `HideWeapon` of the
+  configuration (`G/config.c:671`) and the menu (`G/menues.c:2764`) no longer hide the weapon of
+  `displayweapon`; `G/game.c:1812` still reads the flag, and the fields are M5-09's and M6-05's.
+- Row 14, 15, 19, 20, 25, 26, 27, 32 (`getinput`): the three `static fixed` (FIX_00038), `info.dz
+  = 0;` (FIX_00021), the `if (!VOLUMEONE) {` round the four weapon keys, the `ud.gitdat_mdk` test
+  round the medkit bit, the `Hide_Weapon` block (FIX_00026 and FIX_00056), the mouse remainders in
+  the `Strafe` and `angvel` lines, the `ControllerType` switch (xDuke) and the `angvel` stores of
+  the two strafe keys. The source is `RECON: PLAYER.C:2557-2583`, `2609-2627` and `2682-2693`: the
+  keys read `if (BUTTON(gamefunc_Weapon_7)) j = 7;`, the medkit line is `loc.bits |=
+  BUTTON(gamefunc_MedKit)<<16;`, and `if( CONTROL_JoystickEnabled ) if ( running ) info.dz *= 2;`
+  is followed by `myaimmode`, `svel -= info.dx;` and `vel = -info.dz>>6;`. No line of these ran in
+  any play (`G/player.c:1813`, `1881`, `1896`, `1907`, `1939`, `1943`, `1946`, `1947`, `1955`,
+  `2057`, `2063` of `06b1b36`: `not executed`): the demos play with `ready2send` at 0. The proof is
+  the source's text.
+- Rows 37 and 39, FIX_00076: `else if(screenpeek == p->frag_ps)` where the source has `else`
+  (`RECON: PLAYER.C:3230`, `3243`). The lines 2582 and 2596 of `06b1b36` did not run (`not
+  executed`): they need a frag in a game of two players or more.
+- Row 5 (`computergetinput`): `max_player_health` where the source has the number 100 (`RECON:
+  PLAYER.C:6297`). The two differ when the script sets the maximum, in a game with bots. The line
+  4116 of `06b1b36` did not run (`not executed`).
+- Rows 44 to 47: `if (VOLUMEONE) break;` in the cases `TRIPBOMB_WEAPON`, `SHRINKER_WEAPON`/
+  `GROW_WEAPON`, `FREEZE_WEAPON` and `DEVISTATOR_WEAPON` of `processinput`, and row 19's `if
+  (!VOLUMEONE) {`. They are the run-time form of `#ifndef VOLUMEONE` (`RECON: PLAYER.C:2575`,
+  `4500`); `G/duke3d.h:99` defines `VOLUMEONE` as `(0)`, so they are dead: they go, as M3-14
+  decided for `checkavailweapon`, and the shareware branch comes back with M9-03, citing the
+  shareware EXE. Taking a test out changes no more than the test: none of the five has an `else`
+  or text of its own (the four `break` lines stand alone and `if (!VOLUMEONE)` has a block of
+  four `if` lines, which become the source's four lines).
+- Row 4 stays: the tree stores the goal player's position in `x2`, `y2`, `z2` before the first
+  `cansee` of `computergetinput`; the source has no such line there and reads them unset
+  (`RECON: PLAYER.C:6268-6270`). Taking the stores out would change what the tree reads at that
+  `cansee` from a position to 0, which is a guess in place of a guess; it is M3-28's with row 3.
+
+**The class 1 hunks.**
+
+- Rows 2, 6, 9, 13, 34, 35: locals the source declares and the tree does not (`short j,cw;`,
+  `short i, p;`, `long weapon_xoffset, i, j, x1, y1, x2;`, `long /*j,*/i,snum;`, `short i,
+  damage_source;`), and the `u8 text[512]` of row 35, which the source does not have: its
+  `sprintf` and `sendscore` take `tempbuf` (rows 35 and 40). The compiler warns of eight of the
+  names as unused ("The warnings"), as M3-14 says of its own locals.
+- Row 1: the twelve rows of `fdmatrix` (`G/player.c:4038-4051`, `RECON: PLAYER.C:6224-6237`) have
+  a brace pair round each of their twelve numbers in the tree and none in the source.
+- Rows 41, 42, 43, 48 to 53: `sgn` for `ksgn` (`RECON: PLAYER.C:3834`, `E/fixedPoint_math.h:146`),
+  braces the source has and the tree lacks or the other way round: the walking sound (`RECON:
+  PLAYER.C:3934-3937` has `if(truefdist < PHEIGHT+(8<<8) )` and `if( k == 1 || k == 3 )` with no
+  braces round them, and 3965-3966 `else if(p->walking_snd_toggle > 0)`; the tree has braces
+  round the first body and an `else` block with an inner `if`. The `else` binds to `if( k == 1
+  || k == 3 )` in both texts, so the behaviour is the same; the compiler warns of the dangling
+  `else`),
+  the `RPG_WEAPON` and `KNEE_WEAPON` bodies (`RECON: PLAYER.C:4630-4655`) and the `GROW_WEAPON`
+  and `DEVISTATOR_WEAPON` blocks (`5780-5784`, `5896-5900`).
+- Row 33 and rows 38, 39: `getspritescore` is `static int` in the tree where `RECON:
+  PLAYER.C:6183` has no return type, which C89 reads as `int` and C17 does not allow: `type`.
+  The two frag lines print `%d` for the `%ld` of `RECON: PLAYER.C:3240` and `3245`, a 32-bit
+  value on both sides: `type`, in the words M3-14 uses (`RECON: ACTORS.C:5284`).
+- Rows 16 to 18, 21 to 24, 28 to 31 and the `ACTION` lines of rows 19, 20, 25, 32: `ACTION`
+  for `BUTTON`. `BUTTON(x)` is the macro of MACT's `RECON: MACT/CONTROL.H:49`, which has no source
+  in the release; `ACTION` is `int ACTION(int i)` of `G/control.c:90`, which reads the keyboard,
+  the mouse and the joystick states. The 15 hunks are a call into the platform layer in the sense
+  of AGENTS.md section 5 and carry the reason `platform`, one line each, as decided; no
+  `#define` hides the departure. How the buttons follow the keyboard is M6-10's.
+- Rows 54 to 59: `tiles[].dim.height` for `tilesizy[]`, the engine's name; no reason of the five
+  fits, M3-20 settles it.
+
+**What stays** (11 hunks not allowed after this issue), by owner:
+
+- M3-28 (2 hunks): row 3 and row 4, the values of `x2`, `y2`, `z2` that the source leaves unset.
+  The tree's line `z2 = y2 = x2 = 0;` does not change here, by the coordinator's decision, and
+  the stores of row 4 stay with it.
+- M3-20 (6 hunks now, 8 after M5-03): rows 54 to 59, and rows 7 and 8 once M5-03 has given them
+  the source's parentheses.
+- M5-03 (3 hunks): rows 7, 8 and 11, drawing lines that move a frame of the port. Of them row 11
+  goes in M5-03 and rows 7 and 8 stay, for M3-20.
+
+**The change**, in the order of the table. Four files change: `G/player.c`,
+`tools/check/allowlist/player.c.txt`, `tools/check/converge.json` and `tools/check/style-allow.txt`.
+No comment is added to any line: the lines are the source's text and this text holds the
+citations. No line is reformatted and nothing is renamed.
+
+1. `G/player.c`, class 1: the locals of rows 2, 6, 9, 13, 34 (`short j,cw;` at 2306, `short i, p;`
+   at 1215, `int32_t weapon_xoffset, i, j, x1, y1, x2;` at 1293, `int32_t i,snum;` at 2116 and
+   `short i, damage_source;` after `damage` at 54, with the tree's types); the twelve rows of
+   `fdmatrix` flat (4038-4051); `sgn` for `ksgn` (3100-3102) and the local `text` out with
+   `tempbuf` in its two lines (2334, 2607-2608); the braces of the walking sound (3202-3206,
+   3234-3240), of `RPG_WEAPON` and `KNEE_WEAPON` (3644-3651) and of `GROW_WEAPON` and
+   `DEVISTATOR_WEAPON` (the four of rows 50 to 53); `int32_t getspritescore(int32_t snum, int32_t
+   dapicnum)` for the `static int` (3993).
+2. `G/player.c`, class 4: the FIX_00026 test and its block in `displayweapon` for `else
+   switch(cw)` (1370-1376 and the two closing braces, 1771-1772); in `getinput` the lines of rows
+   14, 15, 19, 20, 25, 26, 27 and 32 as the source has them, with `ACTION` for `BUTTON` and the
+   comments of the lines that stay left alone (the statics and `info.dz = 0;` at 1801-1813; the
+   `if (!VOLUMEONE)` wrapper at 1879; the medkit and `Hide_Weapon` blocks at 1895-1912; `if
+   ( CONTROL_JoystickEnabled ) if ( running ) info.dz *= 2;` through `vel = -info.dz>>6;` as
+   `RECON: PLAYER.C:2609-2627`; the two `angvel` lines of the strafe keys at 2056-2064); the
+   `else` for `else if(screenpeek == p->frag_ps)` at 2582 and 2596; `100` for
+   `max_player_health` at 4116; the four `if (VOLUMEONE) break;` lines (3568, 3611, 3628, 3636).
+   The `#ifdef EDUKE` lines of the source are not brought in: they are not compiled and
+   `converge.py` does not read them.
+3. `tools/check/allowlist/player.c.txt`: 18 lines at the end of the file, each with the hash
+   `converge.py` prints after steps 1 and 2, words as follows, one line each (hash, reason, one
+   space, the words with single spaces). The file has 2 lines before and 20 after.
+   - `5ce61dcedd41fa9a platform`, then `RECON: PLAYER.C:2521-2523: BUTTON of MACT read through
+     ACTION of G/control.c`
+   - `389e8c904bb32b4b platform`, then `RECON: PLAYER.C:2526: BUTTON of MACT read through ACTION of
+     G/control.c`
+   - `76ab572e38cd7b4d platform`, then `RECON: PLAYER.C:2542-2554: BUTTON of MACT read through
+     ACTION of G/control.c`
+   - `dcb47febeae06edc platform`, then `RECON: PLAYER.C:2557-2583: BUTTON of MACT read through
+     ACTION of G/control.c`
+   - `7517bb22564880c6 platform`, then `RECON: PLAYER.C:2587-2594: BUTTON of MACT read through
+     ACTION of G/control.c`
+   - `9cf8fb6149b649cd platform`, then `RECON: PLAYER.C:2596: BUTTON of MACT read through ACTION of
+     G/control.c`
+   - `fe46cae302c8f79e platform`, then `RECON: PLAYER.C:2598-2599: BUTTON of MACT read through
+     ACTION of G/control.c`
+   - `d8e1d44f4ce64968 platform`, then `RECON: PLAYER.C:2601-2604: BUTTON of MACT read through
+     ACTION of G/control.c`
+   - `a76a5e80317a7696 platform`, then `RECON: PLAYER.C:2606-2607: BUTTON of MACT read through
+     ACTION of G/control.c`
+   - `33e91a33992ff806 platform`, then `RECON: PLAYER.C:2612-2614: BUTTON of MACT read through
+     ACTION of G/control.c`
+   - `21a1a2019d4fd6a2 platform`, then `RECON: PLAYER.C:2639-2643: BUTTON of MACT read through
+     ACTION of G/control.c`
+   - `2f9f3462306ceaf7 platform`, then `RECON: PLAYER.C:2646-2647: BUTTON of MACT read through
+     ACTION of G/control.c`
+   - `c3e9a559365706d2 platform`, then `RECON: PLAYER.C:2653-2654: BUTTON of MACT read through
+     ACTION of G/control.c`
+   - `f28d4a7d6b0a245a platform`, then `RECON: PLAYER.C:2665-2666: BUTTON of MACT read through
+     ACTION of G/control.c`
+   - `2f26037cdf69467b platform`, then `RECON: PLAYER.C:2682-2693: BUTTON of MACT read through
+     ACTION of G/control.c`
+   - `989f62900a28fdc9 type`, then `RECON: PLAYER.C:6183: the return type the source leaves to
+     implicit int`
+   - `7d2f2086109e67ac type`, then `RECON: PLAYER.C:3240: %ld of a 32-bit value printed %d`
+   - `102ee66a77f34279 type`, then `RECON: PLAYER.C:3245: %ld of a 32-bit value printed %d`
+4. `tools/check/converge.json`: `python3 -B tools/check/converge.py --count`, run once (it rewrites
+   the file): `player.c` 58 to 11, the other five as they are.
+5. `tools/check/style-allow.txt`, two rows, word for word, each allowing one count of one rule in
+   one file, for lines the source's text makes: `Game/src/player.c brace 461 one-line if and
+   else of RECON: PLAYER.C:1565, 2609-2627, 3965` and `Game/src/player.c type 117 the local short
+   i, damage_source; of RECON: PLAYER.C:63`. Why, as AGENTS.md section 2 rule 3 asks: the lines
+   are the source's text, which section 5 makes `player.c` equal to and section 9 does not
+   outrank; `python3 -B tools/check/style.py --check 06b1b36` on the spike without the two rows
+   prints `Game/src/player.c brace 461 was 457` and `Game/src/player.c type 117 was 116` and
+   exits 1; with them it prints `style: not worse than` and exits 0. The issue that converges
+   the file takes a row out if its line is gone then.
+
+Do not rename, do not reformat, do not split a function. Not here: the lines of the table that
+stay.
+
+**Not here**: the third argument of `FTA` (M3-25, merged first); the engine's `tiles[]` (M3-20);
+the unset `x2`, `y2`, `z2` (M3-28); the drawing lines of rows 7, 8 and 11 (M5-03); the shareware
+branch (M9-03); `ud.hideweapon` and `ud.gitdat_mdk`, the configuration and menu lines that feed
+them (M5-09, M6-05) and the other `vscrn` calls (`G/game.c`, `G/menues.c`); `BUTTON` and the
+keyboard (M6-10); the host's `rand()` (M5-18); 1.3D and 1.4 branches, which come after
+convergence (AGENTS.md section 5).
+
+**The proof** (AGENTS.md section 5, a fix toward vanilla). No corpus line diverges before this
+change, so none can match after it: the proof is the `RECON:` line of each row of the table,
+which the pull request gives row by row beside the tree's line after the change, and
+`converge.py`, which compares the two texts. No trace the port writes changes (row 3 of the table
+of `docs/backlog/SKEPTIC.md`), and `python3 -B tools/trace/status.py --improved BASE` on the
+spike, whose status file is the base's, prints `status.py: no line better than in 06b1b36` and
+exits 1, as that file says of it.
+
+**Measured by the drafting agent**, spike of one local commit `004161b` on `06b1b36`, never
+pushed, GCC 16.2.1, Clang 23.1.7, MinGW-w64 GCC 16.2.0 with Wine 11.23, machine loaded (load
+average 25 to 32 during the runs; five other agents built and played). The spike carries over
+the first round's commits, taken on `a861ccf` (`c37226a` to `1416a13`, branch `spike-315`, left
+as it is), by `git apply --3way`, which applied cleanly; then the tests of `VOLUMEONE` out, the
+allowlist and the counts again, and the stores of row 4 put back.
+
+- Units: 58 hunks not allowed = class 1: 25, class 3: 11, class 4: 21, class 6: 1.
+- Before, `06b1b36`: the acceptance command exits 1 in 62 s, after the build, at the `grep -x`:
+  `converge.py Game/src/player.c` ends `Game/src/player.c: 58 not allowed, 2 allowed` and nothing
+  after it runs. `python3 -B tools/trace/status.py --improved 06b1b36` exits 1 with `status.py: no
+  line better than in 06b1b36`.
+- After, `004161b`: `converge.py Game/src/player.c` ends `Game/src/player.c: 11 not allowed, 20
+  allowed`; the acceptance command, whole, exits 0 twice, in 251 s and 297 s, with `converge.py: the
+  counts of tools/check/converge.json hold` and `100% tests passed out of 177` (247.6 s and 294.5 s
+  of test time); `git status` clean and `TMPDIR` empty after each. `status.py --check`: exit 0.
+- No trace moves: `tests/corpus-status.txt` is not touched and `status.py --check` exits 0; the 6
+  `retail`, the replay and the `own` tests pass in those runs. Frames: `ctest -L "^selfframes$"` on
+  GCC, 3 of 3, exit 0, 40 s. On Clang (`build-clang`) the same label ends `67% tests passed, 1 tests
+  failed out of 3`, exit 8, 22 s: `frames_1.5/demo1`. It fails the same way on the base: M5-03 has
+  its cause (`sintable[]`, row 11); the drafting agent did not build the base with Clang.
+- Other builds, `ctest --test-dir DIR -L "retail|replay|own|unit" -j8 --no-tests=error` under
+  `timeout 1800`, each exit 0: `build-clang` 174 of 174 in 140 s; `build-uchar`
+  (`-funsigned-char`) 174 of 174 in 193 s; `build-mingw` under Wine 11.23 (the prefix inside the
+  build directory) 166 of 166 in 230 s; `wineserver -k` with that prefix: exit 1, no server was
+  running.
+- `baseline.py --print`: `player.c` 188 before, 199 after (+11); total 1898 before and 1909 after;
+  long functions 123 before and after. `style.py --check 06b1b36`: exit 1 without the two rows of
+  step 5 (`Game/src/player.c brace 461 was 457`, `Game/src/player.c type 117 was 116`), exit 0 with
+  them. `licences.py` (no finding in 377 files) and `layers.py` (no finding in 114 files): exit 0.
+- `covered.py 06b1b36 HEAD`: exit 1 in 404 s; `Game/src/player.c: 1507 of 2456 lines`; the changed
+  lines no play reaches are in "Not tested by it".
+- `covered.py --reached` at `06b1b36` on the lines the table names: see the class 4 notes above
+  and "Not tested by it" (exit 1 in 434 s: lines not executed).
+
+**The warnings.** `python3 -B tools/check/baseline.py --check 06b1b36` exits 1 with
+`Game/src/player.c: warnings 188 -> 199` and a last line that starts `baseline: worse
+than`. AGENTS.md section 6 allows the 11 that the lines made equal to the source bring where
+the issue names the file and the counts: `player.c` 188 before, 199 after; 12 come
+and 1 goes. Come: 8 unused variables (`i` three times, `j`, `x1`, `x2`, `y1`, `damage_source`),
+2 `-Wpointer-sign` (the `sprintf` and `sendscore` that take `tempbuf`, a `u8` array), 1
+`-Wdangling-else` (the walking sound), 1 `-Wmissing-braces` (`fdmatrix`). Goes: 1
+`-Wsign-conversion`. No other file's count rises and no function becomes longer than the limit
+allows: long functions 123 before and after. The pull request shows the tool's output and exit
+status as they are and does not call the check passed.
+
+**Tested by the acceptance command**, each thing singly, run on `004161b` by the drafting agent
+(the `grep -x` of the command and `converge.py --check`; "last line" is the tool's last line for
+the file):
+
+- each line that goes stays gone: `info.dz = 0;` put back after `CONTROL_GetInput( &info );`
+  (row 15), `if (VOLUMEONE) break;` put back after `case TRIPBOMB_WEAPON:` (row 44), the first
+  `else if(screenpeek == p->frag_ps)` put back (row 37), `short j,cw;` back to `short cw;` (row 2)
+  or `sgn` back to `ksgn` (row 41) each make the last line `12 not allowed, 20 allowed`, the
+  `grep -x` exit 1 and `--check` exit 1 with `12 not allowed, committed 11`;
+- the allowlist is complete: its last line removed makes the last line `12 not allowed, 19
+  allowed`, the `grep -x` exit 1 and `--check` exit 1;
+- an allowlist line whose hunk is gone is seen by the `grep -x` and not by `--check`: the first
+  `%d` of the frag lines turned back into `%ld` makes the last line `11 not allowed, 19
+  allowed`, `grep -x` exit 1, `--check` exit 0. An extra line with a hash that matches no hunk
+  is seen by neither (the tool counts hunks): `11 not allowed, 20 allowed`, both exit 0;
+- an `ACTION` hunk keeps its text: `ACTION(gamefunc_Jump)` changed to
+  `ACTION(gamefunc_Crouch)` makes the last line `12 not allowed, 19 allowed`, both exit 1;
+- the simulation: `<<6` changed to `<<5` in `p->posxv += ((sync[snum].fvel*doubvel)<<6);` (the
+  first line of the movement of `processinput`, `G/player.c:3148`) makes both exit 1 and, after a
+  rebuild, `ctest -L "retail|replay|own|unit|selfframes"` ends `27% tests passed, 130 tests
+  failed out of 177`, exit 8, 325 s (the trace tests of `trace_1.5/demo2@E1L5` among them);
+- the build: the compile of `player.c` on 64 bits with GCC. Clang, `-funsigned-char` and MinGW are
+  not in the command: the drafting agent ran each once, above.
+
+**Not tested by it**: any edit inside a hunk that stays not allowed (the `tiles` lines of `shoot`,
+rows 54 to 59, and the lines of rows 3, 4, 7, 8 and 11): the count does not see the text.
+Shown: `.dim.height` changed to `.dim.width` in the first `shoot` line makes the last line `11 not
+allowed, 20 allowed`, both exit 0. Every changed line no play reaches, with its `RECON:` line
+(`covered.py 06b1b36 HEAD`, `G/` of `004161b`): `G/player.c:1879` (`RECON: PLAYER.C:2591`, the
+medkit bit), `1899` (2611), `1902` (2614), `1903` (2615), `1905` (2617), `1907` (2619), `1908`
+(2620), `1909` (2621), `1911` (2623), `1914` (2626) in `getinput`; `2516` and `2517` (3254, 3255,
+the `sprintf` and `sendscore` of the second frag line); `3905` (6183, the `getspritescore`
+header); `4024` (6297, the `100` of `computergetinput`). The class 4 lines that go, measured at
+`06b1b36` with `covered.py --reached`: the FIX_00026 test `G/player.c:1373` ran 77766 times, true
+each time; `1813` (`info.dz = 0;`), `1881`, `1896`, `1907`, `1939`, `1943`, `1946`, `1947`, `1955`,
+`2057` and `2063` of `getinput`, `2582` and `2596` (the FIX_00076 tests), `4074`, `4085` and
+`4116` of `computergetinput`: `not executed`; the lines after the four tests of `VOLUMEONE`
+(`3569`, `3612`, `3629`, `3637`) ran 13, 10, 2 and 13 times, and the tests are dead. The
+`if (!VOLUMEONE)` of `1879` and the four `if (VOLUMEONE) break;` are no code for gcov. Also not
+tested: the frames of a game with `HideWeapon` set; the style rows (the command does not run
+`style.py`); `--zero`.
+
+**Decided by the coordinator** (the answers to the first round's questions).
+
+- `ACTION` for `BUTTON` is `platform`, one allowlist line per hunk; no `#define`.
+- The two rows of `style-allow.txt` are accepted, in M3-25's form, where `style.py --check BASE`
+  fails without them.
+- `x2`, `y2`, `z2` of `computergetinput` stay not allowed and are M3-28's.
+- The warnings are accepted under AGENTS.md section 6, with the counts and the kinds named.
+- The run-time tests of `VOLUMEONE` go, as in M3-14; the shareware branch comes with M9-03.
+- The two `%d` for `%ld` hunks get `type` lines, in the words of M3-14.
+- The three drawing lines (rows 7, 8 and 11) are M5-03's, after M5-02 and M5-18: that issue
+  existed before this text and no new one is made. What the drafting agent measured of them in
+  round two is recorded there.
+- Row 4 stays with row 3, as the drafting agent left it in round two: with the three stores
+  out, the first `cansee` of `computergetinput` would read the tree's 0 where it reads the goal
+  player's position, one invented value for another, and no line of the source decides
+  between them. Both rows are M3-28's.
+
+**Measured by the coordinator**, 2026-12-20, on `master` at `77e2d78` (the code of `3d62ae2`,
+which is the code of `06b1b36`: `git diff 06b1b36 77e2d78` names no file of `Game`, `Engine`,
+`Platform`, `tools`, `tests` and no `CMakeLists.txt`) with the spike's commit `004161b` carried
+onto it by `git cherry-pick`, in a tree of its own, never pushed; GCC 16.2.1, `nice -n 19`,
+other agents running.
+
+- On `77e2d78` `converge.py Game/src/player.c` ends `58 not allowed, 2 allowed`, and the 58
+  hashes are the table's, in the table's order (a script held the two lists together). With
+  the spike it ends `11 not allowed, 20 allowed`, the 11 being rows 3, 4, 7, 8, 11 and 54 to
+  59, and `converge.py --check` passes with `player.c` at 11 and the other five counts as they
+  are (`actors.c` 14, `gamedef.c` 5, `global.c` 37, `premap.c` 61, `sector.c` 14: M3-14 and
+  M3-16, in work, move the first and the last).
+- The command: on the base exit 1 in 43 seconds, at the `grep -x`; with the spike
+  exit 0 twice, in 285 and 215 seconds, `100% tests passed out of 177` each time; `git
+  status` clean and `TMPDIR` empty after each. The count of tests is the tree's: M5-02, in
+  work, adds three.
+- Read in the source by the coordinator: every `RECON:` line this text cites outside the
+  table, with the `#if` lines round it, and the lines each of the 18 allowlist lines cites
+  (each range holds the `BUTTON` lines or the line of its `type`; six ranges start on the
+  empty line before them, as the tool prints the hunk). The draft had 6300 lines for `RECON:
+  PLAYER.C` (6611), `1161` for the `#ifdef NAM` of 1159, `G/` for `E/fixedPoint_math.h` and
+  the date of the day after: corrected above. The tree lines named outside the table were read
+  at `77e2d78`: `G/duke3d.h:99`, `G/control.c:90`, `G/config.c:671`, `G/menues.c:2764`,
+  `G/game.c:1812`, `G/player.c:1373`, `1428`, `4074`, `4085-4087`, `4116`.
+- `baseline.py --print` on both trees: 123 long functions on each, and no long function of
+  `player.c` grows (`displayweapon` 486 lines to 479, `getinput` 322 to 239, `processinput`
+  1666 to 1663, the other four as they are).
+- Not run by the coordinator: the three other build directories, `covered.py` and the breaks;
+  those are the drafting agent's, above, and the author runs each.
+
+**Not started: waits for the coordinator's brief.** It starts on the `master` of that day. If
+M3-14 or M3-16 is merged first, `tools/check/converge.json` has other counts for `actors.c`
+and `sector.c` and the same for `player.c`; the author runs `converge.py --count` on that tree.
 
 ## M3-16 Converge sector.c
 
@@ -6622,7 +7074,11 @@ looked into:
   findplayer(s,&x)` (`RECON: ACTORS.C:1648-1649`);
 - `clostest` in `game.c` (`RECON: GAME.C:4777`);
 - `fs` and `furthest_angle` in `gamedef.c`;
-- `x2`, `y2` and `z2` of `computergetinput`, which the tree sets to 0 (`RECON: PLAYER.C:6270`).
+- `x2`, `y2` and `z2` of `computergetinput`, which the first `cansee` reads unset (`RECON:
+  PLAYER.C:6270`). The tree sets them to 0 (`G/player.c:4074` at `77e2d78`) and then stores the
+  goal player's position in them before that `cansee` (`G/player.c:4085-4087`): rows 3 and 4 of
+  the table of M3-15, the hunks `79a2ab5db8310b0a` and `ccec15fbe6366a98`, which M3-15 leaves
+  not allowed for this issue.
 
 What the draft needs for each: the declaration in the source and every read before a write,
 case by case; whether a corpus line reaches the read (`covered.py --reached`); the frame of

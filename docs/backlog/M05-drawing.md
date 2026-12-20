@@ -948,6 +948,22 @@ Reported by the drafting agent of M3-15 and measured by the coordinator on `2115
   and `frames_1.5/demo1` then passes in `build-clang`.
 - Not run: `1.5/demo2`, `1.5/demo3`, the trace tests of that tree, the second place.
 
+Measured by the drafting agent of M3-15 in its second round, 2026-12-20, GCC 16.2.1 and Clang
+23.1.7, on the spike of M3-15 with the five lines as the source has them (two local commits
+on the tree M3-25 leaves, never pushed; the draft is not in the tree):
+
+- The four mask lines alone, `selfframes.py` against the committed files: no frame of
+  `1.5/demo1` (901), `demo2` (1311) or `demo3` (1078) moves, on either compiler (the Clang
+  build fails `demo1` at tic 492 as it does today). No shipped demo draws the mask: `43<<16`
+  changed to `44<<16` in the first mask line passes every frame test of the tree.
+- The `sintable` line alone moves the 23 frames of `demo1` named above and none of `demo2`
+  and `demo3`; `--write` from the two builds then gives the same file.
+- With the five lines `converge.py Game/src/player.c` ends `10 not allowed, 20 allowed` where
+  M3-15 leaves `11 not allowed, 20 allowed`: row 11 goes, rows 7 and 8 keep a hunk each for
+  M3-20, with the source's parentheses.
+- `baseline.py`: `player.c` has 199 warnings after M3-15 and 204 with the five lines, five of
+  `-Wparentheses` (four for `-` inside `<<`, one for `+` in an operand of `&`).
+
 The change: the three places as the source has them. They are rows 7, 8 and 11 of the table
 the draft of M3-15 holds, and M3-15 leaves them; `tiles[].dim.height` for `tilesizy[]` stays
 (M3-20). Before an author starts: the frames are named (those where the launcher fires, and
