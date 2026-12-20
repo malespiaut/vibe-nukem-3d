@@ -392,6 +392,10 @@ Notes: <observations that are not on the list>
   continue it. When `origin/master` moved more than once, the files of step 9 are those of
   `git diff --name-only` from the commit `merged` was made from. (Pull request 213, second
   round.)
+- A count of tests an issue gives is the head's: in `merged` it grows by what
+  `origin/master` added, and the exit status judges. White space the issue asks for and no
+  part of its command holds is read in the diff. `gh pr review` and `gh pr merge` are run
+  without a pipe, so that their status is seen. (Pull request 217.)
 - The rules do not change under a running skeptic: it reads them at the commit it was given.
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.

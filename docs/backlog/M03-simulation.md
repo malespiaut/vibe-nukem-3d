@@ -1357,6 +1357,26 @@ Settled after the author's report, before the review of pull request 217:
   mask is made 62. The `grep` fails there too, and first: the sentence names both now.
 - The branch is one commit on `8f67fb2`, where the line is at 1516 still.
 
+Seen by its review (pull request 217, accepted at the first round, merged as `ed5e159`),
+2026-12-20, GCC 16.2.1 and Clang 23.1.7, load 11 to 42:
+
+- The command on the head: exit 0 twice (254 and 231 seconds) and in two merged trees (192
+  and 307), the second made again after pull request 213 landed; on the base exit 1 at the
+  `grep`, no build made. By the coordinator on `master` at `ed5e159`: exit 0 in 295 seconds.
+- One trace of the port for each of the 126 lines of 1.5, from the base and from the head:
+  the same bytes.
+- The three breaks fail where "Settled" says; the count left at 23 was made again from a
+  clean tree.
+- `baseline.py --check` prints the one line "The warnings" gives, exit 1; the warning is
+  `-Wparentheses` on line 1516. `Game/src/actors.c` has 234 warnings on `master` now.
+- In the compiled object `movefallers` goes from `and $0x3f`, `add $0x20` to `add $0x20`,
+  `and $0x3f`, and nothing else differs.
+- Left as it is: no part of the command holds the white space before the text of the line
+  (with 20 spaces made 16 the `grep` and `converge.py --check` pass). It was read: the line
+  is the 2003 line byte for byte.
+- Not run by it: the 8 corpus lines of 1.4 and 1.3D; the value of `xvel` in a play, which
+  waits for the demo of M11-05.
+
 ## M3-06 The other unset locals
 
 - Kind: fix
