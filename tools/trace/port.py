@@ -20,6 +20,11 @@ line's TICS lines and it has not exited 5 seconds later, after 600 seconds, or o
 INT, and removes the directory. Compares the first TICS lines with tests/traces/NAME.trace; a
 tic the port did not reach differs.
 
+DN3D_KEEP_TRACES=DIR, set and not empty: before the comparison, whatever it finds, the lines the
+port wrote (complete lines, at most TICS) are written to DIR/NAME.trace, each with its newline,
+the directories made as needed; a relative DIR is read from the directory port.py was started in.
+Not set or empty: no file is written. A run stopped by a signal writes none.
+
 Without --equal-tics and --seed-tics: exit 0 when every tic is equal, else 1 with the first line
 tracediff.py prints.
 --equal-tics N: tics 0 to N-1 equal, in the columns of --columns LIST (comma-separated) if given.
@@ -259,6 +264,12 @@ def main(argv):
             signal.pthread_sigmask(signal.SIG_BLOCK, STOP_SIGNALS)
         if stopped:
             return 1
+        keep = os.environ.get("DN3D_KEEP_TRACES")
+        if keep:
+            path = os.path.join(keep, a.name + ".trace")
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", newline="\n") as f:
+                f.write("".join(line + "\n" for line in port))
         return compare(a, ref, port, tmp)
     finally:
         shutil.rmtree(tmp)

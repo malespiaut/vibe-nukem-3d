@@ -1460,7 +1460,7 @@ lines shorter.
 **Place 2: the guard in `operatesectors`, case 23** (`Game/src/sector.c`, lines 885 to 889,
 under "Why would this ever be -1?", closed by "FIXME: CRASH HERE").
 
-- The source, `RECON: SECTOR.C:864-880`, has no guard. When no effector 11 of the sector is
+- The source, `RECON: SECTOR.C:864-882`, has no guard. When no effector 11 of the sector is
   idle the search ends with `i` of -1 and `j` of -1, and `l = sector[SECT].lotag&0x8000;`
   reads `sprite[-1].sectnum`. `l` is used under `if(j >= 0)` alone.
 - The EXE: 0x5a39d, `movsx edx,word [eax+0x2258bc]`, reads `sprite[i].sectnum` and 0x5a3ad
@@ -1648,6 +1648,33 @@ Settled after the author's report, before the review of pull request 221:
 - The branch is two commits on `8f67fb2`; the line numbers of "Known since pull request 214"
   hold there.
 
+Seen by its review (pull request 221, accepted at the first round, merged as `0fca494`),
+2026-12-20, GCC 16.2.1 and Clang 23.1.7, load 27 to 50:
+
+- The command on the head: exit 0 twice (306 and 344 seconds), `identical: 171 tics`, 163 of
+  163; in two merged trees (255 and 282 seconds), 169 of 169; on the base exit 1 after 37
+  seconds with `first divergence at tic 151: hit differ`. By the coordinator at `138074a`
+  (`0fca494` and one commit in `docs/`): exit 0 in 274 seconds, 169 of 169.
+- One trace of the port for each of the 126 lines of 1.5, from the base and from the head:
+  125 are the same bytes; `own/holo` differs at tics 151 to 170, in `hit` alone, and on the
+  head is the committed trace byte for byte.
+- The five breaks fail as the issue says. The guard of `cheatkeys` taken out also fails
+  `converge.py --check` (`Game/src/sector.c: 41 not allowed, committed 42`). `floorz` and
+  `ceilingz` of `EGS` put back to `hittype[s_ow]`, which the issue lists as not tested:
+  `identical: 171 tics`.
+- Each instruction the text shows is the one the EXE has at that address, and each `RECON:`
+  line says what the issue says of it, but one: `if(j >= 0)` is `SECTOR.C:882`, and the
+  range of place 2 is corrected above from `864-880`.
+- The words at offsets 14, 24 and 26 of the last 44 bytes of the palette are 22, 17 and
+  10496 in the GRP of every version under `gamefiles`: `sector[17]` is in range with each.
+- Left as it is, each with its owner: the comment of `cheatkeys` names two cases of `j`
+  above 11, and the previous-weapon key leaves 0xffffffff too, with the detonator in hand
+  or when the loop ends at `i == 10`; the guard sends it the same way (M3-16 completes the
+  comment). `sprite_m1` declares `spritetype s;` and fills it whole with `memcpy`, where
+  AGENTS.md section 8 says to zero-initialise first; no checker looks (M3-19, which changes
+  `Game/src/duke3d.h`).
+- Not run by it: an emulator; places 2 and 4 and the two reads of `hittype[-1]` by a play
+  (no corpus line reaches them with another result); 1.4 and 1.3D.
 
 ## M3-08 CON compiler as the original
 
@@ -3139,7 +3166,7 @@ same skeptic resumed on an answer in one file:
 - Kind: fix
 - Depends: M1-16, M3-11
 - Traces: unchanged: the corpus is of version 117 and no input of it has bit 6 or 7 (measured)
-- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py --check && python3 -B tools/trace/status.py --check && python3 -B tools/check/covered.py --reached "Game/src/actors.c:132=p->random_club_frame = 0;" "Game/src/actors.c:147=p->curr_weapon = weapon;" "Game/src/player.c:493=j = aim( s, AUTO_AIM_ANGLE );" "Game/src/player.c:282=sdist = mulscale(dx3,xv,14) + mulscale(dy3,yv,14);" "Game/src/sector.c:2465=p->interface_toggle_flag = 0;" "Game/src/sector.c:2468=p->interface_toggle_flag = 1;" && ctest --test-dir build -L "unit|retail|replay|own" -j8 --no-tests=error --output-on-failure'`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py --check && python3 -B tools/trace/status.py --check && python3 -B tools/check/covered.py --reached "Game/src/actors.c:132=p->random_club_frame = 0;" "Game/src/actors.c:147=p->curr_weapon = weapon;" "Game/src/player.c:493=j = aim( s, AUTO_AIM_ANGLE );" "Game/src/player.c:282=sdist = mulscale(dx3,xv,14) + mulscale(dy3,yv,14);" "Game/src/sector.c:2459=p->interface_toggle_flag = 0;" "Game/src/sector.c:2462=p->interface_toggle_flag = 1;" && ctest --test-dir build -L "unit|retail|replay|own" -j8 --no-tests=error --output-on-failure'`
 - Runs on: data
 
 Goal: `actors.c`, `player.c` and `sector.c` hold no line of the four changes xDuke made to the
@@ -3265,8 +3292,8 @@ Commit 3, `FIX_00040`:
 
 | Place | Text at `13bd57e` | Becomes | RECON |
 |---|---|---|---|
-| `G/sector.c:2445` | `uint8_t  playing_old_demo = 0;` | goes | `SECTOR.C:2405-2410`: none |
-| `G/sector.c:2465-2486` | `FIX_00040` comment, the assignment of `playing_old_demo`, the `if(!playing_old_demo) { j = ...; sb_snum = j & ~p->interface_toggle_flag; ... }`, the two-branch `if` and `else if` and `if(playing_old_demo)` before the store of 1 | `if( !(sb_snum&(...)) )` `p->interface_toggle_flag = 0;` `else if(p->interface_toggle_flag == 0 && ( sb_snum&(1<<17) ) == 0)` `{` `p->interface_toggle_flag = 1;`; the mask is the source's | `SECTOR.C:2438-2443` |
+| `G/sector.c:2439` | `uint8_t  playing_old_demo = 0;` | goes | `SECTOR.C:2405-2410`: none |
+| `G/sector.c:2459-2480` | `FIX_00040` comment, the assignment of `playing_old_demo`, the `if(!playing_old_demo) { j = ...; sb_snum = j & ~p->interface_toggle_flag; ... }`, the two-branch `if` and `else if` and `if(playing_old_demo)` before the store of 1 | `if( !(sb_snum&(...)) )` `p->interface_toggle_flag = 0;` `else if(p->interface_toggle_flag == 0 && ( sb_snum&(1<<17) ) == 0)` `{` `p->interface_toggle_flag = 1;`; the mask is the source's | `SECTOR.C:2438-2443` |
 | `G/duke3d.h:462-463` | `short weaprecs[16],weapreccnt;` and `uint32_t interface_toggle_flag;` | `short weaprecs[16],weapreccnt,interface_toggle_flag;` | `DUKE3D.H:377` |
 
 Commit 4, the counts and the layout checks (new lines, each with its comment word for word):
@@ -3343,8 +3370,8 @@ on a spike of four commits on `13bd57e`, never pushed:
   `2698`, `2699` (the bodies of look-left and look-right). The proof for those lines is their
   `RECON:` text above, and for the look bodies that no demo has bit 6 or 7. `covered.py
   --reached` on the six lines of the acceptance command exits 0: `actors.c:132` 266,
-  `actors.c:147` 266, `player.c:493` 4782, `player.c:282` 17422, `sector.c:2465` 366779,
-  `sector.c:2468` 2401 plays of the line.
+  `actors.c:147` 266, `player.c:493` 4782, `player.c:282` 17422, `sector.c:2459` 366779,
+  `sector.c:2462` 2401 plays of the line.
 - A recording with the trace on, which `trace.c` does not do (a local change of the drafting
   agent, `ud.recstat != RECSTAT_PLAYBACK` read as `ud.recstat == 0`, never committed): the
   three scripts of `tests/demos/` recorded by `DN3D_INPUT` and traced. At `13bd57e` and at
@@ -3383,7 +3410,7 @@ request 213 merged (a local merge, never pushed) and the four changes of the spi
 - `player_struct.weaponautoswitch` put back at the end of the record: the build fails
   (`static assertion failed: "player_struct size: LP64 and LLP64"`); converge passes.
 - `uint32_t interface_toggle_flag` put back: the build fails on both offset checks.
-- `interface_toggle_flag` stored 0 where the source stores 1 (`G/sector.c:2468`):
+- `interface_toggle_flag` stored 0 where the source stores 1 (`G/sector.c:2462`):
   `converge.py --check` fails (`41 not allowed, committed 40`); `ctest -L own` passes 7 of 7, so
   the corpus lines of `own/` do not see it (the full corpus was not run with this break).
 - `look_ang -= 153` in the look-left body, which no demo runs: `converge.py --check` fails
@@ -3436,6 +3463,15 @@ DOS layout of `struct player_struct` in a savegame (M6-02); tic 0 of a recording
   lines before it builds, so the command fails in a second on a tree without the change.
 - Tic 0 of a game the port records, against the play of its file: not this issue's. M3-19
   has the note.
+
+Known since pull request 221 (M3-07) was merged as `0fca494`, 2026-12-20: it took six lines
+out of `Game/src/sector.c` before `cheatkeys` and put four in after the place this issue
+changes. Every line number of that file in this text, the two of the acceptance command
+among them, is six lower than when the issue was filed: the coordinator applied the four
+trial patches on `0fca494` and read the lines again. No other number of this text moved:
+that pull request adds 24 lines to `Game/src/duke3d.h` after line 582, below every line
+cited here, and changes `Game/src/game.c` line for line. A branch made before the merge
+merges `origin/master` before it runs the command.
 
 ## M3-13 Map load leaves memory as the original does
 
@@ -3492,6 +3528,11 @@ As M3-14, for `Game/src/player.c` against RECON `PLAYER.C`. The drawing half of 
 - Runs on: data
 
 As M3-14, for `Game/src/sector.c` against RECON `SECTOR.C`.
+
+Known since the review of pull request 221 (M3-07): the comment before the `j < MAX_WEAPONS`
+guard of `cheatkeys` names two cases of `j` above 11. There is a third: the previous-weapon
+key leaves 0xffffffff too, with the detonator in hand or when the loop ends at `i == 10`.
+The guard sends it the same way. This issue completes the comment.
 
 ## M3-17 Converge gamedef.c
 
@@ -3566,7 +3607,7 @@ original bug that needs explicit code. End: what the hunk is after this issue.
 | 22 | parse | 80522778489f1631 | third argument `0` of `FTA` | 4 | stays, no reason | 11165 |
 | 23 | parsecommand | a7cbb2a50efaa866 | `readfromGRP` parameter of `parsecommand` | 4 | goes | 5239 |
 | 24 | parsecommand | 63a2f65039234d48 | `tw` an i32 for a u8; `origtptr` declared apart | 1 | goes; `origtptr` stays `type` (c828e654) | 5242 |
-| 25 | parsecommand | e5d038dec48000f1 | %ld printed %d (%hd) | 1 | stays `type` (e5d038de) | 5268 |
+| 25 | parsecommand | e5d038dec48000f1 | %ld printed %d; the third argument, which no conversion prints, left out | 1 | the argument comes back; the `%d` stays `type` (6b56a822) | 5268 |
 | 26 | parsecommand | 771e5d8a849b7a2b | %ld printed %d (%hd) | 1 | stays `type` (771e5d8a) | 5295 |
 | 27 | parsecommand | c2ddd0036191d7bf | %ld printed %d (%hd) | 1 | stays `type` (c2ddd003) | 5310 |
 | 28 | parsecommand | b7d91ccc31403442 | %ld printed %d (%hd) | 1 | stays `type` (b7d91ccc) | 5335 |
@@ -3617,7 +3658,7 @@ original bug that needs explicit code. End: what the hunk is after this issue.
 | 73 | transnum | ee80d5a4664ead84 | cast `(const u8 *)` of `tempbuf` in `strcmp` | 1 | goes | 5215 |
 | 74 | transnum | dce947c84b8a02c3 | %ld printed %d (%hd) | 1 | stays `type` (dce947c8) | 5226 |
 | 75 | transword | cd17beeea1b7dde2 | cast `(const u8 *)` of `tempbuf` in `strcmp` | 1 | goes | 5156 |
-| 76 | transword | f7ec34ba85e69722 | %ld printed %d (%hd), six lines | 1 | stays `type` (f7ec34ba) | 5168-5178 |
+| 76 | transword | f7ec34ba85e69722 | %ld printed %d (%hd), six lines | 1 | stays `type` (f7ec34ba) | 5168-5177 |
 
 Counts: class 1: 47 hunks, class 2: 1, class 4: 28, classes 3, 5 and 6: 0. The platform calls
 (`plat_fopen`, `plat_fclose`, `FixFilePath`) sit in hunks whose other lines are class 4, so they are
@@ -3675,7 +3716,9 @@ it is named.
    The locals `tempang`, `j` and `sect` and the braces of `if(i == labelcnt)` and `if(j == 0)` come
    back; they bring warnings (below). The casts `(const char *)tempbuf` go: the source passes
    `tempbuf` as it is, and the sign warnings that come are allowed by AGENTS.md section 6, the
-   file and its count named here: `G/gamedef.c` 111 before, 122 after.
+   file and its count named here: `G/gamedef.c` 111 before, 123 after. The file includes
+   `global.h`, which declares `FixFilePath`: row 2 takes the file's own prototype out, and
+   `converge.py` compares no `#include` line.
 2. `G/funct.h`: `parsecommand(void)`, `passone(void)`, `loadefs(char *, char *)`; the prototypes of
    `lotsofmail` and `lotsofpaper` (the source calls them undeclared; the tree needs them).
 3. `G/global.c:128` and `G/duke3d.h:577`: `loadfromgrouponly` joins the two declarations the
@@ -3746,7 +3789,7 @@ request 213 merged (a local merge, never pushed) and the first commit of the spi
   1.3D installs, the reach counts, the scan of the CON files.
 
 **The warnings.** `python3 tools/check/baseline.py --check <base>` exits 1 on the head with the
-one line `Game/src/gamedef.c: warnings 111 -> 122`: the lines made equal to the source bring
+one line `Game/src/gamedef.c: warnings 111 -> 123`: the lines made equal to the source bring
 them, and AGENTS.md section 6 allows that where the issue names the file and the count. The
 pull request shows that run and lists the warnings that came and went, as the drafting
 agent's list above. No other count of the baseline rises, and no function becomes longer
@@ -3791,6 +3834,31 @@ with M3-24.
 - The value 2048 as an action: this change makes no line for it. M4-01 and M8-03 have the
   note.
 
+**Settled after the author's report, before its review**, 2026-12-20. Measured by the
+coordinator on the author's head `4b8db97`, GCC 16.2.1.
+
+- Row 25. `RECON: GAMEDEF.C:5268` passes `label+(labelcnt<<6)` after `j`, and no conversion of
+  the format prints it; the tree left it out, and the spike's allowlist line covered that
+  under `type`. Leaving an argument out is none of the five reasons: the argument comes
+  back. The hunk is then the `%d` alone, its hash 6b56a82275d5b89d, and the allowlist line
+  of e5d038dec48000f1 becomes that hash with the citation of the `%ld`. `converge.py
+  Game/src/gamedef.c` then prints `6 not allowed, 62 allowed` again (7 and 61 before the
+  line is replaced), and `baseline.py --print` gives `gamedef.c` 123 where the head had 122.
+  The counts 122 and "Added 14" of the two measured parts above are the spike's, without
+  the argument. The line is in the error path of a comment that does not end: no corpus
+  play runs it, and its proof is the source line.
+- Row 76. The six `printf` of the source are lines 5168, 5170, 5172, 5174, 5176 and 5177;
+  5178 is blank. The range said 5178.
+- `global.h`. The spike had the include and the text did not name it: step 1 does now.
+- `FixFilePath` is counted `platform`. It is the port's own (`RECON: GLOBAL.C` has none), and
+  since M2-18 its one statement is `plat_path_fix(filename)`: the call of `gamedef.c` goes
+  into the platform layer through it.
+- The author's citation of f0939870 names what the two stores are, "the fail location of
+  an if and of else" (`RECON: GAMEDEF.C:5963`, the comment of the first). Its wording is the
+  author's, read by the review against lines 5965 and 7321.
+- Bases. `master` moved under the author twice. The failing run of the unchanged tree
+  stays on the commit the branch was made from; `baseline.py --check`, `style.py --check`
+  and `covered.py` take the merge base of the head.
 
 ## M3-18 Converge premap.c and global.c
 
@@ -3850,6 +3918,10 @@ merged), not looked into:
   of the size check M3-12 puts after `struct player_struct`.
 - A game the port records, traced by a local change of `trace.c` that was never committed,
   differs from the play of its file at tic 0 in `ps` and `spr`, before M3-12 and after.
+
+Known since the review of pull request 221 (M3-07): `sprite_m1` of `Game/src/duke3d.h`
+declares `spritetype s;` and fills it whole with `memcpy`. AGENTS.md section 8 asks for the
+zero-initialisation first. One line, in this issue, which changes that file.
 
 ## M3-20 Engine simulation functions against the 1996-11-12 engine
 
