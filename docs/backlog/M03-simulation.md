@@ -4066,7 +4066,8 @@ Goal: one command shows that the DOS EXE plays a demo the port recorded to the t
 makes of the same file. `sh tools/oracle/roundtrip.sh VERSION NAME`: the port records the
 script of the own line NAME (`tools/trace/record.py`, M3-11); `dostrace.py --demo-file` plays
 that file under QEMU; the port plays it (`port.py NAME --demo-file FILE`); `tracediff.py`
-compares the two traces. It prints one line for each step and ends with the line of
+compares the two traces. It prints the line of `mkboot.sh --check`, then `record:`, `dos:`
+and `port:`, each with the last line its step's tool printed, and ends with the line of
 `tracediff.py`. M4-04 and M8 name this tool for their versions.
 
 What it adds: after M3-11 the recorded file of an own line is, byte for byte, the file
@@ -4077,17 +4078,23 @@ only check that would show a recorded file the script's demo does not equal.
 **The change.**
 
 - `tools/oracle/roundtrip.sh`, new, with the SPDX line: `set -eu`; a refusal (exit 2, one line
-  on stderr) for a VERSION other than 1.5, a NAME that is no own line of `tests/corpus.txt`, a
-  missing `DN3D_GAMEFILES` or `build/duke3d`; `build/boot.img` made by `mkboot.sh` when it is
+  on stderr) for a count of arguments other than two, a VERSION other than 1.5, a NAME that
+  is no own line of that version in `tests/corpus.txt`, `DN3D_GAMEFILES` not set or empty, a
+  missing `build/duke3d`; `build/boot.img` made by `mkboot.sh` when it is
   missing, as `selftest.sh` does; a directory from `mktemp -d`; an `EXIT` trap that stops the
   emulator and removes the directory; a trap on HUP, INT and TERM that exits 1. TICS, DEMO and
   MAP come from the corpus line. Exit 0 when the traces are identical, 1 when they differ or
-  a step fails.
+  a step fails, whatever status the step had. `port.py` is a step: it fails where the
+  port's trace of the file is not the committed trace of NAME; `tracediff.py` runs all the
+  same, and the tool exits 1.
 - `tools/trace/port.py`: the option `--demo-file FILE`, which plays FILE in place of the demo
-  `mkdemo.py` makes; a case of `tools/trace/test_port.py` for it.
-- `tools/oracle/roundtrip_test.sh`, new: each refusal, and the signal: start the tool, wait
-  at most 240 seconds for the emulator's file `ram` under its `TMPDIR`, send HUP, expect a
-  status other than 0, an empty `TMPDIR` and no process that names it.
+  `mkdemo.py` makes, for an own line: the script is then not read. A usage error (exit 2)
+  for a line that is no own line and for a FILE that cannot be read. One case of
+  `tools/trace/test_port.py` holds the three.
+- `tools/oracle/roundtrip_test.sh`, new: each refusal with its reason on the line of
+  stderr, and the signal: start the tool, wait at most 240 seconds for the emulator's file
+  `ram` under its `TMPDIR`, send HUP, expect status 1, an empty `TMPDIR` and no process that
+  names it.
 - No change to `dostrace.py`, `regen.py` or a workflow.
 
 **Measured by the drafting agent** on its spike, 2026-12-13, one emulator at a time: `sh
@@ -4102,12 +4109,15 @@ tools/oracle/roundtrip.sh 1.5 own/walk` exit 0 in 57 seconds, `600 tics in 46s`,
 
 **Tested by the acceptance command:** the round trip itself, the refusals and the signal. The
 author breaks each once: the recorded file changed in one `tic` before the DOS step must give
-`first divergence`; the trap left out must fail `roundtrip_test.sh`; a refusal left out must
-fail it; `--demo-file` ignored by `port.py` must fail its case.
+`first divergence` on the `port:` line and exit 1 (the last line stays `identical`: both
+sides played the changed file); the trap on the signals left out, and the `EXIT` trap left
+out, must each fail `roundtrip_test.sh`; a refusal left out must fail it; `--demo-file`
+ignored by `port.py` must fail its case.
 
-**Not tested by it:** `own/holo` and `own/crane`, on which the port diverges until M3-04 and
-M3-07; a script that is no own line; the 1.4 and 1.3D EXEs (M4-04, M8); a failure of QEMU
-other than a signal.
+**Not tested by it:** `own/holo` and `own/crane` (the command plays `own/walk` alone; the
+coordinator ran the tool on both, below); a script that is no own line; the 1.4 and 1.3D EXEs
+(M4-04, M8); a failure of QEMU other than a signal; INT and TERM, and a signal while
+`mkboot.sh` or `tracediff.py` runs; a `sh` other than bash, which is `/bin/sh` here.
 
 **Not here:** a workflow step, which is the owner's; any change to what the port records.
 
@@ -4128,6 +4138,31 @@ Known since pull requests 214 (M3-04) and 213 (M3-11) were merged:
 - The refusal of a `skill` above 3 comes before the check of `PORT_FIELDS`: a script with
   `skill 4` and `respawn_monsters 1` was refused with `respawn_monsters 1: the port records
   0`, which is false for that skill.
+
+**Settled after the author's report, before its review**, 2026-12-20. Six sentences of
+"The change" and of the tested list were made to say what the author found and built, on
+its head `e2666a6`:
+
+- The status after HUP. Where `sh` is bash, a tool without the trap on the signals still
+  runs its `EXIT` trap and dies of the signal: status 129, nothing left. "A status other
+  than 0" let that break pass; the test asks for 1, the status of the trap.
+- The break of one tic. `tracediff.py` holds the DOS trace of the run against the port's
+  trace of the same file, so a file changed for both sides stays `identical` there. What
+  shows it is `port.py`, which holds the port against the committed trace of the line. By
+  the author's report, of which no log is kept: `port: first divergence at tic 301:
+  ang,ps,spr differ` with the `avel` of tic 300 raised by 5, exit 1; one byte changed in
+  the compressed file stops the DOS run in its time limit.
+- The refusals the text did not name: a count of arguments other than two, an empty
+  `DN3D_GAMEFILES`, an own line of another version; `--demo-file` for a line that is no own
+  line or with a file that cannot be read. Each case holds the reason too: without it a
+  version refused as "no own line" passed for the refusal of the version.
+- The lines the tool prints: `mkboot:`'s check line comes first.
+- `own/crane` and `own/holo`, by the coordinator on that head, one emulator each: exit 0
+  in 73 and 50 seconds, `identical: 572 tics` and `identical: 171 tics`, nothing left under
+  `TMPDIR`. Pull request 221 (M3-07) made the second equal.
+- The command by the author, twice (read by the coordinator in the author's two logs):
+  exit 0 in 103 seconds each, `dos: 600 tics in 57s`, `port: identical: 600 tics`,
+  `identical: 600 tics`.
 
 ## M3-24 The console questions of loadefs
 
