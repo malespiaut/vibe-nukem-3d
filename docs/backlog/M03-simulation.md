@@ -4088,6 +4088,19 @@ lines). The read of `numenvsnds` is M3-29's.
 nothing); `converge.py Game/src/actors.c` ends `14 not allowed, 14 allowed` on it, and the trial's
 patch applies. The counts of tests are the tree's: M5-02, in work, adds three.
 
+**Settled after the author's report, before its review** (pull request 241 on the head
+`65af17d`, base `591bf51`), 2026-12-20:
+
+- The diff of the pull request is the coordinator's trial, byte for byte apart from the
+  `index` lines (`git diff 591bf51 65af17d` held against the trial's patch): "Measured by the
+  coordinator" was measured on this code.
+- Row 2 cites `RECON: ACTORS.C:131-188`, the whole of the source's `addweapon`: the claim is
+  that no line of the function calls `vscrn`, so the range is the function and no single line.
+- "The warnings": the author took the count before the change (234) from `baseline.py
+  --check` and ran `--print` after the change alone; the 14 warnings that come are named from
+  the compiler's output on both trees.
+- `master` moved to `77e2d78` after the author started, in `docs/backlog/` alone.
+
 ## M3-15 Converge player.c
 
 - Kind: fix
