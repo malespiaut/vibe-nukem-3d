@@ -1879,7 +1879,7 @@ void getinput(short snum)
     loc.bits |=   ACTION(gamefunc_Aim_Down)<<4;
     loc.bits |=   ACTION(gamefunc_Run)<<5;
 	loc.bits |=   (ud.auto_aim==2)<<6; // 2 = normal, 1 = bullet only, 0 = disabled (not implemented)
-	loc.bits |=   ud.weaponautoswitch<<7;
+    loc.bits |=   ACTION(gamefunc_Look_Right)<<7;
 
     j=0;
     if (ACTION(gamefunc_Weapon_1))
@@ -2704,7 +2704,6 @@ void processinput(short snum)
         return;
     }
 
-	p->weaponautoswitch = (sb_snum&(1<<7))?1:0;
 	p->auto_aim = (sb_snum&(1<<6))?2:1; // 2 == normal == full; 1 == partial; 0 = none (not implemented)
 
 	doubvel = TICSPERFRAME;
@@ -2727,21 +2726,11 @@ void processinput(short snum)
 		p->rotscrnang += 24;
 	}
 
-	// 1<<7 : ANTIWEAPONSWITCH
-	if(	((ud.playing_demo_rev == BYTEVERSION_27 ||
-		ud.playing_demo_rev == BYTEVERSION_28 || 
-		ud.playing_demo_rev == BYTEVERSION_116 || 
-		ud.playing_demo_rev == BYTEVERSION_117) &&
-		sb_snum&(1<<7)) ||
-		(
-         ACTION(gamefunc_Look_Right) && (p->gm&MODE_GAME) &&
-		!(p->gm&MODE_MENU) && !(p->gm&MODE_TYPE) && !(ud.pause_on) && (ud.recstat != 2)
-         )
-         )
-	{
-		p->look_ang += 152;
-		p->rotscrnang -= 24;
-	}
+    if( sb_snum&(1<<7) )
+    {
+        p->look_ang += 152;
+        p->rotscrnang -= 24;
+    }
 
 	if(p->on_crane >= 0)
         goto HORIZONLY;

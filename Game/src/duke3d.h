@@ -489,11 +489,6 @@ struct player_struct
 	// FIX_00023: Moved Addfaz's autoaim handler to synch variables (to avoid out of synch)
 	int32 auto_aim; //AutoAim toggle variable.
 
-	// FIX_00012: added "weapon autoswitch" toggle allowing to turn the autoswitch off
-	//            when picking up new weapons. The weapon sound on pickup will remain on, to not 
-	//           affect the opponent's gameplay (so he can still hear you picking up new weapons)
-	int32 weaponautoswitch;
-
 	uint8_t  fakeplayer;
 };
 
