@@ -5862,11 +5862,18 @@ configuration); a second line with the messages off; frames for the line.
 depends on it, so that its proof is a line that diverges before and matches after. Reason:
 AGENTS.md sections 5 and 13.
 
-**Which open work moves what this text names**, on 2026-12-20: pull request 232 (M3-21, under
-review) changes `CMakeLists.txt` and adds one unit test: this text names no line of that file,
-and the count of tests rises by one. The corpus line makes `trace_own/holster` and
-`record_bytes_own/holster` through the loops of `CMakeLists.txt`, which this change does not
-touch. M3-25 is the one issue that waits for this one.
+**Settled since M3-21 was merged** (pull request 232, `f6ade41`, after this text was filed),
+2026-12-20. M3-21 changes `CMakeLists.txt` and adds one unit test, no file of this issue; the
+corpus line makes `trace_own/holster` and `record_bytes_own/holster` through the loops of
+`CMakeLists.txt`, which this change does not touch. Since M3-21 those loops also run in
+`build-uchar` and, under Wine, in `build-mingw` (`docs/backlog/SKEPTIC.md`, step 4, has both
+recipes), and a review plays the corpus there. Measured by the coordinator on the trial with
+`f6ade41` merged into it: `ctest -L "unit|retail|replay|own" -j8` exits 0 in `build-uchar`,
+`100% tests passed out of 174` in 217 seconds, and in `build-mingw` under Wine, `100% tests
+passed out of 166` in 221 seconds; `trace_own/holster` and `record_bytes_own/holster` pass in
+both. In `build` the count is then 174, not 173 (`char_sign`). The acceptance command does not
+run the two directories; the author merges `origin/master`, runs both once and shows them in
+the pull request. M3-25 is the one issue that waits for this one.
 
 ## M3-28 The other locals the source leaves unset
 
