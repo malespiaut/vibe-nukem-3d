@@ -1069,3 +1069,15 @@ of pull request 229:
 - The pull request's text says that the merge will come. Once it is made the text shows
   the branch as it is.
 
+**Settled after the merge of pull request 225**, 2026-12-20, on the head `3ab0555` of pull
+request 229: `250b785`, a merge of `2caf642` and of `origin/master` at `8cd199a`, then one
+commit on the docstring of `self_test_late`.
+
+- `tools/check/converge.json` on that head holds 18, 6, 37, 65, 61 and 40, the counts of
+  `8cd199a`, with five empty lines; the diff against `origin/master` names that file and
+  `tools/check/converge.py` and no other (`git diff --name-only`, by the coordinator).
+- The docstring is the words above over two lines; no line of the file is over 100 columns.
+- The command by the coordinator on that head, twice: exit 0, `converge.py: self-test
+  passed`, `converge.py: the counts of tools/check/converge.json hold`, `style: not worse
+  than` with `8cd199a`, `licences: no finding in 371 files`; `git status` clean after each.
+
