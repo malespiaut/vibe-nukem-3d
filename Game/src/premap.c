@@ -522,7 +522,6 @@ void resetplayerstats(short snum)
     p->knee_incs         = 0;
     p->jetpack_on        = 0;
     setpal(p);
-	p->auto_aim          = 2;
 	p->fakeplayer        = 0;
 }
 

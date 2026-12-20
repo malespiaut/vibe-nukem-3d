@@ -484,11 +484,6 @@ struct player_struct
     uint8_t  max_secret_rooms,secret_rooms,/*fire_flag,*/pals[3];
     uint8_t  max_actors_killed,actors_killed,return_to_center;
 
-	// local but synch variables (ud is local but not synch):
-
-	// FIX_00023: Moved Addfaz's autoaim handler to synch variables (to avoid out of synch)
-	int32 auto_aim; //AutoAim toggle variable.
-
 	uint8_t  fakeplayer;
 };
 
