@@ -1046,8 +1046,8 @@ void operateactivators(short low,short snum)
                 if(snum >= 0)
                 {
                     if(sector[SECT].lotag&16384)
-                        FTA(4,&ps[snum],0);
-                    else FTA(8,&ps[snum],0);
+                        FTA(4,&ps[snum]);
+                    else FTA(8,&ps[snum]);
                 }
             }
             else
@@ -1198,21 +1198,21 @@ uint8_t  checkhitswitch(short snum,int32_t w,uint8_t  switchtype)
                 {
                     if( (ps[snum].got_access&1) )
                         ps[snum].access_incs = 1;
-                    else FTA(70,&ps[snum],1);
+                    else FTA(70,&ps[snum]);
                 }
 
                 else if( switchpal == 21 )
                 {
                     if( ps[snum].got_access&2 )
                         ps[snum].access_incs = 1;
-                    else FTA(71,&ps[snum],1);
+                    else FTA(71,&ps[snum]);
                 }
 
                 else if( switchpal == 23 )
                 {
                     if( ps[snum].got_access&4 )
                         ps[snum].access_incs = 1;
-                    else FTA(72,&ps[snum],1);
+                    else FTA(72,&ps[snum]);
                 }
 
                 if( ps[snum].access_incs == 1 )
@@ -1490,11 +1490,11 @@ uint8_t  checkhitswitch(short snum,int32_t w,uint8_t  switchtype)
                            case 25:
                                hittype[x].temp_data[4] = !hittype[x].temp_data[4];
                                if(hittype[x].temp_data[4])
-                                   FTA(15,&ps[snum],1);
-                               else FTA(2,&ps[snum],1);
+                                   FTA(15,&ps[snum]);
+                               else FTA(2,&ps[snum]);
                                break;
                            case 21:
-                               FTA(2,&ps[screenpeek],1);
+                               FTA(2,&ps[screenpeek]);
                                break;
                        }
                    }
@@ -2452,7 +2452,7 @@ void cheatkeys(short snum)
 		// FIX_00066: Removed the QuickKick restrictions for 1.3/1.3d (like 1.3d dos version behavior)
     {
         p->quick_kick = 14;
-        FTA(80,p,0);
+        FTA(80,p);
     }
 		
     if( !(sb_snum&((15<<8)|(1<<12)|(1<<15)|(1<<16)|(1<<22)|(1<<19)|(1<<20)|(1<<21)|(1<<24)|(1<<25)|(1<<27)|(1<<28)|(1<<29)|(1<<30)|(1<<31))) )
@@ -2502,7 +2502,7 @@ void cheatkeys(short snum)
             setpal(p);
             p->inven_icon = 5;
             spritesound(NITEVISION_ONOFF,p->i);
-            FTA(106+(!p->heat_on),p,0);
+            FTA(106+(!p->heat_on),p);
         }
 
         if( (sb_snum&(1<<12)) )
@@ -2512,7 +2512,7 @@ void cheatkeys(short snum)
                 p->steroids_amount--;
                 spritesound(DUKE_TAKEPILLS,p->i);
                 p->inven_icon = 2;
-                FTA(12,p,0);
+                FTA(12,p);
             }
             return;
         }
@@ -2587,13 +2587,13 @@ void cheatkeys(short snum)
 
             switch(dainv)
             {
-                case 1: FTA(3,p,0);break;
-                case 2: FTA(90,p,0);break;
-                case 3: FTA(91,p,0);break;
-                case 4: FTA(88,p,0);break;
-                case 5: FTA(101,p,0);break;
-                case 6: FTA(89,p,0);break;
-                case 7: FTA(6,p,0);break;
+                case 1: FTA(3,p);break;
+                case 2: FTA(90,p);break;
+                case 3: FTA(91,p);break;
+                case 4: FTA(88,p);break;
+                case 5: FTA(101,p);break;
+                case 6: FTA(89,p);break;
+                case 7: FTA(6,p);break;
             }
         }
 
@@ -2810,13 +2810,13 @@ void cheatkeys(short snum)
                     {
                         p->holster_weapon = 1;
                         p->weapon_pos = -1;
-                        FTA(73,p,1);
+                        FTA(73,p);
                     }
                     else if(p->holster_weapon == 1 && p->weapon_pos == -9)
                     {
                         p->holster_weapon = 0;
                         p->weapon_pos = 10;
-                        FTA(74,p,1);
+                        FTA(74,p);
                     }
                 }
             }
@@ -2839,9 +2839,9 @@ void cheatkeys(short snum)
                     T4 = T5 = 0;
                     SP = snum;
                     sprite[i].extra = 0;
-                    FTA(47,p,0);
+                    FTA(47,p);
                 }
-                else FTA(49,p,0);
+                else FTA(49,p);
                 spritesound(TELEPORTER,p->holoduke_on);
 
             }
@@ -2849,7 +2849,7 @@ void cheatkeys(short snum)
             {
                 spritesound(TELEPORTER,p->holoduke_on);
                 p->holoduke_on = -1;
-                FTA(48,p,0);
+                FTA(48,p);
             }
         }
 
@@ -2892,7 +2892,7 @@ void cheatkeys(short snum)
 
                     spritesound(DUKE_JETPACK_ON,p->i);
 
-                    FTA(52,p,0);
+                    FTA(52,p);
                 }
                 else
                 {
@@ -2901,10 +2901,10 @@ void cheatkeys(short snum)
                     spritesound(DUKE_JETPACK_OFF,p->i);
                     stopsound(DUKE_JETPACK_IDLE);
                     stopsound(DUKE_JETPACK_ON);
-                    FTA(53,p,0);
+                    FTA(53,p);
                 }
             }
-            else FTA(50,p,0);
+            else FTA(50,p);
         }
 
         if(sb_snum&(1<<28) && p->one_eighty_count == 0)
@@ -2925,7 +2925,7 @@ void checksectors(short snum)
 
         case 32767:
             sector[p->cursectnum].lotag = 0;
-            FTA(9,p,0); // secret place found
+            FTA(9,p); // secret place found
             p->secret_rooms++;
             return;
         case -1:

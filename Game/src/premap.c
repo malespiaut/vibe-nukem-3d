@@ -1575,19 +1575,19 @@ if (!VOLUMEONE)
 
 #ifdef CHECK_XDUKE_REV
 	sprintf(fta_quotes[103],"Chocolate Duke3D v%d.%d", ud.rev[myconnectindex][2], ud.rev[myconnectindex][3]);
-	FTA(103,&ps[myconnectindex],1);
+	FTA(103,&ps[myconnectindex]);
 #endif
 
 	if(ud.auto_aim==1 && ud.recstat != 2)
 	{
 		sprintf(fta_quotes[103],"Autoaim set to Bullet only");
-		FTA(103,&ps[myconnectindex],1);
+		FTA(103,&ps[myconnectindex]);
 	}
 
 	if(nHostForceDisableAutoaim && ud.recstat != 2)
 	{
 		sprintf(fta_quotes[103],"Autoaim disabled by host");
-		FTA(103,&ps[myconnectindex],1);
+		FTA(103,&ps[myconnectindex]);
 	}
 	
 

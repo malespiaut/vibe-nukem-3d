@@ -410,7 +410,7 @@ int32_t ifsquished(short i, short p)
 
     if( squishme )
     {
-        FTA(10,&ps[p],0);
+        FTA(10,&ps[p]);
 
         if(badguy(&sprite[i])) sprite[i].xvel = 0;
 
@@ -5819,7 +5819,7 @@ void moveeffectors(void)   //STATNUM 3
                     if(t[3] == 5)
                     {
                         s->zvel += 1024;
-                        FTA(7,&ps[myconnectindex],0);
+                        FTA(7,&ps[myconnectindex]);
                     }
                 }
 
@@ -6437,7 +6437,7 @@ void moveeffectors(void)   //STATNUM 3
                 {
                     IFHITSECT
                     {
-                        FTA(8,&ps[myconnectindex],0);
+                        FTA(8,&ps[myconnectindex]);
 
                         l = headspritestat[3];
                         while(l >= 0)
