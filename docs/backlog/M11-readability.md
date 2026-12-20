@@ -726,6 +726,32 @@ Settled after the author's report, before the review of pull request 215:
   killed processes named `duke3d` that it took for its own (its report says so). The
   kernel's log has no line for them.
 
+**Settled after the first review of pull request 215** (`REJECT`, row 13, two comments of
+`tools/trace/test_port.py`; every run, break and comparison of traces held):
+
+- The second bullet of "Settled" above gave a reason that does not hold for this test. The
+  command runs `trace_tools` with a `ctest` that is given no variable; the two `ctest` that
+  are given it run the labels `retail`, `replay` and `own`, and `trace_tools` has the label
+  `unit`. The reason is: where a caller exports the variable and runs `trace_tools`, the
+  tool a case starts would write the lines of a stand-in into the caller's DIR. The
+  comment at the `pop` says that.
+- "Without it no file is made" (The change) means: a run without the variable keeps no
+  trace. `port.py` makes `port.trace` in its temporary directory in every run and removes
+  it with the directory. What `test_keep_unset` shows is that, once `port.py` has ended,
+  no `.trace` file is under the test's directory outside `tree/tests/traces`; its comment
+  says that and no more.
+- `test_term` stops one run with the variable set and one without it. With the variable
+  alone, as the head `49c779a` has it, `if stopped and keep:` for `if stopped:` passes the
+  120 cases, and before this change the case ran without the variable.
+- The answer changes `tools/trace/test_port.py` and no other file. It shows that break
+  failing `trace_tools`, and each comment and docstring the pull request adds is read again
+  against the code under it and a run.
+- Not tested, and not asked: the variable read with a default inside the tree's own
+  `tests/traces`; a DIR that cannot be written (`port.py` ends with a traceback and status
+  1); `newline="\n"`, which matters on Windows alone; a KILL during the write.
+- `tools/trace/test_status.py` hands an exported `DN3D_KEEP_TRACES` on to the `port.py` it
+  starts: M11-15.
+
 ## M11-14 test_demo_version.py stops its port on a signal
 
 - Kind: non-simulation
@@ -741,3 +767,20 @@ files, a copy of `duke3d.cfg`, the project's own demo, a trace). The test stops 
 removes its directory on TERM, HUP and INT, as `tools/trace/port.py` does, and a second test
 shows it. Before an author starts, the acceptance command gets a part that fails on the tree
 as it is.
+
+## M11-15 test_status.py takes DN3D_KEEP_TRACES out of its environment
+
+- Kind: non-simulation
+- Depends: M11-13
+- Traces: unchanged
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -R "^trace_tools$" --no-tests=error --output-on-failure'`
+- Runs on: data
+
+Not brought to standard. Seen by the first review of pull request 215 (M11-13): with
+`DN3D_KEEP_TRACES=DIR` exported, `python3 -B -m unittest discover -s tools/trace -p
+"test_*.py"` leaves `1.5/demo1@E2L3.trace`, `1.5/demo1@E2L4.trace` and `own/t.trace` in DIR,
+10 lines of a stand-in each: `tools/trace/test_status.py` hands the environment on to the
+`port.py` it starts. A `ctest` over the label `unit` and the trace labels under the variable
+would keep a stand-in's lines under the name of a replay. The test takes the variable out, as
+`test_port.py` does, and a case shows it. Before an author starts, the acceptance command
+gets a part that fails on the tree as it is.

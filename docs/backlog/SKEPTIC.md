@@ -378,6 +378,14 @@ Notes: <observations that are not on the list>
   holds. A test that starts the port and handles no signal falls under no row: a note, and
   the coordinator gives it an owner. `frames_1.5/demo1` fails in `build-clang` on `master`
   until M5-02, which owns it: a note. (Pull request 213.)
+- A comment is read in its place: words that hold for another call or test of the command
+  and not for the code they stand on are contradicted (row 13). The bound for a sentence of
+  the issue with two readings covers the sentence word for word; a comment that says it
+  with more words is read by its own letter. Where a brief gives one scratch worktree and
+  the parts that judge a break, that stands for `mutate.py`. A thing that "Settled" adds to
+  what a test looks at is broken as a listed thing. A change that takes an existing case
+  off a path it ran before (a test that now always sets a variable) is a note for the
+  coordinator, who settles it in the issue. (Pull request 215.)
 - The rules do not change under a running skeptic: it reads them at the commit it was given.
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.

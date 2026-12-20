@@ -251,6 +251,7 @@ one fresh skeptic per round.
 | M3-09 script addresses on the link base | 208 | accept | first round, 15 breaks, each failing. The review stopped on a usage limit and was resumed a week later in the same skeptic; `origin/master` had moved with code (204, 207) and `merged` was made again. Author and review each wrote a script to keep the port's traces of the 124 lines of 1.5 for row 3: no tool of the tree keeps them. On `master` the command exits 0 in 463 s (the coordinator's run) |
 | M3-04 IFMOVING | 214 | accept | first round, nothing. Nine breaks killed; one trace of the port per corpus line from base and head: 121 the same bytes, the five the issue names differ. `baseline.py --check` exits 1 by the three warnings the issue names, and the review held the rise against the issue, not against the tool's exit. `master` moved in `docs/` under it: the merged tree stood. The author's proof table was shown on the commit before the branch's merge of `master`; the review made it again on the head |
 | M3-11 demo format | 213 | reject | row 13, one sentence: the docstring of an exception in `record.py` says it covers a file that differs, and that case raises nothing. Everything else held: 33 breaks of listed things killed, 126 traces the same bytes, signals at ten moments. Notes settled in the issue: a comment that fails for a skill of 4, three things no test sees, a test that leaves its port under TERM (M11-14) |
+| M11-13 kept traces | 215 | reject | row 13, two comments of `test_port.py`, the issue the cause of both: a reason for a line of the test that holds for other tests of the command and not for the one it stands in, and "no file is made" of a run that makes a file and removes it. Everything else held: six breaks of listed things and four of the author killed, the 126 kept traces the same bytes as those of the base, on two runs and in `merged`. Three notes became parts of the answer or an issue: `test_term` no longer stopped a run without the variable; `test_status.py` hands the variable on (M11-15) |
 | M2-07 clock | 183 | reject | rows 21 and 13, the issue the cause of both: a test value it left open fails west of Greenwich ("in every time zone"), and a line number it told a comment to cite moved by the change's own include. 27 breaks killed, 123 traces equal on both trees |
 | M2-07 clock | 183 | accept | second round, nothing; 24 breaks killed, 123 traces equal on both trees, the clock test under 599 time zones. One judgement: a timed run shown on an earlier commit counted, the port's code bytes being the same |
 | M1-13 covered lines | 185 | accept | nothing; 21 breaks killed, the three data checks made by hand, each of 123 ports ends by itself with its lines. `master` moved with code after the verdict: merged tree made and run again. Notes: what `INT` does, a table that M2-07 moved |
@@ -322,6 +323,9 @@ one fresh skeptic per round.
   `killall` by name, and no kill of a process whose command line does not name your own
   directories.
 - An author can stop without handing in. One did, with three commits and no push; it was resumed.
+- A reason an issue gives for a line of a test is held against the command: which of its
+  calls runs that test, and with which environment. One was true of the 129 trace tests and
+  false for the test it was written into (pull request 215).
 - A squash merge can land between a skeptic's last fetch and its merge. The commits in between
   were rule and backlog commits only; the coordinator runs the acceptance command on the merged
   `master` after every merge.
