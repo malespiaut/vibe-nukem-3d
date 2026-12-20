@@ -6,6 +6,23 @@ Run through tools/oracle/regen.sh, which names itself in the messages:
   regen.sh [--only PREFIX]           write tests/traces/NAME.trace for each line
   regen.sh --check [--only PREFIX]   compare new traces with the committed ones; write nothing
                                      under tests/
+  regen.sh --frames [--only PREFIX]  write tests/frames/NAME.txt for each line with frames
+  regen.sh --check --frames [--only PREFIX]
+                                     compare new frames with the committed ones; write nothing
+                                     under tests/
+With --frames only the corpus lines that have frames in tests/frames.txt (tools/oracle/frames.py
+gives its form) are kept, and each run gets --frames TICS --frames-out FILE. No trace is
+written, in either mode: the trace of each run is compared with the committed one, its line
+printed as with --check, and a run whose trace differs gives `NAME: frames not taken: the trace
+differs`, status 1, and no file of frames; with no committed trace, status 1 and no file of
+frames as well. Otherwise without --check its frames are written to
+tests/frames/NAME.txt, `NAME: frames written: N`; with --check they are compared with that file:
+`NAME: frames identical: N`, or `NAME: frames: first difference at frame F, tic T: WHAT` (F
+counted from 0, T the new line's tic, WHAT `tic`, `indexes`, `palette` joined by "and"), or
+`NAME: frames: equal for N frames, then lengths differ: A vs B` (A the committed count), or
+`NAME: no committed frames`; all but the first give status 1. A tests/frames.txt that cannot be
+read or is refused gives exit 2 and one line, `regen.sh: tests/frames.txt:LINE: REASON` or
+`regen.sh: cannot read tests/frames.txt`, before any run.
 Each line kept is a run of tools/oracle/dostrace.py in a session of its own, with its TMPDIR
 inside the script's temporary directory, and with --replay for a replay: a line whose name has
 an @, whose trace is written in the short form of docs/trace-format.md. For a line whose name
@@ -16,10 +33,11 @@ in full form, as for a line with no @. A SCRIPT that cannot be read or is refuse
 and one line, `regen.sh: SCRIPT:LINE: REASON` or `regen.sh: SCRIPT: ` and the system's text.
 The script waits for the runs in the order it started them and learns that one failed when it
 waits for that one; from then on no run is started.
-Exit 1 when a checked line is not identical or on a signal noted before the signals are blocked
-at the end; 2 on a usage or corpus error or a failed run, with one line on stderr; the status of
-mkboot.sh when the boot floppy cannot be made or fails its check. Needs $DN3D_GAMEFILES. Builds
-build/boot.img with mkboot.sh when it is missing.
+Exit 1 when a checked line is not identical, with --frames when a trace or a frame is not, or on
+a signal noted before the signals are blocked at the end; 2 on a usage or corpus error or a
+failed run, with one line on stderr; the status of mkboot.sh when the boot floppy cannot be made
+or fails its check. Needs $DN3D_GAMEFILES. Builds build/boot.img with mkboot.sh when it is
+missing.
 
 Signals: main first sets one handler for HUP, INT and TERM that only notes the signal. The main
 line looks at the note before it starts a run, every 0.2 s while it waits for one, and after
@@ -53,8 +71,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, os.path.join(ROOT, "tools", "trace"))
 from tracelib import short_line  # noqa: E402
 import mkdemo  # noqa: E402
+import frames  # noqa: E402
 
 CORPUS = "tests/corpus.txt"
+FRAMES = "tests/frames.txt"
+FRAME_FIELDS = ("tic", "indexes", "palette")
 BOOT = "build/boot.img"
 JOBS = 4  # seven at once missed boot timeouts
 POLL_S = 0.2
@@ -90,13 +111,16 @@ def die(message):
 
 
 def parse(argv):
-    """(check_mode, prefix) of the options."""
+    """(check_mode, prefix, frames_mode) of the options."""
     check_mode = False
+    frames_mode = False
     prefix = ""
     i = 0
     while i < len(argv):
         if argv[i] == "--check":
             check_mode = True
+        elif argv[i] == "--frames":
+            frames_mode = True
         elif argv[i] == "--only":
             if i + 1 >= len(argv):
                 die("--only needs a PREFIX")
@@ -105,7 +129,7 @@ def parse(argv):
         else:
             die("unknown option: " + argv[i])
         i += 1
-    return check_mode, prefix
+    return check_mode, prefix, frames_mode
 
 
 def read_corpus(prefix):
@@ -132,6 +156,22 @@ def read_corpus(prefix):
     if not kept:
         die("no line of %s starts with: %s" % (CORPUS, prefix))
     return kept
+
+
+def read_frames(prefix, kept):
+    """{NAME: [TIC, ...]} of tests/frames.txt for the lines of kept that have frames; kept is
+    cut to those lines. Exit 2 when the list is refused or no line is left."""
+    names = {fields[0] for fields in read_corpus("")}
+    try:
+        wanted = frames.read_list(FRAMES, names)
+    except (OSError, UnicodeError):
+        die("cannot read " + FRAMES)
+    except frames.Refused as e:
+        die("%s:%d: %s" % (FRAMES, e.lineno, e.reason))
+    kept[:] = [fields for fields in kept if fields[0] in wanted]
+    if not kept:
+        die("no line of %s starts with %s and has frames in %s" % (CORPUS, prefix, FRAMES))
+    return wanted
 
 
 def foreground(args):
@@ -166,12 +206,16 @@ def own_demos(tmp, kept):
             f.write(demo)
 
 
-def start(tmp, i, fields):
-    """Start run i in a session of its own: TMPDIR tmp/i, stderr tmp/i.log, trace tmp/i.trace."""
+def start(tmp, i, fields, frame_tics):
+    """Start run i in a session of its own: TMPDIR tmp/i, stderr tmp/i.log, trace tmp/i.trace,
+    and, when frame_tics is not None, the lines of those frames in tmp/i.frames."""
     name, version, demo, map_name, tics = fields
     args = ["python3", "tools/oracle/dostrace.py", "--version", version,
             "--map", map_name + ".MAP", "--demo", demo, "--tics", tics, "--timeout", "1800",
             "--boot", BOOT, "--out", os.path.join(tmp, "%d.trace" % i)]
+    if frame_tics is not None:
+        args += ["--frames", ",".join(str(tic) for tic in frame_tics),
+                 "--frames-out", os.path.join(tmp, "%d.frames" % i)]
     if name.startswith("own/"):
         args += ["--demo-file", os.path.join(tmp, "%d.dmo" % i)]
     if name.endswith("+grpcon"):
@@ -206,14 +250,16 @@ def reap(runs, failed):
     return failed
 
 
-def supervise(tmp, kept, runs):
-    """Start the runs, JOBS at a time; the number of the first failed one, or None."""
+def supervise(tmp, kept, runs, wanted):
+    """Start the runs, JOBS at a time; the number of the first failed one, or None. wanted is
+    the frames of each name, or None without --frames."""
     failed = None
     for i, fields in enumerate(kept, 1):
         check()
         if failed is not None:
             break
-        runs.append((i, start(tmp, i, fields)))
+        tics = None if wanted is None else wanted[fields[0]]
+        runs.append((i, start(tmp, i, fields, tics)))
         while len(runs) >= JOBS:
             failed = reap(runs, failed)
     while failed is None and runs:
@@ -242,15 +288,67 @@ def write_short(full, trace):
         f.write("".join(short_line(line) + "\n" for line in lines))
 
 
-def results(tmp, kept, check_mode):
-    """Write or compare each trace, in the corpus's order; 1 when a checked line differs."""
+def compare_trace(name, new):
+    """Print the first line tracediff.py prints for the committed trace of name against new;
+    True when it is `identical:`."""
+    trace = os.path.join("tests", "traces", name + ".trace")
+    if not os.path.isfile(trace):
+        print(name + ": no committed trace", flush=True)
+        return False
+    out = subprocess.run(["python3", "tools/trace/tracediff.py", trace, new],
+                         stdout=subprocess.PIPE, text=True).stdout
+    check()
+    first = out.split("\n", 1)[0]
+    print("%s: %s" % (name, first), flush=True)
+    return first.startswith("identical:")
+
+
+def frame_diff(old, new):
+    """The fields of FRAME_FIELDS in which the lines old and new differ, joined by "and"."""
+    a, b = old.split(" "), new.split(" ")
+    a += [None] * (len(FRAME_FIELDS) - len(a))
+    b += [None] * (len(FRAME_FIELDS) - len(b))
+    return " and ".join(f for k, f in enumerate(FRAME_FIELDS) if a[k] != b[k])
+
+
+def frame_results(name, new, check_mode):
+    """Write or compare the frames of name, file new; 1 when a checked frame differs."""
+    path = os.path.join("tests", "frames", name + ".txt")
+    with open(new) as f:
+        got = f.read().splitlines()
+    if not check_mode:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        shutil.move(new, path)
+        print("%s: frames written: %d" % (name, len(got)), flush=True)
+        return 0
+    if not os.path.isfile(path):
+        print(name + ": no committed frames", flush=True)
+        return 1
+    with open(path) as f:
+        old = f.read().splitlines()
+    for k, (a, b) in enumerate(zip(old, got)):
+        if a != b:
+            print("%s: frames: first difference at frame %d, tic %s: %s"
+                  % (name, k, b.split(" ")[0], frame_diff(a, b)), flush=True)
+            return 1
+    if len(old) != len(got):
+        print("%s: frames: equal for %d frames, then lengths differ: %d vs %d"
+              % (name, min(len(old), len(got)), len(old), len(got)), flush=True)
+        return 1
+    print("%s: frames identical: %d" % (name, len(got)), flush=True)
+    return 0
+
+
+def results(tmp, kept, check_mode, frames_mode):
+    """Write or compare each trace, and with frames_mode the frames of its run, in the corpus's
+    order; 1 when a checked line differs. With frames_mode no trace is written."""
     status = 0
     for i, fields in enumerate(kept, 1):
         check()
         name = fields[0]
         trace = os.path.join("tests", "traces", name + ".trace")
         new = os.path.join(tmp, "%d.trace" % i)
-        if not check_mode:
+        if not check_mode and not frames_mode:
             os.makedirs(os.path.dirname(trace), exist_ok=True)
             if "@" in name:
                 write_short(new, trace)
@@ -258,19 +356,13 @@ def results(tmp, kept, check_mode):
                 shutil.move(new, trace)
             print(name + ": written", flush=True)
             continue
-        if not os.path.isfile(trace):
-            print(name + ": no committed trace", flush=True)
+        if not compare_trace(name, new):
             status = 1
+            if frames_mode and os.path.isfile(trace):
+                print(name + ": frames not taken: the trace differs", flush=True)
             continue
-
-        # The first line tracediff.py prints.
-        out = subprocess.run(["python3", "tools/trace/tracediff.py", trace, new],
-                             stdout=subprocess.PIPE, text=True).stdout
-        check()
-        first = out.split("\n", 1)[0]
-        print("%s: %s" % (name, first), flush=True)
-        if not first.startswith("identical:"):
-            status = 1
+        if frames_mode:
+            status |= frame_results(name, os.path.join(tmp, "%d.frames" % i), check_mode)
     return status
 
 
@@ -318,7 +410,7 @@ def make_tmp():
 
 def regen(argv, runs, tmp):
     """Everything after the handler is set; the exit status. tmp gets the temporary directory."""
-    check_mode, prefix = parse(argv)
+    check_mode, prefix, frames_mode = parse(argv)
     os.chdir(ROOT)
     if not os.environ.get("DN3D_GAMEFILES"):
         die("DN3D_GAMEFILES is not set")
@@ -326,12 +418,13 @@ def regen(argv, runs, tmp):
     # The temporary directory holds the new traces, the logs and each run's TMPDIR.
     tmp.append(make_tmp())
     kept = read_corpus(prefix)
+    wanted = read_frames(prefix, kept) if frames_mode else None
     own_demos(tmp[0], kept)
     boot()
-    failed = supervise(tmp[0], kept, runs)
+    failed = supervise(tmp[0], kept, runs, wanted)
     if failed is not None:
         report_failure(tmp[0], kept, failed)
-    return results(tmp[0], kept, check_mode)
+    return results(tmp[0], kept, check_mode, frames_mode)
 
 
 def main(argv):

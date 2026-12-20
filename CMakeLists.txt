@@ -278,11 +278,14 @@ add_test(NAME regen_test COMMAND sh tools/oracle/regen_test.sh
          WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 add_test(NAME trace_tools COMMAND python3 -m unittest discover -s tools/trace -p test_*.py
          WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+add_test(NAME oracle_tools COMMAND python3 -m unittest discover -s tools/oracle -p test_*.py
+         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 add_test(NAME frame_tools COMMAND python3 -m unittest discover -s tools/frame -p test_*.py
          WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 add_test(NAME shareware_tools COMMAND python3 -m unittest discover -s tools/shareware -p test_*.py
          WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-set_tests_properties(regen_test trace_tools frame_tools shareware_tools PROPERTIES LABELS unit)
+set_tests_properties(regen_test trace_tools oracle_tools frame_tools shareware_tools
+                     PROPERTIES LABELS unit)
 
 # The port of the host on a GRP no row of Game/src/version.c names.
 add_test(NAME version_port
