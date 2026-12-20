@@ -725,3 +725,19 @@ Settled after the author's report, before the review of pull request 215:
   times fit: in that minute a drafting agent of the coordinator, at the end of its work,
   killed processes named `duke3d` that it took for its own (its report says so). The
   kernel's log has no line for them.
+
+## M11-14 test_demo_version.py stops its port on a signal
+
+- Kind: non-simulation
+- Depends: M3-11
+- Traces: unchanged
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -R "^demo_version" --no-tests=error --output-on-failure'`
+- Runs on: data
+
+Not brought to standard. Seen by the first review of pull request 213 (M3-11):
+`tests/unit/test_demo_version.py` stopped by TERM while a refused demo plays leaves its port
+running and its directory `demo_version.*` under `TMPDIR` (links to the GRP and the CON
+files, a copy of `duke3d.cfg`, the project's own demo, a trace). The test stops its port and
+removes its directory on TERM, HUP and INT, as `tools/trace/port.py` does, and a second test
+shows it. Before an author starts, the acceptance command gets a part that fails on the tree
+as it is.

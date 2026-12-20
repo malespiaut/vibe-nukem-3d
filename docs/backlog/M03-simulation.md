@@ -2858,7 +2858,7 @@ cheats and `ud.showweapons`, `ud.pause_on` and `ud.auto_run` (`8560-8562`) and c
 
 1. `Platform/src/plat_script.h` and `plat_script.c`, new, in the library `plat`, with the
    options of new code: `struct plat_script_input` (`i8 avel`, `i8 horz`, `i16 fvel`, `i16
-   svel`, `u32 bits`), the constant `PLAT_SCRIPT_QUIT` (`1 << 26`), `b32 plat_script_next(struct
+   svel`, `u32 bits`), the constant `PLAT_SCRIPT_QUIT` (`1u << 26`), `b32 plat_script_next(struct
    plat_script_input *out)` and `b32 plat_script_key(struct plat_input_event *out)`. The first
    returns 0 and writes nothing without `DN3D_INPUT`; it reads the variable once, opens the
    file in binary mode, and where it cannot it prints one line on stderr and exits with status
@@ -3041,6 +3041,34 @@ text drops, which started the same `record.py`; the author makes each again and 
   `plat_script_key` (item 2).
 - `record.py SCRIPT OUT` prints `OUT: B bytes` on success. Its time limit is 120 seconds,
   fixed, with a `shortcut:` comment: the scripts of `tests/demos` record in seconds.
+
+**Settled after the first review of pull request 213**, which rejected by row 13 for one
+sentence of `tools/trace/record.py`. The answer changes that file alone.
+
+- The docstring of `Failed`. The exception is raised where the port runs past the limit,
+  exits with a status other than 0, or leaves no `demo1.dmo`: `main` then prints its text
+  on stderr and exits 1. A file that differs under `--same` raises nothing: `first
+  difference at offset K` goes to stdout, like `the same bytes: N` and `OUT: B bytes`, and
+  the status is 1. The docstring says the first and not the second.
+- The comment over `PORT_FIELDS`, "whatever the script says", does not hold for every script
+  the tool takes: the port reads `/sN` modulo 5 and sets `respawn_monsters` for 4, and reads
+  `/lN` less 1 modulo 11 (`checkcommandline`, `Game/src/game.c`). Seen by the review: a
+  script with `skill 4` under `--same` gives `first difference at offset 14`, with `skill 7`
+  offset 7, exit 1 each. The comment is reworded so that it holds; the tool refuses no
+  such script here (M3-23 adds the two refusals).
+- `PLAT_SCRIPT_QUIT` is `(1u << 26)`: item 1 says so now.
+- The commits: the tests fail on the first and pass on the head; how many lie between is
+  the author's.
+- Two lines of `opendemoread` and `opendemowrite` differ from the source on the base and
+  are named by no item: `char d[]` where `RECON: GAME.C` has `char *d`. They stay; they are
+  M3-19's, which compares the file. The `fullpathdemofilename` block is under "Not here".
+- Not tested by the command, each seen by the review as a change that passes: a read of
+  fewer than 10 bytes taken as the end (with the test made "no byte read" the six tests
+  pass; by hand a file of 25 bytes gives 2 records); the status 1 of `record.py` for a
+  signal that comes once the port has ended; the value 120 of the limit, which
+  `test_timeout` sets itself.
+- `tests/unit/test_demo_version.py` stopped by TERM leaves its port and its directory
+  (M11-14).
 
 **Not here:** the DOS side (M3-23); `closedemowrite` and the count 0 (M3-19); `gameexit` and
 `playback` (M3-19); `fullpathdemofilename[16]` of `opendemowrite` (`G/game.c:8625`), which a
@@ -3336,3 +3364,13 @@ M3-07; a script that is no own line; the 1.4 and 1.3D EXEs (M4-04, M8); a failur
 other than a signal.
 
 **Not here:** a workflow step, which is the owner's; any change to what the port records.
+
+Known since the first review of pull request 213 (M3-11), added to this change:
+`tools/trace/record.py` refuses a script whose `skill` is above 3 or whose `level` is above
+10, exit 2 with one line on stderr after the pattern of its other refusals, each with a case
+in `tools/trace/test_record.py`. The port reads `/sN` modulo 5 and sets `respawn_monsters`
+for 4, and reads `/lN` less 1 modulo 11 (`checkcommandline`, `Game/src/game.c`), so it
+records such a script with another header: under `--same` a script with `skill 4` gives
+`first difference at offset 14`, exit 1, and without `--same` the file differs from the
+script without a word. The comment over `PORT_FIELDS` then needs no limit. `trace_tools`,
+which the acceptance command runs, holds the two cases; the author breaks each once.

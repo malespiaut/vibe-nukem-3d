@@ -368,6 +368,16 @@ Notes: <observations that are not on the list>
   network, not through `mutate.py`, and the review asks the address no more often than the
   command's own runs need (`head` from a clean tree, each `merged`), plus one copy for what
   it reads by hand, kept until the verdict. (Pull request 201.)
+- When a reason to reject is in hand before `merged` has been run, `merged` is not run: the
+  verdict says so under row 22, and the round that follows runs it. An emulator limit of a
+  brief is held before the part of a command that starts emulators: the skeptic may stop its
+  own run there and continue it, or run the parts in order with one environment, and says
+  which. A script that a tool accepts and the issue's list of refusals leaves out is ground
+  the issue does not describe. An older comment that heads a block the diff extends is read
+  in its place: it is made false only when what it says of the thing it names no longer
+  holds. A test that starts the port and handles no signal falls under no row: a note, and
+  the coordinator gives it an owner. `frames_1.5/demo1` fails in `build-clang` on `master`
+  until M5-02, which owns it: a note. (Pull request 213.)
 - The rules do not change under a running skeptic: it reads them at the commit it was given.
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.
