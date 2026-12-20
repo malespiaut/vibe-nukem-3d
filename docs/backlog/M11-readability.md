@@ -987,3 +987,73 @@ this text were corrected; the change they describe is the same.
   `os.environ`; a run with it exported gives the same. `test_improved` hands the caller's
   environment to `git`, which does not read the variable.
 
+## M11-16 converge.json: an empty line between two counts
+
+- Kind: non-simulation
+- Depends: M1-16
+- Traces: unchanged
+- Acceptance: `sh -c 'sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py --self-test && python3 -B tools/check/converge.py --count && git diff --exit-code -- tools/check/converge.json && test "$(grep -c "^$" tools/check/converge.json)" = 5 && python3 -B tools/check/converge.py --check && python3 -B tools/check/style.py --check "$(git merge-base origin/master HEAD)" && python3 -B tools/check/licences.py'`
+- Runs on: any
+
+Goal: two pull requests that each change the count of another file in
+`tools/check/converge.json` merge without a conflict in that file.
+
+Seen at pull requests 227 (M3-12) and 225 (M3-17). The file holds one line for each row of
+`tools/check/converge.txt`, the lines one after the other (M1-16 gave that form:
+`json.dumps(counts, indent=1, sort_keys=True)` and a line feed). git's merge takes changes
+of two neighbouring lines as one conflict. 227 changed the lines of `actors.c`, `player.c`
+and `sector.c`, 225 changes those of `gamedef.c` and `global.c`: the second to merge is
+merged by hand, and a review under which the other merges ends on row 20. M3-06, M3-14 to
+M3-16, M3-18 and M3-25 change the file next.
+
+**The change.** Two files and no other.
+
+- `tools/check/converge.py`, `do_count`: the text it writes gets an empty line after each
+  comma that ends a line: `json.dumps(counts(root), indent=1, sort_keys=True).replace(",\n",
+  ",\n\n") + "\n"`. Its docstring, word for word: `--count: count every row, then write the
+  counts, an empty line between two of them.` Over the statement, the comment, word for word:
+  `git's merge takes changes of two neighbouring lines as one conflict; with a line between
+  them it merges both.` (broken as the file needs). `do_check` reads the file with
+  `json.load` and does not change.
+- `tools/check/converge.py`, `self_test_late`, between its two cases, a third under the
+  comment `--count writes an empty line between two counts.`: the table gets a second row,
+  `u.c` on the reference of `t.c`; `u.c` holds `int z;` and a line feed, one hunk against
+  that reference; `--count` exits 0 (`expect` name `--count of two rows`); the file is,
+  byte for byte, an opening brace, ` "t.c": 0,`, an empty line, ` "u.c": 1`, a closing
+  brace, each with its line feed (`expect` name `converge.json of two rows`); then the
+  table is the one row again, so that the case after it runs as it did.
+- `tools/check/converge.json`: what `python3 -B tools/check/converge.py --count` writes then:
+  the counts `origin/master` has at that moment, five empty lines.
+
+**Order.** Pull request 225 changes two counts of the file and is under review. The pull
+request of this issue is opened at once; its review starts when 225 has merged, or been
+rejected, and the author has merged `origin/master` into the branch. A conflict in the file
+is resolved by running `--count` again.
+
+**By the coordinator**, 2026-12-20, a trial on `a861ccf` (one local commit, never pushed),
+`build/refs/` already fetched:
+
+- On the tree as it is the command exits 1 at its `test`: the self-test passes, `--count`
+  writes the file it had, and the file has no empty line. That is the failing state the pull
+  request shows.
+- With the change: exit 0 in 2 seconds; `converge.py: self-test passed`, `converge.py: the
+  counts of tools/check/converge.json hold`, `style: not worse than`, `licences: no finding in
+  365 files`. The file has the six counts it had and five empty lines.
+- `git merge-file -p` on three copies of the file, one side with `actors.c` 18 to 17, the
+  other with `gamedef.c` 76 to 6 and `global.c` 38 to 37: exit 1 on the file as it is; exit 0
+  on the file of the trial, and the result holds 17, 6 and 37.
+
+**Tested by the acceptance command.** The author breaks each once and says what fails:
+
+| Break | Seen by the coordinator on the trial |
+|---|---|
+| `do_count` writes the text without the `replace` | exit 1 at `--self-test`: `AssertionError: self-test: converge.json of two rows` |
+| the file committed as `master` has it, the tool changed | exit 1 at `git diff --exit-code`: `--count` writes five lines more |
+
+**Not tested by it:** that git merges two such branches (the coordinator's run of
+`git merge-file` above; the command starts no merge). The `5` of the command is the six
+rows the table has today.
+
+**Not here:** the counts themselves; `tools/check/converge.txt`; another form of the file
+(one file for each row).
+
