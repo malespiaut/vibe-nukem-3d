@@ -5952,6 +5952,19 @@ tree differs from `9931328` in `docs/` alone (`git diff --stat 9931328 ff0a15c` 
 outside it): what "Measured by the coordinator" says holds on it. With this issue merged,
 lines 2 and 3 of `tests/demos/holster.txt` are true of the port as well.
 
+**Settled after the author's report, before its review** (pull request 239 on the head
+`5da3822`), 2026-12-20:
+
+- The diff of the pull request is the coordinator's trial, byte for byte apart from the
+  `index` lines (`git diff 50294ad 5da3822` held against the trial's patch): "Measured by the
+  coordinator" was measured on this code.
+- "Breaks", the call of `G/sector.c:2813` shown with the messages off: on this base the tool
+  says `Game/src/sector.c: 16 not allowed, committed 14` (the author's run), where the
+  bullet has 17 and 15.
+- "74 equal the source's call ... white space apart" speaks of the call. Row 43
+  (`G/sector.c:2928`) keeps the tree's comment `// secret place found` after it: no step takes
+  a comment out, and `converge.py` compares none.
+
 ## M3-26 A CON file that is not found
 
 - Kind: fix
