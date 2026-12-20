@@ -1244,6 +1244,18 @@ Known since pull request 204 (M3-03) was merged as `b0c51e1`, the coordinator's 
   on this tree, so 233 is 230 and the three warnings seen there.
 - `ctest -N -L "retail|replay|own"` lists 129 tests, where "By the coordinator" has 128.
 
+Settled after the author's report, before the review of pull request 214:
+
+- With any one of the three statements taken out, `converge.py --check` fails first: the
+  file then has 24 hunks where `converge.json` says 23. "And no other part does", of place
+  1, speaks of the parts after it: the break is judged by the part the list names, run
+  alone.
+- A status put back (173, 511, 1436 or 441) is a tic the file may hold: `status.py
+  --check` exits 0 and the trace test of that line fails. That is the "or" of the list.
+- The branch holds a merge of `origin/master` at `bd897c8`, made after pull request 208:
+  `converge.json` keeps 23 for `actors.c` from the branch and 76 for `gamedef.c` from
+  `master`. The three labels hold 129 tests, as the note above says.
+
 ## M3-05 Restore the precedence in movefallers
 
 - Kind: fix
