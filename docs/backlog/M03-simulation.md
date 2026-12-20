@@ -4954,7 +4954,7 @@ Not brought to standard.
 
 - Kind: fix
 - Depends: M3-12, M3-17, M3-27
-- Traces: unchanged: no committed trace file changes; the status line `own/holster 61` (M3-27) becomes `own/holster equal`, the corpus's other 4 of 81 reached calls give 0, and 174 of 174 tests pass with GCC and with Clang
+- Traces: may change: the trace the port writes of `own/holster` alone, from tic 61 on, where it becomes the EXE's (the status line `own/holster 61` of M3-27 becomes `own/holster equal`); no committed trace file changes, every other line is `equal` before and after, the corpus's other 4 of 81 reached calls give 0, and 174 of 174 tests pass with GCC and with Clang
 - Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py --check && [ "$(sed -n "/^void FTA(/,/^}/p" Game/src/game.c)" = "$(sed -n "/^void FTA(/,/^}/p" build/refs/recon/GAME.C | tr -d "\r")" ] && [ "$(sed -n "/KeyPressed( sc_F8 ))/,/^        }/p" Game/src/game.c | tr -d " \n")" = "$(sed -n "/KeyPressed( sc_F8 ))/,/^        }/p" build/refs/recon/GAME.C | tr -d " \r\n")" ] && [ "$(grep -c "^ *FTA(2[12],&ps\[myconnectindex\]);" Game/src/game.c)" = 3 ] && [ "$(cat Game/src/*.c | grep -c "ud\.fta_on *= *[^= ]")" = 4 ] && python3 -B tools/trace/port.py own/holster && sh tools/oracle/roundtrip.sh 1.5 own/holster && python3 -B tools/trace/status.py --check && ctest --test-dir build -L "retail|replay|own|unit" -j8 --no-tests=error --output-on-failure'`
 - Runs on: data
 
@@ -5395,6 +5395,12 @@ but for the lines this paragraph names; the coordinator read again `RECON: GAME.
   author runs each once and shows it (`docs/backlog/SKEPTIC.md`, step 4, has the recipes).
 - `git diff --shortstat` of the change: 12 files, 98 lines added, 91 removed, as on the
   drafting agent's base.
+- The breaks were not run again on this tree. The counts "Breaks" names for `sector.c` (17
+  not allowed, committed 15) are those of the drafting agent's base, where the file had one
+  hunk more; the author and the review say the ones they see.
+- The Traces line says "may change" since this paragraph: the trace the port writes of
+  `own/holster` is not the one it wrote before, which is the fix, and row 3 of the table of
+  `docs/backlog/SKEPTIC.md` is about every trace the port writes.
 
 **Not started: waits for the merge of pull request 237.** The author starts on the `master`
 that has it; if that tree differs from `9931328` in more than `docs/`, the coordinator
