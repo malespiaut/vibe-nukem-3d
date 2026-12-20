@@ -443,7 +443,11 @@ This issue's frame test runs on both builds, `build` and `build-clang`; a frame 
 draw differently is not called equal before both equal the EXE, and the cause is found here
 or in the issue of M5-04 to M5-07 whose frame shows it.
 
-## M5-03 Rocket launcher expression
+A second lead, 2026-12-20, from the drafting agent of M3-15 and not checked: the read past
+`sintable[]` in `displayweapon` that M5-03 describes. With that line as the source has it,
+the two builds are reported to draw the same frames of `1.5/demo1`.
+
+## M5-03 Weapon and mask lines of player.c as the source
 
 - Kind: drawing
 - Depends: M5-02
@@ -451,10 +455,33 @@ or in the issue of M5-04 to M5-07 whose frame shows it.
 - Acceptance: `sh -c 'python3 tools/frame/port.py 1.5/demo1 1800 && python3 tools/frame/port.py 1.5/demo1 2600 && python3 tools/frame/status.py --improved origin/master'`
 - Runs on: data
 
-`G/player.c`, `displayweapon`: the tree has `sintable[(768+(((*kb)<<7)&2047))]`, the original
-`sintable[(768+((*kb)<<7)&2047)]` (2003: `PLAYER.C:1420`), which reads past the table while the
-launcher fires. Restore it, with the read past the 2048 entries as explicit code: find in the EXE
-what lies after `sintable[]`. If M3-15 already restored the text, this issue is the explicit read.
+Not brought to standard. Three places of `G/player.c` have parentheses the source does not
+have, and compute another number. Found by the drafting agent of M3-15; read by the
+coordinator on `8cd199a`, 2026-12-20. The text of this issue before that day said the
+reverse of the first.
+
+- `displayweapon`, `case RPG_WEAPON` (`G/player.c:1428`): the tree has
+  `sintable[(768+(((*kb)<<7)&2047))]`, the source `sintable[(768+((*kb)<<7)&2047)]` (`RECON:
+  PLAYER.C:1637`; 2003: `PLAYER.C:1420`). In C `+` binds before `&`: the source's index is
+  `(768+((*kb)<<7))&2047`, inside the table. The tree's is 768 plus a number up to 2047: it
+  reads past the 2048 entries of `sintable[]` (`E/build.h:159`) when `((*kb)<<7)&2047` is 1280
+  or more. The original has no read past the table there, and nothing of the EXE is needed.
+- `displaymasks` (`G/player.c:1226`, `1227`, `1231`, `1232`): the tree has
+  `(200-8-((tiles[SCUBAMASK].dim.height)<<16))` and `(200-((tiles[SCUBAMASK].dim.height)<<16))`,
+  the source `(200-8-(tilesizy[SCUBAMASK])<<16)` and `(200-(tilesizy[SCUBAMASK])<<16)` (`RECON:
+  PLAYER.C:1412-1413`, `1417-1418`). `-` binds before `<<`: the source shifts the difference.
+
+Reported by the drafting agent of M3-15, not checked by the coordinator: with the first place
+as the source has it, 23 frames of the port's own `1.5/demo1` change, the tics 492, 738, 1197,
+1875 and 2490 of M5-02's note among them, and the GCC and Clang builds then draw the same 901
+frames. What lies after `sintable[]` differs between the two builds.
+
+The change: the three places as the source has them. They are rows 7, 8 and 11 of the table
+the draft of M3-15 holds, and M3-15 leaves them; `tiles[].dim.height` for `tilesizy[]` stays
+(M3-20). Before an author starts: the frames are named (those where the launcher fires, and
+a play that wears the scuba gear: a corpus line that draws the mask, or a demo of the
+project), the acceptance command names them, and the count of `player.c` in
+`tools/check/converge.json` and its warnings (`-Wparentheses`) are measured.
 
 ## M5-04 Floor and ceiling spans as the assembly draws them
 
