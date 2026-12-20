@@ -4082,9 +4082,11 @@ lines). The read of `numenvsnds` is M3-29's.
 - The sentence "Known since M3-09 was brought to standard" of the old text is gone with it:
   this file reads no word of the script.
 
-**Not started: waits for M3-25.** When it is merged the coordinator checks that `converge.py
-Game/src/actors.c` ends `14 not allowed, 14 allowed` on that `master` and that the trial
-still applies, and starts the author.
+**Started on the `master` that has pull request 239** (M3-25, merged as `3d62ae2`),
+2026-12-20. The code of that tree is the tree this text was measured on (`git diff` of `Game`,
+`Engine`, `Platform`, `tools`, `tests` and `CMakeLists.txt` against the trial's base prints
+nothing); `converge.py Game/src/actors.c` ends `14 not allowed, 14 allowed` on it, and the trial's
+patch applies. The counts of tests are the tree's: M5-02, in work, adds three.
 
 ## M3-15 Converge player.c
 
@@ -4336,9 +4338,11 @@ compile; the other builds.
   an allowlist line whose hunk is gone; the `8 allowed` does. M3-25 is the one open issue that
   changes this file, and it is merged first.
 
-**Not started: waits for M3-25.** When it is merged the coordinator checks that `converge.py
-Game/src/sector.c` ends `14 not allowed, 3 allowed` on that `master` and that the trial still
-applies, and starts the author.
+**Started on the `master` that has pull request 239** (M3-25, merged as `3d62ae2`),
+2026-12-20. The code of that tree is the tree this text was measured on (`git diff` of `Game`,
+`Engine`, `Platform`, `tools`, `tests` and `CMakeLists.txt` against the trial's base prints
+nothing); `converge.py Game/src/sector.c` ends `14 not allowed, 3 allowed` on it, and the trial's
+patch applies. The counts of tests are the tree's: M5-02, in work, adds three.
 
 ## M3-17 Converge gamedef.c
 
