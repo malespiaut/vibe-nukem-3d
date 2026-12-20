@@ -443,9 +443,12 @@ This issue's frame test runs on both builds, `build` and `build-clang`; a frame 
 draw differently is not called equal before both equal the EXE, and the cause is found here
 or in the issue of M5-04 to M5-07 whose frame shows it.
 
-A second lead, 2026-12-20, from the drafting agent of M3-15 and not checked: the read past
-`sintable[]` in `displayweapon` that M5-03 describes. With that line as the source has it,
-the two builds are reported to draw the same frames of `1.5/demo1`.
+The cause for `1.5/demo1`, measured by the coordinator on `2115f3f`, 2026-12-20 (M5-03 has
+the runs): the read past `sintable[]` in `displayweapon`. With that one line as the source
+has it, the GCC and the Clang build draw the same 901 frames, and 23 of them are not those of
+`tests/selfframes/1.5/demo1.txt`. `sintable[]` is an object of `engine.c`: what lies after it
+is the compiler's choice, which is what the linking above showed. The lead on pointers cut to
+32 bits is not the cause of this difference; it stays not tested.
 
 ## M5-03 Weapon and mask lines of player.c as the source
 
@@ -471,10 +474,21 @@ reverse of the first.
   the source `(200-8-(tilesizy[SCUBAMASK])<<16)` and `(200-(tilesizy[SCUBAMASK])<<16)` (`RECON:
   PLAYER.C:1412-1413`, `1417-1418`). `-` binds before `<<`: the source shifts the difference.
 
-Reported by the drafting agent of M3-15, not checked by the coordinator: with the first place
-as the source has it, 23 frames of the port's own `1.5/demo1` change, the tics 492, 738, 1197,
-1875 and 2490 of M5-02's note among them, and the GCC and Clang builds then draw the same 901
-frames. What lies after `sintable[]` differs between the two builds.
+Reported by the drafting agent of M3-15 and measured by the coordinator on `2115f3f`,
+2026-12-20, GCC 16.2.1 and Clang 23.1.7, with the first place alone as the source has it
+(`Game/src/player.c` 1428, one line, in a tree of its own, never pushed):
+
+- `python3 -B tools/frame/selfframes.py 1.5/demo1 --exe` of the GCC build and of the Clang
+  build each print `1.5/demo1: first difference at frame 163, tic 492: indexes` and exit 1:
+  the place where the Clang build of the tree stops today.
+- `--write` from each build gives the same file of 901 lines (`cmp` exit 0). 23 lines of
+  `tests/selfframes/1.5/demo1.txt` change, at the tics 492, 495, 561, 738, 741, 1197, 1200,
+  1290, 1293, 1797, 1800, 1839, 1842, 1875, 1878, 1905, 1908, 1944, 1947, 2490, 2493, 2598
+  and 2601: the five tics of M5-02's note are among them.
+- So what lies after `sintable[]` differs between the two builds, and the committed file
+  holds what the GCC build reads there. The pull request of this issue writes that file anew,
+  and `frames_1.5/demo1` then passes in `build-clang`.
+- Not run: `1.5/demo2`, `1.5/demo3`, the trace tests of that tree, the second place.
 
 The change: the three places as the source has them. They are rows 7, 8 and 11 of the table
 the draft of M3-15 holds, and M3-15 leaves them; `tiles[].dim.height` for `tilesizy[]` stays
