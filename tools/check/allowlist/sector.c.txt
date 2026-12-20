@@ -1,3 +1,8 @@
 22561e4f556a7e5c bug EXE 1.5 0x5cf3d: krand calls of checkhitsprite in the EXE's order
 e5322638bd75adef bug EXE 1.5 0x5d00b: krand calls of checkhitsprite in the EXE's order
 97cf1d165ace116b bug EXE 1.5 0x5d23e: krand calls of checkhitsprite in the EXE's order
+a22424fb007df155 version EXE 1.3D 0x533c0: 1.3D tests quick_kick alone; EXE 1.4 0x5ddc8 and EXE 1.5 0x5e248 test the weapon
+d0b2d4cb4397cadf bug EXE 1.5 0x5e8f2: gotweapon[j] read with a 32-bit address; j above 11 leaves at 0x5e8fa, 0x5e912
+33de185db88e8fd5 type RECON: SECTOR.C:333: getanimationgoal has no return type, int, 32 bits: i32
+32769bed0c72a047 type RECON: SECTOR.C:347: setanimation has no return type, int, 32 bits: i32
+6564de8007b2e1b7 bug EXE 1.5 0x5a39d: sprite[-1].sectnum read from the end of palette[] when no effector is idle
