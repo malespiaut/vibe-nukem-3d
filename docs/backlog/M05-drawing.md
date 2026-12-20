@@ -282,9 +282,11 @@ with its trace equal to the committed one, at most two emulators of its own at o
   hidden one at a time, sprite 170 alone changes those pixels: a floor sprite, tile 1226,
   56 by 64, 3584 bytes.
 - The EXE draws it with one texel read at byte 3584 + 45 from the start of the tile's data:
-  past its end, in what the engine's cache placed after the tile. In the 14 runs that
-  logged it the byte was 255 and the frame `b689a111`; the tile lay at different addresses,
-  with three different tiles after it.
+  past its end, in what the engine's cache placed after the tile. In the 9 runs that logged
+  it the byte was 255 and the frame `b689a111`; the tile lay at different addresses, with
+  one of two tiles after it. In 5 more the byte is taken to be 255: the checksum of the 512
+  bytes after the tile is that of a logged run. In one run a third tile lay after it; its
+  byte was not logged and its frame was `b689a111`.
 - That byte set to each value from 0 to 255, the frame drawn again with the state of
   `rand()` held: 255 alone gives `b689a111`, nine values give `f83a3b2c`, the others 34
   further checksums. Of the eight columns after the tile, filled one at a time, the first
@@ -292,10 +294,11 @@ with its trace equal to the committed one, at most two emulators of its own at o
   change none.
 - No clock and no count of frames decides it. In every run `visibility` was 32 and
   `lastvisinc` 8836 after both redraws and the state of `rand()` 1 before them; the map has
-  no cloud ceiling. With no frame drawn between tics 2199 and 2200, 4 of 19 runs gave
-  `f83a3b2c`;
-  with tics 2198 to 2200 run back to back, 1 of 6; with several frames drawn, none. Two
-  runs with the same last picture before the tic gave the two results.
+  no cloud ceiling. With no frame drawn between tics 2199 and 2200, 4 of 17 runs gave
+  `f83a3b2c`; with tics 2198 to 2200 run back to back, 1 of 14; with several frames drawn,
+  none of 2. Two runs with the same last picture before the tic gave the two results. The
+  counts are the coordinator's, from the lines the author's probe wrote for each run; a run
+  whose screen buffer was filled and one whose trace differed are left out.
 - The other 94 lines: each equals its line of the writing run with no frame drawn between
   the tic before and the capture, and with three drawn (DEMO1's 76, DEMO2's 10, DEMO3's 8).
 - Its reading of the source, not followed instruction by instruction: the tile is loaded at
