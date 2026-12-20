@@ -431,8 +431,9 @@ report replay "$seen"
 
 # own: a corpus of two lines, the first made from tests/demos/t.txt. Its run gets --demo-file
 # with the bytes mkdemo.py makes of the script and no --replay, the other run neither; its trace
-# is what its stand-in wrote. Both get --cfg: tools/oracle/duke3d.cfg, and for own/t the file
-# tests/demos/t.cfg once it exists. Then the script `tic 0`: exit 2 and one line naming it.
+# is what its stand-in wrote. Its run gets --cfg with tools/oracle/duke3d.cfg and, started again
+# alone once tests/demos/t.cfg exists, with that file. Then the script `tic 0`: exit 2 and one
+# line naming it.
 mkdir -p "$tree/tests/demos" || exit 2
 printf 'skill 2\ntic 5 fvel=3\n' >"$tree/tests/demos/t.txt" || exit 2
 python3 "$tree/tools/trace/mkdemo.py" "$tree/tests/demos/t.txt" "$tmp/want_own.dmo" \

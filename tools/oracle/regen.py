@@ -29,9 +29,9 @@ an @, whose trace is written in the short form of docs/trace-format.md. For a li
 starts with own/, the demo is made before any run starts, by demo_from_script of
 tools/trace/mkdemo.py from the file SCRIPT, tests/demos/ and the rest of the name with .txt
 added, into the script's temporary directory, and passed with --demo-file; the run gets --cfg
-with tests/demos/ and the rest of the name with .cfg when that file exists (mkdemo.config_path);
-its trace is written in full form, as for a line with no @.
-A SCRIPT that cannot be read or is refused gives exit 2
+with the file mkdemo.config_path gives: tests/demos/ and the rest of the name with .cfg when that
+file exists, else tools/oracle/duke3d.cfg; its trace is written in full form, as for a line with
+no @. A SCRIPT that cannot be read or is refused gives exit 2
 and one line, `regen.sh: SCRIPT:LINE: REASON` or `regen.sh: SCRIPT: ` and the system's text.
 The script waits for the runs in the order it started them and learns that one failed when it
 waits for that one; from then on no run is started.
