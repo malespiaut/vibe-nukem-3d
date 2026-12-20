@@ -4,6 +4,9 @@ volume 0
 level 7
 skill 2
 name DUKE
+# ud.m_ffire starts as 1 (RECON: CONFIG.C:292) and the port has no switch for it, so a
+# recording says 1.
+ffire 1
 
 tic 5                                   # stand
 tic 135 fvel=1236 svel=329              # walk toward the holoduke

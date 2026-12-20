@@ -26,6 +26,7 @@ Prepared for public release: 03/21/2003 - Charlie Wiederhold, 3D Realms
 
 #include "plat_file.h"
 #include "plat_clock.h"
+#include "plat_script.h"
 #ifdef PLATFORM_WIN32
   #include <windows.h>
 #endif
@@ -790,7 +791,20 @@ void faketimerhandler()
 
      if( !CONSOLE_IsActive())
      {
-        getinput(myconnectindex);
+        // DN3D_INPUT: the next record of the file, in place of getinput
+        struct plat_script_input next = {0};
+        if (plat_script_next(&next))
+        {
+            loc.avel = next.avel;
+            loc.horz = next.horz;
+            loc.fvel = next.fvel;
+            loc.svel = next.svel;
+            loc.bits = next.bits;
+        }
+        else
+        {
+            getinput(myconnectindex);
+        }
      }
 
      avgfvel += loc.fvel; // x
@@ -8495,12 +8509,8 @@ int main(int argc,char  **argv)
 uint8_t  opendemoread(uint8_t  which_demo) // 0 = mine
 {
     char  d[] = "demo_.dmo";
-    char  *fname = d;
     uint8_t  ver;
-    short i,j;
-
-	int32 dummy;
-	int32_t groupefil_crc32_from_demo[MAXGROUPFILES];
+    short i;
 
     if(which_demo == 10)
         d[4] = 'x';
@@ -8511,7 +8521,6 @@ uint8_t  opendemoread(uint8_t  which_demo) // 0 = mine
 
      if(which_demo == 1 && firstdemofile[0] != 0)
      {
-		fname = firstdemofile;
 		if ((recfilep = TCkopen4load(firstdemofile,0)) == -1)
 		{
 			return(0);
@@ -8527,53 +8536,11 @@ uint8_t  opendemoread(uint8_t  which_demo) // 0 = mine
 
      kread(recfilep,&ud.reccnt,sizeof(int32_t));
      kread(recfilep,&ver,sizeof(uint8_t ));
-	
-	 printf("%s has version = %d\n", fname, ver);
-
-	// FIX_00015: Backward compliance with older demos (down to demos v27, 28, 116, 117 and 118)
-	if (PLUTOPAK)
-	{
-		if( (ver != BYTEVERSION && ver != BYTEVERSION_116 && ver != BYTEVERSION_117 && ver != BYTEVERSION_118) ) // || (ud.reccnt < 512) )
-		{
-			printf("%s is a demo version %d. We want v. %d, %d, %d, or %d (1.5 Atomic versions)\n",
-					fname, (int) ver, BYTEVERSION_116, BYTEVERSION_117, BYTEVERSION_118, BYTEVERSION);
-			kclose(recfilep);
-			return 0;
-		}
-	}
-	else // 1.3/1.3d style
-	{
-		if( (ver != BYTEVERSION && ver != BYTEVERSION_27 && ver != BYTEVERSION_28 && ver != BYTEVERSION_29) ) // || (ud.reccnt < 512) )
-		{
-			printf("%s is a demo version %d. We want v. %d, %d, %d or %d (1.3/1.3d versions)\n",
-					fname, (int) ver, BYTEVERSION_27, BYTEVERSION_28, BYTEVERSION_29, BYTEVERSION);
-			kclose(recfilep);
-			return 0;
-		}
-	}
-
-	// FIX_00062: Better support and identification for GRP and CON files for 1.3/1.3d/1.4/1.5
-	if(ver==BYTEVERSION)
-	{
-		kread(recfilep, (int32_t *)groupefil_crc32_from_demo, sizeof(groupefil_crc32_from_demo));
-	
-		for(i=0; i<MAXGROUPFILES; i++)
-			if(groupefil_crc32_from_demo[i]!=groupefil_crc32[i])
-			{
-				for(j=0; j<=i; j++)
-				{
-					printf("You have GRP #%d:  %s (CRC32=%X)\n"
-						   "this demo expects %s (CRC32=%X)\n",
-						j, grpVersion2char_from_crc(groupefil_crc32[j]),groupefil_crc32[j],
-						grpVersion2char_from_crc(groupefil_crc32_from_demo[j]),groupefil_crc32_from_demo[j]);
-
-				}
-				kclose(recfilep);
-				return 0;
-			}
-
-
-	}
+     if( (ver != BYTEVERSION) ) // || (ud.reccnt < 512) )
+     {
+        kclose(recfilep);
+        return 0;
+     }
 
 	 ud.playing_demo_rev = ver;
 
@@ -8589,8 +8556,7 @@ uint8_t  opendemoread(uint8_t  which_demo) // 0 = mine
      kread(recfilep,(int32 *)&ud.m_respawn_inventory,sizeof(int32));
      kread(recfilep,(int32 *)&ud.playerai,sizeof(int32));
      kread(recfilep,(uint8_t  *)&ud.user_name[0][0],sizeof(ud.user_name));
-	 // FIX_00034: Demos do not turn your run mode off anymore:
-     kread(recfilep,(int32 *)&dummy /*ud.auto_run*/,sizeof(int32)); // not needed and would affect autorun status in duke3d.cfg when quitting duke from a demo
+     kread(recfilep,(int32 *)&ud.auto_run,sizeof(int32));
      kread(recfilep,(uint8_t  *)boardfilename,sizeof(boardfilename));
      if( boardfilename[0] != 0 )
      {
@@ -8599,18 +8565,10 @@ uint8_t  opendemoread(uint8_t  which_demo) // 0 = mine
      }
 
      for(i=0;i<ud.multimode;i++)
-	 {
         kread(recfilep,(int32 *)&ps[i].aim_mode,sizeof(uint8_t ));
-		
-		// FIX_00080: Out Of Synch in demos. Tries recovering OOS in old demos v27/28/29/116/117/118. New: v30/v119.
-		if(ver==BYTEVERSION) 
-			kread(recfilep,ud.wchoice[i],sizeof(ud.wchoice[0]));
-	 }
-
      ud.god = ud.cashman = ud.eog = ud.showallmap = 0;
      ud.clipping = ud.scrollmode = ud.overhead_on = 0;
-	 // FIX_00034: Demos do not turn your run mode off anymore:
-     /* ud.showweapons =  */ ud.pause_on /*= ud.auto_run */ = 0; // makes no sense to reset those 2 value!
+     ud.showweapons =  ud.pause_on = ud.auto_run = 0;
 
          newgame(ud.volume_number,ud.level_number,ud.player_skill);
          return(1);
@@ -8645,8 +8603,6 @@ void opendemowrite(void)
 // CTW END - MODIFICATION
     plat_fwrite(&dummylong,4,1,frecfilep);
     plat_fwrite(&ver,sizeof(uint8_t ),1,frecfilep);
-	// FIX_00062: Better support and identification for GRP and CON files for 1.3/1.3d/1.4/1.5
-	plat_fwrite((int32_t *)groupefil_crc32,sizeof(groupefil_crc32),1,frecfilep);
     plat_fwrite((uint8_t  *)&ud.volume_number,sizeof(uint8_t ),1,frecfilep);
     plat_fwrite((uint8_t  *)&ud.level_number,sizeof(uint8_t ),1,frecfilep);
     plat_fwrite((uint8_t  *)&ud.player_skill,sizeof(uint8_t ),1,frecfilep);
@@ -8663,11 +8619,7 @@ void opendemowrite(void)
     plat_fwrite((uint8_t  *)boardfilename,sizeof(boardfilename),1,frecfilep);
 
     for(i=0;i<ud.multimode;i++)
-	{    
-		plat_fwrite((int32 *)&ps[i].aim_mode,sizeof(uint8_t ),1,frecfilep); // seems wrong; prolly not needed anyway
-		// FIX_00080: Out Of Synch in demos. Tries recovering OOS in old demos v27/28/29/116/117/118. New: v30/v119.
-		plat_fwrite(ud.wchoice[i],sizeof(ud.wchoice[0]),1,frecfilep);
-	}
+        plat_fwrite((int32 *)&ps[i].aim_mode,sizeof(uint8_t ),1,frecfilep);
 
     totalreccnt = 0;
     ud.reccnt = 0;

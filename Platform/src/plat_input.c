@@ -2,6 +2,7 @@
 // The host's events made into what the engine reads: the bytes keyhandler takes, and the
 // mouse's motion count and button bits.
 #include <plat_input.h>
+#include <plat_script.h>
 
 enum {
     USAGE_M = 0x10,
@@ -290,6 +291,9 @@ b32 plat_input_next(struct plat_input_event *out, enum plat_mouse_mode mode)
     struct plat_host_event host = {0};
 
     assert(out != NULL);
+    if (plat_script_key(out)) {
+        return 1;
+    }
     if (!plat_host_poll(&host)) {
         return 0;
     }

@@ -67,7 +67,7 @@ int BYTEVERSION_118 = 118; // 1.5 Atomic under xDuke v19.6.
 
 int BYTEVERSION_1_3 = 1; // for 1.3 demos (Not compatible)
 
-int BYTEVERSION			= 119; // xDuke v19.7
+int BYTEVERSION = 117; // RECON: DUKE3D.H:69
 
 short global_random;
 short neartagsector, neartagwall, neartagsprite;
