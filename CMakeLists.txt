@@ -360,4 +360,8 @@ add_test(NAME demo_version
          COMMAND python3 tests/unit/test_demo_version.py $<TARGET_FILE:duke3d>
          WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 set_tests_properties(demo_version PROPERTIES LABELS own)
+# That test, stopped by a signal, leaves no port and no directory: a stand-in, no game file.
+add_test(NAME demo_version_signal COMMAND python3 tests/unit/test_demo_version_signal.py
+         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+set_tests_properties(demo_version_signal PROPERTIES LABELS unit)
 endif()
