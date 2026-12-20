@@ -130,6 +130,16 @@ class Record(unittest.TestCase):
         self.assert_refused("ffire 1\ntic 2000\ntic 3040\n", "5040 tics, a multiple of 2520")
         self.assert_refused("ffire 1\ntic 0\n", "s.txt:2: 0 is not in 1 to 1048576")
 
+    def test_header_refused(self):
+        base = "ffire 1\nname DUKE\ntic 5\n"
+        self.assert_refused("skill 4\n" + base, "skill 4: above 3")
+        # Refused for its skill, not for respawn_monsters, which the port records 1 for it.
+        self.assert_refused("skill 4\nrespawn_monsters 1\n" + base, "skill 4: above 3")
+        self.assert_refused("level 11\n" + base, "level 11: above 10")
+        # Skill 3 and level 10 pass on to the next check.
+        self.assert_refused("skill 3\nlevel 10\nffire 2\nname DUKE\ntic 5\n",
+                            "ffire 2: the port records 1")
+
     def test_name_refused(self):
         self.assert_refused("ffire 1\ntic 5\n", "no name: the port records XDUKE")
         self.assert_refused("ffire 1\nname DUKe\ntic 5\n", "name DUKe: a lower-case letter")

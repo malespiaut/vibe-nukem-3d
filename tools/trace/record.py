@@ -17,7 +17,9 @@ from the directory record.py was started in.
 OUT: the port's file is written to OUT. --same: it is compared with what mkdemo.py makes of
 SCRIPT; prints `the same bytes: N`, or `first difference at offset K`.
 
-Refused, as what the port cannot be given: an ffire other than 1; coop, monsters_off,
+Refused, as what the port cannot be given: a skill above 3 and a level above 10, of which the
+port records another header (it reads /sN modulo 5 and records respawn_monsters 1 where that is
+4, and reads /lN less 1 modulo 11); an ffire other than 1; coop, monsters_off,
 respawn_monsters, respawn_items, respawn_inventory or playerai other than 0 (players other than
 1 mkdemo.parse_script refuses); a script whose tics are a multiple of 2520, of which the port's
 file keeps the count 0; a script with no name, of which the port records XDUKE, or whose name
@@ -55,8 +57,9 @@ POLL_S = 0.05
 DEMO_FILE = "demo1.dmo"  # RECON: GAME.C:8571
 INPUT_FILE = "input.bin"
 NAME_MAX = 10  # the port keeps 10 characters of the name
-# The values the port records for these fields, save respawn_monsters, which it records as 1
-# where the skill modulo 5 is 4 (G/game.c:7417-7419). A script must have these values.
+SKILL_MAX = 3
+LEVEL_MAX = 10
+# The values the port records for these fields. A script must have these values.
 PORT_FIELDS = {"ffire": 1, "coop": 0, "monsters_off": 0, "respawn_monsters": 0,
                "respawn_items": 0, "respawn_inventory": 0, "playerai": 0}
 STOP_SIGNALS = tuple(getattr(signal, n) for n in ("SIGTERM", "SIGHUP", "SIGINT")
@@ -104,6 +107,14 @@ def read_script(path):
             fields, runs = mkdemo.parse_script(f.read())
     except (mkdemo.Refused, OSError, UnicodeError) as e:
         usage_error(mkdemo.script_error(path, e))
+    skill = fields.get("skill", 0)
+    if skill > SKILL_MAX:
+        usage_error("%s: skill %d: above %d, the port reads /s%d modulo 5"
+                    % (path, skill, SKILL_MAX, skill))
+    level = fields.get("level", 0)
+    if level > LEVEL_MAX:
+        usage_error("%s: level %d: above %d, the port reads /l%d less 1 modulo 11"
+                    % (path, level, LEVEL_MAX, level + 1))
     for field, value in PORT_FIELDS.items():
         given = fields.get(field, mkdemo.DEFAULTS.get(field, 0))
         if given != value:
