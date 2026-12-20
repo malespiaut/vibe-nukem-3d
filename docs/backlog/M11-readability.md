@@ -757,16 +757,64 @@ Settled after the author's report, before the review of pull request 215:
 - Kind: non-simulation
 - Depends: M3-11
 - Traces: unchanged
-- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -R "^demo_version" --no-tests=error --output-on-failure'`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -R "^demo_version_signal$" --no-tests=error --output-on-failure && ctest --test-dir build -R "^demo_version$" --no-tests=error --output-on-failure && python3 -B tools/check/licences.py && python3 -B tools/check/style.py --check "$(git merge-base origin/master HEAD)"'`
 - Runs on: data
 
-Not brought to standard. Seen by the first review of pull request 213 (M3-11):
-`tests/unit/test_demo_version.py` stopped by TERM while a refused demo plays leaves its port
-running and its directory `demo_version.*` under `TMPDIR` (links to the GRP and the CON
-files, a copy of `duke3d.cfg`, the project's own demo, a trace). The test stops its port and
-removes its directory on TERM, HUP and INT, as `tools/trace/port.py` does, and a second test
-shows it. Before an author starts, the acceptance command gets a part that fails on the tree
-as it is.
+Goal: `tests/unit/test_demo_version.py`, stopped by TERM, HUP or INT, kills its port, removes
+its directory under `TMPDIR` and exits 1, as `tools/trace/port.py` does, and a second test
+shows it.
+
+Seen by the first review of pull request 213 (M3-11): the test stopped by TERM while a
+refused demo plays leaves its port running and its directory `demo_version.*` under `TMPDIR`
+(links to the GRP and the CON files, a copy of `duke3d.cfg`, the project's own demo, a
+trace).
+
+**The change.** Three files and no other.
+
+- `tests/unit/test_demo_version.py`: `STOP_SIGNALS`, `stopped` and `on_signal` as
+  `tools/trace/port.py` has them: the handler notes the signal and does nothing else. `main`
+  sets the handler before anything is made. `play` waits in steps of `POLL_S`, 0.1 second,
+  while no signal came, the port runs and the limit is not reached, in place of
+  `proc.wait(timeout=limit)`; its `finally` kills the port as today. `main` returns 1 after
+  a `play` when a signal came, inside the `try` whose `finally` removes the directory. The
+  docstring of the file says what a signal gives.
+- `tests/unit/test_demo_version_signal.py`, new, with the SPDX line, `unittest`: a stand-in
+  for the port that writes its PID to a file and sleeps, an empty directory as
+  `DN3D_GAMEFILES`, a new `TMPDIR`. For TERM, HUP and INT in turn, HUP where the host names
+  it, the test starts `test_demo_version.py` on the stand-in, waits for the PID file, sends
+  the signal and asserts in this order: the stand-in is gone, `TMPDIR` is empty, stderr is
+  empty, stdout has no `demo_version ok`, the status is 1. No game file and no build.
+- `CMakeLists.txt`: the test `demo_version_signal`, label `unit`, after `demo_version`
+  inside the block of the host build.
+
+**By the coordinator**, 2026-12-20, a trial on `ed5e159`, the new test run by itself with
+`python3 -B tests/unit/test_demo_version_signal.py`:
+
+- With `test_demo_version.py` as `master` has it: status 1, three failures. TERM and HUP:
+  `the stand-in still runs`. INT: the assertion on stderr, where Python's
+  `KeyboardInterrupt` runs the two `finally` and prints a traceback.
+- With the change: `Ran 3 tests`, `OK`, in under a second; `TMPDIR` empty, no stand-in left.
+- `python3 -B tests/unit/test_demo_version.py` on the port built of `ed5e159`, with the
+  change: the six `version` lines as before, `demo_version ok`, status 0 in 33 seconds.
+- `licences.py` and `style.py --check ed5e159`: exit 0.
+- On the tree as it is the first `ctest` of the command ends with `No tests were found!!!`,
+  status 8: the failing state the author shows. The command as one command was not run on
+  the trial, which has no build directory of its own.
+
+**Tested by the acceptance command.** The author breaks each once and says what fails:
+
+| Break | Seen by the coordinator on the trial |
+|---|---|
+| the handler not set (the file of `master`) | TERM, HUP: `the stand-in still runs`; INT: stderr |
+| `"SIGHUP"` out of `STOP_SIGNALS` | `test_hup` alone: `the stand-in still runs` |
+| the loop of `play` does not look at `stopped` | the three end in `TimeoutExpired`, 30 seconds each |
+| `main` does not return 1 after the `play` | the three fail at stderr: the traceback of an assertion |
+
+**Not tested by it:** a signal before `main` sets the handler, which acts as Python's
+default; a signal between two plays, after which the next port is started and killed at
+once; a second signal; KILL; macOS and Windows.
+
+**Not here:** `tools/trace/port.py`; the limits `PLAY_S` and `REFUSED_S`; another test.
 
 ## M11-15 test_status.py takes DN3D_KEEP_TRACES out of its environment
 
