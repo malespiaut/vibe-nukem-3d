@@ -102,7 +102,9 @@ class Status(unittest.TestCase):
 
     def run_status(self, *args):
         status = os.path.join(self.tree, "tools", "trace", "status.py")
-        return subprocess.run([sys.executable, status, *args], cwd=self.tree, env=self.env,
+        # Exported by a caller, the variable would put a stand-in's lines in its DIR.
+        env = {k: v for k, v in self.env.items() if k != "DN3D_KEEP_TRACES"}
+        return subprocess.run([sys.executable, status, *args], cwd=self.tree, env=env,
                               stdin=subprocess.DEVNULL, capture_output=True, text=True,
                               timeout=WAIT_S)
 
