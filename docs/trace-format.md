@@ -74,10 +74,13 @@ keeps it in a temporary directory it removes.
 Canonical form: in `script` and `actorscrptr`, a u32 `v` with `script <= v < script + 4 *
 20460` becomes `0x80000000 | (v - script) >> 2`, as for `temp_data` above. A CON constant that
 falls in the range of one side's addresses is turned too: the two sides then differ, and
-`script.py` says so. A header address of 0 says that the side wrote its pointer words as
-`0x80000000 | index` itself; the port does. `tests/script/1.5.txt` holds one line `NAME CRC32`
-per section (zlib CRC32 of its canonical bytes, 8 lowercase hex digits), made by
-`script.py 1.5 --oracle --write` from the EXE.
+`script.py` says so. The port writes the words as it holds them: a word that holds a script
+address holds `0x13f0e8` (`SCRIPT_BASE` of `Game/src/script_word.h`, the link address of
+`script[]` in the 1.5 EXE) plus 4 times the word index, its header holds `0x13f0e8`, and an
+entry of `actorscrptr` without code is 0. `script.py` counts a dump of the port with another
+header as none. `tests/script/1.5.txt` holds one line `NAME CRC32` per section (zlib CRC32 of
+its canonical bytes, 8 lowercase hex digits), made by `script.py 1.5 --oracle --write` from the
+EXE.
 
 | Section | Entries x bytes | EXE 1.5 | Instruction that names it | RECON: `GLOBAL.C` declares, `GAMEDEF.C` writes |
 |---|---|---|---|---|

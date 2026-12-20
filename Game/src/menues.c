@@ -25,6 +25,7 @@ Prepared for public release: 03/21/2003 - Charlie Wiederhold, 3D Realms
 //-------------------------------------------------------------------------
 
 #include "plat_file.h"
+#include "script_word.h"
 #include "duke3d.h"
 #include "mouse.h"
 #include "animlib.h"
@@ -365,7 +366,7 @@ int loadplayer(int8_t spot)
      for(i=0;i<MAXSCRIPTSIZE;i++)
         if( scriptptrs[i] )
      {
-         j = (int32_t)script[i]+(int32_t)&script[0];
+         j = (int32_t)script[i]+SCRIPT_BASE;
          script[i] = j;
      }
 
@@ -382,7 +383,7 @@ int loadplayer(int8_t spot)
 
      for(i=0;i<MAXSPRITES;i++)
      {
-        j = (int32_t)(&script[0]);
+        j = SCRIPT_BASE;
         if( scriptptrs[i]&1 ) T2 += j;
         if( scriptptrs[i]&2 ) T5 += j;
         if( scriptptrs[i]&4 ) T6 += j;
@@ -647,10 +648,10 @@ int saveplayer(int8_t spot)
 
      for(i=0;i<MAXSCRIPTSIZE;i++)
      {
-          if( (int32_t)script[i] >= (int32_t)(&script[0]) && (int32_t)script[i] < (int32_t)(&script[MAXSCRIPTSIZE]) )
+          if( (int32_t)script[i] >= SCRIPT_BASE && (int32_t)script[i] < SCRIPT_BASE + 4 * MAXSCRIPTSIZE )
           {
                 scriptptrs[i] = 1;
-                j = (int32_t)script[i] - (int32_t)&script[0];
+                j = (int32_t)script[i] - SCRIPT_BASE;
                 script[i] = j;
           }
           else scriptptrs[i] = 0;
@@ -662,7 +663,7 @@ int saveplayer(int8_t spot)
      for(i=0;i<MAXSCRIPTSIZE;i++)
         if( scriptptrs[i] )
      {
-        j = script[i]+(int32_t)&script[0];
+        j = script[i]+SCRIPT_BASE;
         script[i] = j;
      }
 
@@ -686,19 +687,19 @@ int saveplayer(int8_t spot)
 
         if(actorscrptr[PN] == 0) continue;
 
-        j = (int32_t)&script[0];
+        j = SCRIPT_BASE;
 
-        if(T2 >= j && T2 < (int32_t)(&script[MAXSCRIPTSIZE]) )
+        if(T2 >= j && T2 < SCRIPT_BASE + 4 * MAXSCRIPTSIZE )
         {
             scriptptrs[i] |= 1;
             T2 -= j;
         }
-        if(T5 >= j && T5 < (int32_t)(&script[MAXSCRIPTSIZE]) )
+        if(T5 >= j && T5 < SCRIPT_BASE + 4 * MAXSCRIPTSIZE )
         {
             scriptptrs[i] |= 2;
             T5 -= j;
         }
-        if(T6 >= j && T6 < (int32_t)(&script[MAXSCRIPTSIZE]) )
+        if(T6 >= j && T6 < SCRIPT_BASE + 4 * MAXSCRIPTSIZE )
         {
             scriptptrs[i] |= 4;
             T6 -= j;
@@ -711,7 +712,7 @@ int saveplayer(int8_t spot)
     for(i=0;i<MAXSPRITES;i++)
     {
         if(actorscrptr[PN] == 0) continue;
-        j = (int32_t)&script[0];
+        j = SCRIPT_BASE;
 
         if(scriptptrs[i]&1)
             T2 += j;

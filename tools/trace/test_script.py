@@ -19,6 +19,7 @@ import scriptlib  # noqa: E402
 from scriptlib import NAMES, SCRIPT_WORD, SECTIONS, WORDS  # noqa: E402
 
 ADDRESS = 0x200000
+PORT_ADDRESS = 0x13f0e8  # script of tools/oracle/addr/1.5.json, the header of the port's dump
 CON = b"made up\r\n"
 WAIT_S = 120
 TERM_S = 10
@@ -106,7 +107,7 @@ class Lib(unittest.TestCase):
     def test_canon_zero(self):
         t = tables()
         t["script"] = word(t["script"], 0, 4)
-        self.assertEqual(scriptlib.canon(0, t), t)
+        self.assertEqual(get_word(scriptlib.canon(0, t)["script"], 0), SCRIPT_WORD | 1)
 
     def test_crcs(self):
         t = tables(3)
@@ -215,6 +216,9 @@ class Script(unittest.TestCase):
         os.makedirs(os.path.join(self.tree, "tools", "oracle"))
         shutil.copy(os.path.join(ROOT, "tools", "oracle", "duke3d.cfg"),
                     os.path.join(self.tree, "tools", "oracle"))
+        os.makedirs(os.path.join(self.tree, "tools", "oracle", "addr"))
+        shutil.copy(os.path.join(ROOT, "tools", "oracle", "addr", "1.5.json"),
+                    os.path.join(self.tree, "tools", "oracle", "addr"))
         os.makedirs(os.path.join(self.tree, "tests", "script"))
         with open(os.path.join(self.tree, "tests", "corpus.txt"), "w") as f:
             f.write("1.5/demo1 1.5 DEMO1.DMO E3L11 2706\n")
@@ -286,9 +290,12 @@ class Script(unittest.TestCase):
 
     def test_equal(self):
         t = dict(self.tables)
+        t["script"] = word(t["script"], 3, PORT_ADDRESS + 4 * 9)
+        t["actorscrptr"] = word(t["actorscrptr"], 1, PORT_ADDRESS + 4 * 2)
+        self.standin(PLAY, scriptlib.make(PORT_ADDRESS, t))
         t["script"] = word(t["script"], 3, SCRIPT_WORD | 9)
+        t["actorscrptr"] = word(t["actorscrptr"], 1, SCRIPT_WORD | 2)
         self.write_ref(scriptlib.crcs(t))
-        self.standin(PLAY, scriptlib.make(0, t))
         self.start("1.5")
         self.assertEqual(self.result(), (0, "equal: 20 tables\n", ""))
 
@@ -296,18 +303,19 @@ class Script(unittest.TestCase):
         t = dict(self.tables)
         t["fta_quotes"] = b"\0" + t["fta_quotes"][1:]
         t["startup"] = b"\0" + t["startup"][1:]
-        self.standin(PLAY, scriptlib.make(0, t))
+        self.standin(PLAY, scriptlib.make(PORT_ADDRESS, t))
         self.start("1.5")
         self.assertEqual(self.result(), (1, "differ: fta_quotes\ndiffer: startup\n", ""))
 
     def test_no_dump(self):
-        for dump in (None, scriptlib.make(0, self.tables)[:-1]):
+        for dump in (None, scriptlib.make(PORT_ADDRESS, self.tables)[:-1],
+                     scriptlib.make(0, self.tables), scriptlib.make(PORT_ADDRESS + 4, self.tables)):
             self.standin(PLAY, dump)
             self.start("1.5")
             self.assertEqual(self.result(), (1, "differ: no dump\n", ""))
 
     def test_tail(self):
-        self.standin(PLAY, scriptlib.make(0, self.tables), tail=True)
+        self.standin(PLAY, scriptlib.make(PORT_ADDRESS, self.tables), tail=True)
         self.start("1.5", "--tail")
         self.assertEqual(self.result(), (0, "equal: 20 tables\n", ""))
         self.start("1.5")
