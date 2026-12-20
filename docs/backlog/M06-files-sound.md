@@ -91,6 +91,12 @@ the same settings. Test: the oracle starts the EXE with the port's file and read
 from its memory. Keys xDuke added are not written. CTest label `files`, which also runs M6-02 to
 M6-04.
 
+Known since M3-11 was brought to standard (2026-12-20), seen once by its drafting agent and
+not looked into: with the line `PlayerName = DUKE`, no quotes, in `[Comm Setup]`, the name is
+not read and the port ends with SIGSEGV at exit, in `CONFIG_WriteSetup` under `SCRIPT_Free`
+(exit status -11); with the name in quotes it exits 0. What the EXE does with that line is
+not known.
+
 ## M6-06 Sound calls of the EXE, per tic
 
 - Kind: non-simulation

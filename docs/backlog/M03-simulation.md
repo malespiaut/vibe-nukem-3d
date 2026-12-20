@@ -2651,16 +2651,273 @@ Seen by its third review, left as it is (pull request 200, accepted, merged as `
 ## M3-11 Demo files in the 1.5 format, both ways
 
 - Kind: fix
-- Depends: M3-02, M3-10
-- Traces: unchanged: the shipped demos already take the original path
-- Acceptance: `sh tools/oracle/roundtrip.sh 1.5 own/walk`
+- Depends: M3-02, M3-03, M3-10
+- Traces: unchanged: the corpus demos are of version 117; the scripts' new line changes no DOS trace
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -R "^(plat_script|record_bytes_|demo_version)" --no-tests=error --output-on-failure && ctest --test-dir build -L "unit|retail|replay|own" -j8 --no-tests=error --output-on-failure && sh tools/oracle/regen.sh --check --only own/ && sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py --check && python3 -B tools/trace/status.py --check && python3 -B tools/check/layers.py && python3 -B tools/check/licences.py && python3 -B tools/check/style.py --check "$(git merge-base origin/master HEAD)" && python3 -B tools/check/baseline.py --check "$(git merge-base origin/master HEAD)"'`
 - Runs on: data
 
-The tree writes demos with `BYTEVERSION` 119 and a GRP checksum block, and accepts several versions
-(`FIX_00015`, `FIX_00080`; `G/game.c:8618-8756`). Read and write `BYTEVERSION` 117 only, as 2003
-`extras/` `GAME.C` does. `DN3D_INPUT=SCRIPT` makes the port take its inputs from a demo script and
-record. `tools/oracle/roundtrip.sh`: the port records `own/walk`, the DOS EXE plays that file, the
-two traces are equal.
+Goal: the port writes the demo file as the 1.5 EXE does and reads no other, and a test can make
+it record with no window, no keyboard and no question at the end. Proof: the file the port
+records from each script of `tests/demos/` is the file `tools/trace/mkdemo.py` makes of that
+script, byte for byte, and the port plays a demo whose version byte is 117 and no other.
+
+The text of before asked for three things. This issue holds two, the recording from a script
+and the format; M3-23 holds the third, the DOS EXE playing what the port recorded. A drafting
+agent diagnosed it on `1f6cf41` with a spike, never pushed; the coordinator ran that spike again
+on `d18054b`. No file this text cites changed between the two commits. A spike proves a
+design: the author writes the change from this text and runs its own commands.
+
+**What the tree has**, at `d18054b`. `G/` is `Game/src/`, `RECON:` is `build/refs/recon`.
+
+Recording:
+
+- `/r` sets `ud.m_recstat` to 1 (`G/game.c:7371`, `RECON: GAME.C:7404`). `enterlevel` copies it
+  to `ud.recstat` and calls `opendemowrite` (`G/premap.c:1461`, `1572`; `RECON:
+  PREMAP.C:1433`, `1529`); `domovethings` calls `record` once a tic (`G/game.c:9559`, `RECON:
+  GAME.C:9433`).
+- The inputs of a tic come from `getinput` (`G/player.c:1800`), called from `faketimerhandler`
+  (`G/game.c:792`). It reads keyboard, mouse and joystick and makes `fvel` and `svel` from the
+  view angle and friction (`G/player.c:2129`). A script of `tests/demos/` holds those values as
+  they stand in a demo, so no sequence of keys gives a chosen `fvel` and `svel`.
+- Nothing ends a recording but the quit bit of an input record (bit 26 of `bits`,
+  `G/game.c:9513`, `RECON: GAME.C:9389-9393`): `domovethings` calls `closedemowrite` and
+  `gameexit(" ")`, which shows a screen and waits for a key with no limit (`showtwoscreens`,
+  `G/game.c:2326-2381`, called at `2426`; with the 1.5 data the one screen of `2358-2380`,
+  whose wait at `2378` the 1.5 EXE ends after 2400 ticks of the clock, `RECON: GAME.C:2129`).
+  The drafting agent's first run wrote a whole file and then waited there for 3 minutes.
+- `DN3D_UNTIMED=1` makes each sample of the clock one tic; the dummy video and audio drivers
+  are what `tools/trace/port.py` uses.
+- The port's defaults are the name `XDUKE` (`G/global.c:210`), run mode 1 (`G/config.c:240`)
+  and `ud.m_ffire` 1 (`G/config.c:250`, `RECON: CONFIG.C:292`); `tools/oracle/duke3d.cfg` sets
+  none of them, and the port has no switch and no key of the file for `ud.m_ffire`.
+
+The format:
+
+| Place | The tree | `RECON:` | Whose |
+|---|---|---|---|
+| `G/global.c:70` | `int BYTEVERSION = 119; // xDuke v19.7` | `DUKE3D.H:59-71`: a macro, 117 where the build is 1.5 and not `VOLUMEONE` | this issue |
+| `G/global.c:59-68` | `BYTEVERSION_27 28 29 116 117 118 1_3` | none | M3-12 (their readers), M3-18 (the file) |
+| `G/game.c:8530` | `printf("%s has version = %d\n", ...)` | none | this issue |
+| `G/game.c:8532-8552` | `FIX_00015`: accepts 116, 117, 118 and 119 with `PLUTOPAK`, 27, 28, 29 and 119 without | `GAME.C:8532`: `ver != BYTEVERSION` returns 0 | this issue |
+| `G/game.c:8554-8577` | `FIX_00062`: reads 16 bytes of GRP checksums when `ver==BYTEVERSION` and refuses a file whose differ | none | this issue |
+| `G/game.c:8591-8592` | `FIX_00034`: reads the run mode into `dummy` | `GAME.C:8549`: into `ud.auto_run` | this issue |
+| `G/game.c:8600-8607` | `FIX_00080`: reads `ud.wchoice[i]` for `ver==BYTEVERSION` | `GAME.C:8558-8559`: the aim byte alone | this issue |
+| `G/game.c:8611-8612` | `FIX_00034`: `ud.pause_on = 0` | `GAME.C:8562`: `ud.showweapons = ud.pause_on = ud.auto_run = 0` | this issue |
+| `G/game.c:8647-8648` | `FIX_00062`: writes the 16 bytes after the version byte | none | this issue |
+| `G/game.c:8664-8669` | writes `ps[i].aim_mode` and `ud.wchoice[i]` (48 bytes) | `GAME.C:8602-8603`: the aim byte | this issue |
+| `G/game.c:8675-8707` | `record`, `closedemowrite`: the source's text but for `plat_fseek` and `frecfilep = NULL` | `GAME.C:8609-8641` | not changed here, see "The count 0" |
+| `G/menues.c:195`, `260`, `557` | `bv != BYTEVERSION`, `bv = BYTEVERSION` of a savegame | `MENUES.C:178`, `270`, `657` | M6-02 to M6-04 |
+| `G/config.c:573-577` | the list of savegames accepts 119, 27, 28, 116, 117 | `CONFIG.C:563`: `!= BYTEVERSION` returns | M6-02 to M6-04 |
+| `G/game.c:613-619` | the packet of names: 27 or 117 is an obsolete opponent | `GAME.C:594`: `!= BYTEVERSION` | M10 |
+| `G/game.c:7823`, `G/cvar_defs.c:208` | a packet byte from `game_version` | `GAME.C:7887`: `BYTEVERSION` | M10 |
+| `G/actors.c:141-144`, `G/player.c:240-243`, `2718-2721`, `2731-2734`, `G/sector.c:2466-2469`, `G/premap.c:1140-1145` | `ud.playing_demo_rev == BYTEVERSION_27` and the like | none (`FIX_00012`, `23`, `39`, `40`, `80`) | M3-12, M3-18 |
+
+All eight uses of the macro in `RECON:` are in the table. Once `BYTEVERSION` is 117 the
+savegame lines stamp and test 117 as `RECON:` does: a savegame the port writes carries 117
+where it carried 119. Nothing in the corpus saves or loads a game; M6-02's comparison is the
+first run of those lines.
+
+**The original** (`RECON: GAME.C:8510-8641`). `opendemoread` reads the count (4 bytes) and the
+version byte and returns 0 for any version but `BYTEVERSION` (`8530-8536`); reads the fields of
+the table of M3-02 in order, with no block between the version byte and the volume, the run
+mode into `ud.auto_run` (`8549`); sets `ud.m_level_number` to 7 and `ud.m_volume_number` to 0
+when the board name is not empty; reads one aim byte for each player (`8558-8559`); clears the
+cheats and `ud.showweapons`, `ud.pause_on` and `ud.auto_run` (`8560-8562`) and calls `newgame`.
+`opendemowrite` (`8569-8607`) writes the same fields and one aim byte for each player.
+
+**The design of the recording**, the coordinator's choice among three the draft weighed:
+
+- Taken: `DN3D_INPUT=FILE`, a test hook of the platform layer as `DN3D_UNTIMED` and
+  `DN3D_FRAME` are. FILE holds one 10-byte record for each tic, as a demo's records are before
+  they are compressed (`RECON: DUKE3D.H:273-278`: `avel` and `horz` signed bytes, `fvel` and
+  `svel` signed 16 bits, `bits` 32 bits, little-endian). `faketimerhandler` asks the platform
+  layer for the next record; with one it fills `loc` and does not call `getinput`; without
+  `DN3D_INPUT` it calls `getinput` as before. After the last record the platform layer gives,
+  for ever, a record that is 0 but for bit 26: the original's own way to end a recording.
+  `closedemowrite` runs before that tic is recorded, so the file holds the script's tics and no
+  more. From then on `plat_input_next` gives one key press on every second call, so that each
+  exit screen, which empties the queue and then waits, sees a key and the emptying ends. The
+  key is Scroll Lock, `0x46`, which no game function reads (`G/keyboard.c:176` names it).
+- Not taken: the host's events made so that `getinput` gives the values. It reaches no chosen
+  `fvel` and `svel`.
+- Not taken: `DN3D_INPUT=SCRIPT`, the port parsing the script, as the text of before said. It
+  needs a second parser of the grammar of `mkdemo.py`, in C. One parser stays, the Python one.
+
+**The change.**
+
+1. `Platform/src/plat_script.h` and `plat_script.c`, new, in the library `plat`, with the
+   options of new code: `struct plat_script_input` (`i8 avel`, `i8 horz`, `i16 fvel`, `i16
+   svel`, `u32 bits`), the constant `PLAT_SCRIPT_QUIT` (`1 << 26`), `b32 plat_script_next(struct
+   plat_script_input *out)` and `b32 plat_script_key(struct plat_input_event *out)`. The first
+   returns 0 and writes nothing without `DN3D_INPUT`; it reads the variable once, opens the
+   file in binary mode, and where it cannot it prints one line on stderr and exits with status
+   1; a read of fewer than 10 bytes is the end. The second is 0 until the quit record has been
+   given, then 1 with a key down of `0x46` on every second call.
+2. `Platform/src/plat_input.c`: `plat_input_next` calls `plat_script_key` first and returns 1
+   with its event when it gives one.
+3. `G/game.c`, `faketimerhandler`: the call `getinput(myconnectindex)` becomes a block that
+   fills `loc.avel`, `horz`, `fvel`, `svel` and `bits` from `plat_script_next` or else calls
+   `getinput`, braces on both branches, under one comment, word for word:
+   `// DN3D_INPUT: the next record of the file, in place of getinput`. `#include
+   "plat_script.h"` after `plat_clock.h`.
+4. `tools/trace/record.py`, new: `record.py SCRIPT OUT [--exe PATH]` records the script and
+   writes the port's file to OUT; `record.py SCRIPT --same [--exe PATH]` records it and
+   compares the file with what `mkdemo.py` makes of SCRIPT, printing `the same bytes: N` or
+   `first difference at offset K`. It reads the script with `mkdemo.parse_script`, writes the
+   records of its `tic` lines to a file in a temporary directory with links to the GRP and the
+   CON files of the install as `port.py` makes them, and runs the port there with
+   `DN3D_INPUT`, `DN3D_UNTIMED=1`, the dummy drivers and a time limit. `volume`, `level` and
+   `skill` become `/vN`, `/lN` and `/sN` (`G/game.c:7382-7405`: volume and level from 1, the
+   skill as it stands) with `/r`; `name` becomes `PlayerName = "NAME"`, in quotes, `auto_run`
+   becomes `RunMode = N` and `aim_mode` `GameMouseAiming = N` (`G/config.c:747`) in a copy of
+   `tools/oracle/duke3d.cfg`. What the port cannot be given is refused: an `ffire` other than
+   1, and `coop`, `monsters_off`, `respawn_*`, `playerai` or `players` other than what the port
+   writes (0, 0, 0, 0, 1); a script whose tics are a multiple of 2520 ("The count 0"). Exit 0;
+   2 for a usage error or a refused script, with one line on stderr; 1 when the port fails,
+   runs out of time, leaves no file, or `--same` finds a difference. TERM, HUP and INT stop
+   the port and remove the directory; so does every other way out.
+5. `tools/trace/test_record.py`, new, run by the test `trace_tools` as `test_port.py` is: the
+   refusals one by one, the exit statuses with a stand-in for the port (one that fails, one
+   that leaves no file, one that sleeps past the limit), and a TERM that leaves no directory
+   and no process.
+6. `G/global.c:70`: `int BYTEVERSION = 117;` with the comment `// RECON: DUKE3D.H:69`. The
+   other `BYTEVERSION_*` stay.
+7. `G/game.c`, `opendemoread`: the declarations `fname`, `j`, `dummy` and
+   `groupefil_crc32_from_demo` go; the `printf` goes; lines 8532 to 8577 become the five lines
+   of `RECON: GAME.C:8532-8536`; the run mode is read into `ud.auto_run` (`8549`); the loop
+   reads the aim byte alone (`8558-8559`, no braces); the line before `newgame` is `RECON:
+   GAME.C:8562`. The opening through `TCkopen4load` and `ud.playing_demo_rev = ver` stay.
+   `opendemowrite`: the checksum block and the `wchoice` write go; the loop writes the aim byte
+   alone (`8602-8603`). The comments `FIX_00015`, `00034`, `00062` and `00080` of the two
+   functions go with their lines, and no comment is added: the lines are the source's.
+8. `tests/demos/walk.txt`, `holo.txt` and `crane.txt`: the line `ffire 1` after `name`, with a
+   comment that says why: `ud.m_ffire` starts as 1 (`RECON: CONFIG.C:292`) and the port has no
+   switch for it, so a recording says 1.
+9. `CMakeLists.txt` and the tests: `plat_script.c` in `plat`; `tests/unit/test_plat_script.c` as
+   `plat_script` (a file of records made by the test: each field of each record, then the
+   quit record twice, then a key on the second call and none on the first and third) and
+   `plat_script_none` (no variable: 0, `*out` untouched, no key), label `unit`. The test sets
+   the variable as `tests/unit/test_plat_frame.c` does, lines 13 to 15 of it for Windows.
+   For each own line of the corpus `record_bytes_NAME`, label `own`: `record.py
+   tests/demos/NAME.txt --same`. `tests/unit/test_demo_version.py` as `demo_version`, label
+   `own`, one test: a copy of the demo of `walk.txt` with byte 4 set to 117 gives one trace
+   line under `DN3D_TRACE_TICS=1` and the port exits; with 27, 28, 116, 118 and 119 it gives
+   none in 6 seconds each.
+10. No other file. `tools/check/converge.json` does not change: `game.c` is no file
+    `converge.py` compares yet (M3-19) and the line of `global.c` lies inside a hunk.
+
+The commits: the recording and the tests first, the format after. The pull request shows
+`ctest -R "^(record_bytes_|demo_version)"` failing on the first and passing on the head.
+
+**Decided by the coordinator.**
+
+- One issue where the draft had two. The draft's test of the recording alone played the
+  recorded file and asked for a trace identical to the DOS trace; on `d18054b` that fails for
+  `own/holo` and `own/crane` (first divergence at tics 151 and 173, where the port itself
+  diverges on those lines today). With the format in the same change the comparison of bytes
+  is the proof, and the bytes are those the tests `trace_own/NAME` play already.
+- The lines of `FIX_00034` go with the rest: the two functions become the source's text. A
+  demo then sets the run mode to 0 as the original does.
+- With the 1.4 data the port plays no demo from this change until M4-04: the 1.4 demos are of
+  version 116. Measured by the drafting agent: before, 100 trace lines of the 1.4 `DEMO1`;
+  with the spike, none. A branch on the version comes after the file has converged (AGENTS.md
+  section 5). No test and no line of `tests/corpus-status.txt` plays 1.4 data.
+- `ffire 1` goes into the scripts. A switch of the port for the fire mode would be a new
+  option.
+- `DN3D_INPUT` names a file of records, not a script.
+
+**The count 0.** `closedemowrite` stores the count only when `ud.reccnt` is above 0 after the
+last `record` (`RECON: GAME.C:8630-8637`): a recording whose tics are a multiple of 2520 keeps
+0 in its first four bytes. Measured by the drafting agent with a script of 2520 tics: the
+port's file differs from `mkdemo.py`'s in those four bytes alone; the DOS EXE and the port
+both play it as another game than the script's from tic 0 (the same tic 0 line from both,
+`seed=854a59ad nspr=1126`, where the script's is `seed=eb1387f9 nspr=632`); and the port ends
+with SIGSEGV, because `gameexit` calls `closedemowrite` again with `ud.recstat` still 1 and
+`frecfilep` NULL. The original closes a closed stream there, and what its C library does
+then is in no source: nobody has read it in the EXE. The file `mkdemo.py` makes of such a
+script holds the script's count (M3-02) and the EXE plays it as the script, so a recording of
+such a length cannot equal it. This issue changes nothing in `closedemowrite`, `record.py`
+refuses such a script, and M3-19 has the note.
+
+**Measured by the drafting agent**, 2026-12-13, on `1f6cf41`, GCC 16.2.1, other agents running:
+
+- The file the port records for the script of `own/walk` is 845 bytes, equal to `mkdemo.py`'s
+  (`cmp`), once the script says `ffire 1`. With the recording alone and the format of before
+  it is 909 bytes: the version byte 119, 16 bytes after it, 48 bytes after the aim byte; the
+  rest of the file is the same bytes.
+- On that tree of the recording alone, `ctest -R "^(record_bytes_|demo_version)"` exits 8, both
+  tests failed, in 24 seconds; with the format, 0 in 33 seconds.
+- The base plays a demo of version 117, 116 and 118 (600 trace lines) and none of 119, 27 or
+  28; the spike plays 117 alone.
+- `covered.py` on the spike names 11 lines of `G/game.c`: the block in `faketimerhandler`, the
+  two lines of the refusal and one of `opendemowrite`. The corpus plays demos and records
+  none; a port that refuses is killed and writes no coverage. Under a coverage build the
+  recording ran the block 784 times. This issue is no refactor: its tests are the proof.
+- A game that records is not the game the EXE has when it plays the file: with the trace
+  allowed for a recording, tic 0 differs from the DOS line in `ps` and `spr`. Not looked
+  into; `ud.playing_demo_rev` is 0 then and the lines of M3-12 take their other branch. No
+  trace of a recording is compared here.
+- `PlayerName = DUKE` without quotes is not read, and the port then ends with SIGSEGV in
+  `CONFIG_WriteSetup` at exit. Not fixed here; M6-05 has the note.
+
+**By the coordinator**, 2026-12-20, GCC 16.2.1, with the game files, a review and an author
+running beside:
+
+- On `d18054b`: `cmake` and the build, then the first `ctest` of the command: exit 8, `No tests
+  were found!!!`, 25 seconds in all. The labels `unit|retail|replay|own` hold 155 tests.
+- The spike put on `d18054b` (its patch applies), with `ffire 1` in `holo.txt` and `crane.txt`
+  and `demo_version` once: `plat_script` 2 of 2; `record_bytes_own/walk`, `holo` and `crane`
+  pass in 1.4 seconds each and `demo_version` in 32; the labels, 162 of 164 in 198 seconds,
+  the two failures being the play-back tests this text drops. Without them the labels hold
+  161 tests.
+- `sh tools/oracle/regen.sh --check --only own/` with the three changed scripts: exit 0 in 65
+  seconds, `own/walk: identical: 600 tics`, `own/holo: identical: 171 tics`, `own/crane:
+  identical: 572 tics`. It starts three emulators at once.
+- `converge.py --check`, `status.py --check`, `layers.py` (110 files), `licences.py` (361
+  files) and `baseline.py --check d18054b` exit 0. `style.py --check d18054b` exits 1 on the
+  spike: two lines of `CMakeLists.txt` over 100 columns (the reason for `--same`) and two
+  findings of the rule `type` in `tests/unit/test_plat_script.c`.
+- The spike's unit test calls `setenv` and nothing for Windows; `test_plat_frame.c` shows the
+  form. The cross build was not run.
+
+**Tested by the acceptance command**, each broken once by the drafting agent on the spike
+with a rebuild. Where it says "the play-back test", the failure was seen on the test this
+text drops, which started the same `record.py`; the author makes each again and says what
+`record_bytes_NAME` shows.
+
+- `avel` and `horz` swapped in `plat_script_next`: `plat_script` aborts; the play-back test
+  fails.
+- A key on every call of `plat_script_key`, no quit bit at the end, no key after the end:
+  `plat_script` aborts for each; the play-back test fails or runs out of time.
+- The call of `plat_script_next` in `faketimerhandler` not made: the play-back test runs out
+  of time; `plat_script` passes.
+- The level of `record.py` one too high: the play-back test fails.
+- `BYTEVERSION` 119: `record_bytes_own/walk` and `demo_version` fail and `trace_1.5/demo1`
+  runs out of time, the shipped demos being refused.
+- The block of checksums written again after the version byte; the `wchoice` write put back;
+  `ffire 1` taken out of a script: `record_bytes_NAME` fails for each.
+- `opendemoread` accepting 116 as well: `demo_version` fails; the rest passes.
+- Each refusal and each exit status of `record.py`, and its removal of the directory on
+  TERM: by `test_record.py`, which the author writes; one change for each case.
+
+**Not tested by it:**
+
+- That `opendemoread` reads the run mode into `ud.auto_run` and clears `ud.showweapons` and
+  `ud.auto_run`. With the run mode read into a local, and with the last line cut to
+  `ud.pause_on = 0`, the command passes. What the lines change is the run mode after a demo,
+  which the port writes to `duke3d.cfg` when it exits (`G/config.c:831`); a port stopped by
+  `DN3D_TRACE_TICS` writes no configuration (`G/trace.c:452`), so no test here reaches it. The
+  proof of those two lines is `RECON: GAME.C:8549` and `8562`.
+- The real clock and a keyboard; `DN3D_INPUT` with a demo playing or two players.
+- The 1.4 and 1.3D data. `build-clang`, `build-uchar` and `build-mingw` are the author's to
+  run where the brief gives them.
+
+**Not here:** the DOS side (M3-23); `closedemowrite` and the count 0 (M3-19); `gameexit` and
+`playback` (M3-19); `fullpathdemofilename[16]` of `opendemowrite` (`G/game.c:8625`), which a
+long directory name overflows; the other readers of `ud.playing_demo_rev` (M3-12); the
+savegame and packet lines; `BYTEVERSION` by version (M4-04, M8); the unquoted name (M6-05);
+the wait of the exit screen, which the 1.5 EXE ends after 2400 ticks and the tree does not
+(`RECON: GAME.C:2129`); a step of a workflow, which is the owner's.
 
 ## M3-12 Input bits and player fields xDuke added
 
@@ -2777,6 +3034,15 @@ tools/check/game-sim.txt` to `tools/check/converge.txt` (M1-16), with its count 
 `converge.json` that is no row of `converge.txt` is exit 1. The review of M1-16 removed a row and
 the check still passed.
 
+Known since M3-11 was brought to standard (2026-12-20), not looked into. A recording whose
+tics are a multiple of 2520 ends with `ud.reccnt` 0, so `closedemowrite` leaves `ud.recstat` 1
+and the count of the file 0 (`RECON: GAME.C:8630-8637`), and `gameexit` calls it a second
+time. The original then closes a stream that is closed; the tree, which sets `frecfilep` to
+NULL after the first close (`G/game.c:8703-8704`), ends with SIGSEGV. What the C library of
+the 1.5 EXE does with a closed stream is in no source: it is read in the EXE before a line
+here changes, and what the port does then is explicit code that cites the address.
+`tools/trace/record.py` refuses such a script until then.
+
 ## M3-20 Engine simulation functions against the 1996-11-12 engine
 
 - Kind: fix
@@ -2834,3 +3100,60 @@ drafting agent of M3-09.
 To measure first: the `RECON:` lines; whether a corpus demo runs SE 21 (`covered.py
 --reached`); a test that fails while a cast is there (`ptrcast_con` of M3-09 could take
 `actors.c`).
+
+## M3-23 The DOS EXE plays what the port recorded
+
+- Kind: non-simulation
+- Depends: M3-11
+- Traces: unchanged
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && sh tools/oracle/roundtrip.sh 1.5 own/walk && sh tools/oracle/roundtrip_test.sh && ctest --test-dir build -R "^trace_tools$" --no-tests=error --output-on-failure && python3 -B tools/check/licences.py && python3 -B tools/check/style.py --check "$(git merge-base origin/master HEAD)"'`
+- Runs on: data
+
+Goal: one command shows that the DOS EXE plays a demo the port recorded to the trace the port
+makes of the same file. `sh tools/oracle/roundtrip.sh VERSION NAME`: the port records the
+script of the own line NAME (`tools/trace/record.py`, M3-11); `dostrace.py --demo-file` plays
+that file under QEMU; the port plays it (`port.py NAME --demo-file FILE`); `tracediff.py`
+compares the two traces. It prints one line for each step and ends with the line of
+`tracediff.py`. M4-04 and M8 name this tool for their versions.
+
+What it adds: after M3-11 the recorded file of an own line is, byte for byte, the file
+`regen.sh --check --only own/` has the EXE play, so for those lines the DOS half repeats that
+check. The tool is the one command that plays the port's own file on both sides, and the
+only check that would show a recorded file the script's demo does not equal.
+
+**The change.**
+
+- `tools/oracle/roundtrip.sh`, new, with the SPDX line: `set -eu`; a refusal (exit 2, one line
+  on stderr) for a VERSION other than 1.5, a NAME that is no own line of `tests/corpus.txt`, a
+  missing `DN3D_GAMEFILES` or `build/duke3d`; `build/boot.img` made by `mkboot.sh` when it is
+  missing, as `selftest.sh` does; a directory from `mktemp -d`; an `EXIT` trap that stops the
+  emulator and removes the directory; a trap on HUP, INT and TERM that exits 1. TICS, DEMO and
+  MAP come from the corpus line. Exit 0 when the traces are identical, 1 when they differ or
+  a step fails.
+- `tools/trace/port.py`: the option `--demo-file FILE`, which plays FILE in place of the demo
+  `mkdemo.py` makes; a case of `tools/trace/test_port.py` for it.
+- `tools/oracle/roundtrip_test.sh`, new: each refusal, and the signal: start the tool, wait
+  at most 240 seconds for the emulator's file `ram` under its `TMPDIR`, send HUP, expect a
+  status other than 0, an empty `TMPDIR` and no process that names it.
+- No change to `dostrace.py`, `regen.py` or a workflow.
+
+**Measured by the drafting agent** on its spike, 2026-12-13, one emulator at a time: `sh
+tools/oracle/roundtrip.sh 1.5 own/walk` exit 0 in 57 seconds, `600 tics in 46s`, `identical:
+600 tics`, nothing left in `TMPDIR`; with HUP sent once the file `ram` was there: exit 1,
+`dostrace: terminated`, `TMPDIR` empty, no process naming it.
+
+**By the coordinator**, 2026-12-20, the spike's tool on `d18054b` with the change of M3-11:
+`sh tools/oracle/roundtrip.sh 1.5 own/walk` exit 0 in 65 seconds, `600 tics in 54s`,
+`identical: 600 tics`; nothing left in `TMPDIR`, `git status` clean. The spike has no
+`roundtrip_test.sh` and no case of `test_port.py`.
+
+**Tested by the acceptance command:** the round trip itself, the refusals and the signal. The
+author breaks each once: the recorded file changed in one `tic` before the DOS step must give
+`first divergence`; the trap left out must fail `roundtrip_test.sh`; a refusal left out must
+fail it; `--demo-file` ignored by `port.py` must fail its case.
+
+**Not tested by it:** `own/holo` and `own/crane`, on which the port diverges until M3-04 and
+M3-07; a script that is no own line; the 1.4 and 1.3D EXEs (M4-04, M8); a failure of QEMU
+other than a signal.
+
+**Not here:** a workflow step, which is the owner's; any change to what the port records.
