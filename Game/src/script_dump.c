@@ -11,6 +11,7 @@
 #include <plat_types.h>
 
 #include "script_dump.h"
+#include "script_word.h"
 
 enum {
     DUMP_MAGIC = 0x43534e44,
@@ -19,10 +20,8 @@ enum {
     STARTUP_WORDS = 31,
 };
 
-// docs/trace-format.md: a pointer into script[] is written as SCRIPT_WORD | its word index.
-#define SCRIPT_WORD 0x80000000u
-
-// The tables written as they are: the port's arrays have the EXE's sizes.
+// The tables written whole have the EXE's sizes. The port's actortype[] is larger and is written
+// cut to EXE_TILES entries.
 _Static_assert(sizeof volume_names == 4 * 33, "volume_names");
 _Static_assert(sizeof skill_names == 5 * 33, "skill_names");
 _Static_assert(sizeof level_names == 44 * 33, "level_names");
@@ -87,32 +86,25 @@ static void section(const char *name, const void *data, usize count)
     put(data, count);
 }
 
-// v as a word of the dump: a pointer into script[] becomes its word index.
-static u32 script_word(u64 v)
-{
-    // script[] holds the low 32 bits of a pointer: the build links with -no-pie.
-    u64 base = (u32)(uptr)script;
-    u64 end = base + 4u * MAXSCRIPTSIZE;
-
-    if (v >= base && v < end) {
-        return SCRIPT_WORD | (u32)((v - base) >> 2);
-    }
-    return (u32)v;
-}
-
+// script[] as it is.
 static void script_section(void)
 {
     for (u32 i = 0; i < MAXSCRIPTSIZE; i++) {
-        put_u32(words + 4 * i, script_word((u32)script[i]));
+        put_u32(words + 4 * i, (u32)script[i]);
     }
     section("script", words, sizeof words);
 }
 
-// actorscrptr[]: NULL or a pointer into script[].
+// actorscrptr[]: 0 for NULL, else the word of the pointer into script[].
 static void actor_section(void)
 {
     for (u32 i = 0; i < EXE_TILES; i++) {
-        put_u32(words + 4 * i, script_word((u32)(uptr)actorscrptr[i]));
+        u32 v = 0;
+
+        if (actorscrptr[i] != NULL) {
+            v = (u32)script_to_word(actorscrptr[i]);
+        }
+        put_u32(words + 4 * i, v);
     }
     section("actorscrptr", words, 4u * EXE_TILES);
 }
@@ -200,10 +192,9 @@ void script_dump(void)
         fail("cannot open", strerror(errno));
     }
 
-    // The header: the magic, 0 for the address of script[] (the pointer words are indexes
-    // already), the size of script[] in words.
+    // The header: the magic, the address of script[] (SCRIPT_BASE), its size in words.
     put_word(DUMP_MAGIC);
-    put_word(0);
+    put_word(SCRIPT_BASE);
     put_word(MAXSCRIPTSIZE);
     tables();
     if (plat_fclose(file) != 0) {

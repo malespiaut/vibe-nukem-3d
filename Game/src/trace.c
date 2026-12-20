@@ -13,6 +13,7 @@
 #include <plat_types.h>
 #include <plat_file.h>
 
+#include "script_word.h"
 #include "trace.h"
 
 enum {
@@ -36,10 +37,6 @@ enum {
 
 // lotag of sector effector 27, the demo camera.
 enum { SE_CAMERA = 27 };
-
-// docs/trace-format.md: a temp_data word v with script <= v < script + 4 * MAXSCRIPTSIZE
-// becomes SCRIPT_WORD | (v - script) >> 2.
-#define SCRIPT_WORD 0x80000000u
 
 typedef enum { FIELD_KEPT, FIELD_MASKED } field_mask;
 
@@ -329,19 +326,11 @@ static u32 walls_crc(void)
     return crc;
 }
 
-// temp_data words that point into script[] become word indexes.
+// temp_data words in the range of script addresses become word indexes (script_canon).
 static void encode_script(u8 *temp_data)
 {
-    // temp_data holds the low 32 bits of a pointer: the build links with -no-pie.
-    u64 base = (u32)(uptr)script;
-    u64 end = base + 4u * MAXSCRIPTSIZE;
-
     for (u32 k = 0; k < TEMP_DATA_COUNT; k++) {
-        u32 v = get_u32(temp_data + 4 * k);
-
-        if (v >= base && v < end) {
-            put_u32(temp_data + 4 * k, SCRIPT_WORD | (u32)((v - base) >> 2));
-        }
+        put_u32(temp_data + 4 * k, script_canon(get_u32(temp_data + 4 * k)));
     }
 }
 
