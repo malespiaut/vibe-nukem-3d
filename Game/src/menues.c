@@ -195,7 +195,7 @@ int loadpheader(uint8_t  spot,int32 *vn,int32 *ln,int32 *psk,int32 *nump)
      kdfread(&bv,4,1,fil);
      if(bv != BYTEVERSION)
      {
-        FTA(114,&ps[myconnectindex],1);
+        FTA(114,&ps[myconnectindex]);
         kclose(fil);
         return 1;
      }
@@ -260,7 +260,7 @@ int loadplayer(int8_t spot)
      kdfread(&bv,4,1,fil);
      if(bv != BYTEVERSION)
      {
-        FTA(114,&ps[myconnectindex],1);
+        FTA(114,&ps[myconnectindex]);
         kclose(fil);
 		if(ud.recstat != 2)
 		{	
@@ -281,7 +281,7 @@ int loadplayer(int8_t spot)
 	        ototalclock = totalclock;
 	        ready2send = 1;
 		}
-        FTA(124,&ps[myconnectindex],1);
+        FTA(124,&ps[myconnectindex]);
         return 1;
      }
 
@@ -763,7 +763,7 @@ int saveplayer(int8_t spot)
      if(ud.multimode < 2)
      {
          strcpy(fta_quotes[122],"GAME SAVED");
-         FTA(122,&ps[myconnectindex],1);
+         FTA(122,&ps[myconnectindex]);
      }
 
      ready2send = 1;

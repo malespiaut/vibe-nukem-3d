@@ -2940,7 +2940,7 @@ uint8_t  parse(void)
             break;
         case 80:
             insptr++;
-            FTA(*insptr,&ps[g_p],0);
+            FTA(*insptr,&ps[g_p]);
             insptr++;
             break;
         case 81:

@@ -121,4 +121,4 @@
 own/walk equal
 own/holo equal
 own/crane equal
-own/holster 61
+own/holster equal

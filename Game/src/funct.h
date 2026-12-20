@@ -369,7 +369,7 @@ extern void coords(short snum);
 //#line "game.c" 1607
 extern void operatefta(void);
 //#line "game.c" 1654
-extern void FTA(short q,struct player_struct *p, int mode);
+extern void FTA(short q,struct player_struct *p);
 //#line "game.c" 1668
 extern void showtwoscreens(void );
 

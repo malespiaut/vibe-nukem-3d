@@ -1835,7 +1835,7 @@ void getinput(short snum)
 		  if (myaimstat > omyaimstat)
           {
 				myaimmode ^= 1;
-                FTA(44+myaimmode,p,1);
+                FTA(44+myaimmode,p);
           }
 	 }
 
@@ -2251,7 +2251,7 @@ uint8_t  doincrements(struct player_struct *p)
         {
             p->scuba_on = 1;
             p->inven_icon = 6;
-            FTA(76,p,0);
+            FTA(76,p);
         }
         else
         {
@@ -2491,7 +2491,7 @@ void processinput(short snum)
             if(p->customexitsound >= 0)
             {
                 sound(p->customexitsound);
-                FTA(102,p,0);
+                FTA(102,p);
             }
         }
         else if(p->timebeforeexit == 1)
@@ -2577,13 +2577,13 @@ void processinput(short snum)
                         if(snum == screenpeek)
                         {
                             sprintf(&fta_quotes[115][0],"KILLED BY %s",&ud.user_name[p->frag_ps][0]);
-                            FTA(115,p,1);
+                            FTA(115,p);
                         }
                         else if(screenpeek == p->frag_ps)
 						// FIX_00076: Added default names for bots + fixed a "killed <name>" bug in Fakeplayers with AI
                         {
                             sprintf(&fta_quotes[116][0],"KILLED %s",&ud.user_name[snum][0]);
-                            FTA(116,&ps[p->frag_ps],1);
+                            FTA(116,&ps[p->frag_ps]);
                         }
                     }
                     else
@@ -2591,12 +2591,12 @@ void processinput(short snum)
                         if(snum == screenpeek)
                         {
                             sprintf(&fta_quotes[115][0],"KILLED BY PLAYER %d",1+p->frag_ps);
-                            FTA(115,p,1);
+                            FTA(115,p);
                         }
                         else if(screenpeek == p->frag_ps)
                         {
                             sprintf(&fta_quotes[116][0],"KILLED PLAYER %d",1+snum);
-                            FTA(116,&ps[p->frag_ps],1);
+                            FTA(116,&ps[p->frag_ps]);
                         }
                     }
                 }
@@ -3187,7 +3187,7 @@ void processinput(short snum)
 
         if( k )
         {
-            FTA(75,p,0);
+            FTA(75,p);
             p->boot_amount -= 2;
             if(p->boot_amount <= 0)
                 checkavailinven(p);
@@ -3530,7 +3530,7 @@ void processinput(short snum)
             {
                 p->holster_weapon = 0;
                 p->weapon_pos = 10;
-                FTA(74,p,1);
+                FTA(74,p);
             }
         }
         else switch(p->curr_weapon)
