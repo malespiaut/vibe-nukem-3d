@@ -27,7 +27,7 @@ Prepared for public release: 03/21/2003 - Charlie Wiederhold, 3D Realms
 #include "duke3d.h"
 
 extern int32_t numenvsnds;
-uint8_t  actor_tog;
+extern uint8_t  actor_tog;
 
 void updateinterpolations()  //Stick at beginning of domovethings
 {
@@ -157,7 +157,6 @@ void addweapon( struct player_struct *p,int16_t weapon)
                     default:      spritesound(SELECT_WEAPON,p->i);break;
     }
 	
-	vscrn(); // FIX_00056: Refresh issue w/FPS, small Weapon and custom FTA, when screen resized down
 
 }
 
@@ -208,8 +207,6 @@ void checkavailweapon( struct player_struct *p )
     for(i=0;i<10;i++)
     {
         weap = ud.wchoice[snum][i];
-		if (VOLUMEONE)
-			if(weap > 6) continue;
 
         if(weap == 0) weap = 9;
         else weap--;
@@ -610,7 +607,7 @@ void hitradius( short i, int32_t  r, int32_t  hp1, int32_t  hp2, int32_t  hp3, i
 int movesprite(short spritenum, int32_t xchange, int32_t ychange, int32_t zchange, uint32_t cliptype)
 {
     int32_t daz,h, oldx, oldy;
-    short retval, dasectnum, cd;
+    short retval, dasectnum, a, cd;
     uint8_t  bg;
 
     bg = badguy(&sprite[spritenum]);
@@ -1038,7 +1035,7 @@ short ifhitsectors(short sectnum)
 
 short ifhitbyweapon(short sn)
 {
-    short j, p;
+    short j, k, p;
     spritetype *npc;
 
     if( hittype[sn].extra >= 0 )
@@ -1071,7 +1068,9 @@ short ifhitbyweapon(short sn)
                         ps[p].wackedbyactor = j;
 
                         if( sprite[hittype[sn].owner].picnum == APLAYER && p != sprite[hittype[sn].owner].yvel )
+                        {
                             ps[p].frag_ps = sprite[j].yvel;
+                        }
 
                         hittype[sn].owner = ps[p].i;
                     }
@@ -1546,10 +1545,11 @@ void movefallers(void)
 
 void movestandables(void)
 {
-    short i, j, k, m, nexti, nextj, p, sect;
-    int32_t l=MOVESTANDABLES_L_ON_ENTRY, x, *t;
+    short i, j, k, m, nexti, nextj, nextk, p, q, sect;
+    int32_t l, x, *t, x1, y1;
     spritetype *s;
 
+    l = MOVESTANDABLES_L_ON_ENTRY;
     i = headspritestat[6];
     while(i >= 0)
     {
@@ -2226,7 +2226,7 @@ void movestandables(void)
                 }
                 s->picnum++;
 
-                if(l&1) s->cstat ^= 2; // l not defined here. Line is met in 2nd demo with l = 0.
+                if(l&1) s->cstat ^= 2;
 
                 if( (TRAND&1) && sector[sect].floorpicnum == HURTRAIL )
                     spritesound(SHORT_CIRCUIT,i);
@@ -2491,8 +2491,8 @@ void bounce(short i)
      
 void moveweapons(void)
 {
-    short i, j, k, nexti, p, q;
-    int32_t dax,day,daz, x, ll;
+    short i, j, k, nexti, p, q, tempsect;
+    int32_t dax,day,daz, x, l, ll, x1, y1;
     uint32_t qq;
     spritetype *s;
 
@@ -2837,7 +2837,7 @@ void moveweapons(void)
 void movetransports(void)
 {
     uint8_t  warpspriteto;
-    short i, j, k, l, p, sect, sectlotag, nexti, nextj;
+    short i, j, k, l, p, sect, sectlotag, nexti, nextj, nextk;
     int32_t ll,onfloorz,q;
 
     i = headspritestat[9]; //Transporters
@@ -4457,7 +4457,7 @@ void moveactors(void)
 
 void moveexplosions(void)  // STATNUM 5
 {
-    short i, j, nexti, sect, p;
+    short i, j, k, nexti, sect, p;
     int32_t l, x, *t;
     spritetype *s;
 
@@ -4585,7 +4585,6 @@ void moveexplosions(void)  // STATNUM 5
                 goto BOLT;
 
             case FRAMEEFFECT1:
-			case FRAMEEFFECT1_13CON:
                 if(s->owner >= 0)
                 {
                     t[0]++;
@@ -5235,8 +5234,8 @@ void moveeffectors(void)   //STATNUM 3
 
                 if(s->owner == -1)
                 {
-                    sprintf((char *)tempbuf,"Could not find any locators for SE# 6 and 14 with a hitag of %d.\n",t[3]);
-                    gameexit((char *)tempbuf);
+                    sprintf(tempbuf,"Could not find any locators for SE# 6 and 14 with a hitag of %d.\n",t[3]);
+                    gameexit(tempbuf);
                 }
 
                 j = ldist(&sprite[s->owner],s);
