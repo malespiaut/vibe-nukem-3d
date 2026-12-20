@@ -380,6 +380,21 @@ Notes of that review, and what becomes of each:
   frames written: N`, `regen.sh: cannot read tests/frames.txt` and a refusal of a prefix
   with no listed frame, exit 2: beyond this text, each as its docstring says. They stay.
 
+**Seen by its second review** (pull request 223, accepted and merged as `3872567`),
+2026-12-20: nothing against the change. The two sentences are the issue's word for word,
+and each clause holds against the source, its preprocessor blocks, its callers and the 1.5
+EXE: `domovethings()` 0x24d10 calls the routine at 0x4fa60 once, at 0x2530d; that routine
+calls 0x4f4a0 at 0x50667 and at 0x52311; the routine at 0x4f4a0 compares `totalclock`
+with 1024 at 0x4f914 and calls `rand()` 0xaa3ef once, at 0x4f934.
+
+- One sentence of this text was short: `processinput` calls `doincrements` at `RECON:
+  PLAYER.C:4283` and at 3324 too, both compiled for 1.5. The docstring cites 4283, which
+  is one of the two.
+- The review's first verdict gave `domovethings()` of EXE 1.5 as 0x24d10 to 0x2514f; it
+  ends at its last `ret`, 0x2538f. The reason of that verdict did not rest on it.
+- The command by the coordinator on `master` at `3872567`: exit 0 in 246 seconds, the
+  eight result lines, nothing left in `TMPDIR`, `git status` clean, no emulator left.
+
 ## M5-02 Frame test on the port, and the EXE's rand()
 
 - Kind: non-simulation
@@ -392,6 +407,11 @@ Notes of that review, and what becomes of each:
   `(state >> 16) & 0x7fff` (EXE 1.5 0xaa3ef). Every `rand()` call of the game goes to it, where it
   stands. Unit test: the first five values from state 1.
 - The capture of M2-04 holds that state as the oracle does and writes the two checksums.
+- Reported by the drafting agent of M3-21, 2026-12-20, not checked by the coordinator: in a
+  MinGW build played under Wine the port's own frames of `1.5/demo2` and `1.5/demo3` differ
+  from the Linux build's, first at frame 348, tic 1047, in the indexes, and with every
+  `rand()` of `game.c` and `player.c` made 0 the two builds gave the same 1311 lines for
+  `1.5/demo2`: the host's `rand()` is the cause, which this issue takes away.
 - `tools/frame/port.py NAME TIC`: exit 0 when the port's line equals the EXE's. On a mismatch it may
   write both pictures to a temporary directory for the developer; never into the repository or a log.
 - `tools/frame/status.py`: `tests/frame-status.txt`, `--check`, `--improved BASE`, `--all-equal`, as

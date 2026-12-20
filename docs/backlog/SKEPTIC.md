@@ -450,6 +450,17 @@ Notes: <observations that are not on the list>
   that the verdict gives for what a run showed is read in a trace of the system calls, or is
   given as a reading. A sentence of "Settled" with two plain readings is a note, and the
   issue then says which. (Pull request 226.)
+- A resumed round whose branch gained both a merge of `origin/master` and commits of an
+  answer: the merge is checked first (`git merge-tree --write-tree`, as for pull request
+  200), and the files of the answer are those `git diff --name-only` names from the merge
+  commit to the new head. A break of row 10 stands where the file it changed and the files
+  that judge it (the test, the list of tests) have the same bytes. Where the new head holds
+  `origin/master` as it is, `head` and `merged` are one tree and its trace tests run once.
+  Where the answer changes comments or docstrings alone (the code of the two heads the same
+  with them taken out) and the merge brought no file that the change's tests read, the
+  trace tests of the first round stand, said under "Not checked". A routine of the EXE is
+  read from its entry to its last `ret` (`tools/tracespike/ledis.py`): a scan for the
+  byte of a call is no list of calls. (Pull request 223, second round.)
 - The rules do not change under a running skeptic: it reads them at the commit it was given.
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.
