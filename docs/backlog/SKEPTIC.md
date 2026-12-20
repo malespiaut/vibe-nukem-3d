@@ -442,6 +442,14 @@ Notes: <observations that are not on the list>
   else it says of the break ("`ctest -L own` passes") is run where it costs one short run
   and goes under "Not checked" otherwise. A blank line that goes beside a line the issue's
   table names is a note by the bound under the table. (Pull request 227.)
+- A sentence on what a shell script does after a signal is held at the moments between two
+  of its commands too. Where one command starts a process and the next notes it (`&`, then
+  `pid=$!`), the shell is held at the return of the fork by a tracer (`strace -e trace=clone
+  -e inject=clone:delay_exit=2000000:when=N`) and the signal is sent meanwhile; plain runs
+  aimed at that moment show how often it happens and are not needed for a reason. A cause
+  that the verdict gives for what a run showed is read in a trace of the system calls, or is
+  given as a reading. A sentence of "Settled" with two plain readings is a note, and the
+  issue then says which. (Pull request 226.)
 - The rules do not change under a running skeptic: it reads them at the commit it was given.
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.
