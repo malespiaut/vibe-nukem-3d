@@ -1616,6 +1616,19 @@ and the action word 2048 that the tree's `FIX_00093` sets to 0. Where a play of 
 found to read through one, what it reads is this issue's kind of read. None is known in the
 corpus, and this change does not look for one.
 
+Settled after the author's report, before the review of pull request 221:
+
+- "Tested by the acceptance command" said that the `own/holo` line put back to 151 fails
+  `status.py --check`. It does not: `--check` plays nothing and exits 0. The part of the
+  command that fails is its `ctest`, exit 8, at `trace_own/holo`: `status.py:
+  tests/corpus-status.txt has own/holo 151`. That is what judges this break.
+- `Game/src/duke3d.h` grows by 24 lines in the author's form and by 21 in the coordinator's:
+  the lines of a comment and of a macro are broken where the author needs, and their
+  number is no rule.
+- The branch is two commits on `8f67fb2`; the line numbers of "Known since pull request 214"
+  hold there.
+
+
 ## M3-08 CON compiler as the original
 
 - Kind: fix
