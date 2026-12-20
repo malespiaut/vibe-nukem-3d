@@ -1081,6 +1081,36 @@ Settled from what its author raised in its answer (pull request 204, head `3bcb7
 - The command starts three emulators at once in `regen.sh --check --only own/`. That is the
   command; a brief that allows an author two is wrong for it.
 
+Seen by its second review, left as it is (pull request 204, accepted, merged as `b0c51e1`):
+
+- "The `own/` clause put back on the `BASE HEAD` form" can be made by two single changes.
+  In `judge` it fails `--self-test` (`FAILED: judge BASE HEAD own/walk`). At the call in
+  `play_all`, `judge(results, True)` for `judge(results, own)`, it passes: no case runs
+  `play_all`. `fail(message)` never called passes too. Both are what "Settled" puts under
+  "Not tested by it". The review saw them by a stand-in for `play` and by one whole run:
+  `covered.py HEAD HEAD` with one digit of `tests/traces/own/walk.trace` changed exits 2
+  after 366 seconds and names `own/walk`; on `f8f6972` that run exited 0. A case that runs
+  `play_all` over a stand-in would close it; no issue asks for one.
+- "Changed after the first review" says of case one "refused, exit 2". The case holds the
+  message `judge` returns and no exit status, as "Settled" says, which decides.
+- The call of `check_text` left out of `main_reached` passes `--self-test`, as "Not tested
+  by it" says.
+- The pull request's text has a part "Answer to the first review", which is history. It
+  says its breaks shown on `f8f6972` touch nothing `3bcb747` changes "but for the five
+  `--self-test` breaks", where the break of `--reached` asking the `own/` lines to be
+  identical was made in `play_all`, which `3bcb747` changes. It leaves the reworded
+  sentence on `--self-test` out of its departures. The text is merged as it is.
+- Break n of the first round (`plays` without the `own/` clause) was not made again:
+  `plays` has the same text in both heads.
+- The review's numbers on `3bcb747`: the command exits 0 after 463 and 513 seconds, and
+  after 643 in the merged tree of `7caad98`, with the lines of before; the trace tests in
+  that merged tree, 132 of 132 in `build` and 131 of 132 in `build-clang`
+  (`frames_1.5/demo1`, which fails there on the base too). The load was 17 to 42.
+- The coordinator's run of the command on `b0c51e1`, GCC 16.2.1, with the game files: exit
+  0 in 656 seconds on a build directory of before; `self-test passed`, 3 of 3, the three
+  `identical` of `regen.sh`, 123 plays of which 121 `identical`, `Game/src/actors.c:1337: 8`
+  and `Game/src/actors.c:1614: 399`; nothing left in its `TMPDIR`, `git status` clean.
+
 ## M3-04 Restore the three IFMOVING statements
 
 - Kind: fix
@@ -1118,7 +1148,8 @@ as the acceptance command of M3-03 passes there: it names two of them with their
 
 **The warnings.** Each restored statement is `if(ssp(i,CLIPMASK0));`, an `if` with an empty
 body, and GCC warns of it under `-Wextra` (`-Wempty-body`). `tools/check/baseline.py --check`
-on this change exits 1 and prints `Game/src/actors.c: warnings 231 -> 234`. That rise of 3,
+on this change exits 1 and prints `Game/src/actors.c: warnings 230 -> 233` (231 and 234 on
+the older tree of "By the coordinator"; 230 is the count on `b0c51e1`). That rise of 3,
 in that file, on those three lines, is what AGENTS.md section 6 allows a line made equal to
 the 1.5 source text; SKEPTIC.md, "Limits", says how the review holds it. The pull request
 gives the tool's output and exit status as they are and does not call the check passed. No
@@ -1199,6 +1230,19 @@ review runs the trace tests in `build-clang` too (SKEPTIC.md step 4).
 - The command does not run `status.py --improved`: on `master` after the merge that tool has
   no line better than its base and exits 1. The review judges row 5 with it against the base.
 - The rise of the warnings is accepted, by the rule named above.
+
+Known since pull request 204 (M3-03) was merged as `b0c51e1`, the coordinator's runs there,
+2026-12-20, GCC 16.2.1:
+
+- Lines 1338, 1619 and 1714 of `Game/src/actors.c` are 16 spaces; `converge.json` has 26
+  for that file; the five lines of `tests/corpus-status.txt` are as "What the tree has"
+  gives them.
+- The command exits 1 in 3 seconds on a build already made: the line of `converge.py`,
+  then `first divergence at tic 151: spr differ`.
+- `baseline.py --print`: `Game/src/actors.c warnings 230`, one fewer than on the tree of
+  "By the coordinator". "The warnings" now reads 230 and 233; nobody has built the change
+  on this tree, so 233 is 230 and the three warnings seen there.
+- `ctest -N -L "retail|replay|own"` lists 129 tests, where "By the coordinator" has 128.
 
 ## M3-05 Restore the precedence in movefallers
 

@@ -356,6 +356,34 @@ Changed after its author stopped, 2026-12-13 (no pull request yet; a local commi
 - "The usage line on stderr" was said of a tool that prints its whole docstring there. The
   text above now says so; nothing of that behaviour changes.
 
+Seen by its review, left as it is (pull request 207, accepted on the first round, merged as
+`0c54877`):
+
+- One change the review made beyond the list survives: without the removal of the worktree
+  of BASE in `measure_commit` the command exits 0 and 21 `baseline-*` directories stay in
+  `TMPDIR`. "The worktree of BASE is removed as `--check` removes it" is a sentence of this
+  text and no line of "Tested by the acceptance command"; the lines are those `--check`
+  had, moved. No test holds that removal, for `--check` either.
+- The self-test prints the three `--zero` cases before the three usage cases; the table
+  above has them the other way and states no order.
+- The comment of `FELL_CASES` calls its fifth field the line wanted after `baseline: `; the
+  code adds ` since HEAD` after it. The older comment above `SELF_TEST_CMAKE` and the
+  docstring of `first_commit` speak of the self-test's first repository; the second uses
+  the same CMake text and has no `inc_a` and no `loud` directory. Notes of the review.
+- "Minutes of compiling" for the two options on the real tree: the review saw 29 seconds
+  for `--zero` from a tree with no `build/` and 3 for `--fell warnings`; the author 22 and
+  3.
+- Run by nobody: a signal sent to `--fell` while the worktree of BASE exists; `--fell` on
+  the real tree with totals that differ.
+- `tools/trace/status.py`, which every test of the labels `replay` and `own` runs, imports
+  `drop_git_variables` from `baseline.py`: a trace test reads the file this issue changes.
+  The review judged row 2 by runs for that reason: in `build`, 120 of 120 and 10 of 10 on
+  base and on head, 120 of 120 and 12 of 12 in the merged tree of `b0c51e1`; in
+  `build-clang` each test with the same result on base and head. SKEPTIC.md now says that
+  an import counts.
+- The coordinator's run of the command on `0c54877`: exit 0 in 4 seconds, 29 lines, the
+  last `self-test passed`; nothing left in its `TMPDIR`.
+
 ## M11-11 style.py: cycles of calls, unbalanced braces
 
 - Kind: non-simulation

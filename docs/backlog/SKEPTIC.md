@@ -287,8 +287,9 @@ Notes: <observations that are not on the list>
   item to its list for each reason, reads that diff against the reasons and the issue as it
   now stands (step 5 for it, step 6 for a citation it adds), then steps 3, 4 and 7 on the new
   head, the verdict and step 9. A break of row 10 stands where the file it changed has the
-  same bytes in the new head; for each such file that has not, one break is made again. An
-  answer that changes any other file gets a new skeptic from step 1. The runs of a `base`
+  same bytes in the new head; for each such file that has not, one break is made again:
+  one for the file, not each break it had. An answer that changes any other file gets a
+  new skeptic from step 1. The runs of a `base`
   that did not change stand. A case the issue lists as not seen by the author is the
   skeptic's to make where a sentence of the new diff speaks of it: one place for each state
   the sentence tells apart (no file, a file closed, a file open and where it is held), the
@@ -320,7 +321,10 @@ Notes: <observations that are not on the list>
   and build directories are for the other diffs. The acceptance command still runs on
   `base`, on `head` twice and in `merged`. A source file that goes into a test program
   alone, and into no library the game links, is no file of the game for these rows: the test
-  program is built and run, the traces are not taken again. (Pull requests 203, 200.)
+  program is built and run, the traces are not taken again. (Pull requests 203, 200.) A
+  trace test reads a file also through an import: `tools/trace/status.py`, which the tests
+  of the labels `replay` and `own` run, imports `tools/check/baseline.py`. `git grep` for
+  the name of the module, without its ending, shows it. (Pull request 207.)
 - Row 13 and the moments of a signal: a sentence that says what a tool does after a signal
   is held at every moment the signal can come, the end of the tool included, when the tool
   has removed what it made and Python puts the default handlers back. That stretch is no
