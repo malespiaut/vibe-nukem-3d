@@ -9,7 +9,8 @@ Default: the port, build/duke3d of the tree or the PATH of --exe, plays the firs
 demo of the corpus line 1.5/demo1 as tools/trace/port.py plays it, with DN3D_SCRIPT set to a
 file of a temporary directory; the CRC32 of each table of its dump is held against
 tests/script/1.5.txt. Prints `equal: 20 tables` and exits 0, or one line `differ: NAME` for each
-table that differs and exits 1; `differ: no dump` and exit 1 when the port wrote no whole dump.
+table that differs and exits 1; `differ: no dump` and exit 1 when the port wrote no whole dump
+or one whose header is not the address `script` of tools/oracle/addr/1.5.json.
 --tail: the same, the port reading a copy of the install's GAME.CON with ` 99` after its last
 line. --oracle: the EXE under the emulator (tools/oracle/dostrace.py --script), stopped at the
 domovethings() entry of tic 0, in place of the port; with --write, tests/script/1.5.txt is
@@ -24,6 +25,7 @@ removed on every way out. TERM, HUP or INT: the port or the oracle is stopped, t
 removed, exit 1 with nothing on stdout, as port.py does.
 """
 import argparse
+import json
 import os
 import shutil
 import signal
@@ -40,6 +42,7 @@ import scriptlib  # noqa: E402
 
 LINE = "1.5/demo1"
 REF = os.path.join("tests", "script", "1.5.txt")
+ADDR = os.path.join("tools", "oracle", "addr", "1.5.json")
 BOOT = os.path.join("build", "boot.img")
 ORACLE_TIMEOUT_S = 600
 POLL_S = 0.5
@@ -76,14 +79,28 @@ def parse(argv):
     return a
 
 
-def read_dump(path):
-    """The canonical tables of the dump at path, or None when it is not a whole dump."""
+def read_dump(path, want=None):
+    """The canonical tables of the dump at path, or None when it is not a whole dump or, with
+    want, its header holds another address."""
     try:
         with open(path, "rb") as f:
             address, tables = scriptlib.parse(f.read())
     except (FileNotFoundError, scriptlib.DumpError):
         return None
+    if want is not None and address != want:
+        return None
     return scriptlib.canon(address, tables)
+
+
+def script_address():
+    """The address `script` of ADDR: the link address of script[] in the 1.5 EXE."""
+    try:
+        with open(os.path.join(ROOT, ADDR)) as f:
+            return int(json.load(f)["script"], 16)
+    except FileNotFoundError:
+        raise Failed(ADDR + " is missing") from None
+    except (KeyError, TypeError, ValueError):
+        raise Failed(ADDR + ": no address script") from None
 
 
 def tail_install(install, tmp):
@@ -106,6 +123,7 @@ def play_port(a, install, demo, tmp):
     exe = os.path.abspath(a.exe) if a.exe else os.path.join(ROOT, "build", "duke3d")
     if not os.path.isfile(exe):
         raise Failed("%s is missing" % (a.exe or "build/duke3d"))
+    want = script_address()
     if a.tail:
         install = tail_install(install, tmp)
     run = os.path.join(tmp, "port")
@@ -113,7 +131,7 @@ def play_port(a, install, demo, tmp):
     dump = os.path.join(tmp, "port.dump")
     os.environ["DN3D_SCRIPT"] = dump
     port.run_port(exe, install, demo, None, None, 1, run)
-    return read_dump(dump)
+    return read_dump(dump, want)
 
 
 def mkboot(args):
