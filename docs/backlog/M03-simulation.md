@@ -4216,6 +4216,22 @@ The limit "the directory can stay" is given by kind: between `mktemp -d` and the
 finds no trap or the trap that exits. A run that shows it is a note. The answer changes the
 two comments and nothing else.
 
+**Settled after the author's answer**, 2026-12-20, on its head `4d59675` (a merge of
+`origin/master` at `0cb1e3a` and one commit).
+
+- The two heads differ, the merge aside, in the two head comments alone; no line of code
+  changed (`git diff e2666a6 4d59675` over the tree, by the coordinator).
+- The author asked whether `mkboot.sh` prints one line when it makes the image. It does, on
+  success: `curl -fsSL` prints nothing, `unzip -p` writes into files, `mcopy` prints
+  nothing, and line 103 is the `echo` of `mkboot: wrote`. A failure prints on stderr and
+  ends the tool.
+- "A signal acts as the shell's default" before the traps: the author did not run it; the
+  18 runs above are the coordinator's.
+- The command by the author on that head, twice (read by the coordinator in the author's
+  logs): exit 0 in 180 and 132 seconds, `dos: 600 tics in 76s` and `in 65s`, `port:
+  identical: 600 tics`, `identical: 600 tics`, the eight `ok` lines of `roundtrip_test.sh`.
+  The breaks were made on `e2666a6`; the code they changed has the same bytes.
+
 ## M3-24 The console questions of loadefs
 
 - Kind: fix
