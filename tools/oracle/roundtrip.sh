@@ -15,10 +15,11 @@
 # files of the steps are made in a directory of mktemp -d, which is TMPDIR for the steps. The traps
 # are set once that directory is made. From then on an exit sends TERM to the step that runs, waits
 # for it and removes the directory, and HUP, INT or TERM makes the tool exit 1: at once while a step
-# runs, once it has ended while tracediff.py runs. Before the traps are set (the checks, mkboot.sh,
-# mktemp) a signal acts as the shell's default; during the removal at exit it is ignored. In the
-# commands next to either edge the directory can stay. A signal ignored when the shell starts stays
-# ignored.
+# runs, once it has ended while tracediff.py runs. A TERM that reaches a step before the shell's
+# child has started the step's program can be lost: the tool then exits 1 once the step has ended by
+# itself. Before the traps are set (the checks, mkboot.sh, mktemp) a signal acts as the shell's
+# default; during the removal at exit it is ignored. In the commands next to either edge the
+# directory can stay. A signal ignored when the shell starts stays ignored.
 set -eu
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -50,13 +51,15 @@ TICS=$3
 )
 
 TMP=$(mktemp -d)
-pid=
+# The EXIT trap reads $!, which the shell sets as it starts a step: a variable assigned after the
+# start would be empty for a signal between the two. waited is the step whose wait has returned.
+waited=
 # shellcheck disable=SC2329 # called by the EXIT trap
 cleanup() {
     trap '' HUP INT TERM
-    if [ -n "$pid" ]; then
-        kill "$pid" 2> /dev/null || true
-        wait "$pid" 2> /dev/null || true
+    if [ "${!:-}" != "$waited" ]; then
+        kill "$!" 2> /dev/null || true
+        wait "$!" 2> /dev/null || true
     fi
     rm -rf "$TMP"
 }
@@ -72,10 +75,9 @@ step() {
     label=$1
     shift
     "$@" > "$TMP/$label.log" 2>&1 &
-    pid=$!
     status=0
-    wait "$pid" || status=$?
-    pid=
+    wait "$!" || status=$?
+    waited=$!
     last=$(tail -n 1 "$TMP/$label.log")
     echo "$label: ${last#"$TMP"/}"
     return "$status"
