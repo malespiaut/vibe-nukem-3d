@@ -455,8 +455,10 @@ def counts(root):
 
 
 def do_count(root):
-    """--count: count every row, then write the counts."""
-    text = json.dumps(counts(root), indent=1, sort_keys=True) + "\n"
+    """--count: count every row, then write the counts, an empty line between two of them."""
+    # git's merge takes changes of two neighbouring lines as one conflict; with a line between
+    # them it merges both.
+    text = json.dumps(counts(root), indent=1, sort_keys=True).replace(",\n", ",\n\n") + "\n"
     with open(os.path.join(root, COUNTS), "w", encoding="utf-8") as f:
         f.write(text)
     return 0
