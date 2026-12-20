@@ -130,6 +130,13 @@ class Record(unittest.TestCase):
         self.assert_refused("ffire 1\ntic 2000\ntic 3040\n", "5040 tics, a multiple of 2520")
         self.assert_refused("ffire 1\ntic 0\n", "s.txt:2: 0 is not in 1 to 1048576")
 
+    def test_name_refused(self):
+        self.assert_refused("ffire 1\ntic 5\n", "no name: the port records XDUKE")
+        self.assert_refused("ffire 1\nname DUKe\ntic 5\n", "name DUKe: a lower-case letter")
+        self.assert_refused("ffire 1\nname DUKENUKEM3D\ntic 5\n",
+                            "name DUKENUKEM3D: 11 characters, more than 10")
+        self.assert_refused('ffire 1\nname DU"KE\ntic 5\n', 'name DU"KE: a "')
+
     def test_usage(self):
         self.standin(WRITES)
         path = self.script(SCRIPT)

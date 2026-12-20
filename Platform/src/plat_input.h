@@ -68,7 +68,8 @@ enum { PLAT_INPUT_DRAIN_MAX = 65536 };
 
 // The DOS code of a usage: 0xNN, 0xE0NN for an extended key, 0 for none.
 u16 plat_input_key_code(u16 usage);
-// One event of plat_host_poll into *out and 1; 0 and *out not written when none waits.
+// The key of plat_script_key into *out and 1 where it gives one; else one event of
+// plat_host_poll into *out and 1; 0 and *out not written when none waits.
 b32 plat_input_next(struct plat_input_event *out, enum plat_mouse_mode mode);
 // Calls plat_host_clear_mods.
 void plat_input_clear_mods(void);

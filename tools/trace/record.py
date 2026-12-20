@@ -20,7 +20,9 @@ SCRIPT; prints `the same bytes: N`, or `first difference at offset K`.
 Refused, as what the port cannot be given: an ffire other than 1; coop, monsters_off,
 respawn_monsters, respawn_items, respawn_inventory or playerai other than 0 (players other than
 1 mkdemo.parse_script refuses); a script whose tics are a multiple of 2520, of which the port's
-file keeps the count 0.
+file keeps the count 0; a script with no name, of which the port records XDUKE, or whose name
+has a lower-case letter, more than 10 characters or a `"`, which the port does not record as it
+stands.
 
 Exit 0. Exit 2 with one line on stderr on a usage error, a script that cannot be read or is
 refused, DN3D_GAMEFILES not set or the port missing. Exit 1 with one line when the port exits
@@ -52,6 +54,7 @@ TIMEOUT_S = 120
 POLL_S = 0.05
 DEMO_FILE = "demo1.dmo"  # RECON: GAME.C:8571
 INPUT_FILE = "input.bin"
+NAME_MAX = 10  # the port keeps 10 characters of the name
 # The values the port records for these fields, whatever the script says.
 PORT_FIELDS = {"ffire": 1, "coop": 0, "monsters_off": 0, "respawn_monsters": 0,
                "respawn_items": 0, "respawn_inventory": 0, "playerai": 0}
@@ -107,7 +110,21 @@ def read_script(path):
     if tics % mkdemo.RECSYNCBUFSIZ == 0:
         usage_error("%s: %d tics, a multiple of %d: the port's file keeps the count 0"
                     % (path, tics, mkdemo.RECSYNCBUFSIZ))
+    check_name(path, fields.get("name"))
     return fields, runs
+
+
+def check_name(path, name):
+    """A usage error for a name the port does not record as it stands (G/game.c, the copy of
+    myname into ud.user_name: upper case, 10 characters; XDUKE without PlayerName)."""
+    if name is None:
+        usage_error("%s: no name: the port records XDUKE" % path)
+    if name != name.upper():
+        usage_error("%s: name %s: a lower-case letter, the port records upper case" % (path, name))
+    if len(name) > NAME_MAX:
+        usage_error("%s: name %s: %d characters, more than %d" % (path, name, len(name), NAME_MAX))
+    if '"' in name:
+        usage_error('%s: name %s: a ", which PlayerName = "NAME" cannot hold' % (path, name))
 
 
 def config(fields):
