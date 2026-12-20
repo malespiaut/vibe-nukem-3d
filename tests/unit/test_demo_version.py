@@ -12,10 +12,13 @@ dummy drivers. 117: one trace line, and the port exits by itself within PLAY_S. 
 version: no trace line in REFUSED_S, then the port is killed. Prints `demo_version ok` and
 exits 0 when each gives what it should; else an assertion fails.
 
-TERM, HUP or INT, those the host's Python names, once main has set its handler: the port that
-plays is killed, the directory under TMPDIR removed and the status is 1, with nothing on stderr
-and no `demo_version ok`. main looks for a signal after each play; one that comes after it
-looked the last time changes nothing.
+TERM, HUP or INT, those the host's Python names, while a play runs: the port is killed, the
+directory under TMPDIR removed and the status is 1, with nothing on stderr and no
+`demo_version ok`. The handler main sets first only notes the signal, and main looks for one
+after each play. At another moment a noted signal cuts the next play short and is seen after
+it; where no play follows it changes nothing. Before main, during Python's start, they act
+as Python's defaults. While Python ends, its handlers gone, one kills the test: its
+directory is removed and its lines are printed by then.
 """
 import os
 import shutil
