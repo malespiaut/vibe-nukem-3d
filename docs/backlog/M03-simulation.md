@@ -1377,23 +1377,197 @@ Seen by its review (pull request 217, accepted at the first round, merged as `ed
 - Not run by it: the 8 corpus lines of 1.4 and 1.3D; the value of `xvel` in a play, which
   waits for the demo of M11-05.
 
-## M3-06 The other unset locals
+## M3-06 The unset locals q and j
 
 - Kind: fix
-- Depends: M3-02
-- Traces: may change: wherever `q` or `j` is read before it is written
-- Acceptance: `sh -c 'ctest --test-dir build -L retail --output-on-failure && python3 tools/trace/status.py --check'`
+- Depends: M3-02, M3-12, M3-17
+- Traces: unchanged: no line of the corpus reaches a read of `q` or `j` before a write (measured, see below)
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py --check && ! python3 -B tools/check/converge.py Game/src/sector.c | grep -q "i32 j = 0 , l , q" && ! python3 -B tools/check/converge.py Game/src/actors.c | grep -q "i32 q = 0 , l , m" && grep -q "^    q = MOVEEFFECTORS_Q_ON_ENTRY;" Game/src/actors.c && python3 -B tools/trace/status.py --check && ctest --test-dir build -L "retail|replay|own|unit" -j8 --no-tests=error --output-on-failure'`
 - Runs on: data
 
-The tree gives `q` (`G/actors.c:4930`) and `j` (`G/sector.c:551`) the value 0; the original leaves
-them unset. For each: find the stack slot in the 1.5 EXE and what wrote it last, as was done for
-`l` (M1-09), and write the value as explicit code citing the addresses. If the value depends on the
-caller, say which callers and stop if they disagree. A demo that reaches the read goes in first.
+Goal: the tree gives `q` of `moveeffectors` and `j` of `operatesectors` the value 0 where the 1.5
+source leaves them unset. Measured: `j` is never read before it is written, so its initialiser
+goes. `q` has one read before a write, in a case no map of the game uses, and what the EXE holds
+there is what earlier calls left on the stack: no code can give it. `q` keeps a stand-in, named,
+with the addresses, on the allowlist. The `daz` and `daz2` of `getzrange` are not unset reads
+(place 3).
 
-Found by the review of pull request 198 (M3-01), not looked into: Clang warns that `daz` and
-`daz2` may be read unset in `getzrange` (`E/engine.c` 7968 and 7972 at `14966bc`), which is
-simulation code. The traces of the port are the same bytes under GCC and Clang on the 124
-lines of 1.5, so no corpus line shows a difference there.
+This issue is for the author who has read AGENTS.md and this text and nothing else. A drafting
+agent measured on `c5a822b` (GCC 16.2.1, Clang 23.1.7); the coordinator read every source line
+cited here and measured again on `5a24862`, whose files under `Game/src` are those of
+`8cd199a`: the line numbers and counts below are of that commit. Nothing of the game files is
+in this text. No `RECON:` line cited here lies in a preprocessor block.
+
+**What the tree has**, at `5a24862`.
+
+- `Game/src/actors.c` 4993 (`moveeffectors`): `int32_t q=0, l, m, x, st, j, *t;`. The 1.5 source
+  has `long q, l, m, x, st, j, *t;` (`RECON: ACTORS.C:5040`).
+- `Game/src/sector.c` 551 (`operatesectors`): `int32_t j=0, l, q, startwall, endwall;`. The source
+  has `long j, l, q, startwall, endwall;` (`RECON: SECTOR.C:546`).
+- `python3 -B tools/check/converge.py Game/src/actors.c Game/src/sector.c` prints each as a hunk
+  that is not allowed (`moveeffectors` d74607dc203e0df7, `operatesectors` dd9372779ac31224), then
+  `Game/src/actors.c: 18 not allowed, 13 allowed` and `Game/src/sector.c: 40 not allowed, 3
+  allowed`; `tools/check/converge.json` holds 18 and 40.
+- Both initialisers come with the import of the other port's code (`git log -S` finds each first
+  in commit ebe36c1, by the drafting agent). The record gives no reason for either.
+
+**Place 1: `j` of `operatesectors`. No read before a write.**
+
+- Every use of `j` in `RECON: SECTOR.C:546-981` was read, by the drafting agent and by the
+  coordinator. Each `case` that reads `j` writes it first on every path: 30 (558), 31 (569), 9
+  (the `for` of 624), 16 and 17 (719, 724), 18 and 19 (742), 29 (754 or 756, the two arms of one
+  `if`), 20 (in the first arm 791, or 797 when the loop over the sector's sprites ends at -1, as
+  the engine's lists end; in the second arm 801, and where that gives a negative number the
+  `goto REDODOOR` of 807 enters the first arm), 21 (825, or 830 or 831), 22 (847 to 855; the
+  value is never read), 23 (866), 25 (906), 27 (938), 28 (959, 967). Case 26 calls
+  `operatesectors` again: a new frame, with its own `j`.
+- So the EXE's value of `j` on entry is not read, and 0 changes nothing. By the drafting agent:
+  GCC 16.2.1 at `-O2 -Wall` warns with the initialiser taken out that `j` may be used
+  uninitialised at the `setanimation` of case 20 (`RECON: SECTOR.C:813`), which both arms
+  before it assign: the warning is the compiler's, not a path of the source. The build of the
+  tree compiles original files without `-Wall`.
+- The change: `Game/src/sector.c` 551 becomes `int32_t j, l, q, startwall, endwall;`.
+
+**Place 2: `q` of `moveeffectors`. One read before a write, in case 5.**
+
+- The source: every use of `q` in `RECON: ACTORS.C:5038-7263` was read, by the drafting agent
+  and by the coordinator. Cases 0 (5073), 14 and 6 (5307, inside the `if(s->xvel)` that holds
+  every read), 17 (6241) and 19 (6444, 6469, 6497) write it before they read it. Case 5
+  (`RECON: ACTORS.C:5800`) does not: with `s->owner` at -1 (5810) it searches the locators
+  (5812-5829: `LocateTheLocator((short)t[4],-1)` at 5816, `q = s->owner;` at 5824 under `l >
+  m`), and after the loop `s->owner = q;` (5831) and `s->zvel = ksgn(sprite[q].z-s->z)<<4;`
+  (5832) read `q`. When no locator has the lotag 0 the loop ends at its first pass and `q` was
+  never written by this sprite; it then holds what an earlier sprite of the same call left (a
+  local keeps its value from one sprite to the next), or, with none, what the function found
+  on entry.
+- What the read goes into: `s->owner`, a field of `sprite[]` in the `spr` column of the trace,
+  and `s->zvel`, from a read of `sprite[q]` that can lie outside the array.
+- The EXE, 1.5, read by the coordinator with `tools/tracespike/ledis.py`: `moveeffectors` is at
+  0x332f0 (six pushes, then `sub esp, 0x58` at 0x332f6). `q` is `[esp+0x30]`. No instruction from
+  0x332f0 to 0x33522 names that slot; 0x33522 is `mov [esp+0x30], eax` after `sar eax, 3`, the
+  `q = sc->extra>>3` of case 0. In case 5, 0x3533c is `mov [esp+0x30], edx` (`q = s->owner` in
+  the loop); 0x35349 `imul ebx, [esp+0x30], 0x2c`, 0x3534e `mov eax, [esp+0x30]` and 0x35352
+  `mov [ebp+0x1e], ax` are the two reads and the store of `s->owner`. By the drafting agent,
+  not held again: the other stores to the slot are at 0x33544, 0x33e10, 0x35414, 0x360f6,
+  0x36910, 0x369d6 and 0x36b1a; the one call of the function is at 0x25356; on entry the slot
+  lies below the caller's stack pointer, in memory that the functions called earlier in the
+  tic used for their frames.
+- Measured by the drafting agent in the EXE under the emulator (a script of its own, deleted),
+  the function stopped at 0x332f9 each tic, 400 tics of the first shipped demo and 600 of the
+  second: `esp` is the same at every stop, and the word at `esp+0x30` is not: 541 different
+  values in the 600 tics of the second play, other values in the first. It follows what the
+  functions called before left on the stack that tic.
+- Outcome: the value on entry depends on the stack history of `domovethings()`, which the port
+  does not model. No explicit code can give it. The port keeps 0 as a named stand-in that says
+  it is not the EXE's value, as `MOVESTANDABLES_L_ON_ENTRY` of M1-09 is named; whether that is
+  acceptable is the owner's to say, and the coordinator has asked.
+- Reached by no play. By the drafting agent, counts only: the maps of the 1.5, 1.4 and 1.3D
+  GRPs and of the two shareware GRPs (41, 41, 30, 6 and 6) hold no sprite of picnum 1
+  (`RECON: NAMES.H:1`) with lotag 5, and no line of the source gives a sprite that lotag. By the
+  coordinator, `covered.py --reached` over the 126 plays of 1.5 on a trial of the same change
+  on `3e1b75e` (the same three C files): `Game/src/actors.c:4999: 406256`,
+  `Game/src/actors.c:5778: not executed` (`q = s->owner;`) and `Game/src/actors.c:5785: not
+  executed` (`s->owner = q;`), exit 1 in 324 seconds.
+  A demo of the project cannot reach it: that needs a map with a sprite the game's maps do
+  not have, and a map is game data (M3-22 asks the owner about a map of the project's own).
+
+**The change.** Five files and no other.
+
+- `Game/src/duke3d.h`, after the line of `SPRITE_AT` (601) and an empty line, a comment of four
+  lines, word for word (each line starts with `// ` and is broken as the 100 columns of the
+  file need: the first line ends with "stores nothing", the second with "unwritten when",
+  the third with "reads what"): "EXE 1.5 keeps q of moveeffectors at [esp+0x30] (the function
+  is at 0x332f0) and stores nothing there before its cases. Case 5 reads it at 0x35349 after a
+  search that leaves it unwritten when no locator has lotag 0. Where no earlier sprite of the
+  call wrote it either, the EXE reads what earlier calls left on the stack: this stand-in is
+  not that value." Under it `#define MOVEEFFECTORS_Q_ON_ENTRY 0`.
+- `Game/src/actors.c` 4993: the declaration as the source has it, `int32_t q, l, m, x, st, j,
+  *t;`. A new line 4999, `    q = MOVEEFFECTORS_Q_ON_ENTRY;`, before `fricxv = fricyv = 0;`. No
+  other line.
+- `Game/src/sector.c` 551 as in place 1.
+- `tools/check/allowlist/actors.c.txt`, one line more: `d5d8f727e53c5507 bug EXE 1.5 0x332f6, EXE
+  1.5 0x35349: q of moveeffectors on entry` (one line in the file). The reason is `bug`: an
+  original unset read, the stand-in explicit.
+- Why the name is not defined beside `MOVESTANDABLES_L_ON_ENTRY` in `actors.c`, with the value
+  in the declaration, as M1-09 has it: tried by the coordinator. A second `#define` there
+  joins the first in one hunk of the file's own unit, whose hash changes, so the allowlist
+  line of M1-09 no longer matches (19 not allowed, 12 allowed). In `duke3d.h`, which
+  `converge.py` does not compare, the declaration stays the source's and one line is added.
+- `tools/check/converge.json`, by `python3 -B tools/check/converge.py --count`: `actors.c` 18 to
+  17, `sector.c` 40 to 39.
+
+**The proof** (AGENTS.md section 5, a fix toward vanilla with no demo that can reach the code).
+`j`: `RECON: SECTOR.C:546`, the declaration, and the reading of place 1. `q`: `RECON:
+ACTORS.C:5040` for the declaration; for the value on entry, which no source decides, the
+pull request shows the disassembly, as text, of 0x332f0 to 0x332f9, of 0x3351b to 0x33522 and
+of 0x3533c to 0x35352, with each line's meaning, and no more of the EXE. It also says in
+"Not checked" that the stand-in is not the EXE's value. The author reads the addresses first;
+if the reading differs from the one above, stop and report.
+
+**Measured by the coordinator**, a trial of one local commit on `5a24862`, never pushed, GCC
+16.2.1, other agents running:
+
+- On `5a24862`, `build` already made: exit 1 after 2 seconds. The last line printed is
+  `converge.py: the counts of tools/check/converge.json hold`: the first `!` part finds `i32 j =
+  0 , l , q` among the hunks of `sector.c`. That is the failing state the pull request shows.
+- On the trial (the five files, the counts by `--count`): exit 0 twice, in 191 and 164 seconds,
+  each `100% tests passed out of 171`; `git status` clean and `TMPDIR` empty after each.
+  `converge.py Game/src/actors.c Game/src/sector.c` prints there `Game/src/actors.c: 17 not
+  allowed, 14 allowed` and `Game/src/sector.c: 39 not allowed, 3 allowed`.
+- The count 171 is of `5a24862`: a test that another pull request adds raises it, and the exit
+  status judges.
+
+**Tested by the acceptance command**, each broken once on the trial, the parts of the command
+that judge the text run after each (`converge.py --check`, the two `!` parts, the `grep` of
+the statement):
+
+| Single change | What stops it |
+|---|---|
+| `j=0` back in `sector.c` | `--check` exit 1, and the `!` part on `i32 j = 0 , l , q` |
+| `q=0` back in the declaration, the statement kept | `--check` exit 1, and the `!` part on `i32 q = 0 , l , m` |
+| `actors.c` as `5a24862` has it (`q=0`, no statement) | `--check`, that `!` part and the `grep` of the statement |
+| the allowlist line taken out | `--check` exit 1 |
+| the statement taken out | the `grep` of the statement alone: `--check` exits 0, since a line of the allowlist that matches no hunk is not an error |
+
+**Not tested by it:**
+
+- The value of `MOVEEFFECTORS_Q_ON_ENTRY`: put to 1, every part exits 0 (the hash is of the
+  text before expansion) and no play reads `q` there. Only a map with a sprite of lotag 5 and
+  no locator of lotag 0 shows it, and then only against the EXE.
+- The place of the statement: moved under `fricxv = fricyv = 0;`, every part exits 0 (the hash
+  is of the hunk's text and its function). The diff shows it.
+- That the stack word on entry never matters in the 126 plays: it is not read there (the
+  counts above).
+- 1.4 and 1.3D: their frames differ; not read.
+
+**Place 3: `daz` and `daz2` of `getzrange`. Not unset reads; no change.**
+
+- `Engine/src/engine.c` 7968 and 7972 (`if ((z > daz) && (daz > *ceilz))`, `if ((z < daz2) &&
+  (daz2 < *florz))`) sit under `if (clipyou != 0)` (7966). In `KEN: ENGINE.C:6296-6387`,
+  `clipyou` is set to 1 in the cases 0 and 16 only after `daz` and `daz2` are assigned
+  (6303-6308, 6322-6326), and case 32 assigns both first (6330) and sets `clipyou` after; a
+  `cstat&48` of 48 matches no case and leaves `clipyou` 0. Read by the drafting agent and by
+  the coordinator. The tree has no initialiser there.
+- By the drafting agent: Clang 23.1.7 names them with `-Wconditional-uninitialized`; the
+  compiler cannot see that `clipyou` is the flag of the two stores. Nothing for the EXE to
+  hold. M3-20 compares this function with the engine source.
+
+**Not here:**
+
+- Locals the tree leaves unset where the source does too, and whose read is a bug of the
+  original. Found by the drafting agent, not looked into: `p` of `movestandables`, read in
+  `spritesound(DUKE_GRUNT,ps[p].i)` before `p = findplayer(s,&x)` (`RECON: ACTORS.C:1648-1649`);
+  `clostest` in `game.c` (`RECON: GAME.C:4777`); `fs` and `furthest_angle` in `gamedef.c`; and
+  by the drafting agent of M3-15, `x2`, `y2` and `z2` of `computergetinput`, which the tree
+  sets to 0 (`RECON: PLAYER.C:6270`). Their host values are undefined in the port or a guess.
+  They want an issue of their own, not filed yet.
+- Initialisers in the engine's drawing and editor functions: not simulation code; M5.
+- `MOVESTANDABLES_L_ON_ENTRY` of `movestandables`: M1-09, done.
+- The other locals the tree declares with a value where the source has none of that name
+  (`added_new_weapon`, `playing_old_demo`, `rnd_*`, `tmp`, `y`, `k`): the other port's additions
+  or the `krand` order of M3-01, not unset locals of the source.
+- M3-22 declares `lz` on the line of `q` in `moveeffectors`: this change makes that line equal
+  to the source, which M3-22's text expects.
 
 ## M3-07 Reads before sprite[] and hittype[] as the EXE has them
 
