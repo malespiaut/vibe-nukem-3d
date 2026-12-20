@@ -11,12 +11,19 @@ a copy of tools/oracle/duke3d.cfg, with DN3D_TRACE, DN3D_TRACE_TICS=1, DN3D_UNTI
 dummy drivers. 117: one trace line, and the port exits by itself within PLAY_S. Each other
 version: no trace line in REFUSED_S, then the port is killed. Prints `demo_version ok` and
 exits 0 when each gives what it should; else an assertion fails.
+
+TERM, HUP or INT, those the host's Python names, once main has set its handler: the port that
+plays is killed, the directory under TMPDIR removed and the status is 1, with nothing on stderr
+and no `demo_version ok`. main looks for a signal after each play; one that comes after it
+looked the last time changes nothing.
 """
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -28,10 +35,22 @@ PLAYED = 117
 REFUSED = (27, 28, 116, 118, 119)
 PLAY_S = 120
 REFUSED_S = 6
+POLL_S = 0.1
+STOP_SIGNALS = tuple(getattr(signal, n) for n in ("SIGTERM", "SIGHUP", "SIGINT")
+                     if hasattr(signal, n))
+stopped = []
+
+
+def on_signal(signum, frame):
+    """Note the signal; play and main act on it, so no cleanup is skipped."""
+    stopped.append(signum)
 
 
 def play(exe, install, demo, top):
-    """(trace lines, exited by itself) of exe playing demo in a new directory under top."""
+    """(trace lines, exited by itself) of exe playing demo in a new directory under top.
+
+    A signal ends the wait as the limit does: exe is killed.
+    """
     tmp = tempfile.mkdtemp(dir=top)
     os.symlink(os.path.join(install, "DUKE3D.GRP"), os.path.join(tmp, "duke3d.grp"))
     for con in ("DEFS.CON", "GAME.CON", "USER.CON"):
@@ -48,11 +67,11 @@ def play(exe, install, demo, top):
     limit = PLAY_S if demo[VERSION_AT] == PLAYED else REFUSED_S
     proc = subprocess.Popen([exe, "/dwalk.dmo"], cwd=tmp, env=env, stdin=subprocess.DEVNULL,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    exited = True
     try:
-        proc.wait(timeout=limit)
-    except subprocess.TimeoutExpired:
-        exited = False
+        start = time.monotonic()
+        while not stopped and proc.poll() is None and time.monotonic() - start < limit:
+            time.sleep(POLL_S)
+        exited = proc.poll() is not None
     finally:
         proc.kill()
         proc.wait()
@@ -65,6 +84,8 @@ def play(exe, install, demo, top):
 
 
 def main(argv):
+    for s in STOP_SIGNALS:
+        signal.signal(s, on_signal)
     assert len(argv) == 1, __doc__
     exe = os.path.abspath(argv[0])
     gamefiles = os.environ.get("DN3D_GAMEFILES")
@@ -78,6 +99,8 @@ def main(argv):
             demo = bytearray(walk)
             demo[VERSION_AT] = version
             results[version] = play(exe, install, bytes(demo), top)
+            if stopped:
+                return 1
             lines, exited = results[version]
             print("version %d: %d trace lines, %s" % (
                 version, len(lines), "exited" if exited else "killed"))
