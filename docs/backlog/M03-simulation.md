@@ -4954,7 +4954,7 @@ Not brought to standard.
 
 - Kind: fix
 - Depends: M3-12, M3-17, M3-27
-- Traces: unchanged: no committed trace file changes; the status line `own/holster 61` (M3-27) becomes `own/holster equal`, the corpus's other 4 of 81 reached calls give 0, and 173 of 173 tests pass with GCC and with Clang
+- Traces: unchanged: no committed trace file changes; the status line `own/holster 61` (M3-27) becomes `own/holster equal`, the corpus's other 4 of 81 reached calls give 0, and 174 of 174 tests pass with GCC and with Clang
 - Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py --check && [ "$(sed -n "/^void FTA(/,/^}/p" Game/src/game.c)" = "$(sed -n "/^void FTA(/,/^}/p" build/refs/recon/GAME.C | tr -d "\r")" ] && [ "$(sed -n "/KeyPressed( sc_F8 ))/,/^        }/p" Game/src/game.c | tr -d " \n")" = "$(sed -n "/KeyPressed( sc_F8 ))/,/^        }/p" build/refs/recon/GAME.C | tr -d " \r\n")" ] && [ "$(grep -c "^ *FTA(2[12],&ps\[myconnectindex\]);" Game/src/game.c)" = 3 ] && [ "$(cat Game/src/*.c | grep -c "ud\.fta_on *= *[^= ]")" = 4 ] && python3 -B tools/trace/port.py own/holster && sh tools/oracle/roundtrip.sh 1.5 own/holster && python3 -B tools/trace/status.py --check && ctest --test-dir build -L "retail|replay|own|unit" -j8 --no-tests=error --output-on-failure'`
 - Runs on: data
 
@@ -5222,8 +5222,9 @@ the two places of kind (e) and the F8 key's second call are not rows: they are i
    count in one file and one rule; it holds no simulation state; the issue that converges
    `game.c` takes it out if the line is gone then.
 7. `tools/check/converge.json`, by `python3 -B tools/check/converge.py --count` (it rewrites the
-   file; run it once): `actors.c` 18 to 15, `gamedef.c` 6 to 5, `player.c` 65 to 58, `sector.c`
-   40 to 15; `premap.c` 61 and `global.c` 37 stay.
+   file; run it once): `actors.c` 17 to 14, `gamedef.c` 6 to 5, `player.c` 65 to 58, `sector.c`
+   39 to 14; `premap.c` 61 and `global.c` 37 stay (the counts of the tree M3-27 leaves; on the
+   drafting agent's base they were 18 to 15 and 40 to 15, the same hunks).
 8. `tests/corpus-status.txt`: `own/holster 61` becomes `own/holster equal`. The pull request
    shows `python3 -B tools/trace/status.py --improved BASE`, BASE the commit that merged M3-27:
    exit 0, the one better line being `own/holster`.
@@ -5231,19 +5232,18 @@ the two places of kind (e) and the F8 key's second call are not rows: they are i
    citations. No other file changes; `tools/check/allowlist/` stays as it is.
 
 What each compared file's counts do, measured on the spike with `converge.py FILE` (hashes
-before and after): `actors.c` 18 to 15: the three hunks `d6228c3eeebfa64d`,
+before and after): `actors.c`: the three hunks `d6228c3eeebfa64d`,
 `88056374d7cc1984`, `a185ca67fa97e407` go. `gamedef.c` 6 to 5: `80522778489f1631` goes.
 `player.c` 65 to 58: nine hunks go and two come: `a79d73126f0562d0` (the `%ld` of `KILLED BY
 PLAYER`) becomes `7d2f2086109e67ac` and `184142f7cfe1ffc6` (the `else if(screenpeek ==
 p->frag_ps)` of `FIX_00076`) becomes `837f9aa7d396d527`: both stay, smaller, and are M3-15's.
-`sector.c` 40 to 15: 25 hunks go and no new one comes. `premap.c` 61 to 61: `f6a069c4f9c2ccdf`
+`sector.c`: 25 hunks go and no new one comes. `premap.c` 61 to 61: `f6a069c4f9c2ccdf`
 becomes `81c7a181376d9647`, the two autoaim blocks of `enterlevel` with their calls in the two
 argument form, and M3-18 owns it. `global.c` 37 stays. In the copy of the tool (`game.c`,
 `menues.c` and `sounds.c` are no row of `converge.txt`): `game.c` 371 to 353, `menues.c` 168 to
 166, `sounds.c` 22 to 22 (the hunk of `loadsound` keeps its `%ld`). The command names no count:
 `converge.py --check` holds the committed counts to the computed ones, and `--count` is run
-once, so a pull request that merges first and moves a count (see the last paragraph) leaves
-the command as it is.
+once, so a pull request that merges first and moves a count leaves the command as it is.
 
 **The warnings.** `baseline.py --print`, `bd4893c` against the spike: `game.c` 338 before, 337
 after (the call `FTA(24-ud.fta_on,...)`, an `int` for a `short`, is gone); every other file is
@@ -5368,15 +5368,37 @@ diverges before it and matches after (AGENTS.md sections 5 and 13); the `RECON:`
 proof only for the calls no line reaches. The command names no count of `converge.json`,
 because other pull requests move them. `docs/evidence/1a-departures.md` stays as it is.
 
-**Not started: waits for M3-27.** By the coordinator, 2026-12-20. Everything above is the
-drafting agent's, on `bd4893c` and its two spikes; the coordinator read again `RECON:
-GAME.C:2080-2082`, `6985-6991`, `7176` and `CONFIG.C:624` and `732`, and not the 81 rows.
-Since then pull requests 226 (M3-23) and 231 (M3-06) were merged: rows 2 and 3 are
-`G/actors.c:5822` and `6440` on `1f99046`, and `converge.json` holds `actors.c` 17 and
-`sector.c` 39 there, so the counts after this change are expected at 14 and 14, which was not
-measured. When M3-27 is merged the coordinator carries the spike onto that `master`, runs the
-command before and after, and settles this text: line numbers, counts, the count of the
-`brace` row and the round trip. No author starts before.
+**Measured by the coordinator** on the tree M3-27 leaves, 2026-12-20: the head `9931328` of
+pull request 237 (M3-27, under review), which holds `master` at `2f06aad`, and on it the
+spike's thirteen commits carried over without a conflict, `converge.json` made again by
+`--count`. GCC 16.2.1, Clang 23.1.7, MinGW-w64 GCC 16.2.0 with Wine 11.23, `nice -n 19`, other
+agents running. Everything above is the drafting agent's, on `bd4893c` and its two spikes,
+but for the lines this paragraph names; the coordinator read again `RECON: GAME.C:2080-2082`,
+`6985-6991`, `7176` and `CONFIG.C:624` and `732`, and not the 81 rows.
+
+- Before, on `9931328`: the command exits 1 in 36 seconds, after the build, the fetch and
+  `converge.py --check`, at the comparison of the body of `FTA`.
+- With the change: exit 0 twice, in 255 and 239 seconds, `100% tests passed out of 174`,
+  `identical: 260 tics` from the round trip; `git status` clean and `TMPDIR` empty after each.
+- `converge.py --count` gives `actors.c` 17 to 14, `gamedef.c` 6 to 5, `player.c` 65 to 58,
+  `sector.c` 39 to 14, as step 7 now says. Rows 2 and 3 of the table are `G/actors.c:5822` and
+  `6440` there; M3-27 changes no C file, so every other line number of the table is the
+  drafting agent's unless pull requests 226 or 231 moved it: the author finds each call by its
+  text.
+- `style.py --check 9931328` exits 0 with the row of step 6 and, without it, exits 1 with
+  `Game/src/game.c brace 838 was 837`: the row's count stands. `baseline.py --check 9931328`
+  exit 0 (`game.c` 338 to 337, total 1899 to 1898); `licences.py` (377 files) and `layers.py`
+  (114 files) exit 0; `status.py --improved 9931328` exits 0 and prints nothing.
+- The other build directories, `ctest -L "retail|replay|own|unit" -j8`, each exit 0:
+  `build-clang` 174 of 174 in 155 seconds, `build-uchar` 174 of 174 in 200 seconds,
+  `build-mingw` under Wine 166 of 166 in 224 seconds. The command does not run them; the
+  author runs each once and shows it (`docs/backlog/SKEPTIC.md`, step 4, has the recipes).
+- `git diff --shortstat` of the change: 12 files, 98 lines added, 91 removed, as on the
+  drafting agent's base.
+
+**Not started: waits for the merge of pull request 237.** The author starts on the `master`
+that has it; if that tree differs from `9931328` in more than `docs/`, the coordinator
+measures again first.
 
 ## M3-26 A CON file that is not found
 
