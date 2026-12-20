@@ -302,6 +302,29 @@ class Port(unittest.TestCase):
         self.assertEqual(out, "identical: %d tics\n" % self.tics)
         self.assertEqual(self.proc.returncode, 0)
 
+    def test_demo_file(self):
+        # The stand-in plays only the bytes of the file, which are not mkdemo.py's of the script.
+        self.own_tree(OWN_SCRIPT)
+        path = os.path.join(self.cwd, "given.dmo")
+        with open(path, "wb") as f:
+            f.write(DEMO)
+        self.standin(MADE_DEMO, made=DEMO)
+        gamefiles = os.path.join(self.cwd, "gamefiles")
+        self.start(gamefiles, "--demo-file", path, name=OWN)
+        out, _ = self.proc.communicate(timeout=WAIT_S)
+        self.assertEqual(out, "identical: %d tics\n" % self.tics)
+        self.assertEqual(self.proc.returncode, 0)
+
+        # A line that is no own line, and a file that cannot be read: no stand-in starts.
+        self.standin(HANG, os.path.join(self.tree, "build", "duke3d"))
+        for name, given in ((NAME, path), (OWN, path + ".none")):
+            self.start(gamefiles, "--demo-file", given, name=name)
+            out, err = self.proc.communicate(timeout=WAIT_S)
+            self.assertEqual((self.proc.returncode, out), (2, ""))
+            self.assertEqual(len(err.splitlines()), 1, err)
+        self.assertFalse(os.path.exists(self.pidfile), "the stand-in started")
+        self.assertEqual(os.listdir(self.tmp), [])
+
     def test_own_refused(self):
         self.own_tree("tic 0\n")
         self.standin(HANG)
