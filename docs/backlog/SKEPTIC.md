@@ -516,6 +516,15 @@ Notes: <observations that are not on the list>
   puts tests into a build directory, the command of an older, merged issue that judges the
   names of the tests there can stop passing: the skeptic says so in a note and the
   coordinator records it in that issue. (Pull request 232.)
+- A run the text shows on an earlier commit, where the commits after it change a file the
+  run reads in comments or docstrings alone (the code the same with them taken out): it
+  counts as shown when the text or the issue names that commit and the change, and the
+  acceptance command is shown on `head`. A thing under "Tested by the acceptance command"
+  that names several files and no change (a script, a configuration, a trace and a status
+  line) is broken once per file, each judged by the part that reads it. A sentence the issue
+  gives word for word for a comment is held against the source, the EXE and the port: true
+  of the first two and not yet of the port, with the issue that mends it named, it is a
+  note; the coordinator records it. (Pull request 237.)
 - The rules do not change under a running skeptic: it reads them at the commit it was given.
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.

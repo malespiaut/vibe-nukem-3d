@@ -5725,9 +5725,10 @@ but for the lines this paragraph names; the coordinator read again `RECON: GAME.
   `own/holster` is not the one it wrote before, which is the fix, and row 3 of the table of
   `docs/backlog/SKEPTIC.md` is about every trace the port writes.
 
-**Not started: waits for the merge of pull request 237.** The author starts on the `master`
-that has it; if that tree differs from `9931328` in more than `docs/`, the coordinator
-measures again first.
+**Started on the `master` that has pull request 237** (merged as `ff0a15c`), 2026-12-20. That
+tree differs from `9931328` in `docs/` alone (`git diff --stat 9931328 ff0a15c` names no file
+outside it): what "Measured by the coordinator" says holds on it. With this issue merged,
+lines 2 and 3 of `tests/demos/holster.txt` are true of the port as well.
 
 ## M3-26 A CON file that is not found
 
@@ -6252,6 +6253,37 @@ the pull request. M3-25 is the one issue that waits for this one.
   of 166 (its logs; 319 and 283 seconds by its report). The eight breaks are caught as "Breaks"
   says. The words of steps 3 and 11 changed after those runs: the author runs the command again
   on the head that has them.
+
+**Seen by its review** (pull request 237 on the head `9931328`, accepted and merged as
+`ff0a15c`), 2026-12-20: nothing against the change. The command by the coordinator on `master`
+at `ff0a15c`: exit 0 once, in 274 seconds, with `own/holster 61`, `own/holster: identical:
+260 tics`, `first divergence at tic 61: ps differ` and `100% tests passed out of 174`;
+`git status` clean and `TMPDIR` empty after it.
+
+- Nineteen breaks, none survives: the eight of "Breaks", one for each file or line of the
+  seven things under "Tested by the acceptance command", and what "Settled" says the own case
+  of `regen_test.sh` keeps. The review's own `regen.sh --only own/holster` in a scratch
+  worktree wrote the committed trace: 260 lines, the same sha256.
+- The 126 traces the port wrote on the base are the same bytes on the head. The head writes
+  one more, of `own/holster`: it differs from the committed one at 161 tics, 61 to 221, in
+  the column `ps` alone.
+- `build-clang` and `build-uchar` 174 of 174, `build-mingw` under Wine 166 of 166.
+  `tools/oracle/selftest.sh` exit 0: the diff touches `dostrace.py`, and no part of the
+  command runs that tool without `--cfg`.
+- "Breaks", first bullet, is wrong as written: it gives `grep` without `-x`, and on the
+  output of that break a plain `grep` finds `port: first divergence at tic 61: ps differ` and
+  exits 0. The acceptance command has `-x`; with it the part exits 1.
+- `tests/demos/holster.txt`, lines 2 and 3, the words this issue gave: "FTA then shows
+  nothing (RECON: GAME.C:2082)" is true of the source and of the EXE. The port still shows
+  the message (`G/game.c:2324`, `|| mode`) until M3-25 is merged; then it is true of the
+  port as well.
+- `regen_test.sh`: the copy of `duke3d.cfg` into its tree, the reworded comment of the
+  stand-in and `rm -f "$tmp/up.cfg"` are in no sentence of "The change". The check of step 11
+  needs them.
+- Not checked by the review: that the port reads `Messages = 0` into `ud.fta_on` (listed
+  above as not tested); the EXE traces of the other corpus lines through the changed
+  `dostrace.py`, which the oracle job makes again; the other three build directories on the
+  base.
 
 ## M3-28 The other locals the source leaves unset
 
