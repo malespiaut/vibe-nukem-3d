@@ -3281,7 +3281,7 @@ Commit 2, `FIX_00023` and `FIX_00039`:
 | `G/premap.c:526` | `p->auto_aim          = 2;` | goes | none |
 | `G/funct.h:201` | `extern short aim(spritetype *s,short aang, short auto_aim);` | `extern short aim(spritetype *s,short aang);` | `FUNCT.H:169` |
 | `G/player.c:210` | `short aim(spritetype *s,short aang, short auto_aim)` | `short aim(spritetype *s,short aang)` | `PLAYER.C:212` |
-| `G/player.c:236-245` and the `}` before `return j;` (`311`) | `FIX_00015` comment, `if((auto_aim && nHostForceDisableAutoaim == 0)\|\| ud.playing_demo_rev == ...)`, its comment and `{` | go; the `for` loop stays, one tab deeper than the source | `PLAYER.C:243-308` |
+| `G/player.c:236-245` and the `}` before `return j;` (`312`) | `FIX_00015` comment, `if((auto_aim && nHostForceDisableAutoaim == 0)\|\| ud.playing_demo_rev == ...)`, its comment and `{` | go; the `for` loop stays, one tab deeper than the source | `PLAYER.C:243-308` |
 | `G/player.c:504`, `733`, `821`, `1002`, `1093` | `aim( s, AUTO_AIM_ANGLE, ps[p].auto_aim!= 0 )` (`504`), `ps[p].auto_aim==2` (the others), `aim( s, 48, ps[p].auto_aim==2)` (`821`) | `aim( s, AUTO_AIM_ANGLE )`, `aim( s, 48 )` | `PLAYER.C:511`, `777`, `866`, `1067`, `1162` |
 | `G/player.c:1853-1864` | `FIX_00039` block: `if( ACTION(gamefunc_Auto_Aim) && nHostForceDisableAutoaim == 0) { ud.auto_aim++; ... CONTROL_ClearAction(gamefunc_Auto_Aim); }` | goes | none |
 | `G/player.c:1881` | `loc.bits \|=   (ud.auto_aim==2)<<6; // ...` | `loc.bits \|=   ACTION(gamefunc_Look_Left)<<6;` | `PLAYER.C:2553` |
@@ -3409,7 +3409,8 @@ request 213 merged (a local merge, never pushed) and the four changes of the spi
   (7 of 7) pass, since a demo of 117 takes the old branch.
 - `player_struct.weaponautoswitch` put back at the end of the record: the build fails
   (`static assertion failed: "player_struct size: LP64 and LLP64"`); converge passes.
-- `uint32_t interface_toggle_flag` put back: the build fails on both offset checks.
+- `uint32_t interface_toggle_flag` put back: the build fails on both offset checks and on
+  the size check.
 - `interface_toggle_flag` stored 0 where the source stores 1 (`G/sector.c:2462`):
   `converge.py --check` fails (`41 not allowed, committed 40`); `ctest -L own` passes 7 of 7, so
   the corpus lines of `own/` do not see it (the full corpus was not run with this break).
@@ -3472,6 +3473,28 @@ trial patches on `0fca494` and read the lines again. No other number of this tex
 that pull request adds 24 lines to `Game/src/duke3d.h` after line 582, below every line
 cited here, and changes `Game/src/game.c` line for line. A branch made before the merge
 merges `origin/master` before it runs the command.
+
+**Settled after the author's report, before its review**, 2026-12-20, on its head `9488215`
+(four commits and two merges of `origin/master`, the last at `138074a`).
+
+- The brace of the `if` taken out of `aim` is line 312 of `G/player.c`; 311 closes the `for`.
+  The table said 311; the author took out the right one.
+- `RECON: PLAYER.C:3347` and `3364` are the comments `// look_left` and `// look_right`,
+  outside the bodies the table names. They do not come: `converge.py` compares no comment.
+- The two calls of `aim` (`G/player.c:493`, `722`) keep the tabs the tree has. White space
+  is no hunk.
+- The break of `uint32_t interface_toggle_flag` fails the size check too.
+- Bases. The branch holds pull requests 217, 215 and 221. `baseline.py --check`, `style.py
+  --check` and `covered.py` take the merge base, `138074a`: `covered.py` then names the
+  eleven lines of this issue and no other, and `baseline.py --check` exits 0. Against
+  `962c11b`, which the branch was made from, they also name what pull request 217 brought:
+  `actors.c:1500`, and `Game/src/actors.c: warnings 233 -> 234`. The failing run of the
+  unchanged tree is on `962c11b`, with the two `sector.c` lines as the command had them
+  then (2465, 2468): it stops at `actors.c:132`, before either is read.
+- The command on that head, by the author, twice: exit 0. Both runs: 272, 272, 4911, 17943,
+  375915 and 2461 plays of the six lines, in the command's order, and `100% tests passed
+  out of 169` (read by the coordinator in the author's two logs). The plays under
+  "Measured" are of the corpus before pull requests 213 and 214 added to it.
 
 ## M3-13 Map load leaves memory as the original does
 
@@ -4043,8 +4066,10 @@ Goal: one command shows that the DOS EXE plays a demo the port recorded to the t
 makes of the same file. `sh tools/oracle/roundtrip.sh VERSION NAME`: the port records the
 script of the own line NAME (`tools/trace/record.py`, M3-11); `dostrace.py --demo-file` plays
 that file under QEMU; the port plays it (`port.py NAME --demo-file FILE`); `tracediff.py`
-compares the two traces. It prints one line for each step and ends with the line of
-`tracediff.py`. M4-04 and M8 name this tool for their versions.
+compares the two traces. It prints the line of `mkboot.sh --check`, then `record:`, `dos:`
+and `port:`, each with the last line its step's tool printed, and ends with the line of
+`tracediff.py`. Where `build/boot.img` is missing, the line of the `mkboot.sh` that makes it
+comes first. M4-04 and M8 name this tool for their versions.
 
 What it adds: after M3-11 the recorded file of an own line is, byte for byte, the file
 `regen.sh --check --only own/` has the EXE play, so for those lines the DOS half repeats that
@@ -4054,17 +4079,23 @@ only check that would show a recorded file the script's demo does not equal.
 **The change.**
 
 - `tools/oracle/roundtrip.sh`, new, with the SPDX line: `set -eu`; a refusal (exit 2, one line
-  on stderr) for a VERSION other than 1.5, a NAME that is no own line of `tests/corpus.txt`, a
-  missing `DN3D_GAMEFILES` or `build/duke3d`; `build/boot.img` made by `mkboot.sh` when it is
+  on stderr) for a count of arguments other than two, a VERSION other than 1.5, a NAME that
+  is no own line of that version in `tests/corpus.txt`, `DN3D_GAMEFILES` not set or empty, a
+  missing `build/duke3d`; `build/boot.img` made by `mkboot.sh` when it is
   missing, as `selftest.sh` does; a directory from `mktemp -d`; an `EXIT` trap that stops the
   emulator and removes the directory; a trap on HUP, INT and TERM that exits 1. TICS, DEMO and
   MAP come from the corpus line. Exit 0 when the traces are identical, 1 when they differ or
-  a step fails.
+  a step fails, whatever status the step had. `port.py` is a step: it fails where the
+  port's trace of the file is not the committed trace of NAME; `tracediff.py` runs all the
+  same, and the tool exits 1.
 - `tools/trace/port.py`: the option `--demo-file FILE`, which plays FILE in place of the demo
-  `mkdemo.py` makes; a case of `tools/trace/test_port.py` for it.
-- `tools/oracle/roundtrip_test.sh`, new: each refusal, and the signal: start the tool, wait
-  at most 240 seconds for the emulator's file `ram` under its `TMPDIR`, send HUP, expect a
-  status other than 0, an empty `TMPDIR` and no process that names it.
+  `mkdemo.py` makes, for an own line: the script is then not read. A usage error (exit 2)
+  for a line that is no own line and for a FILE that cannot be read. One case of
+  `tools/trace/test_port.py` holds the three.
+- `tools/oracle/roundtrip_test.sh`, new: each refusal with its reason on the line of
+  stderr, and the signal: start the tool, wait at most 240 seconds for the emulator's file
+  `ram` under its `TMPDIR`, send HUP, expect status 1, an empty `TMPDIR` and no process that
+  names it.
 - No change to `dostrace.py`, `regen.py` or a workflow.
 
 **Measured by the drafting agent** on its spike, 2026-12-13, one emulator at a time: `sh
@@ -4079,12 +4110,15 @@ tools/oracle/roundtrip.sh 1.5 own/walk` exit 0 in 57 seconds, `600 tics in 46s`,
 
 **Tested by the acceptance command:** the round trip itself, the refusals and the signal. The
 author breaks each once: the recorded file changed in one `tic` before the DOS step must give
-`first divergence`; the trap left out must fail `roundtrip_test.sh`; a refusal left out must
-fail it; `--demo-file` ignored by `port.py` must fail its case.
+`first divergence` on the `port:` line and exit 1 (the last line stays `identical`: both
+sides played the changed file); the trap on the signals left out, and the `EXIT` trap left
+out, must each fail `roundtrip_test.sh`; a refusal left out must fail it; `--demo-file`
+ignored by `port.py` must fail its case.
 
-**Not tested by it:** `own/holo` and `own/crane`, on which the port diverges until M3-04 and
-M3-07; a script that is no own line; the 1.4 and 1.3D EXEs (M4-04, M8); a failure of QEMU
-other than a signal.
+**Not tested by it:** `own/holo` and `own/crane` (the command plays `own/walk` alone; the
+coordinator ran the tool on both, below); a script that is no own line; the 1.4 and 1.3D EXEs
+(M4-04, M8); a failure of QEMU other than a signal; INT and TERM, and a signal while
+`mkboot.sh` or `tracediff.py` runs; a `sh` other than bash, which is `/bin/sh` here.
 
 **Not here:** a workflow step, which is the owner's; any change to what the port records.
 
@@ -4105,6 +4139,98 @@ Known since pull requests 214 (M3-04) and 213 (M3-11) were merged:
 - The refusal of a `skill` above 3 comes before the check of `PORT_FIELDS`: a script with
   `skill 4` and `respawn_monsters 1` was refused with `respawn_monsters 1: the port records
   0`, which is false for that skill.
+
+**Settled after the author's report, before its review**, 2026-12-20. Six sentences of
+"The change" and of the tested list were made to say what the author found and built, on
+its head `e2666a6`:
+
+- The status after HUP. Where `sh` is bash, a tool without the trap on the signals still
+  runs its `EXIT` trap and dies of the signal: status 129, nothing left. "A status other
+  than 0" let that break pass; the test asks for 1, the status of the trap.
+- The break of one tic. `tracediff.py` holds the DOS trace of the run against the port's
+  trace of the same file, so a file changed for both sides stays `identical` there. What
+  shows it is `port.py`, which holds the port against the committed trace of the line. By
+  the author's report, of which no log is kept: `port: first divergence at tic 301:
+  ang,ps,spr differ` with the `avel` of tic 300 raised by 5, exit 1; one byte changed in
+  the compressed file stops the DOS run in its time limit.
+- The refusals the text did not name: a count of arguments other than two, an empty
+  `DN3D_GAMEFILES`, an own line of another version; `--demo-file` for a line that is no own
+  line or with a file that cannot be read. Each case holds the reason too: without it a
+  version refused as "no own line" passed for the refusal of the version.
+- The lines the tool prints: `mkboot:`'s check line comes first.
+- `own/crane` and `own/holo`, by the coordinator on that head, one emulator each: exit 0
+  in 73 and 50 seconds, `identical: 572 tics` and `identical: 171 tics`, nothing left under
+  `TMPDIR`. Pull request 221 (M3-07) made the second equal.
+- The command by the author, twice (read by the coordinator in the author's two logs):
+  exit 0 in 103 seconds each, `dos: 600 tics in 57s`, `port: identical: 600 tics`,
+  `identical: 600 tics`.
+
+**Seen by the coordinator before its review**, 2026-12-20, on the head `e2666a6`: one
+sentence of the tool's head comment is false at a moment it names, and the issue had left
+the words to the author. It gives them now. No line of code changes.
+
+The comment said: "HUP, INT or TERM makes it exit 1: at once while a step runs, once it has
+ended while mkboot.sh or tracediff.py runs." The traps are set after `mktemp -d`, and
+`mkboot.sh` runs before it. 18 runs of the tool with stand-ins for `mkboot.sh` and for
+`python3` (no emulator, no game file), one signal each, sent to the shell once the stand-in
+of that moment sleeps, under bash (`/bin/sh`) and under dash:
+
+| Moment | Shell | HUP | INT | TERM |
+|---|---|---|---|---|
+| `mkboot.sh` runs | bash | dies of it | exit 0, the whole run made | dies of it |
+| `mkboot.sh` runs | dash | dies of it | dies of it | dies of it |
+| the step `record` runs | both | exit 1 at once | exit 1 at once | exit 1 at once |
+| `tracediff.py` runs | both | exit 1 once it ended | exit 1 once it ended | exit 1 once it ended |
+
+`TMPDIR` was empty after each. Where the shell died, the stand-in of `mkboot.sh` ran on.
+
+The head comment of `tools/oracle/roundtrip.sh`, word for word, its lines broken as the file
+needs, a line of `#` alone between the two paragraphs:
+
+"roundtrip.sh VERSION NAME: the port records the script of the own line NAME of
+tests/corpus.txt (tools/trace/record.py), the DOS EXE plays that file (dostrace.py
+--demo-file), the port plays it (port.py NAME --demo-file), and tracediff.py compares the
+DOS trace with the port's. TICS, DEMO and MAP come from the corpus line. Prints the line of
+mkboot.sh --check, one line for each of the three steps, the last its tool printed, then
+what tracediff.py prints. Makes build/boot.img with mkboot.sh when it is missing, which
+prints a line of its own first."
+
+"Exit 0 when the two traces are identical and each step succeeds; 1 when they differ or a
+step fails, port.py failing also where the port's trace is not tests/traces/NAME.trace; 2
+with one line on stderr for a usage error, a VERSION other than 1.5, a NAME that is no own
+line of the corpus, DN3D_GAMEFILES not set or empty, or build/duke3d missing. The recorded
+demo, the traces and the files of the steps are made in a directory of mktemp -d, which is
+TMPDIR for the steps. The traps are set once that directory is made. From then on an exit
+sends TERM to the step that runs, waits for it and removes the directory, and HUP, INT or
+TERM makes the tool exit 1: at once while a step runs, once it has ended while tracediff.py
+runs. Before the traps are set (the checks, mkboot.sh, mktemp) a signal acts as the shell's
+default; during the removal at exit it is ignored. In the commands next to either edge the
+directory can stay. A signal ignored when the shell starts stays ignored."
+
+The first sentence of the head comment of `tools/oracle/roundtrip_test.sh`, word for word:
+"roundtrip_test.sh: tools/oracle/roundtrip.sh refuses what it cannot run, and a run sent HUP
+while its emulator runs leaves nothing."
+
+The limit "the directory can stay" is given by kind: between `mktemp -d` and the two
+`trap` lines, and between the start of the `EXIT` trap and its first command, a signal
+finds no trap or the trap that exits. A run that shows it is a note. The answer changes the
+two comments and nothing else.
+
+**Settled after the author's answer**, 2026-12-20, on its head `4d59675` (a merge of
+`origin/master` at `0cb1e3a` and one commit).
+
+- The two heads differ, the merge aside, in the two head comments alone; no line of code
+  changed (`git diff e2666a6 4d59675` over the tree, by the coordinator).
+- The author asked whether `mkboot.sh` prints one line when it makes the image. It does, on
+  success: `curl -fsSL` prints nothing, `unzip -p` writes into files, `mcopy` prints
+  nothing, and line 103 is the `echo` of `mkboot: wrote`. A failure prints on stderr and
+  ends the tool.
+- "A signal acts as the shell's default" before the traps: the author did not run it; the
+  18 runs above are the coordinator's.
+- The command by the author on that head, twice (read by the coordinator in the author's
+  logs): exit 0 in 180 and 132 seconds, `dos: 600 tics in 76s` and `in 65s`, `port:
+  identical: 600 tics`, `identical: 600 tics`, the eight `ok` lines of `roundtrip_test.sh`.
+  The breaks were made on `e2666a6`; the code they changed has the same bytes.
 
 ## M3-24 The console questions of loadefs
 

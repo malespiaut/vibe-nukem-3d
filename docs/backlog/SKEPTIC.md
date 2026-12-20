@@ -412,6 +412,29 @@ Notes: <observations that are not on the list>
   issue names, not by a list in a brief. A rule of AGENTS.md sections 6 to 12 that no
   command shows (zero-initialise, then assign) is read in the diff: a departure the issue
   does not ask for is a note, and the coordinator gives it an owner. (Pull request 221.)
+- A sentence that says "a signal" with no list, in a file whose code names its signals, is
+  read as those signals; what another signal does is a note. A test with a trace label
+  that runs a changed test file is a trace test that reads the diff: row 3 is then run on
+  both trees, not judged by the diff. (Pull request 222.)
+- Step 6 reads a `RECON:` line with the preprocessor block it lies in: a line of a block
+  the build of that version does not compile (`RECON: MAKEFILE:50-58` gives `WW2` to two
+  other games alone) shows nothing of that EXE. Where a sentence says that a function
+  reads or calls something, the cited line is reached from that function: its callers are
+  read. A change inside a file the issue lists, which no sentence of "The change" describes
+  and the text does not state, is a note where no assertion and nothing the issue speaks of
+  changes; the coordinator names it in the issue. A case the issue words as two changes
+  that go together is one break. (Pull request 223.)
+- Where "Limits" lets the diff judge rows 2, 3 and 22 (pull requests 203, 200), a brief
+  that asks for every trace test all the same asks for runs that cannot see the change:
+  the skeptic says so in its notes and the coordinator's next brief of that kind does not
+  ask. (Pull request 224.)
+- In a round resumed after the branch gained a merge of `origin/master`, the trace tests
+  of steps 3 and 4 run on the new base and on the new head: rows 2 and 3 compare those
+  two. Where a sentence gives the order of what a process does as it ends ("printed by
+  then"), a signal sent once the lines are seen proves nothing: the order is read in a
+  trace of its system calls (`strace -e trace=write,rt_sigaction,rmdir,exit_group`). A
+  message that resumes a skeptic says of the issue only what the issue says. (Pull
+  request 222, second round.)
 - The rules do not change under a running skeptic: it reads them at the commit it was given.
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.

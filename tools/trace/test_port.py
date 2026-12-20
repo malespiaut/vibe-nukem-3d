@@ -8,6 +8,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -352,6 +353,16 @@ class Port(unittest.TestCase):
         made = [os.path.join(d, n) for d, _, names in os.walk(os.path.dirname(self.cwd))
                 for n in names if n.endswith(".trace") and not d.startswith(committed)]
         self.assertEqual(made, [])
+
+    def test_keep_exported(self):
+        # DN3D_KEEP_TRACES in the environment of the test does not reach port.py: no DIR is made.
+        self.standin(PLAY)
+        keep = os.path.join(self.cwd, "kept")
+        with mock.patch.dict(os.environ, {"DN3D_KEEP_TRACES": keep}):
+            self.start(os.path.join(self.cwd, "gamefiles"))
+        self.proc.communicate(timeout=WAIT_S)
+        self.assertEqual(self.proc.returncode, 0)
+        self.assertFalse(os.path.exists(keep), "a stand-in's lines were kept")
 
 
 if __name__ == "__main__":

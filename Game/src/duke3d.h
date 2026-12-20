@@ -330,6 +330,7 @@ typedef struct
     short fvel, svel;
     uint32_t bits;
 } input;
+_Static_assert(sizeof(input) == 10, "input: one record of a demo is 10 bytes");
 
 #pragma pack(pop)
 
@@ -459,8 +460,7 @@ struct player_struct
     short dummyplayersprite,extra_extra8,quick_kick;
     short heat_amount,actorsqu,timebeforeexit,customexitsound;
 
-    short weaprecs[16],weapreccnt;
-	uint32_t interface_toggle_flag;
+    short weaprecs[16],weapreccnt,interface_toggle_flag;
 
     short rotscrnang,dead_flag,show_empty_weapon;
     short scuba_amount,jetpack_amount,steroids_amount,shield_amount;
@@ -484,18 +484,13 @@ struct player_struct
     uint8_t  max_secret_rooms,secret_rooms,/*fire_flag,*/pals[3];
     uint8_t  max_actors_killed,actors_killed,return_to_center;
 
-	// local but synch variables (ud is local but not synch):
-
-	// FIX_00023: Moved Addfaz's autoaim handler to synch variables (to avoid out of synch)
-	int32 auto_aim; //AutoAim toggle variable.
-
-	// FIX_00012: added "weapon autoswitch" toggle allowing to turn the autoswitch off
-	//            when picking up new weapons. The weapon sound on pickup will remain on, to not 
-	//           affect the opponent's gameplay (so he can still hear you picking up new weapons)
-	int32 weaponautoswitch;
-
 	uint8_t  fakeplayer;
 };
+
+// EXE 1.5 player record (tools/trace/psfields.py): rotscrnang at 798, scream_voice at 828.
+_Static_assert(offsetof(struct player_struct, rotscrnang) == 798, "player_struct offset");
+_Static_assert(offsetof(struct player_struct, scream_voice) == 828, "player_struct offset");
+_Static_assert(sizeof(struct player_struct) == 920, "player_struct size: LP64 and LLP64");
 
 extern uint8_t  tempbuf[2048];
 extern uint8_t packbuf[576];

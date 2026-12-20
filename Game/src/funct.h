@@ -198,7 +198,7 @@ extern int32_t hitasprite(short i,short *hitsp);
 //#line "player.c" 152
 extern int32_t hitawall(struct player_struct *p,short *hitw);
 //#line "player.c" 163
-extern short aim(spritetype *s,short aang, short auto_aim);
+extern short aim(spritetype *s,short aang);
 //#line "player.c" 234
 extern void shoot(short i,short atwith);
 //#line "player.c" 939
