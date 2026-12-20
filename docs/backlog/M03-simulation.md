@@ -1569,6 +1569,38 @@ the statement):
 - M3-22 declares `lz` on the line of `q` in `moveeffectors`: this change makes that line equal
   to the source, which M3-22's text expects.
 
+**Seen by its review** (pull request 231 on the head `2d6428f`, accepted and merged as
+`80c4e28`), 2026-12-20: nothing against the change. The command by the coordinator on
+`master` at `80c4e28`: exit 0 twice, in 200 and 191 seconds, each `100% tests passed
+out of 171`; `git status` clean after each.
+
+- The five breaks of "Tested by the acceptance command", between two controls: each is
+  stopped by the parts of the command the table names. The 126 traces of the port are the
+  same bytes before and after.
+- Place 1 holds: every use of `j` in `RECON: SECTOR.C:546-981` was read case by case, and each
+  case writes before it reads. Place 2 holds: cases 0, 14 and 6, 17 and 19 write `q` before
+  any read of it, and case 5 reads it at `RECON: ACTORS.C:5831-5832`.
+- The EXE, read by the review from the entry 0x332f0 to the routine's one `ret` at 0x38bc9:
+  nine stores to `[esp+0x30]`, one for each write of `q` in the source. Of the 132
+  instructions from 0x332f0 to 0x33522 the last alone names the slot.
+- New, and more than the comment of `duke3d.h` says. The routine has one caller, at 0x25356,
+  straight after the call of 0x2ee40 at 0x25351. The slot lies 0x44 below the caller's stack
+  pointer (the return address, six pushes, `sub esp, 0x58`, and `q` at 0x30 above), and that
+  word is `[esp+8]` of the frame of 0x2ee40 (six pushes and `sub esp, 0x30`): these
+  instructions and the sums were read again by the coordinator. By the review, no
+  instruction of 0x2ee40, from its entry to its `ret` at 0x32089, names `[esp+8]`. So for the
+  first sprite of a call the word is older than the routine called before. What wrote it
+  was not looked for, and neither was whether an interrupt of DOS writes there between the
+  two calls: who gives `MOVEEFFECTORS_Q_ON_ENTRY` the EXE's value starts here.
+- `covered.py --reached` on the two statements of case 5 that use `q` (`q = s->owner;` and
+  `s->owner = q;`, `Game/src/actors.c` 5778 and 5785 on the head): both `not executed`. No
+  play of the corpus enters that search, which is more than "no play reads `q` there".
+- A note of the review, no finding: the pull request's text gives a meaning for 10 of the
+  18 lines of disassembly it shows; the six pushes and two loads of operands have none.
+  `docs/backlog/SKEPTIC.md` now says which lines need one.
+- Not checked by the review: the word the EXE finds in the slot (no emulator was started),
+  `build-uchar`, and the lines of 1.4 and 1.3D.
+
 ## M3-07 Reads before sprite[] and hittype[] as the EXE has them
 
 - Kind: fix

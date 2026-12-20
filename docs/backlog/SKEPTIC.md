@@ -488,6 +488,20 @@ Notes: <observations that are not on the list>
   tree of the squash commit is held against the tree `git merge-tree --write-tree` wrote
   for `origin/master` and `head` (`git rev-parse <commit>^{tree}`). (Pull request 226,
   second round.)
+- Where an issue asks for the disassembly of a range "with each line's meaning", the lines
+  the proof rests on carry one: a store, a read, a branch the argument follows. A push of the
+  prologue, or the load of an operand the argument does not use, may stand without, and that
+  is a note; a meaning that is wrong, or a line the issue's own reading names left without
+  one, is row 6. A checker that step 4 names and `head` does not have (`tools/frame/status.py`
+  until an issue of M5 brings it; `ctest -L selfframes` is what the tree has) goes under "Not
+  checked" in one line. `converge.py --self-test`, `covered.py --self-test` and `baseline.py
+  --self-test` are tests of a tool in the sense of step 4: an allowlist file and
+  `converge.json` are read by the checker, not run by it, and a diff that changes only them
+  does not ask for the self-test. A sentence of an issue that says no play reaches a line can
+  be held with `covered.py --reached "FILE:LINE=TEXT"` (four to seven minutes): `not
+  executed` and exit 1 is then what the issue says. Where the issue leaves the value of a
+  stack word on entry open, the frame of the caller and of the routine called before it say
+  how old the word can be: read them, and say what was not looked for. (Pull request 231.)
 - The rules do not change under a running skeptic: it reads them at the commit it was given.
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.
