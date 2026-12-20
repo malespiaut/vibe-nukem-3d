@@ -3138,20 +3138,64 @@ the owner runs `tools/ci-runner/install.sh` again. Not covered: the macOS build 
 - Kind: refactor
 - Depends: M3-09
 - Traces: unchanged
-- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L "unit|retail|replay|own" -j8 --no-tests=error --output-on-failure && python3 tools/check/covered.py origin/master HEAD'`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -R "^ptrcast_actors$" --no-tests=error --output-on-failure && ctest --test-dir build -L "unit|retail|replay|own" -j8 --no-tests=error --output-on-failure && sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py --check && python3 -B tools/check/covered.py "$(git merge-base origin/master HEAD)" HEAD && python3 -B tools/check/style.py --check "$(git merge-base origin/master HEAD)" && python3 -B tools/check/baseline.py --check "$(git merge-base origin/master HEAD)"'`
 - Runs on: data
 
-Filed on 2026-12-13, when M3-09 was brought to standard; to be brought to standard itself
-before it starts. `Game/src/actors.c`, SE 21 of `moveeffectors`: `l = (int32_t) &sc->ceilingz;`
-or `l = (int32_t) &sc->floorz;`, then four reads and writes through `*(int32_t *)l` (lines
-6568 to 6584 at `bd95553`): six casts between a pointer and a 32-bit integer, which hold only
-while the program is linked with `-no-pie`. With M3-09 they are the last such casts of the
-simulation files; `Game/src/menues.c` keeps 18 for savegames (M6-02), by the count of the
-drafting agent of M3-09.
+**Not to be started.** The proof of a refactor of simulation code asks that a corpus demo
+runs every changed line (`AGENTS.md` section 5), and no map the game ships has the sprite
+these lines serve. A demo can reach them only on a map of the project's own. Rule 1 of
+section 2 names two things that are committed, demos the project makes and trace files; a
+map is not one of them: the owner decides. Nothing is wrong on the screen or in a trace
+meanwhile: the addresses fit 32 bits while the program is linked as it is.
 
-To measure first: the `RECON:` lines; whether a corpus demo runs SE 21 (`covered.py
---reached`); a test that fails while a cast is there (`ptrcast_con` of M3-09 could take
-`actors.c`).
+`Game/src/actors.c`, SE 21 of `moveeffectors`, lines 6568 to 6584 at `bd897c8`: `l =
+(int32_t) &sc->ceilingz;` or `l = (int32_t) &sc->floorz;`, then four reads and writes
+through `*(int32_t *)l`. The source has the same with `long`: `RECON: ACTORS.C:6599-6615`.
+Six casts between a pointer and a 32-bit integer, which hold only while the link keeps the
+image low: `-no-pie` at `CMakeLists.txt:41` and `98`, `--image-base=0x400000` at `102` for
+Windows. The comment at `CMakeLists.txt:38` names SE 21 and this issue.
+
+**Measured by the coordinator**, 2026-12-20, on `bd897c8`, GCC 16.2.1, Clang 23.1.5.
+
+- `python3 -B tools/check/covered.py --reached` for the six lines: exit 1 in 509 seconds,
+  the machine loaded; each line `not executed`. The line before them, `if( t[0] == 0 )
+  break;`, always leaves: `t[0]` of an SE 21 is set by a `MASTERSWITCH` of its sector
+  (`G/actors.c:2135-2156`, `RECON: ACTORS.C:2171`).
+- The maps of the five group files on the machine, read sprite by sprite (picnum 1, the
+  `lotag` at offset 38 of the 44 bytes): 1.5 and 1.4, 41 maps and 5034 SE sprites each;
+  registered 1.3D, 30 and 3392; shareware 1.3D, 6 and 1239; shareware 1.1, 6 and 1238.
+  None has a `lotag` of 21.
+- The compiler as the test `ptrcast_con` runs it, on `Game/src/actors.c`: exit 1, six
+  errors, the six lines, and no other in the file. The same on every other file of
+  `Game/src` and `Engine/src`, counting the lines with `error:`: `menues.c` 18 (savegames,
+  M6-02), `cache.c` 4, `display.c` 2, `draw.c` 20, `engine.c` 17 (M5-15). `-no-pie` stays.
+
+**The change, tried and not committed.**
+
+- `Game/src/actors.c`: a local `int32_t *lz;` declared after `walltype *wal;`, with a
+  comment; `lz = &sc->ceilingz;` or `lz = &sc->floorz;`; the four other lines through
+  `*lz`. `l` is no longer written there. Declared on the line of `q`, it changes the hunk
+  of `q=0`, which is M3-06's.
+- `CMakeLists.txt`: a test `ptrcast_actors` of the label `unit`, the command of
+  `ptrcast_con` on `Game/src/actors.c`; the comment at line 38 without SE 21.
+- `tools/check/allowlist/actors.c.txt`: four hunks, reason `pointer`, citing `RECON:
+  ACTORS.C:6599-6615`: the declaration, the two assignments, the read, the three lines that
+  move the z. `tools/check/converge.json` keeps 26 for the file.
+
+With it: the compiler's command exits 0; `converge.py Game/src/actors.c` gives `26 not
+allowed, 17 allowed` (13 before) and `converge.py --check` exits 0; `style.py --check
+bd897c8` exits 0. Clang with `-Wno-everything -Wuninitialized -Wsometimes-uninitialized
+-Wconditional-uninitialized` reports no read of `l` in `moveeffectors`, before the change
+or after it; with the assignment at line 6506 taken out of a copy it reports the read at
+6512. So no later line reads the address the source leaves in `l`, and the change needs no
+line that keeps it there.
+
+**Not measured:** the tests of the four labels and `baseline.py` with the change.
+`covered.py` of the command exits 1 while no demo runs the lines.
+
+**Tested by the acceptance command**, once it can pass: that `actors.c` has no such cast
+(`ptrcast_actors`; a cast put back fails it); that the hunks are on the allowlist; that a
+demo runs each changed line.
 
 ## M3-23 The DOS EXE plays what the port recorded
 
