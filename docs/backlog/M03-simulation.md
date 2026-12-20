@@ -4105,17 +4105,239 @@ reason `pointer` on the allowlist; M3-16 too.
 ## M3-16 Converge sector.c
 
 - Kind: fix
-- Depends: M1-16, M3-07, M3-12
-- Traces: may change: only where a line the tree had altered runs; each is listed with its RECON line
-- Acceptance: `sh -c 'python3 tools/check/converge.py Game/src/sector.c --zero && ctest --test-dir build -L "retail|replay|own" --output-on-failure'`
+- Depends: M1-16, M3-06, M3-07, M3-12, M3-25
+- Traces: unchanged: what goes or comes is declarations of locals nothing reads, one store to such a local, one pair of parentheses, a prototype and comments; the line with a version test stays, and 1.4 and 1.5 give it the value the source gives
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py Game/src/sector.c | grep -x "Game/src/sector.c: 0 not allowed, 8 allowed" && python3 -B tools/check/converge.py --check && python3 -B tools/trace/status.py --check && ctest --test-dir build -L "retail|replay|own|unit" -j8 --no-tests=error --output-on-failure'`
 - Runs on: data
 
-As M3-14, for `Game/src/sector.c` against RECON `SECTOR.C`.
+Goal: `Game/src/sector.c` equals `RECON: SECTOR.C` built as 1.5, apart from 8 hunks on
+`tools/check/allowlist/sector.c.txt`, each with one of the five reasons of AGENTS.md section 5
+and a citation. The count of `sector.c` in `tools/check/converge.json` falls from 14 to 0: the
+file has converged, the first of the six. M3-25, merged before this issue starts, takes the
+count from 39 to 14. The rulings of the coordinator apply: `pointer` only for a pointer the
+EXE keeps in 32 bits, `version` only for a branch that cites an EXE address, `bug` only with
+an address. The proof is the tool's last line for the file, `converge.py --check` with the
+committed count, and the traces.
 
-Known since the review of pull request 221 (M3-07): the comment before the `j < MAX_WEAPONS`
-guard of `cheatkeys` names two cases of `j` above 11. There is a third: the previous-weapon
-key leaves 0xffffffff too, with the detonator in hand or when the loop ends at `i == 10`.
-The guard sends it the same way. This issue completes the comment.
+This issue is for the author who has read AGENTS.md and this text and nothing else.
+
+**What the tree has**, on the tree M3-25 leaves. `G/` is `Game/src/`; `RECON:` is
+`build/refs/recon` after `sh tools/check/fetch_refs.sh`. The `G/` line numbers are those of
+`master` at `50294ad`: M3-25 changes 27 lines of this file in place and moves none.
+
+- `python3 -B tools/check/converge.py Game/src/sector.c` ends `14 not allowed, 3 allowed`;
+  `tools/check/converge.json` holds 14; the allowlist has 3 lines (the `krand` calls of
+  `checkhitsprite`, `bug`, M3-01). 17 hunks, 17 distinct hashes.
+- Each `RECON:` line cited below was read with its `#if` block by the drafting agent (all lie
+  in the 1.5 text; the `WW2` blocks of the file hold no line a hunk cites), and its text again
+  by the coordinator.
+- The tree's text is the 2003 text with spelling changes. No hunk is a rewritten function.
+- In the tool's output `-` is the source and `+` the tree.
+
+**What the original does.** One row per hunk, in the order `converge.py` prints them. Class:
+1 a spelling or an unused local the source's text brings back; 2 a pointer the EXE keeps in 32
+bits; 3 a call into the platform layer; 4 a change of behaviour the tree made; 5 code the
+source has and the tree lacks; 6 an original bug that needs explicit code. End: what the hunk
+is after this issue.
+
+| # | Unit | Hash | G/ | What differs | Class | End | RECON: |
+|---|---|---|---|---|---|---|---|
+| 1 | (file) | 8150f4548fb7f304 | 210-212 | a prototype of `FindDistance3D` under two lines of comment; the source has none | 1 | goes | 208-215 |
+| 2 | cheatkeys | a22424fb007df155 | 2451 | `!PLUTOPAK \|\|` in the quick-kick test | 4 | stays `version` | 2422-2423 |
+| 3 | cheatkeys | d0b2d4cb4397cadf | 2720 | `j < MAX_WEAPONS &&` before `p->gotweapon[j]` | 6 | stays `bug` | 2757-2758 |
+| 4 | checkhitceiling | 9aec5771b1b5db82 | 1868 | locals `q`, `darkestwall`, `darkestceiling`, `nfloors`, `nceilings`, `wal` left out | 1 | goes | 1865-1867 |
+| 5 | checkhitsprite | 52f3774226cf2479 | 1943 | locals `l`, `nextj` left out | 1 | goes | 1940 |
+| 6-8 | checkhitsprite | 22561e4f556a7e5c, e5322638bd75adef, 97cf1d165ace116b | | `krand` calls in the EXE's order | 6 | stay `bug`, as they are | |
+| 9 | checkhitswitch | 9c3333f17bdd58b2 | 1477 | one pair of parentheses fewer round `(sprite[x].hitag) == lotag` | 1 | goes | 1472 |
+| 10 | checkhitwall | b7ba8b30daff904a | 1563-1564 | locals `nfloors`, `nceilings`, `nextj` left out | 1 | goes | 1559-1560 |
+| 11 | checkhitwall | 58b230fa62f9ca89 | 1564 | local `s` left out | 1 | goes | 1562 |
+| 12 | getanimationgoal | 33de185db88e8fd5 | 338 | the source gives no return type; the tree writes `int32_t` | 1 | stays `type` | 333 |
+| 13 | operateactivators | 43f6e3777ae92162 | 1015 | local `nexti` left out | 1 | goes | 1010 |
+| 14 | operatesectors | 671cca3b8dd69b91 | 553 | `sect_error` declared in a comment only | 1 | goes | 548 |
+| 15 | operatesectors | 0811a982c1867969 | 556 | `sect_error = 0;` in a comment only | 1 | goes | 551 |
+| 16 | operatesectors | 6564de8007b2e1b7 | 885 | `sector[SPRITE_AT(i).sectnum]` for `sector[SECT]` | 6 | stays `bug` | 880 |
+| 17 | setanimation | 32769bed0c72a047 | 352 | the source gives no return type; the tree writes `int32_t` | 1 | stays `type` | 347 |
+
+Counts: class 1: 11 hunks (9 go: 1, 4, 5, 9, 10, 11, 13, 14, 15; 2 stay `type`: 12, 17);
+class 4: 1 (hunk 2); class 6: 5 (3 allowed already, 2 of M3-07 that get their line); classes
+2, 3 and 5: 0. After this issue 9 hunks are gone and 8 are allowed: the 3 there are and 5 new.
+
+Points the file has of its own:
+
+1. Hunk 2, `!PLUTOPAK ||`. `PLUTOPAK` is `game_version >= VERSION_1_4` (`G/duke3d.h:101`), and
+   the 1.5 build of the source defines it (`RECON: DUKE3D.H:43`): for 1.4 and 1.5 the line
+   has the source's value. The tree's comment on it names `FIX_00066`, a change of another
+   port, which is no evidence. The EXEs decide, read by the drafting agent and again by the
+   coordinator with `tools/tracespike/ledis.py`: EXE 1.5 0x5e23e tests `quick_kick`
+   (`[esi+0x2f0]`), 0x5e248 `curr_weapon` against 0, 0x5e252 `kickback_pic`, and 0x5e26c calls
+   `FTA` with 0x50; EXE 1.4 0x5ddbe, 0x5ddc8, 0x5ddd2 are the same three tests; EXE 1.3D 0x533c0
+   tests `quick_kick` (`[esi+0x2e6]`) and goes to `mov eax,0x50` at 0x533ca with no test of the
+   weapon. The shareware 1.3D EXE has the 1.3D code at 0x53140 to 0x5315a; AGENTS.md section 3
+   has no form to cite that EXE, so no line of the tree cites it. The tree's line equals every
+   EXE. It stays, with the reason `version` and a comment that cites the addresses (see
+   "Decided by the coordinator"). No corpus line runs the kick: `covered.py --reached` gave
+   `G/sector.c:2451` and `2454` as not executed (the drafting agent, on `a861ccf`).
+2. Hunks 3 and 16 are M3-07's (pull request 221): explicit code for two reads the EXE makes
+   outside an array. They stay, each with a line of reason `bug` and the address M3-07 gives:
+   EXE 1.5 0x5e8f2 reads `gotweapon[j]` with a 32-bit address, and 0x5e8fa and 0x5e912 send `j`
+   above 11 to 0x5eaf3, where the guard sends it too; EXE 1.5 0x5a39d reads `sprite[i].sectnum`
+   with `i` of -1 (`SPRITE_AT`, `G/duke3d.h:601`). Lines 2720 and 885 run in the corpus (1287
+   and 5 times on `a861ccf`, the drafting agent's count).
+3. The comment before the guard of hunk 3 names two cases of `j` above 11. There is a third,
+   which the review of pull request 221 found: the previous-weapon key. `RECON:
+   PLAYER.C:2570-2571` gives the key the value 11, so `j` is 10 at `RECON: SECTOR.C:2641`;
+   `2650-2653` make it the direction -1, which is 0xffffffff in the `unsigned long` of `2409`;
+   the loop of `2656` gives `j` a weapon when it finds one, and leaves it when it ends at `i
+   == 10` (`2698-2701`) or does not start: its test is false with `curr_weapon` of 10, the
+   detonator. The next-weapon key leaves 1, a weapon: not this case. This issue completes the
+   comment. Whether a corpus line ends the loop that way was not measured.
+4. Hunks 14 and 15: the tree keeps `sect_error` in two comments. The source declares it and
+   stores 0 in it (`RECON: SECTOR.C:548`, `551`); nothing reads it. Both lines become code.
+5. Hunk 1: the tree declares `FindDistance3D` in `G/global.h:13`. The three lines go and the
+   file includes that header, as `G/sounds.c:36-37` does. `converge.py` compares no
+   `#include` line.
+6. No hunk is a call into the Apogee sound code, DOS or the timer, and no line of the file
+   reads a word of the script as an address (`*actorscrptr[SHOTSPARK1]`, `RECON:
+   SECTOR.C:2054`, is a number): no line of reason `platform` or `pointer`.
+
+**The change.** Three files: `G/sector.c`, `tools/check/allowlist/sector.c.txt`,
+`tools/check/converge.json`. Where a text is given it is word for word. No rename, no
+reformatting, no split, no other comment.
+
+1. Hunk 1: the two comment lines and `int FindDistance3D(int ix, int iy, int iz);` go;
+   `#include "global.h"` comes on the line after `#include "duke3d.h"`.
+2. Hunks 4, 5, 10, 11, 13: the declarations as the source has them, with the tree's
+   spelling of the types: `short i, j, q, darkestwall, darkestceiling;`, `signed char
+   nfloors,nceilings;` and `walltype *wal;` in `checkhitceiling`; `short j, k, l, nextj, p;`
+   in `checkhitsprite`; in `checkhitwall` `signed char nfloors,nceilings;` and `short nextj;`
+   before `walltype *wal;`, and `spritetype *s;` after it; `short i, j, k, *p, nexti;` in
+   `operateactivators`.
+3. Hunks 14 and 15: `uint8_t  sect_error;` and `sect_error = 0;` without the `//`.
+4. Hunk 9: `if( ((sprite[x].hitag) == lotag) )`.
+5. Hunk 2: the line stays. The comment line under it, `// FIX_00066: ...`, is replaced by
+   two lines: `// 1.3D kicks whatever the weapon: EXE 1.3D 0x533c0 tests quick_kick alone; EXE
+   1.4` / `// 0x5ddc8 and EXE 1.5 0x5e248 test curr_weapon and kickback_pic too.`
+6. Hunk 3: the comment before the guard becomes: `j is 0xffffffff when no weapon key is down
+   and when the previous-weapon key finds none (its loop does not start, as with the
+   detonator in hand, or ends at i == 10); it is 12 to 14 when bits 8 to 11 of the input hold
+   13 to 15. EXE 1.5 0x5e8f2 reads gotweapon[j] with a 32-bit address; 0x5e8fa and 0x5e912
+   send j above 11 to 0x5eaf3, where this guard sends it too: the read decides nothing.` The
+   author breaks it into comment lines of at most 100 columns.
+7. `tools/check/allowlist/sector.c.txt`: five lines after the three it has, each one line of
+   the file (hash, reason, one space, the words with single spaces):
+   - `a22424fb007df155 version`, then `EXE 1.3D 0x533c0: 1.3D tests quick_kick alone; EXE 1.4
+     0x5ddc8 and EXE 1.5 0x5e248 test the weapon`
+   - `d0b2d4cb4397cadf bug`, then `EXE 1.5 0x5e8f2: gotweapon[j] read with a 32-bit address; j
+     above 11 leaves at 0x5e8fa, 0x5e912`
+   - `33de185db88e8fd5 type`, then `RECON: SECTOR.C:333: getanimationgoal has no return type,
+     int, 32 bits: i32`
+   - `32769bed0c72a047 type`, then `RECON: SECTOR.C:347: setanimation has no return type, int,
+     32 bits: i32`
+   - `6564de8007b2e1b7 bug`, then `EXE 1.5 0x5a39d: sprite[-1].sectnum read from the end of
+     palette[] when no effector is idle`
+8. `tools/check/converge.json`: `python3 -B tools/check/converge.py --count`, run once (it
+   rewrites the file): `sector.c` 14 to 0, the other five as they are.
+
+Not here: the `FTA` calls (M3-25); `j` and `q` of `operatesectors` (M3-06, merged); the other
+files of M3-14 to M3-19; the macros of `G/duke3d.h` the file uses (`SECT`, `T1`, `SLT`:
+`converge.py` compares no header); the 1.3D table of M8, which gains hunk 2.
+
+**The proof** (AGENTS.md section 5, a fix toward vanilla). No corpus line diverges before
+this change, so none can match after it: the proof is the `RECON:` line of each row, which
+the pull request gives row by row beside the tree's line after the change, the EXE addresses
+of hunk 2 with their disassembly (the three tests of 1.5 and of 1.4, the one of 1.3D, and no
+more of the EXEs than that), and `converge.py`, which compares the two texts. No trace the
+port writes changes (row 3 of the table of `docs/backlog/SKEPTIC.md`), and `python3 -B
+tools/trace/status.py --improved BASE` exits 1 with `no line better than`, as that file says
+of a status file that is the base's.
+
+**Measured by the drafting agent**, 2026-12-20, on `a861ccf`, where M3-25, M3-06, M3-21 and
+M3-27 were not merged (43 hunks then, 40 not allowed; a spike of three local commits, never
+pushed; GCC 16.2.1 and Clang 23.1.7). What still holds of it:
+
+- Warnings by `baseline.py --print`: `sector.c` 85 before, 99 after. The 14 that come: 13
+  `-Wunused-variable` (`darkestceiling`, `darkestwall`, `l`, `nceilings` twice, `nexti`,
+  `nextj` twice, `nfloors` twice, `q`, `s`, `wal`) and 1 `-Wunused-but-set-variable`
+  (`sect_error`). None goes.
+- `covered.py --reached` on that tree: lines 2451 and 2454 not executed; 2720 1287 times;
+  885 5 times; 1477 2174 times.
+- Clang there: every trace test passes on the base and on the spike.
+- `tools/trace/port.py 1.3d/demo1` answers `is a line of version 1.3d, not 1.5`: no test plays
+  a 1.3D line, so hunk 2 is unmeasured for 1.3D.
+
+**Measured by the coordinator**, 2026-12-20, on the tree M3-25 leaves: the head `9931328` of
+pull request 237, whose code is that of `50294ad`, with the spike of M3-25 carried onto it
+(`converge.json` by `--count`), then the drafting agent's three commits carried over and
+`converge.json` made again. GCC 16.2.1, Clang 23.1.7, MinGW-w64 GCC 16.2.0 with Wine 11.23,
+`nice -n 19`, other agents running.
+
+- Before: the command exits 1 at its `grep`: the tool's last line is `Game/src/sector.c: 14
+  not allowed, 3 allowed`.
+- With the change: `Game/src/sector.c: 0 not allowed, 8 allowed`, `converge.py: the counts of
+  tools/check/converge.json hold`, and the command exits 0 twice, in 192 and 175 seconds,
+  `100% tests passed out of 174`; `git status` clean and `TMPDIR` empty after each. The diff:
+  3 files, 24 lines added, 16 removed.
+- `ctest -L "retail|replay|own|unit" -j8` in `build-clang`: exit 0, 174 of 174 in 141
+  seconds; in `build-uchar`: exit 0, 174 of 174 in 213 seconds; in `build-mingw` under
+  Wine: exit 0, 166 of 166 in 234 seconds.
+- `baseline.py --print`: `sector.c` 85 before, 99 after; total 1898 before, 1912 after; long
+  functions 123. `style.py --check`, `licences.py` and `layers.py` against the base: exit 0.
+- `status.py --improved` against the base: exit 1, `status.py: no line better than`.
+- `covered.py` on the change: exit 0 in 461 seconds: every changed line the tool counts
+  as executable ran in a play.
+
+**The warnings.** `python3 -B tools/check/baseline.py --check BASE`, BASE the commit the
+branch starts from, exits 1 with `Game/src/sector.c: warnings 85 -> 99` and a last line that
+starts `baseline: worse than`. AGENTS.md section 6 allows the 14 that the lines made equal to
+the source bring, where the issue names the file and the counts: `sector.c` 85 before, 99
+after, the 14 listed above. The pull request shows the tool's output and exit status as they
+are and does not call the check passed. No other file's count rises and no function becomes
+longer than it is.
+
+**Tested by the acceptance command**, each thing singly and what then fails (the
+coordinator's trial; "the line" is the `grep -x` of the command):
+
+- each hunk that goes stays gone: the prototype, the two comments of `sect_error`, `nexti`,
+  the parentheses, the locals of `checkhitwall`, of `checkhitceiling` or of `checkhitsprite`
+  put back as the tree had them each give `1 not allowed, 8 allowed` (the hunks of
+  `sect_error` and of `checkhitwall`, which are two each, `2 not allowed`): the line fails and
+  `converge.py --check` exits 1;
+- the allowlist is complete: any one of its 8 lines removed gives `1 not allowed, 7 allowed`;
+  the line fails and `--check` exits 1;
+- the allowlist has no line left over: `!PLUTOPAK ||` taken out, `SPRITE_AT(i).sectnum` put
+  back to `SECT`, or the guard `j < MAX_WEAPONS &&` taken out each make a hunk equal to the
+  source: `0 not allowed, 7 allowed`, `--check` exits 0, and the line fails. It is the one
+  part of the command that sees them, but for the guard, which two traces see as well;
+- the simulation: with the guard taken out `trace_own/holo` and `trace_own/holster` fail;
+  `+ 1` of `ldist` changed to `+ 2` gives `1 not allowed` and `trace_1.5/demo1` fails;
+- the build: the compile of `sector.c` on 64 bits with GCC. Clang, `-funsigned-char` and
+  MinGW are not in the command: the author runs each once.
+
+**Not tested by it**: the words of the two comments; hunk 2 in any version (no corpus line
+presses the kick key, and no test plays a 1.3D line): taken out, it moves no trace; that the
+previous-weapon key leaves 0xffffffff (no demo of the project does it; one that presses the
+key with the detonator in hand would, and would need the guard); `SPRITE_AT` with `i` of -1,
+which no corpus line reaches (M3-07); `FindDistance3D` through `G/global.h` beyond the
+compile; the other builds.
+
+**Decided by the coordinator.**
+
+- Hunk 2 stays, with the reason `version`. AGENTS.md section 5 says a version branch is added
+  after the file has converged; this one is not added: the tree has it, it equals the three
+  EXEs, and the addresses are read. Taking it out would move 1.3D away from its EXE until M8
+  put it back. The other way was taken for `FRAMEEFFECT1_13CON` in M3-14, where no EXE was
+  read. M8 lists hunk 2 in its table of 1.3D differences and plays it.
+- The `FIX_00066` comment is replaced: a branch on the version cites the EXE address of that
+  version (AGENTS.md section 5), and another port's change number is no citation.
+- The shareware 1.3D EXE is read and not cited: AGENTS.md section 3 gives no form for it. The
+  owner decides the form before M9-03.
+- The command holds both counts of the file's last line. `converge.py --check` does not see
+  an allowlist line whose hunk is gone; the `8 allowed` does. M3-25 is the one open issue that
+  changes this file, and it is merged first.
+
+**Not started: waits for M3-25.** When it is merged the coordinator checks that `converge.py
+Game/src/sector.c` ends `14 not allowed, 3 allowed` on that `master` and that the trial still
+applies, and starts the author.
 
 ## M3-17 Converge gamedef.c
 
