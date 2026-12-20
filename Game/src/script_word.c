@@ -10,7 +10,7 @@
 // One past the last byte of script[].
 enum { SCRIPT_END = SCRIPT_BASE + 4 * MAXSCRIPTSIZE };
 
-// docs/trace-format.md: a script address in a trace or a dump is this or-ed with its word index.
+// Canonical form of docs/trace-format.md: a script address is this or-ed with its word index.
 #define SCRIPT_INDEX 0x80000000u
 
 i32 script_to_word(const i32 *p)

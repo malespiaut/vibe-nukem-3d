@@ -27,13 +27,14 @@ Prepared for public release: 03/21/2003 - Charlie Wiederhold, 3D Realms
 #include "plat_file.h"
 #include "duke3d.h"
 #include "script_word.h"
+#include "global.h"
 
 
 extern short otherp;
 
 static short total_lines,line_number;
 static uint8_t  checking_ifelse,parsing_state;
-char *last_used_text;
+static char *last_used_text;
 static short num_squigilly_brackets;
 static int32_t last_used_size;
 
@@ -43,13 +44,6 @@ static int32_t *g_t;
 static spritetype *g_sp;
 
 #define NUMKEYWORDS     112
-
-//From global.c
-void FixFilePath(char  *filename);
-
-//From actors.c
-void lotsofmail(spritetype *s, short n);
-void lotsofpaper(spritetype *s, short n);
 
 char  *keyw[NUMKEYWORDS] =
 {
@@ -334,7 +328,7 @@ int32_t keyword(void)
     tempbuf[i] = 0;
 
     for(i=0;i<NUMKEYWORDS;i++)
-        if( strcmp( (const char *)tempbuf,keyw[i]) == 0 )
+        if( strcmp( tempbuf,keyw[i]) == 0 )
             return i;
 
     return -1;
@@ -362,7 +356,7 @@ int32_t transword(void) //Returns its code #
 
     for(i=0;i<NUMKEYWORDS;i++)
     {
-        if( strcmp( (const char *)tempbuf,keyw[i]) == 0 )
+        if( strcmp( tempbuf,keyw[i]) == 0 )
         {
             *scriptptr = i;
             textptr += l;
@@ -421,7 +415,7 @@ void transnum(void)
 
     for(i=0;i<labelcnt;i++)
     {
-        if( strcmp((const char *)tempbuf,label+(i<<6)) == 0 )
+        if( strcmp(tempbuf,label+(i<<6)) == 0 )
         {
             *scriptptr = labelcode[i];
             scriptptr++;
@@ -445,11 +439,10 @@ void transnum(void)
 }
 
 
-uint8_t  parsecommand(int readfromGRP)
+uint8_t  parsecommand(void)
 {
     int32_t i, j, k, *tempscrptr;
-    uint8_t  done, temp_ifelse_check;
-    int32_t tw;
+    uint8_t  done, temp_ifelse_check, tw;
     char *origtptr;
     short temp_line_number;
     int fp;
@@ -472,7 +465,7 @@ uint8_t  parsecommand(int readfromGRP)
                 if(*textptr == 0x0a) line_number++;
                 if( *textptr == 0 )
                 {
-                    printf("  * ERROR!(L%d) Found '/*' with no '*/'.\n",j);
+                    printf("  * ERROR!(L%d) Found '/*' with no '*/'.\n",j,label+(labelcnt<<6));
                     error++;
                     return 0;
                 }
@@ -573,7 +566,9 @@ uint8_t  parsecommand(int readfromGRP)
 
             transnum();
             if(i == labelcnt)
+            {
                 labelcode[labelcnt++] = *(scriptptr-1);
+            }
             scriptptr -= 2;
             return 0;
         case 14:
@@ -702,67 +697,57 @@ uint8_t  parsecommand(int readfromGRP)
             }
             return 0;
         case 55: // include other con files.
-			{
-				char  includedconfile[512];
-				scriptptr--;
-				while( isaltok(*textptr) == 0 )
-				{
-					if(*textptr == 0x0a) line_number++;
-					textptr++;
-					if( *textptr == 0 ) break;
-				}
-				j = 0;
-				while( isaltok(*textptr) )
-				{
-					tempbuf[j] = *(textptr++);
-					j++;
-				}
-				tempbuf[j] = '\0';
+            scriptptr--;
+            while( isaltok(*textptr) == 0 )
+            {
+                if(*textptr == 0x0a) line_number++;
+                textptr++;
+                if( *textptr == 0 ) break;
+            }
+            j = 0;
+            while( isaltok(*textptr) )
+            {
+                tempbuf[j] = *(textptr++);
+                j++;
+            }
+            tempbuf[j] = '\0';
 
-				// fix path for unix. (doesn't really matter...)			
-				FixFilePath((char *)tempbuf);
+            FixFilePath((char *)tempbuf);
 
-				sprintf(includedconfile, "%s", tempbuf);
+            fp = kopen4load(tempbuf,loadfromgrouponly);
+            if(fp == 0)
+            {
+                error++;
+                printf("  * ERROR!(L%hd) Could not find '%s'.\n",line_number,label+(labelcnt<<6));
+                return 0;
+            }
 
-				fp = TCkopen4load(includedconfile,readfromGRP);
-				if(fp <= 0)
-				{
-					error++;
-					printf("  * ERROR!(ln%hd) Could not find '%s'.\n",line_number,label+(labelcnt<<6));
+            j = kfilelength(fp);
 
-					printf("ERROR: could not open (%s)\n", includedconfile);
-					gameexit("");
-					return 0;
-				}
+            printf("Including: '%s'.\n",tempbuf);
 
-				j = kfilelength(fp);
+            temp_line_number = line_number;
+            line_number = 1;
+            temp_ifelse_check = checking_ifelse;
+            checking_ifelse = 0;
+            origtptr = textptr;
+            textptr = last_used_text+last_used_size;
 
-				printf("Including: '%s'.\n", includedconfile);
+            *(textptr+j) = 0;
 
-				temp_line_number = line_number;
-				line_number = 1;
-				temp_ifelse_check = checking_ifelse;
-				checking_ifelse = 0;
-				origtptr = textptr;
-				textptr = last_used_text+last_used_size;
+            kread(fp,(uint8_t  *)textptr,j);
+            kclose(fp);
 
-				*(textptr+j) = 0;
+            do
+                done = parsecommand();
+            while( done == 0 );
 
-				kread(fp,(uint8_t  *)textptr,j);
-				kclose(fp);
-				ud.conCRC[0] = crc32_update((uint8_t  *)textptr, j, ud.conCRC[0]);
+            textptr = origtptr;
+            total_lines += line_number;
+            line_number = temp_line_number;
+            checking_ifelse = temp_ifelse_check;
 
-				do
-					done = parsecommand(readfromGRP);
-				while( done == 0 );
-
-				textptr = origtptr;
-				total_lines += line_number;
-				line_number = temp_line_number;
-				checking_ifelse = temp_ifelse_check;
-
-				return 0;
-			}
+            return 0;
         case 24:
             if( parsing_actor || parsing_state )
                 transnum();
@@ -1018,7 +1003,7 @@ uint8_t  parsecommand(int readfromGRP)
                 checking_ifelse--;
                 tempscrptr = scriptptr;
                 scriptptr++; //Leave a spot for the fail location
-                parsecommand(readfromGRP);
+                parsecommand();
                 *tempscrptr = script_to_word(scriptptr);
             }
             else
@@ -1095,10 +1080,10 @@ uint8_t  parsecommand(int readfromGRP)
             {
                 j = keyword();
                 if(j == 20 || j == 39)
-                    parsecommand(readfromGRP);
+                    parsecommand();
             } while(j == 20 || j == 39);
 
-            parsecommand(readfromGRP);
+            parsecommand();
 
             *tempscrptr = script_to_word(scriptptr);
 
@@ -1107,7 +1092,7 @@ uint8_t  parsecommand(int readfromGRP)
         case 29:
             num_squigilly_brackets++;
             do
-                done = parsecommand(readfromGRP);
+                done = parsecommand();
             while( done == 0 );
             return 0;
         case 30:
@@ -1359,122 +1344,78 @@ uint8_t  parsecommand(int readfromGRP)
         case 106:
             return 0;
         case 60:
-		{
-			int32_t params[30];
+            j = 0;
+            while(j < 30)
+            {
+                transnum();
+                scriptptr--;
 
-			// No step back before the loop: 2003: GAMEDEF.C:1328-1330
-			for(j = 0; j < 30; j++)
-        	{
-				transnum();
-				scriptptr--;
-				params[j] = *scriptptr;
+                switch(j)
+                {
+                    case 0:
+                        ud.const_visibility = *scriptptr;
+                        break;
+                    case 1:
+                        impact_damage = *scriptptr;
+                        break;
+                    case 2:
+                        max_player_health = *scriptptr;
+                        break;
+                    case 3:
+                        max_armour_amount = *scriptptr;
+                        break;
+                    case 4:
+                        respawnactortime = *scriptptr;break;
+                    case 5:
+                        respawnitemtime = *scriptptr;break;
+                    case 6:
+                        dukefriction = *scriptptr;break;
+                    case 7:
+                        gc = *scriptptr;break;
+                    case 8:rpgblastradius = *scriptptr;break;
+                    case 9:pipebombblastradius = *scriptptr;break;
+                    case 10:shrinkerblastradius = *scriptptr; break;
+                    case 11:tripbombblastradius = *scriptptr; break;
+                    case 12:morterblastradius = *scriptptr;break;
+                    case 13:bouncemineblastradius = *scriptptr;break;
+                    case 14:seenineblastradius = *scriptptr;break;
 
-				if (j != 25) continue; // we try to guess if we are using 1.3/1.3d or 1.4/1.5 con files
-
-				if (keyword() != -1) // Is the 26th variable set? If so then it's probably a 1.4/1.5 con file
-				{
-					break;
-				}
-				else 
-				{
-					conVersion = 15;
-				}
-			}
-
-			/* From Jonathon's code --mk
-			v1.3d					v1.5
-
-			DEFAULTVISIBILITY		DEFAULTVISIBILITY
-			GENERICIMPACTDAMAGE		GENERICIMPACTDAMAGE
-			MAXPLAYERHEALTH			MAXPLAYERHEALTH
-			STARTARMORHEALTH		STARTARMORHEALTH
-			RESPAWNACTORTIME		RESPAWNACTORTIME
-			RESPAWNITEMTIME			RESPAWNITEMTIME
-			RUNNINGSPEED			RUNNINGSPEED
-									GRAVITATIONALCONSTANT
-			RPGBLASTRADIUS			RPGBLASTRADIUS
-			PIPEBOMBRADIUS			PIPEBOMBRADIUS
-			SHRINKERBLASTRADIUS		SHRINKERBLASTRADIUS
-			TRIPBOMBBLASTRADIUS		TRIPBOMBBLASTRADIUS
-			MORTERBLASTRADIUS		MORTERBLASTRADIUS
-			BOUNCEMINEBLASTRADIUS	BOUNCEMINEBLASTRADIUS
-			SEENINEBLASTRADIUS		SEENINEBLASTRADIUS
-			MAXPISTOLAMMO			MAXPISTOLAMMO
-			MAXSHOTGUNAMMO			MAXSHOTGUNAMMO
-			MAXCHAINGUNAMMO			MAXCHAINGUNAMMO
-			MAXRPGAMMO				MAXRPGAMMO
-			MAXHANDBOMBAMMO			MAXHANDBOMBAMMO
-			MAXSHRINKERAMMO			MAXSHRINKERAMMO
-			MAXDEVISTATORAMMO		MAXDEVISTATORAMMO
-			MAXTRIPBOMBAMMO			MAXTRIPBOMBAMMO
-			MAXFREEZEAMMO			MAXFREEZEAMMO
-									MAXGROWAMMO
-			CAMERASDESTRUCTABLE		CAMERASDESTRUCTABLE
-			NUMFREEZEBOUNCES		NUMFREEZEBOUNCES
-			FREEZERHURTOWNER		FREEZERHURTOWNER
-									QSIZE
-									TRIPBOMBLASERMODE
-			*/
-			
-			// Used Jonathon Fowler's parser. Cool to make the code 
-			// robust to 1.3 con files --mk
-
-			j = 0;
-
-			ud.const_visibility		= params[j++];
-			impact_damage			= params[j++];
-			max_player_health		= params[j++];
-			max_armour_amount		= params[j++];
-			respawnactortime		= params[j++];
-			respawnitemtime			= params[j++];
-			dukefriction			= params[j++];
-			if (conVersion == 15) 
-				gc					= params[j++];
-			else
-				gc					= 176; // default (guess) when using 1.3d CONs
-			rpgblastradius			= params[j++];
-			pipebombblastradius		= params[j++];
-			shrinkerblastradius		= params[j++];
-			tripbombblastradius		= params[j++];
-			morterblastradius		= params[j++];
-			bouncemineblastradius	= params[j++];
-			seenineblastradius		= params[j++];
-			max_ammo_amount[PISTOL_WEAPON]		= params[j++];
-			max_ammo_amount[SHOTGUN_WEAPON]		= params[j++];
-			max_ammo_amount[CHAINGUN_WEAPON]	= params[j++];
-			max_ammo_amount[RPG_WEAPON]			= params[j++];
-			max_ammo_amount[HANDBOMB_WEAPON]	= params[j++];
-			max_ammo_amount[SHRINKER_WEAPON]	= params[j++];
-			max_ammo_amount[DEVISTATOR_WEAPON]	= params[j++];
-			max_ammo_amount[TRIPBOMB_WEAPON]	= params[j++];
-			max_ammo_amount[FREEZE_WEAPON]		= params[j++];
-			if (conVersion == 15) 
-				max_ammo_amount[GROW_WEAPON]	= params[j++];
-			else
-				max_ammo_amount[GROW_WEAPON]	= 50; // default (guess) when using 1.3d CONs
-			camerashitable			= params[j++];
-			numfreezebounces		= params[j++];
-			freezerhurtowner		= params[j++];
-			if (conVersion == 15) 
-			{
-				spriteqamount		= params[j++];
-
-				if(spriteqamount > 1024) 
-					spriteqamount	= 1024;
-				else if(spriteqamount < 0) 
-					spriteqamount	= 0;
-				lasermode			= params[j++];
-			}
-			else
-			{
-				// spriteqamount = 64 is the default
-				lasermode = 0; // default (guess) when using 1.3d CONs
-			}
-		}
-
-		// Step forward after the loop: 2003: GAMEDEF.C:1399
-		scriptptr++;
-		return 0;
+                    case 15:
+                    case 16:
+                    case 17:
+                    case 18:
+                    case 19:
+                    case 20:
+                    case 21:
+                    case 22:
+                    case 23:
+                    case 24:
+                        if(j == 24)
+                            max_ammo_amount[11] = *scriptptr;
+                        else max_ammo_amount[j-14] = *scriptptr;
+                        break;
+                    case 25:
+                        camerashitable = *scriptptr;
+                        break;
+                    case 26:
+                        numfreezebounces = *scriptptr;
+                        break;
+                    case 27:
+                        freezerhurtowner = *scriptptr;
+                        break;
+                    case 28:
+                        spriteqamount = *scriptptr;
+                        if(spriteqamount > 1024) spriteqamount = 1024;
+                        else if(spriteqamount < 0) spriteqamount = 0;
+                        break;
+                    case 29:
+                        lasermode = *scriptptr;
+                        break;
+                }
+                j++;
+            }
+            scriptptr++;
+            return 0;
 
 	} // end of switch(tw)
 
@@ -1482,21 +1423,22 @@ uint8_t  parsecommand(int readfromGRP)
 }
 
 
-void passone(int readfromGRP)
+void passone(void)
 {
 
-    while( parsecommand(readfromGRP) == 0 );
+    while( parsecommand() == 0 );
 
     if( (error+warning) > 12)
         puts(  "  * ERROR! Too many warnings or errors.");
 
 }
 
-char  *defaultcons[3] =
+#define NUM_DEFAULT_CONS	3
+char  *defaultcons[NUM_DEFAULT_CONS] =
 {
-     "GAME.CON",
-     "USER.CON",
-     "DEFS.CON"
+	 {"GAME.CON"},
+	 {"USER.CON"},
+	 {"DEFS.CON"}
 };
 
 void copydefaultcons(void)
@@ -1504,23 +1446,17 @@ void copydefaultcons(void)
     int32_t i, fs, fpi;
     FILE *fpo;
 
-    for(i=0;i<3;i++)
+    for(i=0;i<NUM_DEFAULT_CONS;i++)
     {
-        fpi = TCkopen4load(defaultcons[i],1);
+        fpi = kopen4load(defaultcons[i],1);
         fpo = plat_fopen( defaultcons[i],"wb");
 
         if(fpi == 0)
         {
-// CTW - MODIFICATION
-//          if(fpo == -1) fclose(fpo);
-            if(fpo == NULL) plat_fclose(fpo);
-// CTW END - MODIFICATION
+            if(fpo == -1) plat_fclose(fpo);
             continue;
         }
-// CTW - MODIFICATION
-//      if(fpo == -1)
-        if(fpo == NULL)
-// CTW END - MODIFICATION
+        if(fpo == -1)
         {
             if(fpi == 0) kclose(fpi);
             continue;
@@ -1536,18 +1472,20 @@ void copydefaultcons(void)
     }
 }
 
-void loadefs(char  *filenam, char  *mptr, int readfromGRP)
+void loadefs(char  *filenam, char  *mptr)
 {
     int32_t fs,fp;
 
-	memset(script, 0, sizeof(script));
-
-	// FIX_00071: do not ask for internal default con if 
-	// external con or internal con is buggy
-    fp = TCkopen4load(filenam,readfromGRP);
-    if( fp <= 0 )
+    fp = kopen4load(filenam,loadfromgrouponly);
+    if( fp == 0 )
     {
-		Error(EXIT_SUCCESS, "ERROR: CON(%s) not found.\n", filenam);
+        if( loadfromgrouponly == 1 )
+        {
+            gameexit("\nMissing con file(s).");
+        }
+
+        loadfromgrouponly = 1;
+        return; //Not there
     }
     else
     {
@@ -1560,8 +1498,6 @@ void loadefs(char  *filenam, char  *mptr, int readfromGRP)
 
         kread(fp,(uint8_t  *)textptr,fs);
         kclose(fp);
-		ud.conCRC[0]=0;
-		ud.conCRC[0] = crc32_update((uint8_t  *)textptr, fs, ud.conCRC[0]);
     }
 
     // Ends the text over the second-to-last byte of the file: RECON: GAMEDEF.C:8874.
@@ -1577,11 +1513,11 @@ void loadefs(char  *filenam, char  *mptr, int readfromGRP)
     line_number = 1;
     total_lines = 0;
 
-    passone(readfromGRP); //Tokenize
+    passone(); //Tokenize
     *script = script_to_word(scriptptr);
 
     if(warning|error)
-        printf("Found %hhd warning(s), '%c' error(s).\n",warning,error);
+        printf("Found %d warning(s), %d error(s).\n",warning,error);
 
     if(error)
     {
@@ -1591,8 +1527,6 @@ void loadefs(char  *filenam, char  *mptr, int readfromGRP)
     {
         total_lines += line_number;
         printf("Code Size:%d bytes(%d labels).\n",(int32_t)((scriptptr-script)<<2)-4,labelcnt);
-		ud.conSize[0] = (int32_t)(scriptptr-script)-1;
-
 	}
 }
 
@@ -1660,7 +1594,7 @@ short furthestangle(short i,short angs)
 
 short furthestcanseepoint(short i,spritetype *ts,int32_t *dax,int32_t *day)
 {
-    short j, hitsect,hitwall,hitspr, angincs;
+    short j, hitsect,hitwall,hitspr, angincs, tempang;
     int32_t hx, hy, hz, d, da;//, d, cd, ca,tempx,tempy,cx,cy;
     spritetype *s = &sprite[i];
 
@@ -1765,7 +1699,7 @@ void alterang(short a)
 void move()
 {
     int32_t l, moveptr;
-    short a, goalang, angdif;
+    short j, a, goalang, angdif;
     int32_t daxvel;
 
     a = g_sp->hitag;
@@ -2062,6 +1996,7 @@ uint8_t  parse(void)
         case 5:
         {
             spritetype *s;
+            short sect;
 
             if(ps[g_p].holoduke_on >= 0)
             {
@@ -2069,7 +2004,9 @@ uint8_t  parse(void)
                 j = cansee(g_sp->x,g_sp->y,g_sp->z-(TRAND&((32<<8)-1)),g_sp->sectnum,
                        s->x,s->y,s->z,s->sectnum);
                 if(j == 0)
+                {
                     s = &sprite[ps[g_p].i];
+                }
             }
             else s = &sprite[ps[g_p].i];
 
@@ -2132,15 +2069,7 @@ uint8_t  parse(void)
             insptr++;
             g_t[2] = 0;
             g_t[3] = 0;
-			// FIX_00093: fixed crashbugs in multiplayer (mine/blimp)
-			// This is the blimp bug.
-			// *.con code 1.3 and 1.4 are buggy when you try to blow up the 
-			// blimp in multiplayer. duke3d_w32 /q2 /m /v3 /l9
-			// This is because the con code gives a timeout value of 2048 
-			// as a action address instead of giving a real action address.
-			// We simply counter this specific con code bug by resetting 
-			// the action address to 0 when we get an address "2048":
-			g_t[4] = ((*insptr)==2048)?0:(*insptr);
+            g_t[4] = *insptr;
             insptr++;
             break;
 

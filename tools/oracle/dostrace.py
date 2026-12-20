@@ -24,16 +24,21 @@ With --replay, bytes 5 and 6 of the copy's demo, the volume and the level it pla
 FILE is copied into the copy as the file --demo names; --demo-file with --replay is a usage error.
 With --script FILE (1.5 only), the script dump of tools/trace/scriptlib.py is written to FILE at
 the first stop: the tables the CON compiler filled, read at the addresses of addr/1.5.json.
+With --frames TIC,TIC,... and --frames-out FILE, which go together, the frame of each TIC is
+taken as tools/oracle/frames.py says, and its line `TIC INDEXES PALETTE` written to FILE when the
+run has ended, so a run that dies leaves none. Both are refused with --version 1.3d, and so is a
+TIC not below --tics.
 
 addr/VERSION.json holds the link-time addresses of each EXE, found by disassembly (LE object
 bases: code 0x10000; data 0xd0000 / 0xc0000). head is the first bytes of domovethings(),
 head_operand the data address that follows them. preflip and flipped are playback()'s call to
 nextpage() and where it returns; rand is the state of the C library rand() (EXE 1.5 0xaa3ef,
 EXE 1.4 0xa927f, EXE 1.3D 0x9e875); keydown is KB_KeyDown[]. Those four, the clocks and
-lastvisinc serve the frame capture of tools/tracespike/dostrace.py only. 1.3D has no separate
-cloud clock and no KB_KeyDown[] entry. The 40 addresses from actorscrptr to labelcnt in
-addr/1.5.json are those of the tables of the script dump; docs/trace-format.md, section "Script
-dump", names for each the instruction of the EXE whose operand it is.
+lastvisinc serve the frame capture of tools/tracespike/dostrace.py and tools/oracle/frames.py
+only. 1.3D has no separate cloud clock and no KB_KeyDown[] entry. The 40 addresses from
+actorscrptr to labelcnt in addr/1.5.json are those of the tables of the script dump;
+docs/trace-format.md, section "Script dump", names for each the instruction of the EXE whose
+operand it is.
 """
 import argparse, json, mmap, os, re, shutil, signal, socket, struct, subprocess, sys, tempfile, time
 
@@ -41,6 +46,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'trace'))
 from tracelib import MAXSPRITES, HIT_MAGICS, HIT_SIZE, canon_ps, trace_line
 from scriptlib import SECTIONS, make, startup
+from frames import Capture
 
 VERSIONS = ('1.5', '1.4', '1.3d')
 CD_VERSIONS = ('1.5', '1.4')   # 1.5 checks for the Atomic CD, 1.4 for either disc
@@ -243,6 +249,7 @@ def trace_run(g, ram, a, link, deltas, counts, raw):
             raise SystemExit('stopped at %#x, expected %#x (tic %d)' % (eip, addr, tic))
 
     lines = []
+    capture = Capture(g, ram, A, stop_at)
     g.ok(b'Z1,' + bp_a + b',1')
     for tic in range(a.tics):
         stop_at(entry, tic)
@@ -259,11 +266,15 @@ def trace_run(g, ram, a, link, deltas, counts, raw):
             raw.write(struct.pack('<7I', link['magic'], seed, numsectors, numwalls, 1,
                                   a.tics - tic - 1, A['script']))
             raw.write(ps + spr + sec + wal + hit)
+        if tic in a.frames:
+            capture.hold(tic)
         g.ok(b'z1,' + bp_a + b',1')
         g.ok(b'Z1,' + bp_b + b',1')
         stop_at(entry + 1, tic)
         g.ok(b'z1,' + bp_b + b',1')
         g.ok(b'Z1,' + bp_a + b',1')
+        if tic in a.frames:
+            a.frame_lines.append(capture.frame(tic))
         if tic % 100 == 99:
             print('tic %d' % (tic + 1), file=sys.stderr)
     return lines
@@ -349,6 +360,9 @@ def main():
     ap.add_argument('--demo-file',
                     help="file copied into the install's copy as the file --demo names")
     ap.add_argument('--script', help='write the script dump of the first stop here (1.5 only)')
+    ap.add_argument('--frames',
+                    help='take the frame at the entry of each of these tics, TIC,TIC,...')
+    ap.add_argument('--frames-out', help='file the lines of --frames are written to')
     ap.add_argument('--raw', help='also write the raw state stream here (large; for debugging)')
     ap.add_argument('--boot', default=os.path.join(HERE, '..', '..', 'build', 'boot.img'),
                     help='boot floppy of tools/oracle/mkboot.sh (default build/boot.img)')
@@ -365,6 +379,16 @@ def main():
         ap.error('--demo-file and --replay exclude each other')
     if a.script and a.version != '1.5':
         ap.error('--script needs --version 1.5')
+    if (a.frames is None) != (a.frames_out is None):
+        ap.error('--frames and --frames-out go together')
+    if a.frames is not None and a.version == '1.3d':
+        ap.error('--frames needs --version 1.5 or 1.4')
+    if a.frames is not None and not re.fullmatch('[0-9]+(,[0-9]+)*', a.frames):
+        ap.error('--frames: not a list of tics: %s' % a.frames)
+    a.frames = {int(t) for t in a.frames.split(',')} if a.frames else set()
+    if a.frames and max(a.frames) >= a.tics:
+        ap.error('--frames: tic %d is not below --tics' % max(a.frames))
+    a.frame_lines = []
     a.deadline = time.time() + a.timeout
     for sig in (signal.SIGTERM, signal.SIGHUP):   # still clean up
         signal.signal(sig, lambda *_: sys.exit('dostrace: terminated'))
@@ -377,6 +401,9 @@ def main():
                 raw.close()
     with open(a.out, 'w') as f:
         f.write(''.join(line + '\n' for line in lines))
+    if a.frames_out is not None:
+        with open(a.frames_out, 'w') as f:
+            f.write(''.join(line + '\n' for line in a.frame_lines))
 
 
 if __name__ == '__main__':

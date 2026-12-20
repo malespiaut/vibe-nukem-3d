@@ -1057,3 +1057,15 @@ rows the table has today.
 **Not here:** the counts themselves; `tools/check/converge.txt`; another form of the file
 (one file for each row).
 
+**Settled after the author's report, before its review**, 2026-12-20, on the head `2caf642`
+of pull request 229:
+
+- The diff of `tools/check/converge.py` is the trial's: the docstring and the two comments
+  are the words above (the coordinator's reading of `git diff 5cf5a6b 2caf642`).
+- `self_test_late` has a third case now and its docstring names two. It becomes, word for
+  word, broken as the file needs: `Cases after self_test_in: braces in literals, the empty
+  line --count writes and a --count that ends with exit 2.` The author adds that in a commit
+  of its own with the merge that "Order" asks for; no other line changes.
+- The pull request's text says that the merge will come. Once it is made the text shows
+  the branch as it is.
+

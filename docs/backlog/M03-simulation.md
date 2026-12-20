@@ -3914,6 +3914,24 @@ coordinator on the author's head `4b8db97`, GCC 16.2.1.
   stays on the commit the branch was made from; `baseline.py --check`, `style.py --check`
   and `covered.py` take the merge base of the head.
 
+**Settled after the merge of pull request 227**, 2026-12-20, on the author's head `def48ab`.
+
+- The head is `4bddfd4` merged with `origin/master` at `cc86199`. git could not merge one
+  file by itself, `tools/check/converge.json`; the head has what `--count` writes there:
+  `actors.c` 18, `gamedef.c` 6, `global.c` 37, `player.c` 65, `premap.c` 61, `sector.c` 40. No
+  other file of the head differs from the tree `git merge-tree --write-tree` writes of the
+  two (the coordinator's check). The merge changed none of `gamedef.c`, `global.c`, `game.c`,
+  `script_word.c` and the allowlist.
+- Item 3 of "The change": the declaration with `loadfromgrouponly` is line 572 of
+  `Game/src/duke3d.h` on that head (577 before: five lines fewer stand above it since pull
+  request 227); `Game/src/global.c:128` is as said.
+- The command ends with `100% tests passed out of 170`: pull request 222 added one test. By
+  the author twice on `def48ab`: exit 0 in 252 and 191 seconds, each with `converge.py: the
+  counts of tools/check/converge.json hold` and `equal: 20 tables` (read by the coordinator
+  in the author's two logs). `licences.py` counts 365 files there.
+- `baseline.py --check`, `style.py --check` and `covered.py` take `cc86199`, the merge base
+  of that head.
+
 ## M3-18 Converge premap.c and global.c
 
 - Kind: fix
@@ -4220,10 +4238,12 @@ of that moment sleeps, under bash (`/bin/sh`) and under dash:
 | the step `record` runs | both | exit 1 at once | exit 1 at once | exit 1 at once |
 | `tracediff.py` runs | both | exit 1 once it ended | exit 1 once it ended | exit 1 once it ended |
 
-`TMPDIR` was empty after each. Where the shell died, the stand-in of `mkboot.sh` ran on.
+`TMPDIR` was empty after each. Where the shell died, the stand-in of `mkboot.sh` ran on
+(for HUP and TERM; "Seen by its first review" corrects it for INT under dash).
 
 The head comment of `tools/oracle/roundtrip.sh`, word for word, its lines broken as the file
-needs, a line of `#` alone between the two paragraphs:
+needs, a line of `#` alone between the two paragraphs ("Seen by its first review" adds one
+sentence to the second):
 
 "roundtrip.sh VERSION NAME: the port records the script of the own line NAME of
 tests/corpus.txt (tools/trace/record.py), the DOS EXE plays that file (dostrace.py
@@ -4269,6 +4289,109 @@ two comments and nothing else.
   logs): exit 0 in 180 and 132 seconds, `dos: 600 tics in 76s` and `in 65s`, `port:
   identical: 600 tics`, `identical: 600 tics`, the eight `ok` lines of `roundtrip_test.sh`.
   The breaks were made on `e2666a6`; the code they changed has the same bytes.
+
+**Seen by its first review**, 2026-12-20, pull request 226 on the head `4d59675`: REJECT on
+row 13 for one sentence of the head comment of `tools/oracle/roundtrip.sh`, which this issue
+gave word for word. The sentence promises what the tool should do and the code did not keep
+it: the code changes, and the comment gains one limit.
+
+The sentence: "From then on an exit sends TERM to the step that runs, waits for it and
+removes the directory, and HUP, INT or TERM makes the tool exit 1: at once while a step
+runs, once it has ended while tracediff.py runs." `step` starts its command with `&` and
+sets `pid=$!` in the next command. A signal between the two runs the `EXIT` trap with `pid`
+empty: the tool exits 1, and the step is sent no TERM, is not waited for and runs on.
+
+- The review held the shell at the return of the step's fork (`strace -e trace=clone -e
+  inject=clone:delay_exit=2000000:when=N`, N 5, 7 and 9 for `record`, `dos` and `port`;
+  stand-ins for `python3` and `mkboot.sh`, no emulator, no game file) and sent one signal
+  meanwhile: 18 runs of 18 (bash and dash, the three steps, HUP, INT, TERM) exit 1 with the
+  step never sent TERM and running on after the tool.
+- The coordinator made the same 18 runs on that head with the review's scripts: the same;
+  and after the `port` step the directory the tool had removed was there again 3.7 seconds
+  later, made by the step's stand-in as `port.py` makes the directory of `DN3D_KEEP_TRACES`.
+
+**The change of this round**, in `tools/oracle/roundtrip.sh` and in no other file:
+
+- The `EXIT` trap no longer reads a variable the script sets after the start of a step. It
+  reads `$!`, which the shell sets as it starts the step, and holds it against `waited`, the
+  step whose `wait` has returned.
+- The line `pid=` becomes `waited=`. Over it a comment, word for word: "The EXIT trap reads
+  $!, which the shell sets as it starts a step: a variable assigned after the start would be
+  empty for a signal between the two. waited is the step whose wait has returned."
+- In `cleanup`, the three lines after `trap '' HUP INT TERM` become:
+  `if [ "${!:-}" != "$waited" ]; then`,
+  `kill "$!" 2> /dev/null || true` and
+  `wait "$!" 2> /dev/null || true`.
+- In `step`: the line `pid=$!` goes; `wait "$pid" || status=$?` becomes
+  `wait "$!" || status=$?`; the line `pid=` becomes `waited=$!`.
+- The second paragraph of the head comment gains one sentence, after "once it has ended
+  while tracediff.py runs.", word for word: "A TERM that reaches a step before the shell's
+  child has started the step's program can be lost: the tool then exits 1 once the step has
+  ended by itself." No other word of the two head comments changes.
+- No new case of `roundtrip_test.sh` and no other line: see "Not tested" below.
+
+**Measured by the coordinator**, 2026-12-20, on a copy of the head's script with those
+lines, with the review's stand-ins and scripts (no emulator, no game file):
+
+- The held fork, the same 18 runs: exit 1, the step's stand-in noted its TERM and did not
+  run on, `TMPDIR` empty at the exit and 3.7 seconds later: 18 of 18.
+- The review's other runs made again: one signal at five moments (30 runs), at the two
+  edges and during the wait of the `EXIT` trap (18), and ignored at the start (12): each as
+  on the head. Under dash, INT while `mkboot.sh` runs kills the shell only once `mkboot.sh`
+  has ended, and under bash the run goes on to exit 0: the sentence under the table above,
+  "Where the shell died, the stand-in of `mkboot.sh` ran on", holds for HUP and TERM.
+- `${!:-}` is empty before the first step under `set -u`, in bash and in dash (one run of
+  each); `shellcheck` 0.12.0 has no finding on the copy.
+- The limit that stays. One HUP sent to the shell D microseconds after a mark that a second
+  copy writes on the line before the `&` of the `dos` step, D from 0 to 2900 by 100, six
+  runs each, no tracer. A late exit is: exit 1 only once the step had ended by itself, the
+  step having noted no TERM; in the other runs the tool exits 1 at once and the step was
+  stopped or never started.
+
+| Shell | Stand-in of `python3` | Runs | Late exits | Tool's exit after the signal |
+|---|---|---|---|---|
+| bash | a Python program that sleeps 250 ms | 180 | 13 | 314 to 317 ms |
+| dash | the same | 180 | 13 | 314 to 316 ms |
+| bash | the review's shell script, 250 ms | 180 | 14 | 264 to 266 ms |
+| dash | the same | 180 | 18 | 264 to 267 ms |
+
+- In every late exit the `EXIT` trap began within 2 ms of the signal (a mark the copy writes
+  as the trap begins) and D was 1500 or less: the trap ran at once and waited for the
+  step. `TMPDIR` was empty after each.
+- Where the TERM goes, read in a trace of the system calls of one late exit under bash
+  (`strace -f`; under the tracer 22 runs of 60 were late exits): the shell's child gets the
+  TERM between its fork and its `execve`, while it puts the signal handlers back; it sets a
+  handler of its own for TERM, sends itself the signal again, takes it in that handler and
+  goes on to `execve` the step's program 0.3 ms later, which runs to its end. The TERM is
+  lost in bash's child; no line of the script reaches it. Dash was not read.
+- The review took its late exits (6 of 108 for HUP on the head) for a signal that came
+  before `wait "$pid"` took hold. In the coordinator's late exits the trap had begun at
+  once; a trap that begins late was not seen, and the new sentence covers the one cause
+  that was.
+
+**Tested, not tested and the answer.**
+
+- Not tested by the acceptance command: the change of this round. No case of
+  `roundtrip_test.sh` reaches the start of a step: that needs the shell held at a fork,
+  which takes a tracer, and the tree's tests ask for none. The review judges it by the
+  held-fork runs; the break is the `EXIT` trap reading a variable set after the `&` line
+  again, which those runs show in 18 of 18.
+- Not tested either, seen by the review: `&& $2 == v` taken out of the `awk` line passes
+  `roundtrip_test.sh`. No line of `tests/corpus.txt` can show it while the one VERSION is
+  1.5 and every own line is of 1.5.
+- "Each case holds the reason too" ("Settled after the author's report") speaks of the
+  cases of `roundtrip_test.sh`. The case `test_demo_file` of `tools/trace/test_port.py`
+  holds exit 2, nothing on stdout and one line on stderr for its two refusals, and no
+  reason: it stays as it is.
+- The answer: one commit on the branch that changes `tools/oracle/roundtrip.sh` alone, as
+  above; no merge of `origin/master` (at `3872567` the branch merges without conflict, by
+  `git merge-tree`). The author shows in the pull request the held-fork runs before and
+  after the change, made with a script of its own that is not committed, runs the
+  acceptance command twice on the new head, and makes again the three breaks of
+  `roundtrip.sh` (the trap on the signals left out, the `EXIT` trap left out, a refusal left
+  out), which were made on `e2666a6`; the breaks of `port.py` and `record.py` stand, their
+  files having the same bytes. The pull request's text is written for the new head: the
+  sentence as it is now, and no history of the review.
 
 ## M3-24 The console questions of loadefs
 

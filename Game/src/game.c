@@ -7718,7 +7718,12 @@ void compilecons(void)
 
 	sprintf(userconfilename, "%s", confilename);
 
-   loadefs(userconfilename,mymembuf, 0);  
+   loadefs(userconfilename,mymembuf);
+   if( loadfromgrouponly )
+   {
+       printf("  * Writing defaults to current directory.\n");
+       loadefs(userconfilename,mymembuf);
+   }
 
 }
 
