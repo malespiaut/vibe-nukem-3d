@@ -209,6 +209,16 @@ class Status(unittest.TestCase):
         done = self.assert_exit(0, OWN)
         self.assertEqual(done.stdout, OWN + " equal\n")
 
+    def test_keep_exported(self):
+        # DN3D_KEEP_TRACES in the environment the test got does not reach status.py, which runs
+        # port.py: no DIR is made.
+        keep = os.path.join(os.path.dirname(self.tmp), "kept")
+        self.env["DN3D_KEEP_TRACES"] = keep
+        self.standin("equal")
+        self.write_status(FIRST + " equal", SECOND + " equal")
+        self.assert_exit(0, FIRST)
+        self.assertFalse(os.path.exists(keep), "a stand-in's lines were kept")
+
 
 if __name__ == "__main__":
     unittest.main()
