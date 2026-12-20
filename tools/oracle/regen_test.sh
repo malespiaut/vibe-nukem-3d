@@ -392,8 +392,8 @@ report check "$seen"
 corpus "rp/a 1.5 TRACE E1L1 5" "rp/a@E2L3 1.5 TRACE E2L3 7"
 start
 finish 0
-args_a=$(cat "$tmp"/up/* | grep -e '--map E1L1.MAP')
-args_r=$(cat "$tmp"/up/* | grep -e '--map E2L3.MAP')
+args_a=$(cat "$tmp"/up/* 2>/dev/null | grep -e '--map E1L1.MAP')
+args_r=$(cat "$tmp"/up/* 2>/dev/null | grep -e '--map E2L3.MAP')
 case $args_a in
     *--replay*) seen="$seen; --replay passed to rp/a" ;;
 esac
@@ -436,8 +436,8 @@ corpus "own/t 1.5 TRACE E1L1 5" "ow/b 1.5 TRACE E1L1 7"
 rm -f "$tmp/up.dmo"
 start --only o
 finish 0
-args_o=$(cat "$tmp"/up/* | grep -e '--tics 5 ')
-args_b=$(cat "$tmp"/up/* | grep -e '--tics 7 ')
+args_o=$(cat "$tmp"/up/* 2>/dev/null | grep -e '--tics 5 ')
+args_b=$(cat "$tmp"/up/* 2>/dev/null | grep -e '--tics 7 ')
 case $args_o in
     *--replay*) seen="$seen; --replay passed to own/t" ;;
 esac
@@ -475,7 +475,7 @@ report own "$seen"
 # trace differs writes no frames in either mode and leaves the trace alone; --check without
 # --frames passes neither option.
 corpus "fr/a 1.5 TRACE E1L1 5" "fr/b 1.5 TRACE E1L2 7" "fr/c 1.5 TRACE E1L3 6"
-mkdir -p "$tree/tests/traces/fr" || exit 2
+mkdir -p "$tree/tests/traces/fr" "$tree/tests/frames/fr" || exit 2
 for t in a:5 b:7 c:6; do
     UP=$tmp/once TMPDIR=$tmp/once python3 "$tree/tools/oracle/dostrace.py" --demo TRACE \
         --tics "${t#*:}" --out "$tree/tests/traces/fr/${t%:*}.trace" || exit 2
@@ -489,11 +489,18 @@ traces() {
 traces >"$tmp/traces"
 seen=
 
+# finish_kept WANT: finish WANT, with what seen held before it kept.
+finish_kept() {
+    kept=$seen
+    finish "$1"
+    seen="$kept$seen"
+}
+
 # frames_out WANT LINE...: exit status WANT, stdout the LINEs, the traces untouched.
 frames_out() {
     want=$1
     shift
-    finish "$want"
+    finish_kept "$want"
     printf '%s\n' "$@" >"$tmp/want"
     if ! cmp -s "$tmp/want" "$tmp/out"; then
         seen="$seen; stdout: $(excerpt "$tmp/out")"
@@ -507,11 +514,11 @@ frames_out() {
 start --frames
 frames_out 0 "fr/a: identical: 5 tics" "fr/a: frames written: 2" \
     "fr/c: identical: 6 tics" "fr/c: frames written: 1"
-if [ "$(cat "$tmp"/up/* | wc -l)" -ne 2 ] || grep -q E1L2 "$tmp"/up/*; then
-    seen="$seen; runs: $(cat "$tmp"/up/* | tr '\n' '|')"
+if [ "$(cat "$tmp"/up/* 2>/dev/null | wc -l)" -ne 2 ] || grep -q E1L2 "$tmp"/up/* 2>/dev/null; then
+    seen="$seen; runs: $(cat "$tmp"/up/* 2>/dev/null | tr '\n' '|')"
 fi
 for t in "E1L1:1,3:1" "E1L3:2:2"; do
-    run=$(cat "$tmp"/up/* | grep -e "--map ${t%%:*}.MAP")
+    run=$(cat "$tmp"/up/* 2>/dev/null | grep -e "--map ${t%%:*}.MAP")
     tics=${t#*:}
     case $run in
         *" --frames ${tics%:*} --frames-out $tmp/rtmp/"*"/${t##*:}.frames"*) ;;
@@ -519,9 +526,9 @@ for t in "E1L1:1,3:1" "E1L3:2:2"; do
     esac
 done
 printf '1 00000001 00000013\n3 00000003 00000033\n' >"$tmp/want"
-cmp -s "$tmp/want" "$fa" || seen="$seen; fr/a.txt: $(excerpt "$fa")"
+cmp -s "$tmp/want" "$fa" || seen="$seen; fr/a.txt: $(excerpt "$fa" 2>/dev/null)"
 printf '2 00000002 00000023\n' >"$tmp/want"
-cmp -s "$tmp/want" "$fc" || seen="$seen; fr/c.txt: $(excerpt "$fc")"
+cmp -s "$tmp/want" "$fc" || seen="$seen; fr/c.txt: $(excerpt "$fc" 2>/dev/null)"
 if [ -e "$tree/tests/frames/fr/b.txt" ]; then
     seen="$seen; fr/b.txt written"
 fi
@@ -530,18 +537,17 @@ start --check --frames
 frames_out 0 "fr/a: identical: 5 tics" "fr/a: frames identical: 2" \
     "fr/c: identical: 6 tics" "fr/c: frames identical: 1"
 
-cp "$fa" "$tmp/fa" || exit 2
 printf '1 00000001 00000013\n3 00000004 00000033\n' >"$fa"
 start --frames --check
 frames_out 1 "fr/a: identical: 5 tics" "fr/a: frames: first difference at frame 1, tic 3: indexes" \
     "fr/c: identical: 6 tics" "fr/c: frames identical: 1"
 printf '1 00000001 00000013\n' >"$fa"
-rm "$fc"
+rm -f "$fc"
 start --check --frames
 frames_out 1 "fr/a: identical: 5 tics" \
     "fr/a: frames: equal for 1 frames, then lengths differ: 1 vs 2" \
     "fr/c: identical: 6 tics" "fr/c: no committed frames"
-cp "$tmp/fa" "$fa" || exit 2
+printf '1 00000001 00000013\n3 00000003 00000033\n' >"$fa" || exit 2
 
 # Four refused lists: exit 2, one line naming the line of the list, no run.
 cp "$tree/tests/frames.txt" "$tmp/list" || exit 2
@@ -550,7 +556,7 @@ for bad in "fr/a 1 9:3 fields, expected 2" "fr/x 1:no line of tests/corpus.txt i
     cp "$tmp/list" "$tree/tests/frames.txt" || exit 2
     printf '%s\n' "${bad%%:*}" >>"$tree/tests/frames.txt" || exit 2
     start --check --frames
-    finish 2
+    finish_kept 2
     if [ "$(cat "$tmp/err")" != "regen.sh: tests/frames.txt:6: ${bad#*:}" ]; then
         seen="$seen; stderr: $(excerpt "$tmp/err")"
     fi
@@ -564,7 +570,7 @@ cp "$tmp/list" "$tree/tests/frames.txt" || exit 2
 sed 's/^2 seed=.*/2 seed=ffffffff/' "$tree/tests/traces/fr/a.trace" >"$tmp/a.trace" || exit 2
 cp "$tmp/a.trace" "$tree/tests/traces/fr/a.trace" || exit 2
 traces >"$tmp/traces"
-rm "$fa"
+rm -f "$fa"
 for mode in --frames:written --check:identical; do
     start --frames "${mode%:*}"
     frames_out 1 "fr/a: first divergence at tic 2: seed differ" \
@@ -577,11 +583,11 @@ done
 
 # --check without --frames: three runs, neither option.
 start --check
-finish 1
-case $(cat "$tmp"/up/* | wc -l):$(cat "$tmp"/up/*) in
+finish_kept 1
+case $(cat "$tmp"/up/* 2>/dev/null | wc -l):$(cat "$tmp"/up/* 2>/dev/null) in
     3:*--frames*) seen="$seen; --frames passed without --frames" ;;
     3:*) ;;
-    *) seen="$seen; runs: $(cat "$tmp"/up/*)" ;;
+    *) seen="$seen; runs: $(cat "$tmp"/up/* 2>/dev/null)" ;;
 esac
 report frames "$seen"
 
