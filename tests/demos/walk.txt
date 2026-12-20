@@ -3,6 +3,9 @@ volume 0
 level 0
 skill 2
 name DUKE
+# ud.m_ffire starts as 1 (RECON: CONFIG.C:292) and the port has no switch for it, so a
+# recording says 1.
+ffire 1
 
 tic 60                                  # stand
 tic 100 fvel=350 svel=1230              # walk: vel 40 at the start angle, 422

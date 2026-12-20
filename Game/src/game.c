@@ -26,6 +26,7 @@ Prepared for public release: 03/21/2003 - Charlie Wiederhold, 3D Realms
 
 #include "plat_file.h"
 #include "plat_clock.h"
+#include "plat_script.h"
 #ifdef PLATFORM_WIN32
   #include <windows.h>
 #endif
@@ -790,7 +791,20 @@ void faketimerhandler()
 
      if( !CONSOLE_IsActive())
      {
-        getinput(myconnectindex);
+        // DN3D_INPUT: the next record of the file, in place of getinput
+        struct plat_script_input next = {0};
+        if (plat_script_next(&next))
+        {
+            loc.avel = next.avel;
+            loc.horz = next.horz;
+            loc.fvel = next.fvel;
+            loc.svel = next.svel;
+            loc.bits = next.bits;
+        }
+        else
+        {
+            getinput(myconnectindex);
+        }
      }
 
      avgfvel += loc.fvel; // x

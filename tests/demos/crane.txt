@@ -4,6 +4,9 @@ volume 3
 level 8
 skill 2
 name DUKE
+# ud.m_ffire starts as 1 (RECON: CONFIG.C:292) and the port has no switch for it, so a
+# recording says 1.
+ffire 1
 
 tic 35                                  # fall into the water
 tic 10 bits=1                           # jump, bit 0: back on the surface
