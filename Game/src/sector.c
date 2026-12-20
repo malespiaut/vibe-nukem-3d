@@ -882,13 +882,7 @@ void operatesectors(short sn,short ii)
                 i = nextspritestat[i];
             }
 			
-            //Why would this ever be -1?
-			if(i < 0)
-			{
-				return;
-			}//FIXME: CRASH HERE (the "l = sector[SECT].lotag&0x8000; " code)
-
-            l = sector[SECT].lotag&0x8000; 
+            l = sector[SPRITE_AT(i).sectnum].lotag&0x8000;
 
             if(j >= 0)
             {
@@ -2737,6 +2731,10 @@ void cheatkeys(short snum)
                     sb_snum |= 1<<19;
                     p->weapon_pos = -9;
                 }
+                // j is 0xffffffff when no weapon key is down and 12 to 14 when bits 8 to 11 of the
+                // input hold 13 to 15. EXE 1.5 0x5e8f2 reads gotweapon[j] with a 32-bit address;
+                // 0x5e8fa and 0x5e912 send j above 11 to 0x5eaf3, where this guard sends it too:
+                // the read decides nothing.
                 else if(j < MAX_WEAPONS && p->gotweapon[j] && p->curr_weapon != j ) switch(j)
                 {
                     case KNEE_WEAPON:

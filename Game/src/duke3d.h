@@ -580,6 +580,30 @@ extern int32_t movefifoend[MAXPLAYERS];
 extern int32_t ototalclock;
 
 extern int32_t *animateptr[MAXANIMATES], animategoal[MAXANIMATES];
+
+// EXE 1.5 links palette[] directly before sprite[] (0x2255a4 + 768 = 0x2258a4) and
+// animategoal[] directly before hittype[] (0xf0788 + 256 = 0xf0888). The DOS record of
+// hittype[] has 71 bytes, so hittype[-1].floorz (offset 19) and .ceilingz (offset 23) are
+// animategoal[51] and [52].
+#define HITTYPE_DOS_BYTES 71
+#define HITTYPE_M1_INDEX(offset) \
+    ((sizeof(animategoal) - HITTYPE_DOS_BYTES + (offset)) / sizeof(animategoal[0]))
+#define HITTYPE_M1_FLOORZ (animategoal[HITTYPE_M1_INDEX(19)])
+#define HITTYPE_M1_CEILINGZ (animategoal[HITTYPE_M1_INDEX(23)])
+_Static_assert(sizeof(spritetype) == 44, "spritetype is 44 bytes");
+_Static_assert(sizeof(palette) == 768, "palette is 768 bytes");
+_Static_assert(sizeof(animategoal) == 256, "animategoal is 256 bytes");
+_Static_assert((sizeof(animategoal) - HITTYPE_DOS_BYTES + 19) % sizeof(animategoal[0]) == 0,
+               "floorz of hittype[-1] is a whole entry of animategoal");
+
+static inline spritetype sprite_m1(void)
+{
+    spritetype s;
+    memcpy(&s, palette + sizeof(palette) - sizeof(spritetype), sizeof(spritetype));
+    return s;
+}
+
+#define SPRITE_AT(n) ((n) == -1 ? sprite_m1() : sprite[n])
 extern int32_t animatevel[MAXANIMATES];
 // extern int32_t oanimateval[MAXANIMATES];
 extern short neartagsector, neartagwall, neartagsprite;
