@@ -4307,8 +4307,10 @@ branch starts from, exits 1 with `Game/src/sector.c: warnings 85 -> 99` and a la
 starts `baseline: worse than`. AGENTS.md section 6 allows the 14 that the lines made equal to
 the source bring, where the issue names the file and the counts: `sector.c` 85 before, 99
 after, the 14 listed above. The pull request shows the tool's output and exit status as they
-are and does not call the check passed. No other file's count rises and no function becomes
-longer than it is.
+are and does not call the check passed. No other file's count rises, and the count of long
+functions stays 123: two functions that are over the limit already grow by two lines each,
+`checkhitwall` by declarations the source has and `cheatkeys` by the two comments this text
+gives ("Settled").
 
 **Tested by the acceptance command**, each thing singly and what then fails (the
 coordinator's trial; "the line" is the `grep -x` of the command):
@@ -4356,6 +4358,30 @@ compile; the other builds.
 `Engine`, `Platform`, `tools`, `tests` and `CMakeLists.txt` against the trial's base prints
 nothing); `converge.py Game/src/sector.c` ends `14 not allowed, 3 allowed` on it, and the trial's
 patch applies. The counts of tests are the tree's: M5-02, in work, adds three.
+
+**Settled after the author's report, before its review** (pull request 242 on the head
+`05b7944`, base `591bf51`), 2026-12-20:
+
+- The diff of the pull request is the coordinator's trial apart from the line breaks of the
+  comment of step 6, which this text leaves to the author: five lines where the trial had
+  six, so the two lines of that comment that `master` has are written again with the new
+  breaks. The diff has 25 lines added and 18 removed where "Measured by the coordinator" has
+  24 and 16. The words of the two comments are those of steps 5 and 6.
+- "The warnings" said that no function becomes longer than it is. That was false as written
+  and is corrected there: `checkhitwall` has 239 lines where it had 237 and `cheatkeys` 482
+  where it had 480 (`baseline.py --print` on `591bf51` and on `05b7944`, the coordinator's
+  runs). What AGENTS.md section 9 and `baseline.py` hold is the number of long functions:
+  123 on both.
+- The comment of step 6 and the `bug` line of the allowlist, "0x5e8fa and 0x5e912 send j
+  above 11 to 0x5eaf3": read by the coordinator in the 1.5 EXE. 0x5e8f2 compares the byte
+  `gotweapon[j]` with 0 and 0x5e8fa jumps to 0x5eaf3 when it is 0; 0x5e909 jumps there when
+  `j` is `curr_weapon`, which a `j` above 11 is not; 0x5e90f compares `j` with 11 and 0x5e912
+  jumps there when it is above. So a `j` above 11 arrives at 0x5eaf3 whatever the byte holds,
+  by 0x5e8fa when it is 0 and by 0x5e912 when it is not: the sentence speaks of the two jumps
+  together and does not say that 0x5e8fa tests `j`.
+- The failing run on the base prints no line of `converge.py`: `grep -x` prints a line only
+  when it matches. The last line, `14 not allowed, 3 allowed`, is seen by running the tool
+  alone on that tree.
 
 ## M3-17 Converge gamedef.c
 
