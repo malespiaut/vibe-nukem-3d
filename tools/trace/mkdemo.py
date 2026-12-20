@@ -261,6 +261,16 @@ def script_path(root, name):
     return os.path.join(root, "tests", "demos", name[len("own/"):] + ".txt")
 
 
+def config_path(root, name):
+    """The configuration file the corpus line name plays with: for an own line, root/tests/demos/
+    and the rest of the name with .cfg when that file exists; else tools/oracle/duke3d.cfg."""
+    if name.startswith("own/"):
+        path = script_path(root, name)[:-len(".txt")] + ".cfg"
+        if os.path.isfile(path):
+            return path
+    return os.path.join(root, "tools", "oracle", "duke3d.cfg")
+
+
 def script_error(path, error):
     """The line that says why the script at path gave no demo: Refused, OSError, UnicodeError."""
     if isinstance(error, Refused):

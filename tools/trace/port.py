@@ -21,6 +21,8 @@ read from the directory port.py was started in. Stops the port when its trace ha
 line's TICS lines and it has not exited 5 seconds later, after 600 seconds, or on TERM, HUP or
 INT, and removes the directory. Compares the first TICS lines with tests/traces/NAME.trace; a
 tic the port did not reach differs.
+For an own line that has the file tests/demos/ and the rest of the name with .cfg, duke3d.cfg is a
+copy of that file (mkdemo.config_path), not of tools/oracle/duke3d.cfg.
 
 DN3D_KEEP_TRACES=DIR, set and not empty: before the comparison, whatever it finds, the lines the
 port wrote (complete lines, at most TICS) are written to DIR/NAME.trace, each with its newline,
@@ -150,11 +152,11 @@ def demo_file(name, path):
         usage_error("%s: %s" % (path, e.strerror))
 
 
-def run_port(exe, install, demo, replay_map, made, tics, tmp):
+def run_port(exe, install, demo, replay_map, made, config, tics, tmp):
     """The complete lines the port wrote in tmp, at most tics of them.
 
     replay_map is None, or the map the copy of the demo is made to play. made is None, or the
-    bytes of the demo, written in tmp.
+    bytes of the demo, written in tmp. config is the file copied to tmp/duke3d.cfg.
     [] without starting the port when a signal came before; a signal while it runs stops it.
     """
     demo_file = demo.lower()
@@ -169,8 +171,7 @@ def run_port(exe, install, demo, replay_map, made, tics, tmp):
         os.symlink(os.path.join(install, demo), os.path.join(tmp, demo_file))
     else:
         copy_replay(os.path.join(install, demo), os.path.join(tmp, demo_file), replay_map)
-    shutil.copyfile(os.path.join(ROOT, "tools", "oracle", "duke3d.cfg"),
-                    os.path.join(tmp, "duke3d.cfg"))
+    shutil.copyfile(config, os.path.join(tmp, "duke3d.cfg"))
     trace = os.path.join(tmp, "port.trace")
     if stopped:
         return []
@@ -278,7 +279,8 @@ def main(argv):
     tmp = tempfile.mkdtemp(prefix="port-")
     try:
         install = os.path.join(gamefiles, "1.5", "c-drive", "DUKE3D")
-        port = run_port(exe, install, demo, replay_map, made, tics, tmp)
+        config = mkdemo.config_path(ROOT, a.name)
+        port = run_port(exe, install, demo, replay_map, made, config, tics, tmp)
         if hasattr(signal, "pthread_sigmask"):
             signal.pthread_sigmask(signal.SIG_BLOCK, STOP_SIGNALS)
         if stopped:

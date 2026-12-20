@@ -28,6 +28,7 @@ With --frames TIC,TIC,... and --frames-out FILE, which go together, the frame of
 taken as tools/oracle/frames.py says, and its line `TIC INDEXES PALETTE` written to FILE when the
 run has ended, so a run that dies leaves none. Both are refused with --version 1.3d, and so is a
 TIC not below --tics.
+With --cfg FILE, FILE is copied as DUKE3D.CFG in place of the duke3d.cfg beside this file.
 
 addr/VERSION.json holds the link-time addresses of each EXE, found by disassembly (LE object
 bases: code 0x10000; data 0xd0000 / 0xc0000). head is the first bytes of domovethings(),
@@ -299,7 +300,7 @@ def prepare(a, tmp):
     src = os.path.join(a.gamefiles, a.version, 'c-drive', 'DUKE3D')
     cdrive = os.path.join(tmp, 'c')
     shutil.copytree(src, os.path.join(cdrive, 'DUKE3D'))
-    shutil.copyfile(os.path.join(HERE, 'duke3d.cfg'), os.path.join(cdrive, 'DUKE3D', 'DUKE3D.CFG'))
+    shutil.copyfile(a.cfg, os.path.join(cdrive, 'DUKE3D', 'DUKE3D.CFG'))
     if a.grpcon:   # the EXE reads GAME.CON and USER.CON beside it before the GRP's own
         for name in ('GAME.CON', 'USER.CON'):
             with open(os.path.join(cdrive, 'DUKE3D', name), 'wb') as f:
@@ -357,6 +358,8 @@ def main():
                     help="replace GAME.CON and USER.CON of the install's copy by the GRP's own")
     ap.add_argument('--replay', action='store_true',
                     help="make the copy's demo play --map: bytes 5 and 6 set from it")
+    ap.add_argument('--cfg', default=os.path.join(HERE, 'duke3d.cfg'),
+                    help="file copied into the install's copy as DUKE3D.CFG")
     ap.add_argument('--demo-file',
                     help="file copied into the install's copy as the file --demo names")
     ap.add_argument('--script', help='write the script dump of the first stop here (1.5 only)')

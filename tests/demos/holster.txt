@@ -1,0 +1,14 @@
+# One player on E1L1, 260 tics: lower the weapon and raise it again (input bit 19, twice). The
+# line plays with tests/demos/holster.cfg, Messages = 0: ud.fta_on is 0, and FTA then shows
+# nothing (RECON: GAME.C:2082).
+volume 0
+level 0
+skill 2
+name DUKE
+ffire 1
+
+tic 60
+tic 2 bits=524288
+tic 60
+tic 2 bits=524288
+tic 136

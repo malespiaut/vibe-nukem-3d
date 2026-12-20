@@ -133,3 +133,4 @@
 own/walk 1.5 WALK.DMO E1L1 600
 own/holo 1.5 HOLO.DMO E1L8 171
 own/crane 1.5 CRANE.DMO E4L9 572
+own/holster 1.5 HOLSTER.DMO E1L1 260
