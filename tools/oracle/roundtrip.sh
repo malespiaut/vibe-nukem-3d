@@ -6,7 +6,9 @@
 # (port.py NAME --demo-file), and tracediff.py compares the DOS trace with the port's. TICS, DEMO
 # and MAP come from the corpus line. Prints the line of mkboot.sh --check, one line for each of the
 # three steps, the last its tool printed, then what tracediff.py prints. Makes build/boot.img with
-# mkboot.sh when it is missing, which prints a line of its own first.
+# mkboot.sh when it is missing, which prints a line of its own first. The EXE and the port play
+# with the same configuration: tests/demos/ and the rest of NAME with .cfg when that file exists,
+# else tools/oracle/duke3d.cfg.
 #
 # Exit 0 when the two traces are identical and each step succeeds; 1 when they differ or a step
 # fails, port.py failing also where the port's trace is not tests/traces/NAME.trace; 2 with one line
@@ -43,6 +45,10 @@ MAP=$2
 TICS=$3
 [ -n "${DN3D_GAMEFILES:-}" ] || refuse "DN3D_GAMEFILES is not set"
 [ -f "$ROOT/build/duke3d" ] || refuse "build/duke3d is missing"
+
+# The file port.py copies for this line (mkdemo.config_path): the EXE gets the same.
+CFG=$ROOT/tests/demos/${NAME#own/}.cfg
+[ -f "$CFG" ] || CFG=$ROOT/tools/oracle/duke3d.cfg
 
 (
     cd "$ROOT"
@@ -86,7 +92,7 @@ step() {
 step record python3 -B "$ROOT/tools/trace/record.py" "$ROOT/tests/demos/${NAME#own/}.txt" \
     "$TMP/demo.dmo" || exit 1
 step dos python3 -B "$ROOT/tools/oracle/dostrace.py" --version "$VERSION" --map "$MAP.MAP" \
-    --demo "$DEMO" --demo-file "$TMP/demo.dmo" --tics "$TICS" --timeout 1800 \
+    --demo "$DEMO" --demo-file "$TMP/demo.dmo" --cfg "$CFG" --tics "$TICS" --timeout 1800 \
     --boot "$ROOT/build/boot.img" --out "$TMP/dos.trace" || exit 1
 port_status=0
 step port env DN3D_KEEP_TRACES="$TMP/keep" python3 -B "$ROOT/tools/trace/port.py" "$NAME" \

@@ -256,6 +256,37 @@ class Shipped(unittest.TestCase):
                 self.assertTrue(remade == shipped, name + " is not made again")
 
 
+class Config(unittest.TestCase):
+    def test_default(self):
+        """No file for a shipped line, nor for an own line without a .cfg."""
+        with tempfile.TemporaryDirectory(prefix="test_mkdemo-") as root:
+            want = os.path.join(root, "tools", "oracle", "duke3d.cfg")
+            self.assertEqual(mkdemo.config_path(root, "1.5/demo1"), want)
+            self.assertEqual(mkdemo.config_path(root, "own/t"), want)
+
+    def test_own(self):
+        with tempfile.TemporaryDirectory(prefix="test_mkdemo-") as root:
+            os.makedirs(os.path.join(root, "tests", "demos"))
+            path = os.path.join(root, "tests", "demos", "t.cfg")
+            open(path, "w").close()
+            self.assertEqual(mkdemo.config_path(root, "own/t"), path)
+            self.assertNotEqual(mkdemo.config_path(root, "1.5/t"), path)
+
+    def test_committed(self):
+        """Each committed .cfg is the oracle's file with one line added: Messages = 0."""
+        root = os.path.dirname(os.path.dirname(HERE))
+        with open(mkdemo.config_path(root, "1.5/demo1")) as f:
+            base = f.read().splitlines()
+        demos = os.path.join(root, "tests", "demos")
+        names = [n for n in sorted(os.listdir(demos)) if n.endswith(".cfg")]
+        self.assertTrue(names)
+        for name in names:
+            with self.subTest(name), open(os.path.join(demos, name)) as f:
+                lines = f.read().splitlines()
+            lines.remove("Messages = 0")
+            self.assertEqual(lines, base)
+
+
 class Command(unittest.TestCase):
     def setUp(self):
         top = tempfile.TemporaryDirectory(prefix="test_mkdemo-")

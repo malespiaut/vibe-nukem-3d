@@ -130,7 +130,8 @@ def play_port(a, install, demo, tmp):
     os.mkdir(run)
     dump = os.path.join(tmp, "port.dump")
     os.environ["DN3D_SCRIPT"] = dump
-    port.run_port(exe, install, demo, None, None, 1, run)
+    config = os.path.join(ROOT, "tools", "oracle", "duke3d.cfg")
+    port.run_port(exe, install, demo, None, None, config, 1, run)
     return read_dump(dump, want)
 
 

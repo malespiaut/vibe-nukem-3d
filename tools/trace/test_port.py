@@ -100,6 +100,14 @@ with open("t.dmo", "rb") as f:
         sys.exit(1)
 """ + PLAY
 
+# Exits at once unless duke3d.cfg of its directory is the text of tests/demos/t.cfg; else PLAY.
+CFG_FILE = """
+import sys
+with open("duke3d.cfg") as f:
+    if f.read() != "Messages = 0\\n":
+        sys.exit(1)
+""" + PLAY
+
 # Writes the TICS lines of TRACE with 0 put before the seed of the last: a play that diverges.
 DIVERGED = """
 import os
@@ -324,6 +332,17 @@ class Port(unittest.TestCase):
             self.assertEqual(len(err.splitlines()), 1, err)
         self.assertFalse(os.path.exists(self.pidfile), "the stand-in started")
         self.assertEqual(os.listdir(self.tmp), [])
+
+    def test_own_cfg(self):
+        """The copy of tests/demos/t.cfg is the port's duke3d.cfg, not the oracle's."""
+        made = mkdemo.demo_from_script(self.own_tree(OWN_SCRIPT))
+        with open(os.path.join(self.tree, "tests", "demos", "t.cfg"), "w") as f:
+            f.write("Messages = 0\n")
+        self.standin(CFG_FILE, made=made)
+        self.start(os.path.join(self.cwd, "gamefiles"), name=OWN)
+        out, _ = self.proc.communicate(timeout=WAIT_S)
+        self.assertEqual(out, "identical: %d tics\n" % self.tics)
+        self.assertEqual(self.proc.returncode, 0)
 
     def test_own_refused(self):
         self.own_tree("tic 0\n")

@@ -68,7 +68,8 @@ trap 'exit 130' HUP INT TERM
 tree=$tmp/tree
 mkdir -p "$tree/tools/oracle" "$tree/tests/traces/check" "$tree/build" "$tmp/gamefiles" \
     "$tmp/rtmp" || exit 2
-cp "$ROOT/tools/oracle/regen.sh" "$ROOT/tools/oracle/frames.py" "$tree/tools/oracle/" || exit 2
+cp "$ROOT/tools/oracle/regen.sh" "$ROOT/tools/oracle/frames.py" "$ROOT/tools/oracle/duke3d.cfg" \
+    "$tree/tools/oracle/" || exit 2
 if [ -e "$ROOT/tools/oracle/regen.py" ]; then
     cp "$ROOT/tools/oracle/regen.py" "$tree/tools/oracle/" || exit 2
 else
@@ -93,7 +94,8 @@ EOF
 # does. SLEEP lasts 60 s, and it and its child ignore HUP, INT and TERM; WAIT lasts 60 s; FAIL
 # fails after 1 s with two lines on stderr; SILENT fails after 1 s with none; TRACE writes TICS
 # lines to --out and, with --frames, `TIC 0000000T 000000T3` for each tic to --frames-out. It
-# copies the file of --demo-file, when given, to $UP.dmo. Like dostrace.py
+# copies the file of --demo-file, when given, to $UP.dmo and that of --cfg to $UP.cfg. Like
+# dostrace.py
 # with its emulator, it kills its child when it ends.
 cat >"$tree/tools/oracle/dostrace.py" <<'EOF' || exit 2
 import os, shutil, signal, sys, time
@@ -101,6 +103,8 @@ arg = dict(zip(sys.argv[1::2], sys.argv[2::2]))
 demo = arg['--demo']
 if '--demo-file' in arg:
     shutil.copyfile(arg['--demo-file'], os.environ['UP'] + '.dmo')
+if '--cfg' in arg:
+    shutil.copyfile(arg['--cfg'], os.environ['UP'] + '.cfg')
 if demo == 'SLEEP':
     for s in (signal.SIGHUP, signal.SIGINT, signal.SIGTERM):
         signal.signal(s, signal.SIG_IGN)
@@ -427,13 +431,14 @@ report replay "$seen"
 
 # own: a corpus of two lines, the first made from tests/demos/t.txt. Its run gets --demo-file
 # with the bytes mkdemo.py makes of the script and no --replay, the other run neither; its trace
-# is what its stand-in wrote. Then the script `tic 0`: exit 2 and one line naming it.
+# is what its stand-in wrote. Both get --cfg: tools/oracle/duke3d.cfg, and for own/t the file
+# tests/demos/t.cfg once it exists. Then the script `tic 0`: exit 2 and one line naming it.
 mkdir -p "$tree/tests/demos" || exit 2
 printf 'skill 2\ntic 5 fvel=3\n' >"$tree/tests/demos/t.txt" || exit 2
 python3 "$tree/tools/trace/mkdemo.py" "$tree/tests/demos/t.txt" "$tmp/want_own.dmo" \
     >/dev/null || exit 2
 corpus "own/t 1.5 TRACE E1L1 5" "ow/b 1.5 TRACE E1L1 7"
-rm -f "$tmp/up.dmo"
+rm -f "$tmp/up.dmo" "$tmp/up.cfg"
 start --only o
 finish 0
 args_o=$(cat "$tmp"/up/* 2>/dev/null | grep -e '--tics 5 ')
@@ -454,6 +459,17 @@ fi
 if ! cmp -s "$tmp/want_rp/a" "$tree/tests/traces/own/t.trace"; then
     seen="$seen; own/t.trace is not what its stand-in wrote"
 fi
+if ! cmp -s "$tmp/up.cfg" "$tree/tools/oracle/duke3d.cfg"; then
+    seen="$seen; own/t without t.cfg: --cfg is not tools/oracle/duke3d.cfg"
+fi
+printf 'Messages = 0\n' >"$tree/tests/demos/t.cfg" || exit 2
+rm -f "$tmp/up.cfg"
+start --only own/t
+finish 0
+if ! cmp -s "$tmp/up.cfg" "$tree/tests/demos/t.cfg"; then
+    seen="$seen; own/t with t.cfg: --cfg is not tests/demos/t.cfg"
+fi
+rm -f "$tree/tests/demos/t.cfg"
 written=$seen
 printf 'tic 0\n' >"$tree/tests/demos/t.txt" || exit 2
 start --only own/
