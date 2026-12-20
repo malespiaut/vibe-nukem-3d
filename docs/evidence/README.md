@@ -369,7 +369,8 @@ Causes, each confirmed by changing the scratch build and comparing again:
 5. DEMO3 tic 2000, pixel (240,129): a translucent floor sprite, tile 672 (14x32, 448 bytes). The EXE calls `thline` (0xb6350)
    with the same arguments as the scratch build. The last texel of the span is index 452, past the end of the tile. DOS reads 255
    there (transparent), the scratch build reads 0. The value depends on what the art cache holds after the tile, not on the
-   drawing code. Left as it is.
+   drawing code. Left as it is. Seen again on 2026-12-20 at DEMO1 tic 2200 (tile 1226, row 159, columns 48 to 55), where two
+   runs of the EXE itself gave two pictures (`docs/backlog/M05-drawing.md`, M5-01 and M5-07).
 
 6. 1.4 DEMO2, tic 2100, the chaingun firing: 2321 pixels. `displayweapon` moves the gun by `1-(rand()&3)` and its flashes by
    `rand()&7` (2003: `PLAYER.C:1524-1547`). This is the C library's `rand()`, not `krand()`, and its state depends on how many

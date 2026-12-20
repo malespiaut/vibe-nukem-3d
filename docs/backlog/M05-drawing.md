@@ -128,12 +128,13 @@ M5-17, frames with keys come with the screens that need them (M5-13).
    `python3 -m unittest discover -s tools/oracle -p test_*.py`.
 6. `tests/frames.txt`: two comment lines, `# NAME TIC: one frame of the DOS EXE,
    tests/frames/NAME.txt (tools/oracle/regen.sh --frames).` and `# TIC is the number of the
-   trace line at whose domovethings() entry the frame is taken.`, then 95 lines `NAME TIC`:
-   `1.5/demo1` at tics 20 + 40k for k = 0 to 67 and at 200, 600, 1000, 1400, 1800, 2000, 2200,
-   2600 and 2680 (77 lines); `1.5/demo2` at 200, 600, 1000, 1400, 1800, 2200, 2600, 3000, 3400
-   and 3800 (10); `1.5/demo3` at 200, 600, 1000, 1400, 1800, 2200, 2600 and 3000 (8). Every tic is
-   below the corpus's 2706, 3936 and 3237.
-7. `tests/frames/1.5/demo1.txt`, `demo2.txt`, `demo3.txt`: 77, 10 and 8 lines, written by
+   trace line at whose domovethings() entry the frame is taken.`, then 94 lines `NAME TIC`:
+   `1.5/demo1` at tics 20 + 40k for k = 0 to 67 and at 200, 600, 1000, 1400, 1800, 2000, 2600
+   and 2680 (76 lines); `1.5/demo2` at 200, 600, 1000, 1400, 1800, 2200, 2600, 3000, 3400 and
+   3800 (10); `1.5/demo3` at 200, 600, 1000, 1400, 1800, 2200, 2600 and 3000 (8). Every tic is
+   below the corpus's 2706, 3936 and 3237. Tic 2200 of `1.5/demo1` was in the list and left it
+   ("Settled after the author's report").
+7. `tests/frames/1.5/demo1.txt`, `demo2.txt`, `demo3.txt`: 76, 10 and 8 lines, written by
    `sh tools/oracle/regen.sh --frames`. Checksums are not game data.
 8. A third field (keys) is refused by the list. What a frame with keys is called is for M5-13 and
    M5-17. Nothing in `.github/` or `tools/ci-runner/` changes ("Not here").
@@ -143,7 +144,7 @@ each 8 lowercase hex digits, the form `plat_frame.c` writes. TIC is the trace li
 counted from 0, at whose entry the frame was taken: the frame shows the state after that tic's
 `domovethings()`. The port counts the other way, tics begun from 1 (`Game/src/trace.c:430`,
 `plat_frame_tic(tic)` after `tic++`), so its line for the same picture says TIC + 1; M5-02
-writes TIC as this file does or maps (open question below). The 95 frames are drawn with the
+writes TIC as this file does or maps (open question below). The 94 frames are drawn with the
 clock on a boundary, `lastvisinc` 0, the second redraw, and the state of `rand()` 1 before it:
 the port's side must do the same for the lines to be equal.
 
@@ -210,7 +211,7 @@ by the drafting agent on the spike, each seen to fail the command, each undone):
   lines that have frames taken out (a run for the line without frames, with options). The
   rule for a run whose trace differs is the author's to break, once each way: its frames
   written all the same; its trace written in the writing mode.
-- The 95 lines: one checksum of `tests/frames/1.5/demo3.txt` changed, `1.5/demo3: frames:
+- The lines of the list: one checksum of `tests/frames/1.5/demo3.txt` changed, `1.5/demo3: frames:
   first difference at frame 2, tic 1000: indexes`, exit 1, 180 s; the tic 1400 of `1.5/demo3` in
   `tests/frames.txt` changed to 1401, `1.5/demo3: frames: first difference at frame 3, tic 1401:
   tic and indexes`, exit 1, 147 s.
@@ -271,6 +272,56 @@ the runner image (`tools/ci-runner/` is the coordinator's).
   nothing. Who sees it again keeps that run's trace (`dostrace.py --out`) and says whether a
   run without capture shows it too.
 
+**Settled after the author's report, before its pull request.** The list had 95 lines, 77 of
+`1.5/demo1`, tic 2200 among them; the counts 95, 77 and 87 in the measured paragraphs above
+are of that list. The author's writing run gave `2200 f83a3b2c` for that frame and its later
+runs `2200 b689a111`. Measured by the author, 2026-12-20, each run of DEMO1 to tic 2200
+with its trace equal to the committed one, at most two emulators of its own at once:
+
+- The two pictures differ on row 159, columns 48 to 55, and nowhere else. With the sprites
+  hidden one at a time, sprite 170 alone changes those pixels: a floor sprite, tile 1226,
+  56 by 64, 3584 bytes.
+- The EXE draws it with one texel read at byte 3584 + 45 from the start of the tile's data:
+  past its end, in what the engine's cache placed after the tile. In the 14 runs that
+  logged it the byte was 255 and the frame `b689a111`; the tile lay at different addresses,
+  with three different tiles after it.
+- That byte set to each value from 0 to 255, the frame drawn again with the state of
+  `rand()` held: 255 alone gives `b689a111`, nine values give `f83a3b2c`, the others 34
+  further checksums. Of the eight columns after the tile, filled one at a time, the first
+  alone changes a pixel, and in it byte 45 alone; the 1024 bytes before the tile, filled,
+  change none.
+- No clock and no count of frames decides it. In every run `visibility` was 32 and
+  `lastvisinc` 8836 after both redraws and the state of `rand()` 1 before them; the map has
+  no cloud ceiling. With no frame drawn between tics 2199 and 2200, 4 of 19 runs gave
+  `f83a3b2c`;
+  with tics 2198 to 2200 run back to back, 1 of 6; with several frames drawn, none. Two
+  runs with the same last picture before the tic gave the two results.
+- The other 94 lines: each equals its line of the writing run with no frame drawn between
+  the tic before and the capture, and with three drawn (DEMO1's 76, DEMO2's 10, DEMO3's 8).
+- Its reading of the source, not followed instruction by instruction: the tile is loaded at
+  `KEN: ENGINE.C:3793`; a width that is no power of two is scaled to the next one
+  (`3800-3806`); the span is drawn by `mhline` or `thline` (`4207`, `4210`; `KEN:
+  A.ASM:1243`, `1365`), whose rounding at the edge reaches column 56 of 56.
+
+This is cause 5 of evidence 1c (DEMO3 tic 2000, tile 672), which M5-07 owns, with one thing
+new: two runs of the EXE itself give two pictures. Decided by the coordinator:
+
+- Tic 2200 of `1.5/demo1` leaves the list: 94 lines. A frame the EXE does not repeat is no
+  reference. It comes back in M5-07 with the pixels that depend on the read.
+- The capture keeps its five steps. A step that wrote the byte would write into the data
+  of the tile that lies after, which the frame may draw as well.
+- The author takes the line out of `tests/frames.txt`, writes `tests/frames/1.5/demo1.txt`
+  again with `regen.sh --frames`, shows that its 76 lines are the lines it had, and runs
+  the acceptance command on that state. The probe it measured with is not committed.
+- Not tested, and not asked here: that none of the 94 frames reads past a tile under
+  another layout of the cache. Drawing more or fewer frames changed none of them, and the
+  layout is not a matter of that alone. Whoever sees `regen.sh --check --frames` give
+  another checksum for a listed frame in a run whose trace is identical keeps the line and
+  reports it; such a frame leaves the list only with its pixels and its tile shown, as
+  here.
+- Not decided: which byte the runs that gave `f83a3b2c` held. No run that logged the byte
+  gave that checksum: the link rests on the 256 values written, not on a run left alone.
+
 ## M5-02 Frame test on the port, and the EXE's rand()
 
 - Kind: non-simulation
@@ -291,7 +342,7 @@ the runner image (`tools/ci-runner/` is the coordinator's).
 - `tests/selfframes.txt` and its label go.
 
 Known since M5-01 was brought to standard (2026-12-20). The lists of `tests/frames.txt` are
-M5-01's own, 77, 10 and 8 frames of the three demos: the tics of the 27 and 68 frames of
+M5-01's own, 76, 10 and 8 frames of the three demos: the tics of the 27 and 68 frames of
 evidence 1c were never kept, so "13 of the first 27 equal" names frames that list does not
 have and is measured again when this issue is brought to standard. TIC in
 `tests/frames/NAME.txt` is the number of the trace line, from 0; `plat_frame` writes tics
@@ -380,6 +431,20 @@ On DOS a read past the end of a tile returns what the art cache holds there (evi
 a fixed value. `tests/frames/NAME.txt` may carry, after a frame's checksums, the list of pixels that
 depend on such a read; the frame test compares all other pixels. The list for that frame holds that
 one pixel. Adding a pixel to a list needs the EXE address of the read in the pull request.
+
+Known since M5-01 (2026-12-20), measured by its author: 1.5 DEMO1 tic 2200, row 159, columns
+48 to 55, depends on one byte read 45 bytes past the 3584 of tile 1226 (a floor sprite, 56
+by 64, sprite 170). There two runs of the EXE itself gave two pictures; with the byte 255,
+as every run that logged it had it, the frame's indexes are `b689a111`. The frame left the
+list of M5-01 and comes back here with its pixels. For whoever brings this issue to standard:
+
+- A checksum cannot leave pixels out: the list of pixels must change what both sides sum,
+  the EXE's side in `tools/oracle/frames.py` and the port's in `plat_frame.c`.
+- A way to find such a frame without waiting for two runs to differ: write the bytes after
+  each tile the frame draws and take the frame again, as the author did for one tile.
+- In the author's guest `waloff` was at linear 0x3e44a4 and `gotpic` + 70 at 0x3e21ea (its
+  offsets of load: data 0x1ce000, code 0x1e7000); neither is in
+  `tools/oracle/addr/1.5.json`.
 
 ## M5-08 Main menu with its seven entries
 
