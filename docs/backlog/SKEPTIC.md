@@ -474,6 +474,20 @@ Notes: <observations that are not on the list>
   checked" with that reason and is no case of row 19. A control run that leaves `git status
   --porcelain` empty does not take "clean" from the tree a break is then made in. (Pull
   request 229.)
+- Where the answer to a `REJECT` changes only files that no build compiles and no test of
+  CTest starts or reads (shown by `git grep` of their names over `CMakeLists.txt`, `tests/`
+  and the tools the tests start), steps 3 and 4 are not run again on the new head: the
+  first round's runs and checksums stand, said under "Not checked"; the acceptance command
+  and what it starts are run again. A sentence that states a limit (what can be lost, and
+  what then happens) is held by runs that reach the limit: plain runs aimed at the moment,
+  counted, with the cause read in a trace of the system calls for some of them; a held run
+  cannot reach a limit that lies after the hold. The return of a `wait` is held as a fork is
+  (`strace -e trace=wait4 -e inject=wait4:delay_exit=2000000:when=K`, K read in a trace of a
+  whole run, and `sh -x` to show what the trap read). `strace -f` splits a call into
+  `<unfinished ...>` and `resumed`: a pattern of a script takes both. After the merge the
+  tree of the squash commit is held against the tree `git merge-tree --write-tree` wrote
+  for `origin/master` and `head` (`git rev-parse <commit>^{tree}`). (Pull request 226,
+  second round.)
 - The rules do not change under a running skeptic: it reads them at the commit it was given.
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.

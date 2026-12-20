@@ -4790,6 +4790,37 @@ lines, with the review's stand-ins and scripts (no emulator, no game file):
   files having the same bytes. The pull request's text is written for the new head: the
   sentence as it is now, and no history of the review.
 
+**Seen by its second review** (pull request 226 on the head `8484fc9`, accepted and merged as
+`4c05b4a`), 2026-12-20: nothing against the change. The command by the coordinator on
+`master` at `4c05b4a`: exit 0 twice, in 96 and 97 seconds, `git status` clean and
+`TMPDIR` empty after each.
+
+- The limit the comment states is reached by plain runs alone: a held run cannot reach it,
+  the child having started the program. Of 1080 runs of the review with one signal aimed at
+  the start of a step (a stand-in tree, bash and dash, no tracer) none left a step alive
+  after the tool; 30 exited late (exit 1, 264 to 314 ms after the signal with a step of 250
+  ms, the step noting no TERM). Read in traces for HUP at the `dos` step: in 14 of 15 late
+  exits the shell's `kill` reaches the child before its `execve` of the step returns; in
+  one the review's pattern missed a line the tracer had split.
+- After a lost TERM the tool waits for the step to end by itself: for the `dos` step that
+  is at most the 1800 seconds `roundtrip.sh` gives `dostrace.py`. The head comment says the
+  tool then exits 1 once the step has ended.
+- Between the return of a step's `wait` and `waited=$!` the trap sends TERM to a pid that
+  is already reaped: 6 held runs (the `dos` step, both shells), exit 1, `port` not started,
+  `TMPDIR` empty. Not seen: a pid given again between two steps, which would make `$!`
+  equal `waited` while a step runs; the `record` and `port` steps held at their `wait`.
+- Not seen: the real `record.py`, `dostrace.py` and `port.py` at the start of a step, and
+  a late exit with the emulator (stand-ins only); a signal sent to `roundtrip_test.sh`
+  itself.
+- The table of late exits under "Measured by the coordinator" (13, 13, 14 and 18 of 180)
+  was not made again: such counts follow the machine's load and the mark aimed from.
+- "The answer" above asks the author to make again three breaks of `roundtrip.sh` and
+  leaves out the break of one tic, which `roundtrip.sh` judges too: the review made it on
+  the head (`port: first divergence at tic 301`, exit 1).
+- A note on the text: its `git diff --stat origin/master -- tests` is empty against the
+  merge base and not against the `origin/master` of the review. A text names the commit it
+  compares with.
+
 ## M3-24 The console questions of loadefs
 
 - Kind: fix
