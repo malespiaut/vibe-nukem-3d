@@ -468,6 +468,12 @@ Notes: <observations that are not on the list>
   the issue's row holds that line, is a note. One sentence that many allowlist lines share
   is read by its letter on each line. A `git fetch` that fails on the network is run again:
   it is no result. (Pull request 225.)
+- Where rows 2, 3 and 22 are judged by the diff, `tools/check/baseline.py --check` is not run
+  either: it configures a build directory of the game, and it measures files under
+  `Engine/src/` and `Game/src/`, none of which such a diff touches. It goes under "Not
+  checked" with that reason and is no case of row 19. A control run that leaves `git status
+  --porcelain` empty does not take "clean" from the tree a break is then made in. (Pull
+  request 229.)
 - The rules do not change under a running skeptic: it reads them at the commit it was given.
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.

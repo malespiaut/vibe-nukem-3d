@@ -1081,3 +1081,15 @@ commit on the docstring of `self_test_late`.
   passed`, `converge.py: the counts of tools/check/converge.json hold`, `style: not worse
   than` with `8cd199a`, `licences: no finding in 371 files`; `git status` clean after each.
 
+**Seen by its review** (pull request 229, accepted and merged as `ef94ea0`), 2026-12-20:
+nothing against the change. The command by the coordinator on `master` at `ef94ea0`: exit 0
+in 1 second, the same four lines, `git status` clean.
+
+- Not tested by the command: the line of the new case that puts the table back to one row.
+  With it blanked `--self-test` passes, since the case after it ends with exit 2 under
+  either table.
+- Seen with git 2.56.1 alone (`git merge-file` on each pair of neighbouring rows, and one
+  `git merge` in a throwaway repository of the review): GitHub's own merge of two such pull
+  requests was not seen. A branch that adds or removes a row of the table can still
+  conflict with a neighbour's change of a count.
+
