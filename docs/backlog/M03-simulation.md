@@ -3281,7 +3281,7 @@ Commit 2, `FIX_00023` and `FIX_00039`:
 | `G/premap.c:526` | `p->auto_aim          = 2;` | goes | none |
 | `G/funct.h:201` | `extern short aim(spritetype *s,short aang, short auto_aim);` | `extern short aim(spritetype *s,short aang);` | `FUNCT.H:169` |
 | `G/player.c:210` | `short aim(spritetype *s,short aang, short auto_aim)` | `short aim(spritetype *s,short aang)` | `PLAYER.C:212` |
-| `G/player.c:236-245` and the `}` before `return j;` (`311`) | `FIX_00015` comment, `if((auto_aim && nHostForceDisableAutoaim == 0)\|\| ud.playing_demo_rev == ...)`, its comment and `{` | go; the `for` loop stays, one tab deeper than the source | `PLAYER.C:243-308` |
+| `G/player.c:236-245` and the `}` before `return j;` (`312`) | `FIX_00015` comment, `if((auto_aim && nHostForceDisableAutoaim == 0)\|\| ud.playing_demo_rev == ...)`, its comment and `{` | go; the `for` loop stays, one tab deeper than the source | `PLAYER.C:243-308` |
 | `G/player.c:504`, `733`, `821`, `1002`, `1093` | `aim( s, AUTO_AIM_ANGLE, ps[p].auto_aim!= 0 )` (`504`), `ps[p].auto_aim==2` (the others), `aim( s, 48, ps[p].auto_aim==2)` (`821`) | `aim( s, AUTO_AIM_ANGLE )`, `aim( s, 48 )` | `PLAYER.C:511`, `777`, `866`, `1067`, `1162` |
 | `G/player.c:1853-1864` | `FIX_00039` block: `if( ACTION(gamefunc_Auto_Aim) && nHostForceDisableAutoaim == 0) { ud.auto_aim++; ... CONTROL_ClearAction(gamefunc_Auto_Aim); }` | goes | none |
 | `G/player.c:1881` | `loc.bits \|=   (ud.auto_aim==2)<<6; // ...` | `loc.bits \|=   ACTION(gamefunc_Look_Left)<<6;` | `PLAYER.C:2553` |
@@ -3409,7 +3409,8 @@ request 213 merged (a local merge, never pushed) and the four changes of the spi
   (7 of 7) pass, since a demo of 117 takes the old branch.
 - `player_struct.weaponautoswitch` put back at the end of the record: the build fails
   (`static assertion failed: "player_struct size: LP64 and LLP64"`); converge passes.
-- `uint32_t interface_toggle_flag` put back: the build fails on both offset checks.
+- `uint32_t interface_toggle_flag` put back: the build fails on both offset checks and on
+  the size check.
 - `interface_toggle_flag` stored 0 where the source stores 1 (`G/sector.c:2462`):
   `converge.py --check` fails (`41 not allowed, committed 40`); `ctest -L own` passes 7 of 7, so
   the corpus lines of `own/` do not see it (the full corpus was not run with this break).
@@ -3472,6 +3473,28 @@ trial patches on `0fca494` and read the lines again. No other number of this tex
 that pull request adds 24 lines to `Game/src/duke3d.h` after line 582, below every line
 cited here, and changes `Game/src/game.c` line for line. A branch made before the merge
 merges `origin/master` before it runs the command.
+
+**Settled after the author's report, before its review**, 2026-12-20, on its head `9488215`
+(four commits and two merges of `origin/master`, the last at `138074a`).
+
+- The brace of the `if` taken out of `aim` is line 312 of `G/player.c`; 311 closes the `for`.
+  The table said 311; the author took out the right one.
+- `RECON: PLAYER.C:3347` and `3364` are the comments `// look_left` and `// look_right`,
+  outside the bodies the table names. They do not come: `converge.py` compares no comment.
+- The two calls of `aim` (`G/player.c:493`, `722`) keep the tabs the tree has. White space
+  is no hunk.
+- The break of `uint32_t interface_toggle_flag` fails the size check too.
+- Bases. The branch holds pull requests 217, 215 and 221. `baseline.py --check`, `style.py
+  --check` and `covered.py` take the merge base, `138074a`: `covered.py` then names the
+  eleven lines of this issue and no other, and `baseline.py --check` exits 0. Against
+  `962c11b`, which the branch was made from, they also name what pull request 217 brought:
+  `actors.c:1500`, and `Game/src/actors.c: warnings 233 -> 234`. The failing run of the
+  unchanged tree is on `962c11b`, with the two `sector.c` lines as the command had them
+  then (2465, 2468): it stops at `actors.c:132`, before either is read.
+- The command on that head, by the author, twice: exit 0. Both runs: 272, 272, 4911, 17943,
+  375915 and 2461 plays of the six lines, in the command's order, and `100% tests passed
+  out of 169` (read by the coordinator in the author's two logs). The plays under
+  "Measured" are of the corpus before pull requests 213 and 214 added to it.
 
 ## M3-13 Map load leaves memory as the original does
 
