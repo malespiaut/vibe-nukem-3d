@@ -68,7 +68,7 @@ target_include_directories(trace SYSTEM PRIVATE ${NEW_C_INCLUDES})
 # The platform layer names nothing of the engine or the game.
 add_library(plat STATIC Platform/src/plat_frame.c Platform/src/plat_file.c Platform/src/plat_path.c
             Platform/src/plat_clock.c Platform/src/plat_input.c Platform/src/plat_video.c
-            Platform/src/plat_sha1.c)
+            Platform/src/plat_sha1.c Platform/src/plat_script.c)
 set_target_properties(plat PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
 # The platform layer's calls of SDL. plat names no SDL.
 add_library(plat_sdl STATIC Platform/src/plat_host_sdl.c)
@@ -116,6 +116,14 @@ set_target_properties(test_plat_frame PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTION
 target_link_libraries(test_plat_frame PRIVATE plat)
 add_test(NAME plat_frame COMMAND test_plat_frame ${CMAKE_BINARY_DIR}/plat_frame.txt)
 set_tests_properties(plat_frame PROPERTIES LABELS unit)
+
+# DN3D_INPUT: a file of records the test makes, then no variable.
+add_executable(test_plat_script tests/unit/test_plat_script.c)
+set_target_properties(test_plat_script PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
+target_link_libraries(test_plat_script PRIVATE plat)
+add_test(NAME plat_script COMMAND test_plat_script ${CMAKE_BINARY_DIR}/plat_script.bin)
+add_test(NAME plat_script_none COMMAND test_plat_script none)
+set_tests_properties(plat_script plat_script_none PROPERTIES LABELS unit)
 
 add_executable(test_plat_file tests/unit/test_plat_file.c)
 set_target_properties(test_plat_file PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
@@ -341,5 +349,18 @@ foreach(LINE IN LISTS OWN)
              COMMAND python3 tools/trace/status.py ${NAME} --exe $<TARGET_FILE:duke3d>
              WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
     set_tests_properties(trace_${NAME} PROPERTIES LABELS own)
+    # The file the port records from the script is the file mkdemo.py makes of it.
+    string(REGEX REPLACE "^own/" "" SCRIPT "${NAME}")
+    add_test(NAME record_bytes_${NAME}
+             COMMAND python3 tools/trace/record.py tests/demos/${SCRIPT}.txt --same
+                     --exe $<TARGET_FILE:duke3d>
+             WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+    set_tests_properties(record_bytes_${NAME} PROPERTIES LABELS own)
 endforeach()
+
+# The port plays a demo of version 117 and no other.
+add_test(NAME demo_version
+         COMMAND python3 tests/unit/test_demo_version.py $<TARGET_FILE:duke3d>
+         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+set_tests_properties(demo_version PROPERTIES LABELS own)
 endif()

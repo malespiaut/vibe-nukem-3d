@@ -249,6 +249,11 @@ one fresh skeptic per round.
 | M3-03 demos for actors.c | 204 | accept | second round, the same skeptic resumed on an answer in one file: the `BASE HEAD` form refuses again, seen by a whole run and by a stand-in for the plays. Two single changes at the call of `judge` pass the self-test, as the issue says under "Not tested by it". `origin/master` moved twice in `docs/` during the round. On `master` the command exits 0 in 656 s (the coordinator's run) |
 | M11-10 baseline.py --fell and --zero | 207 | accept | first round. The author had stopped on an acceptance command that could not pass, the coordinator's mistake in one pattern, corrected before the pull request. The review found that a trace test reads `baseline.py` through an import of `status.py` and judged row 2 by runs; `origin/master` moved with code (204) and `merged` was made again. One change beyond the list survives: the worktree of BASE left in `TMPDIR`. On `master` the command exits 0 in 4 s (the coordinator's run) |
 | M3-09 script addresses on the link base | 208 | accept | first round, 15 breaks, each failing. The review stopped on a usage limit and was resumed a week later in the same skeptic; `origin/master` had moved with code (204, 207) and `merged` was made again. Author and review each wrote a script to keep the port's traces of the 124 lines of 1.5 for row 3: no tool of the tree keeps them. On `master` the command exits 0 in 463 s (the coordinator's run) |
+| M3-04 IFMOVING | 214 | accept | first round, nothing. Nine breaks killed; one trace of the port per corpus line from base and head: 121 the same bytes, the five the issue names differ. `baseline.py --check` exits 1 by the three warnings the issue names, and the review held the rise against the issue, not against the tool's exit. `master` moved in `docs/` under it: the merged tree stood. The author's proof table was shown on the commit before the branch's merge of `master`; the review made it again on the head |
+| M3-11 demo format | 213 | reject | row 13, one sentence: the docstring of an exception in `record.py` says it covers a file that differs, and that case raises nothing. Everything else held: 33 breaks of listed things killed, 126 traces the same bytes, signals at ten moments. Notes settled in the issue: a comment that fails for a skill of 4, three things no test sees, a test that leaves its port under TERM (M11-14) |
+| M11-13 kept traces | 215 | reject | row 13, two comments of `test_port.py`, the issue the cause of both: a reason for a line of the test that holds for other tests of the command and not for the one it stands in, and "no file is made" of a run that makes a file and removes it. Everything else held: six breaks of listed things and four of the author killed, the 126 kept traces the same bytes as those of the base, on two runs and in `merged`. Three notes became parts of the answer or an issue: `test_term` no longer stopped a run without the variable; `test_status.py` hands the variable on (M11-15) |
+| M3-11 demo format | 213 | accept | second round, the same skeptic resumed on an answer that changed comments and docstrings of one file; the code of the two heads compared without them is the same. The four reworded sentences held against the port (ten skills recorded, four names). `origin/master` moved twice in `docs/` during the round: `merged` stood. One judgement: "unless a signal came" read as an exception, not as a claim about every signal |
+| M3-05 movefallers | 217 | accept | first round, nothing. Three breaks killed, 126 traces of the port the same bytes on base and head, the one new warning the one the issue names. `origin/master` moved with code under the review: `merged` was made and run again. The brief carried one sentence of another pull request's diff; the skeptic read it for what it could mean and said so |
 | M2-07 clock | 183 | reject | rows 21 and 13, the issue the cause of both: a test value it left open fails west of Greenwich ("in every time zone"), and a line number it told a comment to cite moved by the change's own include. 27 breaks killed, 123 traces equal on both trees |
 | M2-07 clock | 183 | accept | second round, nothing; 24 breaks killed, 123 traces equal on both trees, the clock test under 599 time zones. One judgement: a timed run shown on an earlier commit counted, the port's code bytes being the same |
 | M1-13 covered lines | 185 | accept | nothing; 21 breaks killed, the three data checks made by hand, each of 123 ports ends by itself with its lines. `master` moved with code after the verdict: merged tree made and run again. Notes: what `INT` does, a table that M2-07 moved |
@@ -314,7 +319,18 @@ one fresh skeptic per round.
   at `df` before it starts an agent.
 - A skeptic's own reproducer started as a background job of its shell has `INT` ignored from
   the start. The brief says so.
+- An agent stops only the processes it started. A drafting agent that cleaned up at the end
+  of its work killed `duke3d` processes by name and by number; they were the ports of an
+  author's test run, which lost 8 of 129 tests. Every brief now says: never `pkill` or
+  `killall` by name, and no kill of a process whose command line does not name your own
+  directories.
 - An author can stop without handing in. One did, with three commits and no push; it was resumed.
+- A reason an issue gives for a line of a test is held against the command: which of its
+  calls runs that test, and with which environment. One was true of the 129 trace tests and
+  false for the test it was written into (pull request 215).
+- A brief made from an earlier one by replacing whole lines keeps what stands inside a
+  line that was not replaced. One sentence on the diff of pull request 214 reached the
+  reviews of 217 and 221. The generator of a brief now checks the words of the old diff too.
 - A squash merge can land between a skeptic's last fetch and its merge. The commits in between
   were rule and backlog commits only; the coordinator runs the acceptance command on the merged
   `master` after every merge.

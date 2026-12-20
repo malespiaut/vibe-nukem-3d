@@ -44,14 +44,19 @@ citation contradicts is row 13; the others are ignored.
    what the issue itself makes checkable ("DEMO1 equal up to tic 1816": tic 1815 differs). The list
    may grow later. It never shrinks.
 3. **Run on `base`:** the acceptance command and the trace tests that exist
-   (`ctest -L "retail|retail14|retail13|replay|own|selfframes"`). Keep the port's trace files.
+   (`ctest -L "retail|retail14|retail13|replay|own|selfframes"`; a label no test has yet runs
+   nothing). Keep the port's trace files.
    A command whose tool the change itself adds fails on `base` by construction: record it and
    conclude nothing. The tests of label `replay` may be run apart with `-j8`, as M1-27 runs
    them: one after the other the 120 take about eleven minutes.
 4. **Run on `head`:** the acceptance command twice, the same trace tests (one that is a part of
    the acceptance command has been run by it), every build directory
    the tree knows (`build`, `build-clang`, `build-uchar`, `build-mingw`; `build-clang` is made
-   by `cmake -B build-clang -S . -DCMAKE_C_COMPILER=clang`, as M3-01's command makes it, and a
+   by `cmake -B build-clang -S . -DCMAKE_C_COMPILER=clang`, as M3-01's command makes it;
+   `build-mingw` by `cmake -B build-mingw -S . -DCMAKE_SYSTEM_NAME=Windows
+   -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++`, as
+   M2-20's command makes it, and there `ctest -L unit` runs under Wine with `DN3D_GAMEFILES`
+   unset; a
    directory that nothing of `head` says how to make goes under "Not checked"), and every
    checker that
    exists: `tools/backlog/check.py`, `tools/check/baseline.py --check`, `converge.py --check` (after
@@ -259,6 +264,12 @@ Notes: <observations that are not on the list>
 - Under `Traces: unchanged` row 5 is judged by `status.py --check`, by the status file being
   the base's, and by the trace tests (pull request 199). `status.py --check` reads the form
   of the file: a changed tic passes it, and the replay test of that line fails.
+- A proof table of a fix (the lines of `port.py` before and after) that the text shows on a
+  commit before the branch's merge of `origin/master` is a run the issue does not ask for,
+  unless the issue names it: the skeptic makes the table on `head` itself. A review does not
+  run `status.py --write`: each line of `tests/corpus-status.txt` is held by its trace test,
+  their set and order by `status.py --check`. `wineserver -k` exits 1 when no server is left
+  under the prefix: not a failure. (Pull request 214.)
 - A tool that a command starts can leave things of its own. After a run stopped by a signal,
   look in `TMPDIR` and at the processes, and delete what is left (pull request 199: a hang-up
   to the group left the copy of the install that `dostrace.py` makes, 713 MB). What the issue
@@ -357,6 +368,34 @@ Notes: <observations that are not on the list>
   network, not through `mutate.py`, and the review asks the address no more often than the
   command's own runs need (`head` from a clean tree, each `merged`), plus one copy for what
   it reads by hand, kept until the verdict. (Pull request 201.)
+- When a reason to reject is in hand before `merged` has been run, `merged` is not run: the
+  verdict says so under row 22, and the round that follows runs it. An emulator limit of a
+  brief is held before the part of a command that starts emulators: the skeptic may stop its
+  own run there and continue it, or run the parts in order with one environment, and says
+  which. A script that a tool accepts and the issue's list of refusals leaves out is ground
+  the issue does not describe. An older comment that heads a block the diff extends is read
+  in its place: it is made false only when what it says of the thing it names no longer
+  holds. A test that starts the port and handles no signal falls under no row: a note, and
+  the coordinator gives it an owner. `frames_1.5/demo1` fails in `build-clang` on `master`
+  until M5-02, which owns it: a note. (Pull request 213.)
+- A comment is read in its place: words that hold for another call or test of the command
+  and not for the code they stand on are contradicted (row 13). The bound for a sentence of
+  the issue with two readings covers the sentence word for word; a comment that says it
+  with more words is read by its own letter. Where a brief gives one scratch worktree and
+  the parts that judge a break, that stands for `mutate.py`. A thing that "Settled" adds to
+  what a test looks at is broken as a listed thing. A change that takes an existing case
+  off a path it ran before (a test that now always sets a variable) is a note for the
+  coordinator, who settles it in the issue. (Pull request 215.)
+- "X unless Y" in a comment or docstring states an exception: it says nothing of what
+  the tool does once Y, and a stretch where Y goes unnoticed does not contradict it. A
+  process the skeptic started is its own whatever its command line names: it may stop and
+  continue it. When `origin/master` moved more than once, the files of step 9 are those of
+  `git diff --name-only` from the commit `merged` was made from. (Pull request 213, second
+  round.)
+- A count of tests an issue gives is the head's: in `merged` it grows by what
+  `origin/master` added, and the exit status judges. White space the issue asks for and no
+  part of its command holds is read in the diff. `gh pr review` and `gh pr merge` are run
+  without a pipe, so that their status is seen. (Pull request 217.)
 - The rules do not change under a running skeptic: it reads them at the commit it was given.
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.
