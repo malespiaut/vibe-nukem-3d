@@ -2667,6 +2667,11 @@ agent diagnosed it on `1f6cf41` with a spike, never pushed; the coordinator ran 
 on `d18054b`. No file this text cites changed between the two commits. A spike proves a
 design: the author writes the change from this text and runs its own commands.
 
+Since `5ac2f9e` (M3-09), merged after these runs, `G/game.c` has one more line near its top:
+every line number of `G/game.c` in this text is one higher there. The `exit` of `G/trace.c`
+is at line 441 there, and the labels `unit|retail|replay|own` hold 163 tests, 169 with this
+change.
+
 **What the tree has**, at `d18054b`. `G/` is `Game/src/`, `RECON:` is `build/refs/recon`.
 
 Recording:
