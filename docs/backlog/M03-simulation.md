@@ -3607,7 +3607,7 @@ original bug that needs explicit code. End: what the hunk is after this issue.
 | 22 | parse | 80522778489f1631 | third argument `0` of `FTA` | 4 | stays, no reason | 11165 |
 | 23 | parsecommand | a7cbb2a50efaa866 | `readfromGRP` parameter of `parsecommand` | 4 | goes | 5239 |
 | 24 | parsecommand | 63a2f65039234d48 | `tw` an i32 for a u8; `origtptr` declared apart | 1 | goes; `origtptr` stays `type` (c828e654) | 5242 |
-| 25 | parsecommand | e5d038dec48000f1 | %ld printed %d (%hd) | 1 | stays `type` (e5d038de) | 5268 |
+| 25 | parsecommand | e5d038dec48000f1 | %ld printed %d; the third argument, which no conversion prints, left out | 1 | the argument comes back; the `%d` stays `type` (6b56a822) | 5268 |
 | 26 | parsecommand | 771e5d8a849b7a2b | %ld printed %d (%hd) | 1 | stays `type` (771e5d8a) | 5295 |
 | 27 | parsecommand | c2ddd0036191d7bf | %ld printed %d (%hd) | 1 | stays `type` (c2ddd003) | 5310 |
 | 28 | parsecommand | b7d91ccc31403442 | %ld printed %d (%hd) | 1 | stays `type` (b7d91ccc) | 5335 |
@@ -3658,7 +3658,7 @@ original bug that needs explicit code. End: what the hunk is after this issue.
 | 73 | transnum | ee80d5a4664ead84 | cast `(const u8 *)` of `tempbuf` in `strcmp` | 1 | goes | 5215 |
 | 74 | transnum | dce947c84b8a02c3 | %ld printed %d (%hd) | 1 | stays `type` (dce947c8) | 5226 |
 | 75 | transword | cd17beeea1b7dde2 | cast `(const u8 *)` of `tempbuf` in `strcmp` | 1 | goes | 5156 |
-| 76 | transword | f7ec34ba85e69722 | %ld printed %d (%hd), six lines | 1 | stays `type` (f7ec34ba) | 5168-5178 |
+| 76 | transword | f7ec34ba85e69722 | %ld printed %d (%hd), six lines | 1 | stays `type` (f7ec34ba) | 5168-5177 |
 
 Counts: class 1: 47 hunks, class 2: 1, class 4: 28, classes 3, 5 and 6: 0. The platform calls
 (`plat_fopen`, `plat_fclose`, `FixFilePath`) sit in hunks whose other lines are class 4, so they are
@@ -3716,7 +3716,9 @@ it is named.
    The locals `tempang`, `j` and `sect` and the braces of `if(i == labelcnt)` and `if(j == 0)` come
    back; they bring warnings (below). The casts `(const char *)tempbuf` go: the source passes
    `tempbuf` as it is, and the sign warnings that come are allowed by AGENTS.md section 6, the
-   file and its count named here: `G/gamedef.c` 111 before, 122 after.
+   file and its count named here: `G/gamedef.c` 111 before, 123 after. The file includes
+   `global.h`, which declares `FixFilePath`: row 2 takes the file's own prototype out, and
+   `converge.py` compares no `#include` line.
 2. `G/funct.h`: `parsecommand(void)`, `passone(void)`, `loadefs(char *, char *)`; the prototypes of
    `lotsofmail` and `lotsofpaper` (the source calls them undeclared; the tree needs them).
 3. `G/global.c:128` and `G/duke3d.h:577`: `loadfromgrouponly` joins the two declarations the
@@ -3787,7 +3789,7 @@ request 213 merged (a local merge, never pushed) and the first commit of the spi
   1.3D installs, the reach counts, the scan of the CON files.
 
 **The warnings.** `python3 tools/check/baseline.py --check <base>` exits 1 on the head with the
-one line `Game/src/gamedef.c: warnings 111 -> 122`: the lines made equal to the source bring
+one line `Game/src/gamedef.c: warnings 111 -> 123`: the lines made equal to the source bring
 them, and AGENTS.md section 6 allows that where the issue names the file and the count. The
 pull request shows that run and lists the warnings that came and went, as the drafting
 agent's list above. No other count of the baseline rises, and no function becomes longer
@@ -3832,6 +3834,31 @@ with M3-24.
 - The value 2048 as an action: this change makes no line for it. M4-01 and M8-03 have the
   note.
 
+**Settled after the author's report, before its review**, 2026-12-20. Measured by the
+coordinator on the author's head `4b8db97`, GCC 16.2.1.
+
+- Row 25. `RECON: GAMEDEF.C:5268` passes `label+(labelcnt<<6)` after `j`, and no conversion of
+  the format prints it; the tree left it out, and the spike's allowlist line covered that
+  under `type`. Leaving an argument out is none of the five reasons: the argument comes
+  back. The hunk is then the `%d` alone, its hash 6b56a82275d5b89d, and the allowlist line
+  of e5d038dec48000f1 becomes that hash with the citation of the `%ld`. `converge.py
+  Game/src/gamedef.c` then prints `6 not allowed, 62 allowed` again (7 and 61 before the
+  line is replaced), and `baseline.py --print` gives `gamedef.c` 123 where the head had 122.
+  The counts 122 and "Added 14" of the two measured parts above are the spike's, without
+  the argument. The line is in the error path of a comment that does not end: no corpus
+  play runs it, and its proof is the source line.
+- Row 76. The six `printf` of the source are lines 5168, 5170, 5172, 5174, 5176 and 5177;
+  5178 is blank. The range said 5178.
+- `global.h`. The spike had the include and the text did not name it: step 1 does now.
+- `FixFilePath` is counted `platform`. It is the port's own (`RECON: GLOBAL.C` has none), and
+  since M2-18 its one statement is `plat_path_fix(filename)`: the call of `gamedef.c` goes
+  into the platform layer through it.
+- The author's citation of f0939870 names what the two stores are, "the fail location of
+  an if and of else" (`RECON: GAMEDEF.C:5963`, the comment of the first). Its wording is the
+  author's, read by the review against lines 5965 and 7321.
+- Bases. `master` moved under the author twice. The failing run of the unchanged tree
+  stays on the commit the branch was made from; `baseline.py --check`, `style.py --check`
+  and `covered.py` take the merge base of the head.
 
 ## M3-18 Converge premap.c and global.c
 
