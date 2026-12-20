@@ -1357,6 +1357,26 @@ Settled after the author's report, before the review of pull request 217:
   mask is made 62. The `grep` fails there too, and first: the sentence names both now.
 - The branch is one commit on `8f67fb2`, where the line is at 1516 still.
 
+Seen by its review (pull request 217, accepted at the first round, merged as `ed5e159`),
+2026-12-20, GCC 16.2.1 and Clang 23.1.7, load 11 to 42:
+
+- The command on the head: exit 0 twice (254 and 231 seconds) and in two merged trees (192
+  and 307), the second made again after pull request 213 landed; on the base exit 1 at the
+  `grep`, no build made. By the coordinator on `master` at `ed5e159`: exit 0 in 295 seconds.
+- One trace of the port for each of the 126 lines of 1.5, from the base and from the head:
+  the same bytes.
+- The three breaks fail where "Settled" says; the count left at 23 was made again from a
+  clean tree.
+- `baseline.py --check` prints the one line "The warnings" gives, exit 1; the warning is
+  `-Wparentheses` on line 1516. `Game/src/actors.c` has 234 warnings on `master` now.
+- In the compiled object `movefallers` goes from `and $0x3f`, `add $0x20` to `add $0x20`,
+  `and $0x3f`, and nothing else differs.
+- Left as it is: no part of the command holds the white space before the text of the line
+  (with 20 spaces made 16 the `grep` and `converge.py --check` pass). It was read: the line
+  is the 2003 line byte for byte.
+- Not run by it: the 8 corpus lines of 1.4 and 1.3D; the value of `xvel` in a play, which
+  waits for the demo of M11-05.
+
 ## M3-06 The other unset locals
 
 - Kind: fix
@@ -3119,7 +3139,7 @@ same skeptic resumed on an answer in one file:
 - Kind: fix
 - Depends: M1-16, M3-11
 - Traces: unchanged: the corpus is of version 117 and no input of it has bit 6 or 7 (measured)
-- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py --check && python3 -B tools/trace/status.py --check && python3 -B tools/check/covered.py --reached "Game/src/actors.c:132=p->random_club_frame = 0;" "Game/src/actors.c:147=p->curr_weapon = weapon;" "Game/src/player.c:493=j = aim( s, AUTO_AIM_ANGLE );" "Game/src/player.c:282=sdist = mulscale(dx3,xv,14) + mulscale(dy3,yv,14);" "Game/src/sector.c:2465=p->interface_toggle_flag = 0;" "Game/src/sector.c:2468=p->interface_toggle_flag = 1;" && ctest --test-dir build -L "unit|retail|replay|own" -j8 --no-tests=error --output-on-failure'`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py --check && python3 -B tools/trace/status.py --check && python3 -B tools/check/covered.py --reached "Game/src/actors.c:132=p->random_club_frame = 0;" "Game/src/actors.c:147=p->curr_weapon = weapon;" "Game/src/player.c:493=j = aim( s, AUTO_AIM_ANGLE );" "Game/src/player.c:282=sdist = mulscale(dx3,xv,14) + mulscale(dy3,yv,14);" "Game/src/sector.c:2459=p->interface_toggle_flag = 0;" "Game/src/sector.c:2462=p->interface_toggle_flag = 1;" && ctest --test-dir build -L "unit|retail|replay|own" -j8 --no-tests=error --output-on-failure'`
 - Runs on: data
 
 Goal: `actors.c`, `player.c` and `sector.c` hold no line of the four changes xDuke made to the
@@ -3245,8 +3265,8 @@ Commit 3, `FIX_00040`:
 
 | Place | Text at `13bd57e` | Becomes | RECON |
 |---|---|---|---|
-| `G/sector.c:2445` | `uint8_t  playing_old_demo = 0;` | goes | `SECTOR.C:2405-2410`: none |
-| `G/sector.c:2465-2486` | `FIX_00040` comment, the assignment of `playing_old_demo`, the `if(!playing_old_demo) { j = ...; sb_snum = j & ~p->interface_toggle_flag; ... }`, the two-branch `if` and `else if` and `if(playing_old_demo)` before the store of 1 | `if( !(sb_snum&(...)) )` `p->interface_toggle_flag = 0;` `else if(p->interface_toggle_flag == 0 && ( sb_snum&(1<<17) ) == 0)` `{` `p->interface_toggle_flag = 1;`; the mask is the source's | `SECTOR.C:2438-2443` |
+| `G/sector.c:2439` | `uint8_t  playing_old_demo = 0;` | goes | `SECTOR.C:2405-2410`: none |
+| `G/sector.c:2459-2480` | `FIX_00040` comment, the assignment of `playing_old_demo`, the `if(!playing_old_demo) { j = ...; sb_snum = j & ~p->interface_toggle_flag; ... }`, the two-branch `if` and `else if` and `if(playing_old_demo)` before the store of 1 | `if( !(sb_snum&(...)) )` `p->interface_toggle_flag = 0;` `else if(p->interface_toggle_flag == 0 && ( sb_snum&(1<<17) ) == 0)` `{` `p->interface_toggle_flag = 1;`; the mask is the source's | `SECTOR.C:2438-2443` |
 | `G/duke3d.h:462-463` | `short weaprecs[16],weapreccnt;` and `uint32_t interface_toggle_flag;` | `short weaprecs[16],weapreccnt,interface_toggle_flag;` | `DUKE3D.H:377` |
 
 Commit 4, the counts and the layout checks (new lines, each with its comment word for word):
@@ -3323,8 +3343,8 @@ on a spike of four commits on `13bd57e`, never pushed:
   `2698`, `2699` (the bodies of look-left and look-right). The proof for those lines is their
   `RECON:` text above, and for the look bodies that no demo has bit 6 or 7. `covered.py
   --reached` on the six lines of the acceptance command exits 0: `actors.c:132` 266,
-  `actors.c:147` 266, `player.c:493` 4782, `player.c:282` 17422, `sector.c:2465` 366779,
-  `sector.c:2468` 2401 plays of the line.
+  `actors.c:147` 266, `player.c:493` 4782, `player.c:282` 17422, `sector.c:2459` 366779,
+  `sector.c:2462` 2401 plays of the line.
 - A recording with the trace on, which `trace.c` does not do (a local change of the drafting
   agent, `ud.recstat != RECSTAT_PLAYBACK` read as `ud.recstat == 0`, never committed): the
   three scripts of `tests/demos/` recorded by `DN3D_INPUT` and traced. At `13bd57e` and at
@@ -3363,7 +3383,7 @@ request 213 merged (a local merge, never pushed) and the four changes of the spi
 - `player_struct.weaponautoswitch` put back at the end of the record: the build fails
   (`static assertion failed: "player_struct size: LP64 and LLP64"`); converge passes.
 - `uint32_t interface_toggle_flag` put back: the build fails on both offset checks.
-- `interface_toggle_flag` stored 0 where the source stores 1 (`G/sector.c:2468`):
+- `interface_toggle_flag` stored 0 where the source stores 1 (`G/sector.c:2462`):
   `converge.py --check` fails (`41 not allowed, committed 40`); `ctest -L own` passes 7 of 7, so
   the corpus lines of `own/` do not see it (the full corpus was not run with this break).
 - `look_ang -= 153` in the look-left body, which no demo runs: `converge.py --check` fails
@@ -3416,6 +3436,15 @@ DOS layout of `struct player_struct` in a savegame (M6-02); tic 0 of a recording
   lines before it builds, so the command fails in a second on a tree without the change.
 - Tic 0 of a game the port records, against the play of its file: not this issue's. M3-19
   has the note.
+
+Known since pull request 221 (M3-07) was merged as `0fca494`, 2026-12-20: it took six lines
+out of `Game/src/sector.c` before `cheatkeys` and put four in after the place this issue
+changes. Every line number of that file in this text, the two of the acceptance command
+among them, is six lower than when the issue was filed: the coordinator applied the four
+trial patches on `0fca494` and read the lines again. No other number of this text moved:
+that pull request adds 24 lines to `Game/src/duke3d.h` after line 582, below every line
+cited here, and changes `Game/src/game.c` line for line. A branch made before the merge
+merges `origin/master` before it runs the command.
 
 ## M3-13 Map load leaves memory as the original does
 
