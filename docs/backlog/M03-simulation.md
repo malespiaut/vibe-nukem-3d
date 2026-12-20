@@ -2801,7 +2801,7 @@ cheats and `ud.showweapons`, `ud.pause_on` and `ud.auto_run` (`8560-8562`) and c
    1; a read of fewer than 10 bytes is the end. The second is 0 until the quit record has been
    given, then 1 with a key down of `0x46` on every second call.
 2. `Platform/src/plat_input.c`: `plat_input_next` calls `plat_script_key` first and returns 1
-   with its event when it gives one.
+   with its event when it gives one. Its comment in `Platform/src/plat_input.h` says so.
 3. `G/game.c`, `faketimerhandler`: the call `getinput(myconnectindex)` becomes a block that
    fills `loc.avel`, `horz`, `fvel`, `svel` and `bits` from `plat_script_next` or else calls
    `getinput`, braces on both branches, under one comment, word for word:
@@ -2819,7 +2819,9 @@ cheats and `ud.showweapons`, `ud.pause_on` and `ud.auto_run` (`8560-8562`) and c
    becomes `RunMode = N` and `aim_mode` `GameMouseAiming = N` (`G/config.c:747`) in a copy of
    `tools/oracle/duke3d.cfg`. What the port cannot be given is refused: an `ffire` other than
    1, and `coop`, `monsters_off`, `respawn_*`, `playerai` or `players` other than what the port
-   writes (0, 0, 0, 0, 1); a script whose tics are a multiple of 2520 ("The count 0"). Exit 0;
+   writes (0, 0, 0, 0, 1); a script whose tics are a multiple of 2520 ("The count 0"); a
+   script with no `name`, or with one the port does not record as it stands: a lower-case
+   letter, more than 10 characters (`G/game.c:7802-7805`), a `"`. Exit 0;
    2 for a usage error or a refused script, with one line on stderr; 1 when the port fails,
    runs out of time, leaves no file, or `--same` finds a difference. TERM, HUP and INT stop
    the port and remove the directory; so does every other way out.
@@ -2958,6 +2960,23 @@ text drops, which started the same `record.py`; the author makes each again and 
 - The real clock and a keyboard; `DN3D_INPUT` with a demo playing or two players.
 - The 1.4 and 1.3D data. `build-clang`, `build-uchar` and `build-mingw` are the author's to
   run where the brief gives them.
+
+**Settled after the author's report, before the review of pull request 213.**
+
+- `fname = firstdemofile;` of `opendemoread` goes with the declaration of `fname`; the two
+  calls of `TCkopen4load` stay.
+- `RECON: GAME.C:8559` gives `kread` a fourth argument, `,1`. `kread` takes three (`KEN:
+  CACHE1D.C:359`): the line of the tree has three.
+- `players` other than 1 is refused by `mkdemo.parse_script`, which `record.py` calls:
+  `record.py` has no check of its own for it.
+- The name. The port writes the name in upper case and keeps 10 characters
+  (`G/game.c:7802-7805`), and without a `PlayerName` it writes `XDUKE`. A script with no
+  `name`, or with a name those lines change, or with a `"`, is refused as item 4 now says,
+  with a case of `test_record.py` for each. Not tested: a name with a space.
+- The comment of `plat_input_next` in `Platform/src/plat_input.h` gets the key of
+  `plat_script_key` (item 2).
+- `record.py SCRIPT OUT` prints `OUT: B bytes` on success. Its time limit is 120 seconds,
+  fixed, with a `shortcut:` comment: the scripts of `tests/demos` record in seconds.
 
 **Not here:** the DOS side (M3-23); `closedemowrite` and the count 0 (M3-19); `gameexit` and
 `playback` (M3-19); `fullpathdemofilename[16]` of `opendemowrite` (`G/game.c:8625`), which a
