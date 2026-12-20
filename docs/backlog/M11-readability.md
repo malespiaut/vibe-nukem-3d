@@ -796,7 +796,8 @@ trace).
   while no signal came, the port runs and the limit is not reached, in place of
   `proc.wait(timeout=limit)`; its `finally` kills the port as today. `main` returns 1 after
   a `play` when a signal came, inside the `try` whose `finally` removes the directory. The
-  docstring of the file says what a signal gives.
+  docstring of the file says what a signal gives, in the words under "Seen by its first
+  review".
 - `tests/unit/test_demo_version_signal.py`, new, with the SPDX line, `unittest`: a stand-in
   for the port that writes its PID to a file and sleeps, an empty directory as
   `DN3D_GAMEFILES`, a new `TMPDIR`. For TERM, HUP and INT in turn, HUP where the host names
@@ -831,9 +832,49 @@ trace).
 
 **Not tested by it:** a signal before `main` sets the handler, which acts as Python's
 default; a signal between two plays, after which the next port is started and killed at
-once; a second signal; KILL; macOS and Windows.
+once; a signal after `main` looked the last time, which the docstring describes and the
+first review ran; a second signal; KILL; macOS and Windows.
 
 **Not here:** `tools/trace/port.py`; the limits `PLAY_S` and `REFUSED_S`; another test.
+
+**Seen by its first review** (pull request 222, rejected on row 13, one clause), 2026-12-20,
+on the head `522852c`:
+
+- The command on the head: exit 0 twice; on the base status 8 at its first `ctest`. The
+  four breaks fail as the table says. No trace test moves, under GCC and Clang.
+- The docstring said of a signal that comes after `main` looked the last time that it
+  "changes nothing". A signal sent when `demo_version ok` reaches stdout kills the test:
+  status -15, -1 or -2, the seven lines printed, stderr and `TMPDIR` empty. The real port,
+  one run each: TERM -15, HUP -1, INT 0. A stand-in that exits at once, 20 runs each: TERM
+  17 times -15, HUP 19 times -1, INT 18 times -2, the others 0. Sent just after the last
+  look, TERM and HUP gave status 0 with `demo_version ok`.
+- `tools/trace/port.py`, the model, has those words under a `pthread_sigmask` that this
+  test does not have. The issue gave no words: it does now. No code changes for it: a test
+  that dies of a signal with its work done leaves nothing.
+
+The second paragraph of the docstring of `tests/unit/test_demo_version.py`, word for word,
+its lines broken as the file needs:
+
+"TERM, HUP or INT, those the host's Python names, while a play runs: the port is killed, the
+directory under TMPDIR removed and the status is 1, with nothing on stderr and no
+`demo_version ok`. The handler main sets first only notes the signal, and main looks for one
+after each play. At another moment a noted signal cuts the next play short and is seen after
+it; where no play follows it changes nothing. Before main, during Python's start, they act
+as Python's defaults. While Python ends, its handlers gone, one kills the test: its
+directory is removed and its lines are printed by then."
+
+The answer changes that paragraph and nothing else, in that file alone.
+
+Notes of that review, left as they are:
+
+- "a signal" in the comment of `CMakeLists.txt` and in the first line of the new test's
+  docstring was read as TERM, HUP or INT, the signals of that test. USR1 while the
+  stand-in sleeps gives status -10 and leaves the stand-in and the directory.
+- "with nothing on stderr": a signal before a failing assertion of `main` (no argument,
+  `DN3D_GAMEFILES` not set) leaves that assertion's traceback. The words above say "while a
+  play runs".
+- `stop` of the new test finds the stand-in by its PID file: one that has not written it
+  yet is not looked for.
 
 ## M11-15 test_status.py takes DN3D_KEEP_TRACES out of its environment
 

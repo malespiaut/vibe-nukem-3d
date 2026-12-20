@@ -412,6 +412,10 @@ Notes: <observations that are not on the list>
   issue names, not by a list in a brief. A rule of AGENTS.md sections 6 to 12 that no
   command shows (zero-initialise, then assign) is read in the diff: a departure the issue
   does not ask for is a note, and the coordinator gives it an owner. (Pull request 221.)
+- A sentence that says "a signal" with no list, in a file whose code names its signals, is
+  read as those signals; what another signal does is a note. A test with a trace label
+  that runs a changed test file is a trace test that reads the diff: row 3 is then run on
+  both trees, not judged by the diff. (Pull request 222.)
 - The rules do not change under a running skeptic: it reads them at the commit it was given.
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.
