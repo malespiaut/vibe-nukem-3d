@@ -1333,8 +1333,9 @@ base), and that the file has one hunk less against the 1.5 source than `converge
 time: the tree's old expression put back, the mask 63 made 62, the count left at 23).
 
 **Not tested by it:** the value. The drafting agent's change with `(32+TRAND&62)` passed all
-the trace tests: no demo reaches the line. Of that break `converge.py --check` is the one
-part that fails. The rise of the warnings (the command does not run `baseline.py`).
+the trace tests: no demo reaches the line. Of that break the `grep` and `converge.py --check`
+are the parts that fail: both hold the text of the line, none its value in a play. The rise
+of the warnings (the command does not run `baseline.py`).
 
 **Not here:** a demo that reaches the line (M11-05).
 
@@ -1349,6 +1350,12 @@ Known since pull request 214 (M3-04) was merged as `adef182`, the coordinator's 
   `baseline: worse than`. "By the coordinator" counted 234 and 235 on an older tree; "The
   warnings" has today's numbers.
 - Every run the pull request shows is made on its head, and names the commit.
+
+Settled after the author's report, before the review of pull request 217:
+
+- "Not tested by it" said that `converge.py --check` is the one part that fails when the
+  mask is made 62. The `grep` fails there too, and first: the sentence names both now.
+- The branch is one commit on `8f67fb2`, where the line is at 1516 still.
 
 ## M3-06 The other unset locals
 
