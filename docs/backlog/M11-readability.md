@@ -708,3 +708,20 @@ tool plays them.
 
 **Not here:** `docs/backlog/SKEPTIC.md`, which the coordinator changes after the merge: row 3
 then names this command. Kept traces are not committed.
+
+Settled after the author's report, before the review of pull request 215:
+
+- The variable set and empty is as the variable not set: no file. A relative DIR is read
+  from the directory `port.py` was started in. The docstring says both; no test has either.
+- `test_port.py` takes the variable out of the environment of the tool it starts unless
+  the case sets it: `ctest` hands on the environment of the acceptance command.
+- A run stopped by TERM keeps no file: `test_term` looks.
+- "The write after the comparison's `return`" was broken both ways it can be read: a write
+  the `return` makes unreachable, and a write made only when the comparison finds no
+  difference. Each fails `trace_tools`.
+- One of the author's three runs of the command on the head failed: 8 of the 129 tests of
+  its second `ctest`, all replays, next to each other in the log, ended within one minute
+  after 0.6 to 10.6 seconds; the runs before and after it exit 0. Not shown, but the
+  times fit: in that minute a drafting agent of the coordinator, at the end of its work,
+  killed processes named `duke3d` that it took for its own (its report says so). The
+  kernel's log has no line for them.

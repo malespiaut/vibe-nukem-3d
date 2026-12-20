@@ -314,6 +314,11 @@ one fresh skeptic per round.
   at `df` before it starts an agent.
 - A skeptic's own reproducer started as a background job of its shell has `INT` ignored from
   the start. The brief says so.
+- An agent stops only the processes it started. A drafting agent that cleaned up at the end
+  of its work killed `duke3d` processes by name and by number; they were the ports of an
+  author's test run, which lost 8 of 129 tests. Every brief now says: never `pkill` or
+  `killall` by name, and no kill of a process whose command line does not name your own
+  directories.
 - An author can stop without handing in. One did, with three commits and no push; it was resumed.
 - A squash merge can land between a skeptic's last fetch and its merge. The commits in between
   were rule and backlog commits only; the coordinator runs the acceptance command on the merged
