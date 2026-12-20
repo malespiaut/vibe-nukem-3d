@@ -428,6 +428,13 @@ Notes: <observations that are not on the list>
   that asks for every trace test all the same asks for runs that cannot see the change:
   the skeptic says so in its notes and the coordinator's next brief of that kind does not
   ask. (Pull request 224.)
+- In a round resumed after the branch gained a merge of `origin/master`, the trace tests
+  of steps 3 and 4 run on the new base and on the new head: rows 2 and 3 compare those
+  two. Where a sentence gives the order of what a process does as it ends ("printed by
+  then"), a signal sent once the lines are seen proves nothing: the order is read in a
+  trace of its system calls (`strace -e trace=write,rt_sigaction,rmdir,exit_group`). A
+  message that resumes a skeptic says of the issue only what the issue says. (Pull
+  request 222, second round.)
 - The rules do not change under a running skeptic: it reads them at the commit it was given.
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.

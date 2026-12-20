@@ -880,6 +880,26 @@ Notes of that review, left as they are:
 - `stop` of the new test finds the stand-in by its PID file: one that has not written it
   yet is not looked for.
 
+**Seen by its second review** (pull request 222, accepted and merged as `6964e2b`),
+2026-12-20, by the skeptic that rejected, on the head `6b95db9`:
+
+- The paragraph is the words above. Each sentence was held by a run: a signal while a
+  play runs (a stand-in and the real port); a signal noted before the first play and
+  between two plays; after the last look (status 0, the seven lines); during Python's
+  start (the status of the signal, nothing printed); when the last line reaches stdout
+  (HUP and INT kill the test, the directory gone and the lines printed). The order at the
+  end was read in a trace of system calls: the directory removed, the lines written, the
+  handlers put back, the exit.
+- The break "`main` does not return 1 after the `play`" was made again and fails; the 126
+  traces of the port are the same bytes on base, on the head and in the merged tree.
+- By the coordinator on `master` at `6964e2b`: the command, exit 0 in 33 seconds;
+  `ctest -L unit -j8`: 37 of 37, exit 0.
+- Notes, left as they are. "the port is killed": where the port has ended by itself and
+  the play still reads its trace, nothing is left to kill; `play` calls `proc.kill()` all
+  the same and no port is left either way. The pull request's text called the paragraph
+  "the second", and its list of what no test covers left out a signal after the last look,
+  which "Not tested by it" has.
+
 ## M11-15 test_status.py takes DN3D_KEEP_TRACES out of its environment
 
 - Kind: non-simulation
