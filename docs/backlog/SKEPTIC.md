@@ -44,14 +44,19 @@ citation contradicts is row 13; the others are ignored.
    what the issue itself makes checkable ("DEMO1 equal up to tic 1816": tic 1815 differs). The list
    may grow later. It never shrinks.
 3. **Run on `base`:** the acceptance command and the trace tests that exist
-   (`ctest -L "retail|retail14|retail13|replay|own|selfframes"`). Keep the port's trace files.
+   (`ctest -L "retail|retail14|retail13|replay|own|selfframes"`; a label no test has yet runs
+   nothing). Keep the port's trace files.
    A command whose tool the change itself adds fails on `base` by construction: record it and
    conclude nothing. The tests of label `replay` may be run apart with `-j8`, as M1-27 runs
    them: one after the other the 120 take about eleven minutes.
 4. **Run on `head`:** the acceptance command twice, the same trace tests (one that is a part of
    the acceptance command has been run by it), every build directory
    the tree knows (`build`, `build-clang`, `build-uchar`, `build-mingw`; `build-clang` is made
-   by `cmake -B build-clang -S . -DCMAKE_C_COMPILER=clang`, as M3-01's command makes it, and a
+   by `cmake -B build-clang -S . -DCMAKE_C_COMPILER=clang`, as M3-01's command makes it;
+   `build-mingw` by `cmake -B build-mingw -S . -DCMAKE_SYSTEM_NAME=Windows
+   -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++`, as
+   M2-20's command makes it, and there `ctest -L unit` runs under Wine with `DN3D_GAMEFILES`
+   unset; a
    directory that nothing of `head` says how to make goes under "Not checked"), and every
    checker that
    exists: `tools/backlog/check.py`, `tools/check/baseline.py --check`, `converge.py --check` (after
@@ -259,6 +264,12 @@ Notes: <observations that are not on the list>
 - Under `Traces: unchanged` row 5 is judged by `status.py --check`, by the status file being
   the base's, and by the trace tests (pull request 199). `status.py --check` reads the form
   of the file: a changed tic passes it, and the replay test of that line fails.
+- A proof table of a fix (the lines of `port.py` before and after) that the text shows on a
+  commit before the branch's merge of `origin/master` is a run the issue does not ask for,
+  unless the issue names it: the skeptic makes the table on `head` itself. A review does not
+  run `status.py --write`: each line of `tests/corpus-status.txt` is held by its trace test,
+  their set and order by `status.py --check`. `wineserver -k` exits 1 when no server is left
+  under the prefix: not a failure. (Pull request 214.)
 - A tool that a command starts can leave things of its own. After a run stopped by a signal,
   look in `TMPDIR` and at the processes, and delete what is left (pull request 199: a hang-up
   to the group left the copy of the install that `dostrace.py` makes, 713 MB). What the issue

@@ -1256,6 +1256,26 @@ Settled after the author's report, before the review of pull request 214:
   `converge.json` keeps 23 for `actors.c` from the branch and 76 for `gamedef.c` from
   `master`. The three labels hold 129 tests, as the note above says.
 
+Seen by its review (pull request 214, accepted at the first round, merged as `adef182`),
+2026-12-20, GCC 16.2.1 and Clang 23.1.7, load 12 to 54:
+
+- The command on the head: exit 0 twice (724 and 833 seconds) and once in the merged tree
+  (897); on the base exit 1 with the two lines "Known since" gives. By the coordinator on
+  `master` at `adef182`: exit 0 in 570 seconds.
+- One trace of the port for each of the 126 lines of 1.5, from the base and from the head:
+  121 are the same bytes; the five of the table differ, first at tics 511, 1436, 441, 151
+  and 173.
+- Nine breaks, each failing where the list says: a statement out (three), a status put back
+  (four), the count one up and one down. With the statement of place 3 alone out,
+  `own/crane` leaves DOS at tic 412.
+- The three new warnings are `-Wempty-body` on lines 1338, 1619 and 1714 and
+  `baseline.py --check` prints the one line "The warnings" gives, exit 1. `Game/src/actors.c`
+  has 233 warnings on `master` now.
+- In `build-clang` the three labels pass, 129 of 129. `frames_1.5/demo1` fails there on the
+  base and on the head, at frame 163 (M5-02).
+- Not run by it: the 8 corpus lines of 1.4 and 1.3D (no tool of the tree plays them), and
+  the squash commit itself, whose tree is the one `git merge-tree` writes.
+
 ## M3-05 Restore the precedence in movefallers
 
 - Kind: fix
@@ -1280,7 +1300,7 @@ four of them.
 
 **The warnings.** GCC warns of the source's expression under `-Wall` (`-Wparentheses`: `+`
 inside `&`). `tools/check/baseline.py --check` on this change exits 1 and prints
-`Game/src/actors.c: warnings 234 -> 235`. That rise of 1, in that file, on that line, is what
+`Game/src/actors.c: warnings 233 -> 234`. That rise of 1, in that file, on that line, is what
 AGENTS.md section 6 allows; SKEPTIC.md, "Limits", says how the review holds it. The pull
 request gives the tool's output and exit status as they are.
 
@@ -1317,6 +1337,18 @@ the trace tests: no demo reaches the line. Of that break `converge.py --check` i
 part that fails. The rise of the warnings (the command does not run `baseline.py`).
 
 **Not here:** a demo that reaches the line (M11-05).
+
+Known since pull request 214 (M3-04) was merged as `adef182`, the coordinator's runs there,
+2026-12-20, GCC 16.2.1, this change made in a scratch tree and not pushed:
+
+- The line is at 1516 still and `converge.json` has 23 for the file.
+- Without the change the command exits 1 at once, at the `grep`.
+- With it: exit 0 in 201 seconds, `converge.py: the counts of tools/check/converge.json hold`,
+  `100% tests passed out of 129`, where "By the coordinator" has 128.
+- `baseline.py --check adef182`: exit 1, `Game/src/actors.c: warnings 233 -> 234`,
+  `baseline: worse than`. "By the coordinator" counted 234 and 235 on an older tree; "The
+  warnings" has today's numbers.
+- Every run the pull request shows is made on its head, and names the commit.
 
 ## M3-06 The other unset locals
 
@@ -1549,6 +1581,26 @@ By the coordinator, in a worktree of its own, GCC 16.2.1, load near 25:
 **Not here:** place 5. Any other read before an array in the simulation files: these five
 places alone were looked at. The words of the CON script that are no script address (the
 note below). A demo for place 2: it could change no trace.
+
+Known since pull request 214 (M3-04) was merged as `adef182`, the coordinator's runs there,
+2026-12-20, GCC 16.2.1, load near 30, the change made in a scratch tree and not pushed:
+
+- Line numbers on `adef182`. `Game/src/game.c` is one line longer than on `7caad98` at these
+  places: `EGS` 3484, 3497 and 3498; WATERDRIP in `spawn` 4398; `dobonus` (place 5) one
+  line further too. `Game/src/sector.c`: 885 to 889 and 2740, as above. `own/holo 151` is
+  line 122 of `tests/corpus-status.txt`.
+- The command without the change: exit 1 in 47 seconds from an empty tree, `first divergence
+  at tic 151: hit differ`.
+- With the change in the last form of "By the coordinator" (`sprite_m1` by value, the index
+  in a macro of its own, the comments broken under 100 columns): exit 0 in 257 seconds,
+  `identical: 171 tics`, `converge.py: the counts of tools/check/converge.json hold`,
+  `100% tests passed out of 163`, where the older runs have 150.
+- On that tree `baseline.py --check adef182` and `style.py --check adef182` exit 0, and
+  `converge.py Game/src/sector.c` prints `42 not allowed, 3 allowed`: `converge.json` and
+  the allowlists do not change. The diff is four files: `duke3d.h` 21 lines more, `game.c`
+  5 lines changed, `sector.c` 7 lines out and 5 in, one line of `tests/corpus-status.txt`.
+- Still not run by the coordinator: the breaks, Clang, the cross build.
+- Every run the pull request shows is made on its head or on its base, and names the commit.
 
 Known since M3-09 was brought to standard, to be read when a play shows it: `script_read`
 and `script_from_word` of M3-09 stop the program when a word that is no script address is
