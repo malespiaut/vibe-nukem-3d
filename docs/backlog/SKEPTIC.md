@@ -435,6 +435,13 @@ Notes: <observations that are not on the list>
   trace of its system calls (`strace -e trace=write,rt_sigaction,rmdir,exit_group`). A
   message that resumes a skeptic says of the issue only what the issue says. (Pull
   request 222, second round.)
+- Where a thing "Tested by the acceptance command" is an exit status of a tool for an
+  argument (a line no play runs, given to `covered.py --reached`) and no single change of
+  the tree gives that state, the break is made in the command: one argument changed, said
+  in the verdict. A bullet of "Tested" is judged by the part it names as failing; what
+  else it says of the break ("`ctest -L own` passes") is run where it costs one short run
+  and goes under "Not checked" otherwise. A blank line that goes beside a line the issue's
+  table names is a note by the bound under the table. (Pull request 227.)
 - The rules do not change under a running skeptic: it reads them at the commit it was given.
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.

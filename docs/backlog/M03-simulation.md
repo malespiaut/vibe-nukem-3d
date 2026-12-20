@@ -3496,6 +3496,37 @@ merges `origin/master` before it runs the command.
   out of 169` (read by the coordinator in the author's two logs). The plays under
   "Measured" are of the corpus before pull requests 213 and 214 added to it.
 
+**Seen by its review** (pull request 227, accepted and merged as `cc86199`), 2026-12-20:
+
+- The command: exit 2 on `base` at `covered.py` (`Game/src/actors.c:132 holds ''`); exit 0
+  twice on the head (601 and 558 seconds) with the six counts above and 169 tests. Two
+  pull requests merged under the review (224, 222): the merged tree was made and run three
+  times, the last with 170 tests.
+- The 126 traces of the port are the same bytes on `base` and on the head, with GCC and
+  with Clang. By the hash of each hunk, 4, 12 and 2 hunks went, each a row of the tables,
+  and none is new.
+- Nine breaks, each failing as "Tested" says. The one of `covered.py --reached` with exit 1
+  was made in the command: its third argument names line 722, which holds the same text
+  and which no play runs. No single change of the tree gives that state.
+- By the coordinator on `master` at `cc86199`: the command, exit 0 in 495 seconds, the
+  six counts as above, `100% tests passed out of 170`.
+- Two sentences of this text are inexact, and stay as they were reviewed:
+  - "Measured" names two long functions one function off. 335 to 322 lines is `getinput`,
+    1686 to 1666 is `processinput` (on `cc86199`: lines 1789-2111 and 2326-3992 of
+    `Game/src/player.c`); `shoot` has 803.
+  - "What stays" says each line that still names the fields has no effect on the
+    simulation. The first `FTA` of autoaim in `enterlevel` (`Game/src/premap.c:1581-1585` on
+    `cc86199`) has one: with `AutoAim = 1` in the configuration and `ud.recstat` other than 2
+    it shows a quote, which writes `fta` and `ftq` of the player, and the quote says "Bullet
+    only" where every weapon aims now. The default is 2 (`Game/src/config.c:254`) and a
+    playback has `ud.recstat` 2: no corpus line reaches it. Read in the code, not run.
+    M3-18, which owns the lines, has the note.
+- Notes, left as they are. Six blank lines went beside lines the tables name; in `actors.c`
+  and `player.c` what is left is the source's text. The pull request's text gives
+  "2459-2462" over five lines (2458-2462) and names one of its two merges. The comment of
+  `Game/src/menues.c:2771` ("Autoaim mode can now be toggled") stands in a file this change
+  may not touch: M5-09 has the note.
+
 ## M3-13 Map load leaves memory as the original does
 
 - Kind: fix
@@ -3903,6 +3934,13 @@ request 213 merged):
 - After M3-12 the hunk of `resetplayerstats` holds the one store of `fakeplayer`. The block
   of `FIX_00080` (`G/premap.c:1140-1145`) is the last reader of `ud.playing_demo_rev`; the
   two `FTA` of autoaim in `enterlevel` (`G/premap.c:1583-1594`) are this issue's.
+
+Known since the review of pull request 227 (M3-12), 2026-12-20, read in the code on `cc86199`
+and not run: the first of the two `FTA` of autoaim in `enterlevel` (`G/premap.c:1581-1585`)
+changes simulation state today. With `AutoAim = 1` in the configuration and `ud.recstat`
+other than 2 it writes `fta` and `ftq` of the player; no call of `aim` reads `ud.auto_aim`
+any more. No corpus line reaches it (a playback has `ud.recstat` 2; the default of the key
+is 2). It goes with the block, as said above.
 
 ## M3-19 Converge the simulation half of game.c
 

@@ -537,6 +537,11 @@ sizes are vanilla's no source decides: `RECON: GAMEDEFS.H:130-156` names 7 scree
 13 VESA sizes that nothing else of RECON reads; what the 1.5 EXE takes from `DUKE3D.CFG` is read
 from the EXE. Until then the port's list is the five sizes of M2-15.
 
+Known since the review of pull request 227 (M3-12), 2026-12-20: after it the row AUTOAIM of
+the options menu still changes `ud.auto_aim`, which no call of `aim` reads, and its comment
+(`G/menues.c:2771` on `cc86199`, "Autoaim mode can now be toggled on/off from menu") says
+otherwise. Both go with the menu.
+
 ## M5-10 The pixel counter
 
 - Kind: drawing
