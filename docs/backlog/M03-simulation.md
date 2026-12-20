@@ -1560,7 +1560,7 @@ the statement):
   `clostest` in `game.c` (`RECON: GAME.C:4777`); `fs` and `furthest_angle` in `gamedef.c`; and
   by the drafting agent of M3-15, `x2`, `y2` and `z2` of `computergetinput`, which the tree
   sets to 0 (`RECON: PLAYER.C:6270`). Their host values are undefined in the port or a guess.
-  They want an issue of their own, not filed yet.
+  They are M3-28.
 - Initialisers in the engine's drawing and editor functions: not simulation code; M5.
 - `MOVESTANDABLES_L_ON_ENTRY` of `movestandables`: M1-09, done.
 - The other locals the tree declares with a value where the source has none of that name
@@ -4917,48 +4917,947 @@ Not brought to standard.
 ## M3-25 FTA takes two arguments
 
 - Kind: fix
-- Depends: M3-12, M3-17
-- Traces: unchanged: the corpus plays with the messages on, where the third argument changes nothing
-- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py --check && python3 -B tools/trace/status.py --check && ctest --test-dir build -L "retail|replay|own|unit" -j8 --no-tests=error --output-on-failure'`
+- Depends: M3-12, M3-17, M3-27
+- Traces: unchanged: no committed trace file changes; the status line `own/holster 61` (M3-27) becomes `own/holster equal`, the corpus's other 4 of 81 reached calls give 0, and 173 of 173 tests pass with GCC and with Clang
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py --check && [ "$(sed -n "/^void FTA(/,/^}/p" Game/src/game.c)" = "$(sed -n "/^void FTA(/,/^}/p" build/refs/recon/GAME.C | tr -d "\r")" ] && [ "$(sed -n "/KeyPressed( sc_F8 ))/,/^        }/p" Game/src/game.c | tr -d " \n")" = "$(sed -n "/KeyPressed( sc_F8 ))/,/^        }/p" build/refs/recon/GAME.C | tr -d " \r\n")" ] && [ "$(grep -c "^ *FTA(2[12],&ps\[myconnectindex\]);" Game/src/game.c)" = 3 ] && [ "$(cat Game/src/*.c | grep -c "ud\.fta_on *= *[^= ]")" = 4 ] && python3 -B tools/trace/port.py own/holster && sh tools/oracle/roundtrip.sh 1.5 own/holster && python3 -B tools/trace/status.py --check && ctest --test-dir build -L "retail|replay|own|unit" -j8 --no-tests=error --output-on-failure'`
 - Runs on: data
 
-Not brought to standard. The tree's `FTA` has a third argument, `mode` (`G/game.c:2308`,
-`G/funct.h:372`): `if( ud.fta_on == 1 || mode)` where the source has `if( ud.fta_on == 1)`. A
-call that gives 1 shows its message with the messages off, which the original does not. On
-`adef182` there are 83 calls: 57 give 1 and 26 give 0 (`actors.c` 3, `game.c` 34, `gamedef.c`
-1, `menues.c` 4, `player.c` 10, `premap.c` 3, `sector.c` 27, `sounds.c` 1; five more, with two
-arguments, are in comments). Each call is a hunk of its file against the source; this issue
-makes the function and every call the source's text in one change, so that M3-14 to M3-19
-count without them. The hunk of `gamedef.c` is row 22 of M3-17 (80522778489f1631).
+Goal: `FTA`, the function that puts a message on the screen, has the two parameters the 1.5 source
+gives it, every call is the source's text, and the messages switch does what the source's lines
+do. `FTA` stores the quote number in `p->ftq` and 100 in `p->fta`, and `operatefta` draws it; the
+original does so only while `ud.fta_on` is 1, the value F8 toggles and the key `Messages` of
+`DUKE3D.CFG` holds. The tree has a third parameter, `mode`, and `if( ud.fta_on == 1 || mode)`:
+a call that gives 1 shows its message with the messages off. 55 of the 81 calls give 1. The
+counts of `tools/check/converge.json` fall for four of the six files the tool compares, and
+the calls of the three files it does not compare (`game.c`, `menues.c`, `sounds.c`) are
+brought to the source's text by the same change, which the command checks by text where the
+tool cannot. Each call is a hunk of its file against the source; M3-14 to M3-19 leave all of
+them to this issue.
 
-Before an author starts: each call that gives 1 is read against the source's lines around
-it (a place where the source sets `ud.fta_on` round the call is one case, a message the
-original does not show with the messages off is another); `p->fta` and `p->ftq` are in the
-player record of the trace, so the Traces line is measured, not assumed; and the acceptance
-command gets a part that fails on the tree as it is.
+This issue is for the author who has read AGENTS.md and this text and nothing else.
+
+**What the tree has**, at `bd4893c`, measured by the drafting agent on 2026-12-20, GCC 16.2.1,
+Clang 23.1.7. `G/` is `Game/src/`, `RECON:` is `build/refs/recon` after `sh
+tools/check/fetch_refs.sh`. Each `RECON:` line cited was read with its `#if` block (the
+drafting agent listed the preprocessor lines above each call with a script of its own, not
+committed); where a line lies under a condition the text says so.
+
+- The function: `G/game.c:2322` `void FTA(short q,struct player_struct *p, int mode)`, line 2324
+  `if( ud.fta_on == 1 || mode)`; the declaration `G/funct.h:372`. The source has
+  `RECON: GAME.C:2080` `void FTA(short q,struct player_struct *p)`, `2082` `if( ud.fta_on ==
+  1)` and `RECON: FUNCT.H:337` `extern void FTA(short q,struct player_struct *p);`; no `#if`
+  stands between 2080 and 2097, and the unit `FTA` of the copy of the tool holds these two
+  lines and nothing else (4 lines of 2 and 2). `operatefta` (`G/game.c:2268`, `RECON:
+  GAME.C:2017`) has no hunk in the copy of the tool; this issue does not touch it.
+- The calls: `grep -n "FTA("` on `Game/src/*.c` and `funct.h` finds 89 lines: `actors.c` 3,
+  `game.c` 39, `gamedef.c` 1, `menues.c` 4, `player.c` 9, `premap.c` 4, `sector.c` 27,
+  `sounds.c` 1, `funct.h` 1. Of these 89 one is the definition, one the declaration and six
+  are comments (`G/game.c:6163`, `6373`, `6379`, `6577`, `6610`, `G/premap.c:1574`), which
+  leaves 81 calls: 26 give 0 and 55 give 1. One of the 81, `G/premap.c:1578`, stands under
+  `#ifdef CHECK_XDUKE_REV`, which nothing defines (`grep -rn CHECK_XDUKE_REV Game
+  CMakeLists.txt` finds no `#define`): the compiler does not see it.
+- Kinds, as the table below gives them for each call. (a) the third argument is 0 and the call
+  is the source's with the argument taken out: 26 calls. (b) the source sets `ud.fta_on` round
+  the call: 1 call, the F8 key. (c) the third argument is 1 and the source has the plain call:
+  50 calls. (d) the source has no such call in the 1.5 build: 4 calls. (e) the source has the
+  call and the tree has it as a comment: 2 places, `G/game.c:6373` and `6379`.
+- Of the 81 calls, 43 lie in the six files `tools/check/converge.txt` lists (`actors.c` 3,
+  `gamedef.c` 1, `player.c` 9, `premap.c` 3, `sector.c` 27) and 38 in the three it does not
+  (`game.c` 33, `menues.c` 4, `sounds.c` 1): `python3 -B tools/check/converge.py
+  Game/src/game.c` prints `converge.py: Game/src/game.c is not a row of
+  tools/check/converge.txt`, and the same for the other two. For them the drafting agent used
+  a copy of `converge.py` and of the allowlist directory outside the tree, with the three
+  rows added to the copy of `converge.txt` and an empty `converge.json`: `game.c` 371 not
+  allowed, `menues.c` 168, `sounds.c` 22, no hunk allowed. Those numbers are of the copy, not
+  of the tree.
+- `python3 -B tools/check/converge.py FILE` on the five compared files with a call prints
+  `actors.c` 18 not allowed, `gamedef.c` 6, `player.c` 65, `premap.c` 61, `sector.c` 40;
+  `tools/check/converge.json` holds the same, with `global.c` 37. No line of
+  `tools/check/allowlist/` holds a call of `FTA`: the allowed hunks are 13 in `actors.c`, 2 in
+  `player.c`, 3 in `sector.c`, 62 in `gamedef.c`, none in `premap.c`, and this change leaves
+  those numbers as they are.
+- What a run plays with. `tools/oracle/duke3d.cfg` has no key `Messages` (`grep -c Messages`
+  prints 0). The port's `SCRIPT_GetNumber` (`G/scriplib.c:687-713`) stores into `*number` only
+  when it finds the key, so `ud.fta_on` stays at 1 (`G/game.c:7116` in `checkcommandline`,
+  `RECON: GAME.C:7176`); the key is read at `G/config.c:655` (`RECON: CONFIG.C:624`) and written
+  at `G/config.c:811` (`RECON: CONFIG.C:732`). No menu of the tree or of the source holds the
+  switch; F8 toggles it (`G/game.c:6965-6970`, `RECON: GAME.C:6982-6993`). So every line of
+  `tests/corpus.txt` plays with the messages on, except the line M3-27 adds, `own/holster`: it
+  plays with `tests/demos/holster.cfg`, `Messages = 0`, in the EXE and in the port. This issue
+  assumes M3-27 is merged. At `bd4893c` with M3-27 (the drafting agent's spike A, local), the
+  port's trace of `own/holster` differs from the EXE's from tic 61 in the `ps` column, and
+  `tests/corpus-status.txt` says `own/holster 61`.
+- `p->fta` and `p->ftq` are in the `ps` column of the trace: `tools/trace/psfields.py` has
+  `fta` at 714 and `ftq` at 716 of the player record, and `docs/trace-format.md` masks neither.
+- What the corpus runs. `python3 -B tools/check/covered.py --reached` on the spike of this issue
+  (below), with the 78 call lines of the six simulation files that the spike has (the dead
+  `G/premap.c:1578` is no code for gcov: the tool refuses it with exit 2, so it is left out), plus
+  `G/game.c:2329` (`p->fta = 100;`), plays the 3 shipped 1.5 demos, the replays and the 4 own
+  lines in 360 seconds, exit 1 (a line not executed): 6 of the 78 call lines run:
+  `G/actors.c:413` 1997 times, `G/gamedef.c:2943` 140837, `G/sector.c:1050` 6, `2842` once,
+  and, new with `own/holster`, `G/sector.c:2813` once and `2819` once (rows 35 and 36). Each of the
+  four older ones gives 0 (kind a). The two of `own/holster` give 1 on `bd4893c` and run with
+  `ud.fta_on` 0; `G/game.c:2329` runs 142841 times, the sum of the four older ones: the two
+  calls of `own/holster` stop at the `if` of `FTA`, as `RECON: GAME.C:2082` does. The other 72
+  call lines do not run, among them 43 of the 45 calls of kind (c) in those files, the two places of
+  kind (e) and the four of `domovethings`. `menues.c` and `sounds.c` are not simulation files of
+  `tools/check/simfiles.txt`: `covered.py` takes neither, and their 5 calls were not asked
+  about.
+- Where the calls of kind (c) stand: 6 in `player.c` (`processinput` and `getinput`), 8 in
+  `sector.c` (`checkhitswitch`, `cheatkeys`), 31 in `game.c` (4 in `domovethings`, 16 in
+  `cheats`, 11 in `nonsharedkeys`), 4 in `menues.c`, 1 in `sounds.c`. `domovethings`
+  (`G/game.c:9367`) calls `cheatkeys`, `processinput` and `checksectors` (`9527`, `9531`, `9532`);
+  `getinput` is called from `faketimerhandler` (`G/game.c:806`, the function starts at 761), not
+  from it; `cheats` and `nonsharedkeys` are called from `main` (`G/game.c:8481` and `8484`).
+
+**What the original does.** All lines are `RECON:`, read with their `#if` blocks.
+
+- `GAME.C:2080-2097`: `FTA` has two parameters and does nothing unless `ud.fta_on == 1`: it
+  returns early when a quote 115 or 116 is showing and `q` is not one of them, sets `p->fta`
+  to 100 and, when `p->ftq` differs from `q` or `q` is 26, stores `q` and sets `pub` and `pus`.
+  With `ud.fta_on` not 1, `FTA` changes nothing; no call of the source is an exception except
+  the F8 handler below, which makes the switch 1 for the length of its call.
+- `GAME.C:6982-6993`, the F8 key in `nonsharedkeys`: `ud.fta_on = !ud.fta_on;` then
+  `if(ud.fta_on) FTA(23,&ps[myconnectindex]);` and else a block that stores 1 in `ud.fta_on`,
+  calls `FTA(24,&ps[myconnectindex]);` and stores 0 again. The message that says the messages
+  are off is shown by setting the switch for the length of one call, and it is the only place
+  that does. The tree has one call, `FTA(24-ud.fta_on,&ps[myconnectindex],1)`, which gives the
+  same two quotes and the same final value of `ud.fta_on`; its difference is the third
+  argument.
+- `GAME.C:6448` and `6454`, in `cheats`: `FTA(22,&ps[myconnectindex]);` after the block that
+  toggles `over_shoulder_on`, and `FTA(21,&ps[myconnectindex]);` in the case after it. No `#if`
+  stands round either. The tree has them as `// FTA(22,&ps[myconnectindex],1);` and `//
+  FTA(21,&ps[myconnectindex]);` (`G/game.c:6373`, `6379`).
+- `PREMAP.C:1533`, the only call of the source's `enterlevel`, stands under `#ifdef VOLUMEONE`:
+  not in the 1.5 build, which defines `VOLUMEALL` and `PLUTOPAK`. The tree's three calls there
+  (`G/premap.c:1578`, `1584`, `1590`) are xDuke's. The two live ones belong to M3-18 (below).
+- `GAME.C:6666`, in `nonsharedkeys`: `FTA(103,&ps[myconnectindex]);` after `screencapture` of
+  the F12 key. The tree calls `takescreenshot()` there, and its own `FTA(103,&ps[screenpeek],1)`
+  stands at the end of that function (`G/game.c:10567`), which the source does not have. M6-12
+  owns the F12 key.
+- `ud.fta_on` is stored in four places of the source: `GAME.C:6985`, `6989`, `6991` and `7176`.
+  `GAMEDEF.C:927`, `1405` and `1409` read and write it for a CON user definition: the tree has
+  no `USERDEFS_` name, and this issue does not look at it.
+- Of the 77 rows that have one `RECON:` line and are not the F8 key, 74 equal the source's call
+  once the third argument is taken out, white space apart (the drafting agent compared the
+  texts with a script of its own, not committed). The three others: rows 70 and 71
+  (`G/game.c:7070` and `7071`) have `ud.brightness>>3` where the source's lines `7092` and
+  `7093` have `>>2` (`FIX_00030`, and `< 40` and `< 80` for `< 20` and `< 40`), and row 76
+  (`G/game.c:10567`) has `&ps[screenpeek]` where the source's call has `&ps[myconnectindex]`.
+
+**The calls.** One row per call of `d4b1806`, in the order of the files of `converge.txt`
+and then `game.c`, `menues.c`, `sounds.c`. `G/ line` is the line of `d4b1806`; `Arg` the third
+argument there; `RECON:` the line of the source's call (`none` where it has none); `Kind` as
+above; `Unit and hash` the unit and hash `converge.py` prints for the hunk that holds the call
+(`actors.c` to `sector.c`: the tree's tool; `game.c`, `menues.c`, `sounds.c`: the copy
+described above); `Hunk after` what the spike does to that hunk: `goes` (the hunk is the call
+alone and becomes equal) or `stays` (another difference is in it). Where two calls give the
+same hash, one hunk holds both lines. Under `#if` the source's lines are: `RECON: GAME.C:6116`
+under `#ifndef WW2`, `6473` under `#ifndef VOLUMEONE`, `6497` under `#ifndef WW2GI`
+(all three kept in the 1.5 build); `RECON: SECTOR.C:2500` and `2905` are under `#ifdef WW2`
+and are not the 1.5 build's, the rows cite `2510` and `2910`, their `#else` branches.
+
+| # | G/ line | Function | Arg | RECON: | Kind | Unit and hash | Hunk after |
+|---|---|---|---|---|---|---|---|
+| 1 | actors.c:413 | ifsquished | 0 | 452 | a | ifsquished d6228c3eeebfa64d | goes |
+| 2 | actors.c:5821 | moveeffectors | 0 | 5868 | a | moveeffectors 88056374d7cc1984 | goes |
+| 3 | actors.c:6439 | moveeffectors | 0 | 6486 | a | moveeffectors a185ca67fa97e407 | goes |
+| 4 | gamedef.c:2943 | parse | 0 | 11165 | a | parse 80522778489f1631 | goes |
+| 5 | player.c:1838 | getinput | 1 | 2530 | c | getinput 7d763732677930df | goes |
+| 6 | player.c:2254 | doincrements | 0 | 2875 | a | doincrements d5d110341c410af2 | goes |
+| 7 | player.c:2494 | processinput | 0 | 3127 | a | processinput f25b376062abdabf | goes |
+| 8 | player.c:2580 | processinput | 1 | 3228 | c | processinput 3e9754d66eba9b49 | goes |
+| 9 | player.c:2586 | processinput | 1 | 3233 | c | processinput 2f2c40a3713bb880 | goes |
+| 10 | player.c:2594 | processinput | 1 | 3241 | c | processinput a79d73126f0562d0 | stays |
+| 11 | player.c:2599 | processinput | 1 | 3246 | c | processinput 184142f7cfe1ffc6 | stays |
+| 12 | player.c:3190 | processinput | 0 | 3922 | a | processinput 617b3ab8189774ed | goes |
+| 13 | player.c:3533 | processinput | 1 | 4392 | c | processinput 34b705dbf4fb3033 | goes |
+| 14 | premap.c:1578 | enterlevel | 1 | none | d | (none: `#ifdef CHECK_XDUKE_REV`) | none (dead code) |
+| 15 | premap.c:1584 | enterlevel | 1 | none | d | enterlevel f6a069c4f9c2ccdf | stays |
+| 16 | premap.c:1590 | enterlevel | 1 | none | d | enterlevel f6a069c4f9c2ccdf | stays |
+| 17 | sector.c:1049 | operateactivators | 0 | 1044 | a | operateactivators 0314249d5867e878 | goes |
+| 18 | sector.c:1050 | operateactivators | 0 | 1045 | a | operateactivators 0314249d5867e878 | goes |
+| 19 | sector.c:1201 | checkhitswitch | 1 | 1196 | c | checkhitswitch cb64473d65a107b0 | goes |
+| 20 | sector.c:1208 | checkhitswitch | 1 | 1203 | c | checkhitswitch 5d00fd8365b2ee3d | goes |
+| 21 | sector.c:1215 | checkhitswitch | 1 | 1210 | c | checkhitswitch 31aeba0702ee9aa6 | goes |
+| 22 | sector.c:1493 | checkhitswitch | 1 | 1488 | c | checkhitswitch 5b36ed0437cbd2b8 | goes |
+| 23 | sector.c:1494 | checkhitswitch | 1 | 1489 | c | checkhitswitch 5b36ed0437cbd2b8 | goes |
+| 24 | sector.c:1497 | checkhitswitch | 1 | 1492 | c | checkhitswitch cf1e37e93b39e587 | goes |
+| 25 | sector.c:2455 | cheatkeys | 0 | 2432 | a | cheatkeys 3c1353cf6a54d7e3 | goes |
+| 26 | sector.c:2505 | cheatkeys | 0 | 2510 | a | cheatkeys cf63631133c8fa1b | goes |
+| 27 | sector.c:2515 | cheatkeys | 0 | 2528 | a | cheatkeys 3783c7e8ee7bd1a7 | goes |
+| 28 | sector.c:2590 | cheatkeys | 0 | 2631 | a | cheatkeys 82da7cd24e416513 | goes |
+| 29 | sector.c:2591 | cheatkeys | 0 | 2632 | a | cheatkeys 9719281c81114746 | goes |
+| 30 | sector.c:2592 | cheatkeys | 0 | 2633 | a | cheatkeys ece9621988066001 | goes |
+| 31 | sector.c:2593 | cheatkeys | 0 | 2634 | a | cheatkeys 9512e1084930cddc | goes |
+| 32 | sector.c:2594 | cheatkeys | 0 | 2635 | a | cheatkeys bd96a80c3a217461 | goes |
+| 33 | sector.c:2595 | cheatkeys | 0 | 2636 | a | cheatkeys 6e174d070f74e4b0 | goes |
+| 34 | sector.c:2596 | cheatkeys | 0 | 2637 | a | cheatkeys 344ed0f2c274bbe5 | goes |
+| 35 | sector.c:2813 | cheatkeys | 1 | 2851 | c | cheatkeys f050a15c81a13603 | goes |
+| 36 | sector.c:2819 | cheatkeys | 1 | 2857 | c | cheatkeys 3c492dc532e69fb5 | goes |
+| 37 | sector.c:2842 | cheatkeys | 0 | 2887 | a | cheatkeys 25b9372abe1b6a31 | goes |
+| 38 | sector.c:2844 | cheatkeys | 0 | 2889 | a | cheatkeys 96e33889d16e96b5 | goes |
+| 39 | sector.c:2852 | cheatkeys | 0 | 2910 | a | cheatkeys b6cb1d7bf41156f3 | goes |
+| 40 | sector.c:2895 | cheatkeys | 0 | 2969 | a | cheatkeys 9476d44557e5462d | goes |
+| 41 | sector.c:2904 | cheatkeys | 0 | 2978 | a | cheatkeys 527efb7b6da24342 | goes |
+| 42 | sector.c:2907 | cheatkeys | 0 | 2981 | a | cheatkeys 2d566c3e43959808 | goes |
+| 43 | sector.c:2928 | checksectors | 0 | 3017 | a | checksectors 44cb74a012ce4e25 | goes |
+| 44 | game.c:6219 | cheats | 1 | 6213 | c | cheats 238939908f28be0c | goes |
+| 45 | game.c:6227 | cheats | 1 | 6221 | c | cheats 6deb308f3f5ee8c2 | goes |
+| 46 | game.c:6264 | cheats | 1 | 6326 | c | cheats 15cbb3d7b7862298 | goes |
+| 47 | game.c:6398 | cheats | 1 | 6473 | c | cheats d0cc72240a7a90b1 | goes |
+| 48 | game.c:6420 | cheats | 1 | 6497 | c | cheats 15cbb3d7b7862298 | goes |
+| 49 | game.c:6433 | cheats | 1 | 6535 | c | cheats b6a477d38f72182b | stays |
+| 50 | game.c:6443 | cheats | 1 | 6544 | c | cheats b6a477d38f72182b | stays |
+| 51 | game.c:6468 | cheats | 1 | 6525 | c | cheats b6a477d38f72182b | stays |
+| 52 | game.c:6481 | cheats | 1 | 6510 | c | cheats 455b5d55e500c455 | goes |
+| 53 | game.c:6489 | cheats | 1 | 6518 | c | cheats d6ea0042b745add5 | goes |
+| 54 | game.c:6496 | cheats | 1 | 6186 | c | cheats 441a5b44e7d4f74b | goes |
+| 55 | game.c:6505 | cheats | 1 | 6176 | c | cheats 6718f027ab5141b0 | stays |
+| 56 | game.c:6522 | cheats | 1 | 6102 | c | cheats b2d81da4cfd49142 | stays |
+| 57 | game.c:6536 | cheats | 1 | 6116 | c | cheats c46cf4b578cc3693 | stays |
+| 58 | game.c:6544 | cheats | 1 | 6124 | c | cheats 6453c30fc95e0fdd | stays |
+| 59 | game.c:6571 | cheats | 1 | 6605 | c | cheats 649365fc51c5ad7e | goes |
+| 60 | game.c:6676 | nonsharedkeys | 1 | 6702 | c | nonsharedkeys 544d0fbde62d509a | goes |
+| 61 | game.c:6683 | nonsharedkeys | 1 | 6709 | c | nonsharedkeys ee3d04ea9dba4584 | goes |
+| 62 | game.c:6696 | nonsharedkeys | 1 | 6722 | c | nonsharedkeys ea9c94528c6489ec | goes |
+| 63 | game.c:6740 | nonsharedkeys | 1 | 6755 | c | nonsharedkeys bc544510010ebdcc | stays |
+| 64 | game.c:6843 | nonsharedkeys | 1 | 6858 | c | nonsharedkeys 91f9d5b3cd9faf89 | goes |
+| 65 | game.c:6916 | nonsharedkeys | 1 | 6933 | c | nonsharedkeys 91f9d5b3cd9faf89 | goes |
+| 66 | game.c:6952 | nonsharedkeys | 1 | 6969 | c | nonsharedkeys 8c0e46290e106f42 | goes |
+| 67 | game.c:6961 | nonsharedkeys | 1 | 6978 | c | nonsharedkeys e5b24940a814ed35 | stays |
+| 68 | game.c:6969 | nonsharedkeys | 1 | 6986, 6990 | b | nonsharedkeys 767fb0a710494f17 | stays |
+| 69 | game.c:7036 | nonsharedkeys | 1 | 7059 | c | nonsharedkeys 3fd8c7c79e1cfbc5 | goes |
+| 70 | game.c:7070 | nonsharedkeys | 1 | 7092 | c | nonsharedkeys 8cdbcb350b2460b3 | goes |
+| 71 | game.c:7071 | nonsharedkeys | 1 | 7093 | c | nonsharedkeys 8cdbcb350b2460b3 | goes |
+| 72 | game.c:9398 | domovethings | 1 | 9316 | c | domovethings 0563a077ab20a904 | stays |
+| 73 | game.c:9403 | domovethings | 1 | 9321 | c | domovethings 4fe7e16a79cba810 | stays |
+| 74 | game.c:9421 | domovethings | 1 | 9339 | c | domovethings b0918ed376b00ac3 | stays |
+| 75 | game.c:9426 | domovethings | 1 | 9344 | c | domovethings 6806fd1a5dfc09fa | stays |
+| 76 | game.c:10572 | takescreenshot | 1 | 6666 | d | takescreenshot eab3ee92bc68ae86 | stays |
+| 77 | menues.c:198 | loadpheader | 1 | 180 | c | loadpheader 2a3d9249c173a975 | goes |
+| 78 | menues.c:263 | loadplayer | 1 | 272 | c | loadplayer 0d9cbf226dfe700d | goes |
+| 79 | menues.c:284 | loadplayer | 1 | 291 | c | loadplayer eecfde068a63ff05 | stays |
+| 80 | menues.c:766 | saveplayer | 1 | 854 | c | saveplayer e90f74b89bb5a611 | stays |
+| 81 | sounds.c:279 | loadsound | 1 | 310 | c | loadsound cfce342d6a4f3494 | stays |
+
+The table has 81 rows; the four dead or xDuke calls of kind (d) are rows 14, 15, 16 and 76, and
+the two places of kind (e) and the F8 key's second call are not rows: they are in "The change".
+
+**The change.** In the order of the spike's commits; each file builds on its own.
+
+1. `G/game.c:2322` and `2324`: `void FTA(short q,struct player_struct *p)` and
+   `    if( ud.fta_on == 1)`, as `RECON: GAME.C:2080` and `2082`. Nothing else of the function
+   changes.
+2. `G/funct.h:372`: `extern void FTA(short q,struct player_struct *p);`, as `RECON: FUNCT.H:337`.
+3. The 80 calls of the table whose Kind is a, c or d (26 and 50 and 4): the comma and the digit
+   before the closing parenthesis go. No other character of the line changes: the comment after
+   `G/sector.c:2928` stays, and so do the spaces of `G/game.c:7070` and `7071`. The brightness
+   conditions of those two lines (`< 40` and `>> 3` where the source has `< 20` and `>> 2`)
+   are `FIX_00030`'s and stay a hunk of `game.c`. The calls of kind (d) take the two-argument
+   form because the definition has two parameters: the blocks round the three in `G/premap.c`
+   (`1576-1591`: the `#ifdef CHECK_XDUKE_REV` block and the two `if` blocks of autoaim) stay for
+   M3-18, which removes them, and the call of `takescreenshot` (`G/game.c:10572`) stays for
+   M6-12, which brings back the source's F12 key. If M3-18 is merged first, rows 14 to 16 are
+   gone and the author skips them.
+4. The F8 key, `G/game.c:6965-6970`: line 6969, `FTA(24-ud.fta_on,&ps[myconnectindex],1);`,
+   becomes these seven lines, word for word, the source's text (`RECON: GAME.C:6986-6992`),
+   with the indentation of the line it replaces (12 spaces for `if`, `else` and the braces,
+   16 for the statements). Line 6968, `ud.fta_on = !ud.fta_on;`, stays.
+
+       if(ud.fta_on) FTA(23,&ps[myconnectindex]);
+       else
+       {
+           ud.fta_on = 1;
+           FTA(24,&ps[myconnectindex]);
+           ud.fta_on = 0;
+       }
+
+5. The two calls of `cheats` that the tree has as comments: `G/game.c:6373`,
+   `// FTA(22,&ps[myconnectindex],1);`, becomes `FTA(22,&ps[myconnectindex]);`, and `6379`,
+   `// FTA(21,&ps[myconnectindex]);`, becomes `FTA(21,&ps[myconnectindex]);`, each with the
+   indentation it has (24 spaces), as `RECON: GAME.C:6448` and `6454`. They run when the
+   cheat words of those two cases are typed, which no demo does.
+6. `tools/check/style-allow.txt`, one row, word for word: `Game/src/game.c brace 838 one-line if
+   of RECON: GAME.C:6986`. Why, as AGENTS.md section 2 rule 3 asks: the one-line `if` of step 4
+   is the source's text, which section 5 makes `game.c` equal to and section 9 does not
+   outrank; `python3 -B tools/check/style.py --check bd4893c` on the spike without the row
+   printed `Game/src/game.c brace 838 was 837` and exited 1, with it exits 0. The row allows one
+   count in one file and one rule; it holds no simulation state; the issue that converges
+   `game.c` takes it out if the line is gone then.
+7. `tools/check/converge.json`, by `python3 -B tools/check/converge.py --count` (it rewrites the
+   file; run it once): `actors.c` 18 to 15, `gamedef.c` 6 to 5, `player.c` 65 to 58, `sector.c`
+   40 to 15; `premap.c` 61 and `global.c` 37 stay.
+8. `tests/corpus-status.txt`: `own/holster 61` becomes `own/holster equal`. The pull request
+   shows `python3 -B tools/trace/status.py --improved BASE`, BASE the commit that merged M3-27:
+   exit 0, the one better line being `own/holster`.
+9. No comment is added to any line: the lines are the source's text and this text holds the
+   citations. No other file changes; `tools/check/allowlist/` stays as it is.
+
+What each compared file's counts do, measured on the spike with `converge.py FILE` (hashes
+before and after): `actors.c` 18 to 15: the three hunks `d6228c3eeebfa64d`,
+`88056374d7cc1984`, `a185ca67fa97e407` go. `gamedef.c` 6 to 5: `80522778489f1631` goes.
+`player.c` 65 to 58: nine hunks go and two come: `a79d73126f0562d0` (the `%ld` of `KILLED BY
+PLAYER`) becomes `7d2f2086109e67ac` and `184142f7cfe1ffc6` (the `else if(screenpeek ==
+p->frag_ps)` of `FIX_00076`) becomes `837f9aa7d396d527`: both stay, smaller, and are M3-15's.
+`sector.c` 40 to 15: 25 hunks go and no new one comes. `premap.c` 61 to 61: `f6a069c4f9c2ccdf`
+becomes `81c7a181376d9647`, the two autoaim blocks of `enterlevel` with their calls in the two
+argument form, and M3-18 owns it. `global.c` 37 stays. In the copy of the tool (`game.c`,
+`menues.c` and `sounds.c` are no row of `converge.txt`): `game.c` 371 to 353, `menues.c` 168 to
+166, `sounds.c` 22 to 22 (the hunk of `loadsound` keeps its `%ld`). The command names no count:
+`converge.py --check` holds the committed counts to the computed ones, and `--count` is run
+once, so a pull request that merges first and moves a count (see the last paragraph) leaves
+the command as it is.
+
+**The warnings.** `baseline.py --print`, `bd4893c` against the spike: `game.c` 338 before, 337
+after (the call `FTA(24-ud.fta_on,...)`, an `int` for a `short`, is gone); every other file is
+as before; total 1899 to 1898. `baseline.py --check bd4893c` exit 0. `nonsharedkeys` goes from
+479 to 485 lines (the F8 block); no function becomes longer than 70 lines that was not already,
+and the long functions of the list are the same 11. The new lines are the source's text.
+
+**The proof** (AGENTS.md section 5, a fix toward vanilla). For the two calls `own/holster`
+reaches, `G/sector.c:2813` and `2819` (rows 35 and 36, `FTA(73,p)` and `FTA(74,p)` of
+`cheatkeys`), the proof is a corpus line that diverges before the change and matches after:
+`python3 -B tools/trace/port.py own/holster` prints `first divergence at tic 61: ps differ` and
+exits 1 on the spike of M3-27, `identical: 260 tics` and exits 0 on the spike of this issue,
+and the committed trace is the EXE's with the messages off. For every other call no corpus line
+reaches it with the messages off (the first paragraph of "What the tree has"), so the proof is
+the `RECON:` lines of the table, which the reviewer reads call by call: `git diff -U0 bd4893c
+-- Game/src` has 85 removed lines that name `FTA` and 86 added; after the comma and the digit
+before the parenthesis are taken out of the removed ones, 80 equal an added line, and the 5
+left are the definition, the declaration, the two comments of `cheats` and the F8 line (the
+drafting agent's own script, not committed; the reviewer can pair them by hand with
+`git diff -U0 bd4893c -- Game/src | grep FTA`).
+
+**Measured by the drafting agent**, 2026-12-20, `nice -n 19`, GCC 16.2.1 and Clang 23.1.7,
+with the game files, other agents running. The spike is 13 local commits on the spike of M3-27
+(`bd4893c` and its one commit), never pushed: ten of the first round's commits carried over
+(the definition and the declaration, one per file after them, and the commit that takes out the
+temporary macro that let each file build alone), then `converge.json` by `--count`, the allowance
+row and the status line. `sh tools/check/fetch_refs.sh` exit 0.
+
+- The spike of M3-27 alone, the same command: exit 1 in 4 seconds, after the build and
+  `converge.py: the counts of tools/check/converge.json hold`, at the comparison of the body
+  of `FTA` (no output: `[ ... ]` is false). The five parts run one by one on that tree
+  (`acc325_parts.sh` of the drafting agent: the comparison of `FTA`, of the F8 block, the two
+  counts, and `converge.py`) fail in four: `FTA` text, F8 text, cheats (0 of 3), stores (0 of
+  4); `python3 -B tools/trace/port.py own/holster` on it: exit 1, `first divergence at tic 61:
+  ps differ`, in 2 seconds.
+- The spike of this issue, the command: exit 0 in 174 seconds, `100% tests passed out of 173`
+  with GCC (the whole command also in 198 seconds on the first run, before M3-27's
+  docstrings were reworded; the same 173). `identical: 260 tics` for `own/holster`.
+- Clang (`cmake -B build-clang -S . -DCMAKE_C_COMPILER=clang`, then the label run): exit 0 in
+  118 seconds, `100% tests passed out of 173`.
+- `status.py --improved spike-327`: exit 0 (the commit of M3-27 is the base; the corpus status is
+  `own/holster equal`); `status.py --check` exit 0; `converge.py --check` exit 0.
+- `style.py --check bd4893c` exit 0 (exit 1 without the row of step 6); `baseline.py --check
+  bd4893c` exit 0; `licences.py` exit 0 (374 files); `layers.py` exit 0 (113 files).
+- `covered.py --reached` with the lines of "What the corpus runs": exit 1 in 360 seconds, the
+  six lines run and the other 72 not, as there; `own/holster: identical: 260 tics` in the
+  plays it made.
+- `git diff --shortstat spike-327 spike-325b`: 12 files, 98 lines added, 91 removed.
+- Frames: not run in this round. The first round ran `selfframes.py 1.5/demo1`, `demo2` and
+  `demo3` with GCC on a spike with the same calls on another base: identical (901, 1311 and 1078
+  frames); no drawing code changes here.
+
+**Breaks**, each alone on the spike's head, with the whole command run and the part that stops
+first (exit status and seconds as the drafting agent saw them):
+
+- `FTA` given `int mode` in the definition and the declaration, `|| mode` in the body, and `,0`
+  back on one call (`G/actors.c:413`): the build, exit 2 in 1 second, `too few arguments to
+  function 'FTA'; expected 3, have 2` at `G/actors.c:5821` and `6439`.
+- `,0` back on one call alone: the build, exit 2 in 1 second, `too many arguments to function
+  'FTA'; expected 2, have 3` at `G/actors.c:413`.
+- `int mode = 0;` and `|| mode` put back inside `FTA` with two parameters (it compiles): the
+  comparison of the body of `FTA` with `RECON: GAME.C`, exit 1 in 2 seconds, after `converge.py`
+  said the counts hold.
+- The F8 key as the tree had it (`FTA(24-ud.fta_on,&ps[myconnectindex]);`): the comparison of the
+  F8 block, exit 1 in 3 seconds; the count of the stores of `ud.fta_on` (2, not 4) fails as well.
+- Braces round `FTA(23,...)` (the form of the first round): the comparison of the F8 block,
+  exit 1 in 3 seconds, and only it.
+- A call of kind (c) in a compared file shown with the messages off: `FTA(73,p);`
+  (`G/sector.c:2813`) in a block that stores 1 in `ud.fta_on` before it and the old value
+  after: `converge.py --check`, exit 1 in 2 seconds, `Game/src/sector.c: 17 not allowed,
+  committed 15`.
+- The same block round a new `FTA(122,&ps[myconnectindex]);` at the start of `domovethings`
+  (`G/game.c`), a file the tool does not compare: the count of the stores of `ud.fta_on` (5, not
+  4), exit 1 in 3 seconds.
+- The same block round the call of `G/sounds.c`: the same part, exit 1 in 2 seconds.
+- `// FTA(22,&ps[myconnectindex]);` back as a comment: the count of the cheat lines (2, not 3),
+  exit 1 in 3 seconds.
+- The status line `own/holster 61` back (the port equal): `status.py --check` passes, `ctest -R
+  '^trace_own/holster$'` fails, exit 8 in 2 seconds.
+- Not caught: one quote number of `G/menues.c:198` changed from 114 to 115: the whole command, exit
+  0 in 181 seconds.
+
+**Tested by the acceptance command**, each singly: that no live call of the tree has a third
+argument and that `FTA` is declared and defined with two parameters (the build: C refuses a call
+with another number of arguments, in every file the build compiles); that the compared files
+have the counts the tool computes and the committed ones hold them (`converge.py --check`); that
+the body of `FTA` is the source's, character for character; that the F8 block is the source's
+text, white space apart; that the two cheat calls are live; that `ud.fta_on` is stored in the
+four places the source stores it (the default and the three of the F8 key), so that no call
+shows a message with the messages off by setting the switch round it; that the port plays
+`own/holster` as the EXE does, which the base port does not (tic 61); that the recording the
+port makes of that script plays the same on the EXE with the messages off (the round trip,
+which exits 1 before this change: M3-27, step 12; the coordinator added the part and the
+drafting agent did not run it); that the status file is honest and the corpus plays as before
+(`status.py --check` and ctest).
+
+**Not tested by it**: a call of the three files the tool does not compare whose text is wrong
+in any other way (the drafting agent changed the quote number of `G/menues.c:198` from 114 to
+115: the command exits 0); `FTA` called with a wrong first or second argument anywhere; a
+message made by writing `p->fta` or `p->ftq` directly; the call under `#ifdef CHECK_XDUKE_REV`
+(`G/premap.c:1578`: with the third argument back it still builds, and every part passes); the
+two calls of kind (e) and the F8 key itself, which no demo reaches, and the 43 calls of kind
+(c) the corpus does not run: their proof is the `RECON:` lines; `style.py` (the row of step 6
+is not tested: without it `style.py --check` exits 1, and the command does not run it);
+`selfframes.py` and the frame tests (no drawing code changes; the drafting agent did not run
+them in this round).
+
+**Not here**: the autoaim blocks of `enterlevel` and their `if` conditions (M3-18); the F12
+key and `takescreenshot` (M6-12); the brightness keys (`FIX_00030`, `G/game.c:7057-7071`), the
+cheat words of `cheats` that the tree has in another order than the source (hunks `cheats` of
+the copy: `case 19`, `case 11`, `case 9` and `case 23` stand where the source has other cases),
+and the `else if(screenpeek == p->frag_ps)` of `FIX_00076` (`G/player.c:2582` and `2596`):
+they are M3-19, M5-11 and M3-15. The CON `fta_on` user definition of `RECON: GAMEDEF.C:927`,
+`1405`, `1409` (the tree has none). `docs/evidence/1a-departures.md:178` lists `FTA(q,p,mode)`
+among the renamed names; the file stays as it is, a record of its commit.
+
+**Decided by the coordinator**: the F8 key takes the source's text, one-line `if` included
+(`RECON: GAME.C:6986`), because `game.c` is a simulation file and AGENTS.md section 5 puts the
+source's text before section 9; the one row of `style-allow.txt` (step 6) allows the one
+count. The corpus line is M3-27, merged first, so that this fix is shown by a line that
+diverges before it and matches after (AGENTS.md sections 5 and 13); the `RECON:` lines stay the
+proof only for the calls no line reaches. The command names no count of `converge.json`,
+because other pull requests move them. `docs/evidence/1a-departures.md` stays as it is.
+
+**Not started: waits for M3-27.** By the coordinator, 2026-12-20. Everything above is the
+drafting agent's, on `bd4893c` and its two spikes; the coordinator read again `RECON:
+GAME.C:2080-2082`, `6985-6991`, `7176` and `CONFIG.C:624` and `732`, and not the 81 rows.
+Since then pull requests 226 (M3-23) and 231 (M3-06) were merged: rows 2 and 3 are
+`G/actors.c:5822` and `6440` on `1f99046`, and `converge.json` holds `actors.c` 17 and
+`sector.c` 39 there, so the counts after this change are expected at 14 and 14, which was not
+measured. When M3-27 is merged the coordinator carries the spike onto that `master`, runs the
+command before and after, and settles this text: line numbers, counts, the count of the
+`brace` row and the round trip. No author starts before.
 
 ## M3-26 A CON file that is not found
 
 - Kind: fix
 - Depends: M3-17
-- Traces: unchanged: no line of the corpus plays without its CON files
+- Traces: unchanged: the new lines run only on a missing CON file, which no corpus line has
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -R "^con_not_found$" --no-tests=error --output-on-failure && python3 -B tools/check/converge.py --check && python3 -B tools/trace/status.py --check && ctest --test-dir build -L "retail|replay|own|unit" -j8 --no-tests=error --output-on-failure'`
+- Runs on: data
+
+Goal: where the 1.5 EXE loses control because a CON file is not found, the port stops, by
+named code, after the line the EXE prints last. Today the port reads outside an array there.
+The EXE's own outcome cannot be reproduced on 64 bits: it reads the rest of the group file
+over the memory after the CON text, its stack among it. This text replaces the stub, which
+was written from a review's reading and was not run. The drafting agent read the layout and
+ran the three EXEs; what it did not reach is under "Not here".
+
+**What the tree has** (the drafting agent, `bd4893c`, GCC):
+
+- `Game/src/gamedef.c` 717-718 (the `include` of `parsecommand`) and 1479-1480 (`loadefs`)
+  test `fp == 0`, as `RECON: GAMEDEF.C:5586-5587` and `8836-8837` do. The drafting agent
+  read the preprocessor blocks of both files with a script: those lines lie in none.
+- `Engine/src/filesystem.c` 321 returns -1 from `kopen4load` for a file it does not find.
+  `kfilelength` (423-425) and `kread` (330-332) then take `&openFiles[-1]` and read its
+  `used`. An address-sanitizer build of the same commit (`-fsanitize=address`, in a
+  directory of the drafting agent) stops at the first call of both rows with
+  `global-buffer-overflow`, READ of size 4, 4 bytes before `openFiles`, in `kfilelength`
+  (`filesystem.c:425`), called from `loadefs` (`gamedef.c:1494`) or from `parsecommand`
+  (`gamedef.c:725`).
+- In the release build `nm` puts `openFiles` at 0x956260 behind `lzwbuf1` (0x956248, 8
+  bytes): the four bytes read are padding, 0. The port prints `Invalide handle.
+  Unrecoverable error.`, reads a key with `getchar()`, and exits 0 on end of input. Run with
+  standard input on `/dev/null`: exit 0; with a pipe held open, as the test below has it: it
+  waits until killed. That the bytes are 0 is the linker's choice (AGENTS.md section 4,
+  priority 4), not the code's.
+- The include row prints `Compiling:` but not `Including:` (`kfilelength` runs before the
+  `printf` at `gamedef.c:727`); the EXE prints both.
+
+**What the original does.**
+
+- The source. `RECON: GAMEDEF.C:5586-5608` (include) and `8836-8874` (`loadefs`) are the
+  lines above. The group-file code has no `RECON:` source (it is `CACHE1D.OBJ`); Ken's
+  `KEN: SRC/CACHE1D.C:307-356` (`kopen4load`), `359-383` (`kread`), `407-415`
+  (`kfilelength`) and `417-422` (`kclose`) are the text the EXE's four routines follow, read
+  against the disassembly by the drafting agent. `kopen4load` ends in `return(-1)` (line 356),
+  `kclose` returns at once for a negative handle (line 419), `kfilelength` and `kread` do
+  not look at the handle: `groupnum = filegrp[handle]` (lines 364 and 411).
+- EXE 1.5, the drafting agent's reading. 0x804e4 is `kopen4load`; it ends with
+  `mov eax,0xffffffff` at 0x80599. `loadefs` calls it at 0x3b1ea and tests `test eax,eax;
+  jne` at 0x3b1f1; the include does so at 0x39f49 and 0x39f50: -1 is not 0, so both go on to
+  the compile path. 0x8079a is `kfilelength`: `mov dl,byte [eax+0x2ab2a4]` (0x8079f),
+  `mov ebx,[eax+0xd8a55]` (0x807bf), `mov eax,[edx*4+0x2ab294]` (0x807c5), then the
+  difference of two words of that array. 0x80616 is `kread`: the same three reads (0x80626,
+  0x80632, 0x80669), `filepos[]` at 0x80676, a compare with `groupfilpos[]` (0x80684),
+  `lseek` at 0xab45b (called at 0x806a4), the minimum at 0x806d8, `read` at 0xab866 (called
+  at 0x806ea), whose `int 21h` with function 0x3f is at 0xab8ab or 0xab8e3 with the count in
+  `ecx`. 0x807db is `kclose`: `test eax,eax; jl` (0x807de) returns for -1.
+- What lies before each array in the 1.5 EXE, read in guest memory at tic 0 of a demo
+  (peeks of the drafting agent) and in the code:
+
+| array | address | what lies before it | the value at -1 | constant or state |
+|---|---|---|---|---|
+| `filegrp[64]` (bytes) | 0x2ab2a4 | `gfileoffs[4]`, 0x2ab294 | byte 0x2ab2a3, the top byte of `gfileoffs[3]` | 0, constant: the pointer is 0 while fewer than four group files are open |
+| `filehan[64]` | 0xd8a55 | `groupfil[4]`, 0xd8a45 | `groupfil[3]` | -1, constant (initialised data) while fewer than four group files are open |
+| `filepos[64]` | 0x2ab304 | `groupfilpos[4]`, 0x2ab2f4 | `groupfilpos[3]` | 0, constant (BSS) while fewer than four group files are open |
+| `gfileoffs[0][]` | its `kmalloc` block | the length word of the Watcom heap block, `H` | `H` | constant of the GRP: 0x729 (1833) for 456 files, 0xd for 1 file; both are 4 times (files+1) plus 5 |
+
+  Nothing written by game code lies before these arrays in 1.5: the same value each time.
+- Step by step, 1.5, with `H` = 1833 (the real GRP, 456 files, 44,356,548 bytes).
+  `kfilelength(-1)` is `gfileoffs[0][0] - gfileoffs[0][-1]` = -1833. In `loadefs` that is
+  `fs`: `last_used_size` -1833 and, at 0x3b25d, `textptr[fs-2] = 0` 1835 bytes before
+  `mymembuf`. In the include it is `j`: the zero lands 1833 bytes before `textptr`.
+  `kread(-1,textptr,-1833)`: `i = gfileoffs[0][-1] + filepos[-1]` = 1833 differs from
+  `groupfilpos[0]`, so `lseek(groupfil[0], 1833 + 16*457 = 9145)`; the length stays -1833
+  (as an unsigned count 4 GB less 1833); DOS reads to the end of the group file into
+  `textptr`: 44,347,403 bytes = 44,356,548 - 9,145. The stack of the guest lies about
+  2.2 MB above `textptr` (ESP 0x50c070, `textptr` 0x2e3734 in the run below) and is
+  overwritten; `kread` returns by it.
+- What the player sees, the drafting agent's runs under QEMU (the boot floppy of
+  `tools/oracle/mkboot.sh`, DOS/4GW 1.97 as the guest prints it):
+  the last line is `Including: 'NOSUCH.CON'.` (or `Compiling: 'GAME.CON'.`), then nothing
+  for minutes: the read is 44 MB, done in chunks (a register sample showed counts of
+  0x2000). At 760 seconds the guest was still running: three samples of EIP, 0x2e088c3a,
+  0x2e20425e and 0x2e354146, all above the 32 MB of the guest, `eax` 0x2a4b00b = 44,347,403
+  each time. On a GRP of 3,000,032
+  bytes with one file of zeros the read ends in seconds and the screen shows `DOS/4GW
+  Professional error (2001): exception 06h (invalid opcode) at 180:00000013`, `eax` 0x2dc6b3
+  = 3,000,032 - 45, the stack zeros; the exit status is above 1 and below 255 (the batch
+  file tested `ERRORLEVEL` 1, 2 and 255).
+
+**The ways a player asks for a CON file that is not there**, 1.5 first. Rows 1, 3, 5 and 6
+reach the open; the table gives what the EXE does.
+
+| row | how | what stops it before the open, or the open's result | EXE 1.5 under QEMU |
+|---|---|---|---|
+| 1 | GAME.CON not in the directory, in the GRP | `loadefs` asks first (`RECON: GAMEDEF.C:8818-8832`, M3-24) | answered `n`: compiles from the GRP and plays (64 s, a stop at `domovethings`) |
+| 2 | `/xNAME`, NAME not in the directory | `SafeFileExists(c)` (`RECON: GAME.C:7223`) looks in the directory only: `/xGAME.CON` with GAME.CON only in the GRP is refused too | `Could not find con file`, exit status 255 (1.5 and 1.4); 1.3D prints the same and its status is 0 |
+| 3 | GAME.CON in neither: DUKE3D.GRP (the one group file `main` opens, `RECON: GAME.C:8222`) lacks it, or is absent | the question of row 1, then the open: -1 | `Compiling: 'GAME.CON'.`, then the exception above (GRP of 3 MB); not run on the real GRP |
+| 4 | `include` found in the directory or in the GRP | none | `Including:`, fine (every run above) |
+| 5 | `include` of a file in neither, the includer from the directory (`/x`, or GAME.CON beside the EXE) | the open: -1 | `Including: 'NOSUCH.CON'.`, then the long read; the GRP of 3 MB: the exception |
+| 6 | the same, the includer from the GRP | the open: -1 (a custom GRP: the real one holds all it includes) | the same as row 5 on 1.5 (constants); not run on 1.5 |
+
+  `loadfromgrouponly` is 1 only after an answer `y` to a question of `loadefs` (`RECON:
+  GAMEDEF.C:8913`, `8947`; M3-24): the open then looks in group 0 alone (`k = 0`, `KEN: SRC/
+  CACHE1D.C:333`) and the read is the same. Not run.
+
+**Where 1.4 and 1.3D differ** (the drafting agent, runs below; nothing of this is changed here).
+
+- 1.4: the same engine code, other addresses: `kopen4load` 0x7f374, `kfilelength` 0x7f62a,
+  `filegrp` 0x29d8c0, `filepos` 0x29d900 directly behind it, `gfileoffs` 0x29da00, `filehan`
+  0xd8a9d, `groupfil` 0xd8a8d. `filegrp[-1]` is padding (0), `filehan[-1]` is -1 and `H` is
+  the same, but `filepos[-1]` is the four bytes `filegrp[60..63]`, which are state: slot 63 is
+  the first handle `kopen4load` hands out, and `filegrp[h]` is set at an open and never
+  cleared. With the includer from the directory `filegrp[63]` is 255, `filepos[-1]` is
+  0xff000000, `i` is `H` plus that, the `lseek` goes past the end and `read` returns 0
+  (0x7f57f, `eax` 0): nothing is written, the include parses what the last include left at
+  `textptr`, and the run printed 118 (stub GRP) warnings of duplicate definitions, `Too many
+  warnings or errors` and the question `INTERNAL DEFAULTS (y/N)?`. With the includer from
+  the GRP, `filegrp[63]` is 0, `filepos[-1]` 0 and the read is the 1.5 one (3,000,003 bytes,
+  the same exception). The two runs differ in nothing but where GAME.CON was opened from.
+- 1.3D: the older engine with one group file. `kfilelength` (0x76a23) takes `filepos[-1]`, the
+  dword at 0x252a7c, which holds three bytes of game state (0x5f7a3 and 0x5f7a9 store the
+  first two; 25 operands in the code name 0x252a7e); it is 0x200 at tic 0 of a demo and the
+  include's read starts there. As it is not negative the length
+  is `fileoffs[g+1] - fileoffs[g]` with `g` = `groupfil` (0xc7d55) = 5, the DOS handle of
+  the GRP: entry 5, the size of DEFS.CON in this GRP, 28,893. `kread` (0x768d5) reads that
+  entry from byte 0x200 for 28,381 bytes and adds them to `filepos[-1]`, which becomes
+  0x70dd (read after the run): game state is overwritten. The run printed 172 warnings of
+  duplicate definitions, `Too many warnings or errors` and the same question.
+
+**The change** (the spike, two local commits on `bd4893c`, `c474986` and `4902c1b`, never
+pushed):
+
+- `Engine/src/filesystem.c`, before `kread`: a constant `KOPEN_NOT_FOUND` (-1) and
+  `con_not_found_stop()`, which calls `Error(EXIT_FAILURE, "A CON file was not found. The
+  DOS game reads the wrong bytes from here on; this port stops.\n")`. The comment above
+  them, word for word: "EXE 1.5 0x804e4 (kopen4load) gives -1 for a file it does not
+  find, and loadefs (0x3b1f1) and the include of parsecommand (0x39f50) test the handle
+  against 0. kfilelength (0x8079a) and kread (0x80616) then index filegrp[], filehan[] and
+  filepos[] at -1, which read other variables, and kread reads the rest of the group file
+  over the CON text and the memory after it. The EXE does not end in a state this port can
+  model: it stops here."
+- `kread`: first statement, `if (handle == KOPEN_NOT_FOUND){ con_not_found_stop(); }`.
+- `kfilelength`: first statement, `if (handle == KOPEN_NOT_FOUND){ return 0; }`, with the
+  comment, word for word: "EXE 1.5 0x8079a gives a value that no later line of this port
+  reads: kread stops first." The stop is in `kread` and not here so that the include prints
+  `Including:` before it, as the EXE does.
+- `kclose` already returns for -1 (line 447): unchanged. `gamedef.c` stays equal to the
+  source (`converge.py` still prints `6 not allowed` for it); `converge.json` and the
+  allowlists do not change.
+- `tests/unit/test_con_not_found.py` and its `add_test` (label `unit`), after
+  `version_port`: a GRP of one file of 3,000,000 zeros (a sparse file, no game data), three
+  CON files the test writes, `/y1.5`, SDL's dummy drivers, a held-open standard input, a kill
+  after 5 seconds. Row 1: no GAME.CON: status 1 and `Compiling: 'GAME.CON'.` directly
+  followed by the stop message. Row 2: `/xTEST.CON` (`include NOSUCH.CON`): status 1 and
+  `Compiling: 'TEST.CON'.`, `Including: 'NOSUCH.CON'.`, the stop message, in that order.
+  Row 3: `/xCTRL.CON` includes a file that is there (one unknown word): `Including:
+  'INC.CON'.`, `ERROR in CON(CTRL.CON)`, no stop message. All three: no `Invalide handle`.
+- Where it meets the others. M3-24 changes `loadefs` in `gamedef.c`; the stop is behind it,
+  in `kread`, and does not move. M3-24's `copydefaultcons` also passes -1 to `kfilelength`
+  and `kread` when a default is missing (`gamedef.c:1451`, `1465`, `1467`): it reaches this
+  stop too; the EXE there (`kopen4load(...,1)`, group 0 alone) was not run. M3-20 compares
+  `Engine/src/engine.c`; `converge.txt` has no row for `filesystem.c`, so nothing meets.
+
+**The proof** (AGENTS.md section 5, a fix toward vanilla). No corpus demo reaches a missing
+CON file. For 1.5 the proof is the `RECON:` lines above for the test of 0, and, for the
+group-file code that has no source, the EXE addresses with their meaning in words and the
+runs below; the pull request shows those routines and no more of the EXE.
+
+**Measured by the drafting agent**, 2026-12-20, a tree of `bd4893c` and the two local
+commits, GCC 16.2.1, the EXEs under QEMU of `tools/oracle` (the guest's `ERRORLEVEL` was
+tested by a batch file the runner appends; guest memory read through the gdb stub). The
+seconds are the runner's, from QEMU's start to its last sample:
+
+- 1.5, a demo played as a baseline: a stop at `domovethings` after 41 s.
+- 1.5, row 5 on the real GRP and GAME.CON with an include at its end: 760 s without an end
+  (above); at 121 s still reading.
+- 1.5, row 5, GRP of 3 MB: 101 s, exception 06h. Row 3, the same GRP, key `n` sent at 40 s:
+  237 s, the same exception, `Missing external con file(s).` and `COPY INTERNAL DEFAULTS
+  TO DIRECTORY(Y/n)?` before `Compiling: 'GAME.CON'.`.
+- 1.5, the test's own TEST.CON (`include NOSUCH.CON`, `/xTEST.CON`) on the 3 MB GRP: 174 s;
+  `Compiling: 'TEST.CON'.`, `Including: 'NOSUCH.CON'.`, then exception 06h at
+  180:00000013 with `eax` 0x2dc6b3: the two lines the test holds, in that order.
+- 1.5, row 1: 64 s, plays. Row 2: 6 s, status 255; `/xGAME.CON` with the file only in the
+  GRP: 6 s, `Could not find con file`, status 255.
+- 1.5 with a GRP of one file of 1 byte (`stub1`, 33 bytes) and GAME.CON removed: `Compiling:
+  'GAME.CON'.` and `Code Size:0 bytes(0 labels).`: the read returned 0 bytes past the end
+  of the file (position 45 of 33 bytes), an empty script. The GRP's size moves the outcome:
+  the bytes read are the size less 9,145 on the real GRP and less 45 here, as the two
+  `eax` values above say.
+- 1.4: `kfilelength(-1)` returned 0xfffffff3 (-13) for the 3 MB GRP (a stop at 0x7f66a); the
+  read returned 0 (0x7f57f) for the includer from the directory, on the 3 MB and on the real
+  GRP (54 s); 3,000,003 bytes and exception 06h for the includer from the GRP. 1.4 `/x` of a
+  missing file: 255.
+- 1.3D: the real GRP, the include at the end of GAME.CON: 150 s, 172 warnings, the question
+  `INTERNAL DEFAULTS (y/N)?`; `/x` of a missing file: status 0.
+- The port: `build/duke3d` of `bd4893c` with the stub GRP and `/y1.5`: row 1 and row 2 print
+  `Invalide handle. Unrecoverable error.` and exit 0 on `/dev/null`; the test on the commit
+  with the test alone: exit 8 in 7 s, `assert status == 1, status`, `AssertionError: -9`.
+- The command on `c474986` (the test alone): exit 8 in 7 seconds. On `4902c1b`: exit 0 in
+  231 seconds: `con_not_found` 2.6 s, `converge.py: the counts of
+  tools/check/converge.json hold`, `100% tests passed out of 172`. `baseline.py --check
+  bd4893c`: `not worse`, exit 0; `style.py --check bd4893c` exit 0; `licences.py`: no finding
+  in 372 files.
+
+**Tested by the acceptance command**, each broken once by the drafting agent on the spike
+(`ctest -R '^con_not_found$'`, exit 8 each):
+
+- The stop taken out of `kread`: row 1, `assert status == 1`, status -9 (the port waits in
+  `getchar`).
+- The stop in `kfilelength` and `return 0` out of it: row 1 passes, row 2 fails: `Including:
+  'NOSUCH.CON'.` is not printed.
+- `EXIT_SUCCESS` in the stop: row 1, status 0.
+- The stop on every handle from -1 up: row 2 fails at `Including:` (the stop comes at the
+  read of TEST.CON).
+- A word of the message changed: row 1, the `Compiling:` line followed by the stop.
+- The stop also on a read of 10 bytes (the found include of row 3): row 3, `ERROR in
+  CON(CTRL.CON)` missing; rows 1 and 2 pass.
+- The corpus: it needs the retail files and is the part that says traces are unchanged.
+
+**Not tested by it:**
+
+- That the EXE does the same: the test holds the lines before the stop on a stub GRP, and
+  the EXE lines on the same stub are in "Measured"; no test runs the EXE.
+- The text of the message beyond its one fixed string; the exit status 1 is the project's
+  choice (see the questions), not the EXE's.
+- `Game/src/game.c` and 1.4 and 1.3D: below.
+
+**Not here:**
+
+- 1.4 with the includer from the directory, and 1.3D: the EXE goes on there (reads 0 bytes,
+  parses what lies at `textptr`; reads entry 5 and changes three game bytes). The stop is
+  wrong for them as the port's reads are today; a model needs, for 1.4, a copy of
+  `filegrp[60..63]` set at each open and kept after the close, `H` as 4 times (files+1) plus
+  5, and the leftover text in the buffer; for 1.3D the three bytes at 0x252a7c, not named.
+  AGENTS.md section 5 asks for a version branch only after the file has converged; the
+  question is below.
+- The 1.5 read smaller than the 2.2 MB between `textptr` and the stack: no run (a GRP that
+  small holds no game).
+- `/x` and its status: 255 in the EXE (1.4 and 1.5), 0 in 1.3D and in the port
+  (`Game/src/game.c:7245-7246`, `Error(EXIT_SUCCESS`). Reported, not changed.
+- The question and the copy of the defaults (M3-24); the answer `y` and a second `loadefs`.
+- Rows 3 and 6 on the real GRP and 1.5 row 6; the 4-group case (`/g` three times).
+
+**Not started: the owner decides.** By the coordinator, 2026-12-20. Everything above is the
+drafting agent's, on `bd4893c`, its two local commits and its runs of the three EXEs. The
+coordinator read again `RECON: GAMEDEF.C:5586-5587` and `8836-8837`, the tree's lines of
+`gamedef.c` and `filesystem.c` named under "What the tree has", and in the 1.5 EXE 0x80599,
+0x3b1ea to 0x3b1f1, 0x39f49 to 0x39f50, 0x8079f (a `mov dl`, corrected above) and 0x807de:
+they hold. The runs under the emulator and the tables were not made again.
+
+1. May the port stop, with a message of its own and the status 1, where the 1.5 EXE loses
+   control? The EXE's end depends on the size of the group file and is an exception of the
+   DOS extender or a read of minutes over its own stack: no state a 64-bit port can hold.
+   AGENTS.md section 2 rule 2 forbids changing what the original does, and section 4
+   priority 4 asks for named code where the original has a bug: neither says what the port
+   does where the original has no end to copy. The coordinator's reading for the owner: yes,
+   stop, as the draft has it: the lines the EXE prints before it loses control are kept, the
+   stop is named code with the EXE addresses, and the alternative, the same lines and then a
+   wait without end, shows the player less.
+2. For 1.4 and 1.3D the EXE goes on (rows of "Where 1.4 and 1.3D differ"): one issue each in
+   M4 and M8, as run-time branches in `filesystem.c`, or none? Until the answer the stop
+   would hold for the three versions, which is wrong for those two, and the issue says so.
+3. The status of `/x` with a file that is not there (255 in the 1.4 and 1.5 EXEs, 0 in 1.3D
+   and in the port): an issue of one line of its own?
+
+No author starts before the answer to 1. Before one does, the text is measured again on the
+`master` of that day (M3-24 changes `loadefs` beside it).
+
+## M3-27 A corpus line with the messages off
+
+- Kind: non-simulation
+- Depends: M3-23
+- Traces: unchanged: no committed trace changes; one is added, `tests/traces/own/holster.trace` (260 lines, made by the EXE), and `tests/corpus-status.txt` gets the line `own/holster 61`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && python3 -B tools/trace/status.py own/holster && sh tools/oracle/regen.sh --check --only own/holster && sh tools/oracle/roundtrip.sh 1.5 own/holster | grep -x "first divergence at tic 61: ps differ" && python3 -B tools/trace/status.py --check && ctest --test-dir build -L "retail|replay|own|unit" -j8 --no-tests=error --output-on-failure'`
+- Runs on: data
+
+Goal: one line of the corpus plays with the messages switch off, in the DOS EXE and in the port,
+so that a change of `FTA` (M3-25) is shown by a trace that diverges before it and matches after
+(AGENTS.md sections 5 and 13), not only by `RECON:` lines. The smallest change that gives a line
+its own configuration file: the file `tests/demos/NAME.cfg` of an own line, when it exists, is
+the configuration the EXE and the port play that line with. Today every line plays with
+`tools/oracle/duke3d.cfg` and nothing else can be given.
+
+This issue is for the author who has read AGENTS.md and this text and nothing else. Measured by
+a drafting agent on `bd4893c` (GCC 16.2.1, Clang 23.1.7) with the game files and one emulator
+at a time; the spike is local commits on `bd4893c`, never pushed. Since then pull request 226
+(M3-23, `roundtrip.sh` and `--demo-file`) and 231 (M3-06) were merged: the coordinator carried
+the spike onto `1f99046` as a trial of one local commit, never pushed, added the change of
+`roundtrip.sh` (step 12), and measured the command there. The line numbers below are those of
+`1f99046`. No byte of a game file is in this text: the demo is made from a script of the
+project, and its trace is a trace file.
+
+**What the tree has**, at `1f99046`.
+
+- `tools/oracle/duke3d.cfg` is the only configuration. It has no key `Messages` (`grep -c
+  Messages` prints 0). Its readers: `tools/trace/port.py:172` copies it into the directory the
+  port runs in; `tools/oracle/dostrace.py:302` copies it into the install's copy as
+  `DUKE3D.CFG`; `tools/trace/record.py:146` reads it to make the recording's file (name, run
+  mode and aim mode added). The tests of the tools copy it as well (`test_status.py:55`,
+  `test_script.py:217`, `test_port.py:130`, `tests/unit/test_demo_version.py:62`), and so does
+  the throwaway harness of `tools/tracespike/README.md`, which this issue leaves alone.
+- With the key missing the port keeps `ud.fta_on` at 1: `G/scriplib.c:687-713` stores into
+  `*number` only when it finds the key; the key is read at `G/config.c:655` (`RECON: CONFIG.C:624`)
+  and the default is `G/game.c:7116` (`RECON: GAME.C:7176`). So every line of `tests/corpus.txt`
+  plays with the messages on.
+- What plays a corpus line, and where it takes the configuration:
+  `port.py` (the port; the line above); `status.py` (calls `port.main`); `selfframes.py:70` and
+  `covered.py:122` (both run `port.py NAME`); `script.py:133` (calls `port.run_port` for the
+  shipped line `1.5/demo1` only); `regen.py` (its `start`, `regen.py:209-232`, runs
+  `dostrace.py`, for the traces and, with `--frames`, for the frames);
+  `tools/oracle/roundtrip.sh` (its three steps, lines 86 to 93: `record.py`, then `dostrace.py`
+  and `port.py NAME --demo-file`; no test of CTest runs it, the command of M3-23 does, on
+  `own/walk`). The CMake tests call `status.py` and `record.py`.
+- `own/walk`, `own/holo`, `own/crane` are the own lines (`tests/corpus.txt:133-135`); each
+  has a script `tests/demos/NAME.txt` and no other file there. `mkdemo.script_path`
+  (`tools/trace/mkdemo.py:259`) gives the script's path from the line's name.
+
+**What the drafting agent found** (the demo of this issue). The script `holster` (E1L1, 260
+tics, input bit 19 held for 2 tics at tic 60 and again at tic 122; bit 19 is the holster key,
+which reaches `cheatkeys`: `G/sector.c:2813` and `2819`, `FTA(73,p,1)` and `FTA(74,p,1)`)
+plays the same way on the port and the EXE with the messages on: `identical: 260 tics` for
+`bd4893c`'s port and for the EXE with `tools/oracle/duke3d.cfg`. With one line added to the
+file, `Messages = 0` under `[Screen Setup]`, the EXE's trace differs from the first one in the
+`ps` column from tic 61 (the player's `fta` and `ftq`, `tools/trace/psfields.py`), 161 tics
+(61 to 221), and the port of `bd4893c` differs from that new EXE trace from tic 61: its
+`FTA(73,p,1)` shows the message with the messages off, `RECON: GAME.C:2082` does not. So the
+EXE's configuration reaches `ud.fta_on`, and the port diverges from it today. The same demo
+with the same configuration, in the port of the change of M3-25, is identical for 260 tics.
+
+**The change.** The coordinator's trial on `1f99046` is one commit, 14 files, 395 lines added,
+16 removed (`git diff --stat`): the 13 files of the drafting agent's spike and `roundtrip.sh`.
+
+1. `tools/trace/mkdemo.py`, after `script_path`: `config_path(root, name)`, the file a line
+   plays with. Its docstring, word for word: `The configuration file the corpus line name
+   plays with: for an own line, root/tests/demos/ and the rest of the name with .cfg when that
+   file exists; else tools/oracle/duke3d.cfg.` (two lines of at most 100 columns.) It returns
+   `root/tests/demos/X.cfg` for the line `own/X` when that file exists, else
+   `root/tools/oracle/duke3d.cfg`.
+2. `tools/oracle/dostrace.py`: option `--cfg FILE`, default `duke3d.cfg` beside the tool, its
+   help `file copied into the install's copy as DUKE3D.CFG`; line 302 copies `a.cfg`. One
+   sentence is added at the end of the paragraph of the docstring that names the options:
+   `With --cfg FILE, FILE is copied as DUKE3D.CFG in place of the duke3d.cfg beside this file.`
+3. `tools/oracle/regen.py` `start`: an own line's run gets `--cfg` and `mkdemo.config_path(ROOT,
+   name)`. The docstring of the file says so: `the run gets --cfg with tests/demos/ and the
+   rest of the name with .cfg when that file exists (mkdemo.config_path);` between `passed with
+   --demo-file;` and `its trace is written in full form, as for a line with no @.` (the
+   docstring is the existing text with those words; the author keeps its own line breaks at 100
+   columns).
+4. `tools/trace/port.py`: `run_port` takes `config` before `tics`, and line 172 copies it to
+   `tmp/duke3d.cfg`; its docstring gets `config is the file copied to tmp/duke3d.cfg.`; `main`
+   passes `mkdemo.config_path(ROOT, a.name)`. The module's docstring ends its first paragraph
+   with: `For an own line that has the file tests/demos/ and the rest of the name with .cfg,
+   duke3d.cfg is a copy of that file (mkdemo.config_path), not of tools/oracle/duke3d.cfg.`
+5. `tools/trace/script.py:133`: the one other caller of `run_port` passes
+   `tools/oracle/duke3d.cfg`, so that `script_1.5` and `script_1.5_tail` play as before (the
+   first run of the spike without this line failed those two tests and `trace_tools`).
+6. `tests/demos/holster.txt`, the script (made by the project; 12 lines; the file is in the
+   drafting agent's products). Its first three lines, word for word: `# One player on E1L1, 260
+   tics: lower the weapon and raise it again (input bit 19, twice). The` / `# line plays with
+   tests/demos/holster.cfg, Messages = 0: ud.fta_on is 0, and FTA then shows` / `# nothing
+   (RECON: GAME.C:2082).`
+7. `tests/demos/holster.cfg`: `tools/oracle/duke3d.cfg` with the line `Messages = 0` after
+   `[Screen Setup]`, nothing else (12 lines).
+8. `tests/corpus.txt`, after `own/crane`: `own/holster 1.5 HOLSTER.DMO E1L1 260`.
+9. `tests/traces/own/holster.trace`: made by `sh tools/oracle/regen.sh --only own/holster` with
+   the spike's tools (the EXE, one emulator, 50 seconds, exit 0); its sha256 is
+   `f70b767ddeb595eed2b715eaa6f79eaaf66bfb990bbb600be89265fcf3c47fee`, the same as the file the
+   drafting agent made earlier with copies of the tools outside the tree
+   (`holster-messages-off.trace` of the products). The author makes it again and holds it against
+   that sum; the oracle job of the local runner regenerates it.
+10. `tests/corpus-status.txt`, after `own/crane equal`: `own/holster 61`. `status.py own/holster`
+    prints `own/holster 61` and exits 0; `status.py --check` exits 0. The 61 is the first tic
+    of `ps` where the port of `bd4893c` differs from the EXE: M3-25 turns it to `equal`.
+11. Tests: `tools/trace/test_mkdemo.py` class `Config` (three tests: no file gives the oracle's;
+    a `.cfg` beside the script is the line's; every committed `tests/demos/*.cfg` is the oracle's
+    file plus the line `Messages = 0`, so that they cannot drift); `tools/trace/test_port.py`
+    `test_own_cfg` (the stand-in port fails unless its `duke3d.cfg` is the copy of
+    `tests/demos/t.cfg`); `tools/oracle/regen_test.sh` (its stand-in `dostrace.py` copies the
+    file of `--cfg` to `$UP.cfg`; the own test checks that it is `duke3d.cfg` without
+    `t.cfg` and `t.cfg` with it). Their comments, word for word: `# Exits at once unless
+    duke3d.cfg of its directory is the text of tests/demos/t.cfg; else PLAY.`;
+    `Each committed .cfg is the oracle's file with one line added: Messages = 0.`;
+    `The copy of tests/demos/t.cfg is the port's duke3d.cfg, not the oracle's.`;
+    `No file for a shipped line, nor for an own line without a .cfg.`; `# is what its stand-in
+    wrote. Both get --cfg: tools/oracle/duke3d.cfg, and for own/t the file` / `#
+    tests/demos/t.cfg once it exists. Then the script `tic 0`: exit 2 and one line naming it.`
+12. `tools/oracle/roundtrip.sh`: the EXE gets the file `port.py` copies. After the line that
+    refuses a missing `build/duke3d`, an empty line and then, word for word:
+
+        # The file port.py copies for this line (mkdemo.config_path): the EXE gets the same.
+        CFG=$ROOT/tests/demos/${NAME#own/}.cfg
+        [ -f "$CFG" ] || CFG=$ROOT/tools/oracle/duke3d.cfg
+
+    The `dos` step gets `--cfg "$CFG"` after `--demo-file "$TMP/demo.dmo"`. The first paragraph
+    of the head comment ends with this sentence after `which prints a line of its own first.`,
+    word for word (the author breaks it at 100 columns): `The EXE and the port play with the
+    same configuration: tests/demos/ and the rest of NAME with .cfg when that file exists, else
+    tools/oracle/duke3d.cfg.` Nothing else of the file changes, and `roundtrip_test.sh` does
+    not: it has no stand-in for the EXE's step. What tests the step is the command: until
+    M3-25 the port shows the message with the messages off, so the round trip of `own/holster`
+    exits 1 and `tracediff.py` prints `first divergence at tic 61: ps differ`; without `--cfg`
+    the EXE plays with the messages on, the two traces are then the same, and the last line is
+    `identical: 260 tics` (the tool still exits 1: the port's trace is not the committed one).
+    M3-25 turns the part into the plain call, which then exits 0.
+13. Not changed, with the reason: `record.py` (it writes the keys the port is given, and the
+    messages switch changes no key; `record_bytes_own/holster` passes: the recorded file is the
+    one `mkdemo.py` makes; the round trip's recording is of the keys alone as well);
+    `selfframes.py` and `covered.py` (they run `port.py NAME`, which chooses the file; with
+    `--reached`, `covered.py` plays the own lines whatever their status and does not stop at
+    one that is not identical: `plays` and `judge`, `tools/check/covered.py:107-140`);
+    `status.py` (it calls `port.main`); `tests/frames.txt` (the line has
+    no frames); `tools/tracespike/`; the tests that copy `duke3d.cfg` for a shipped demo.
+
+**Measured by the coordinator**, 2026-12-20, on `1f99046` and on the trial there, GCC 16.2.1,
+`nice -n 19`, other agents running, one emulator at a time.
+
+- The command on `1f99046`, `build` already made: exit 2 after 4 seconds, at
+  `status.py own/holster`: `port.py: no line of tests/corpus.txt: own/holster`. That is the
+  failing state the pull request shows.
+- The command on the trial: exit 0 twice, in 359 and 287 seconds. It prints `own/holster
+  61`, `own/holster: identical: 260 tics` (the EXE against the committed trace), the line of
+  `grep`, `first divergence at tic 61: ps differ`, and `100% tests passed out of 173`
+  (171 on `1f99046`: the two more are `trace_own/holster` and `record_bytes_own/holster`).
+  `git status` clean and `TMPDIR` empty after each.
+- `tests/traces/own/holster.trace` of the trial is the drafting agent's file: sha256
+  `f70b767ddeb595eed2b715eaa6f79eaaf66bfb990bbb600be89265fcf3c47fee`, and `regen.sh --check`
+  of the command made it again from the EXE each time.
+- The count 173 is of the trial: a test that another pull request adds raises it, and
+  the exit status judges.
+
+**Measured by the drafting agent** on its spike on `bd4893c`, not run again by the coordinator.
+
+- `style.py --check bd4893c` exit 0; `baseline.py --check bd4893c` exit 0 (no C file changes,
+  so no warning count moves); `licences.py` exit 0; `layers.py` exit 0. The files the change
+  adds or edits stay within 100 columns.
+- The label run with Clang: not run for this issue: it changes no C file.
+
+**Breaks**, each alone, with the part of the command that stops it (the part named was run,
+not the whole command, since every part before it passes). The first two by the coordinator
+on the trial, the others by the drafting agent on its spike:
+
+- `roundtrip.sh` without `--cfg "$CFG"`: `sh tools/oracle/roundtrip.sh 1.5 own/holster | grep
+  "first divergence at tic 61: ps differ"`, exit 1 in 54 seconds: the tool's last line is
+  `identical: 260 tics`.
+
+- `port.py` copies the oracle's file whatever the line (`shutil.copyfile(config,` replaced by the
+  oracle's path): `ctest -R '^trace_tools$'`, exit 8 in 28 seconds, `test_own_cfg` fails.
+- `regen.py` without `--cfg`: `ctest -R '^regen_test$'`, exit 8 in 45 seconds, `FAIL own: own/t
+  with t.cfg: --cfg is not tests/demos/t.cfg`.
+- `dostrace.py` copies the file beside it and ignores `--cfg`: `sh tools/oracle/regen.sh --check
+  --only own/holster`, exit 1 in 49 seconds, `own/holster: first divergence at tic 61: ps
+  differ` (the EXE then plays with the messages on).
+- `tests/demos/holster.cfg` taken away: the same `regen.sh` line, the same message; and
+  `trace_tools`, exit 8 in 28 seconds, `test_committed` fails (no `.cfg` is committed).
+- `Messages = 1` in `holster.cfg`: `trace_tools`, exit 8 in 27 seconds, `test_committed` fails.
+- `own/holster equal` in the status file while the port diverges: `ctest -R
+  '^trace_own/holster$'`, exit 8 in 2 seconds.
+- `script.py` calling `run_port` without the file: `ctest -R '^script_1.5$'`, exit 8 in under 1
+  second (`run_port() missing 1 required positional argument`).
+
+**Tested by the acceptance command**: that the line is in the corpus with a script, a
+configuration, a trace and a status; that the EXE plays it with that configuration and gives
+the committed trace (`regen.sh --check`: the oracle's own check, on the local runner); that the
+port copies the file the line names (the unit test with a stand-in port); that `regen.py` gives
+it to `dostrace.py` (the stand-in of `regen_test.sh`); that the committed `.cfg` is the oracle's
+plus the one line; that the status file is the port's result (`trace_own/holster` plays the port
+and fails unless the line matches); that the round trip gives the EXE the line's file (the
+`grep` part).
+
+**Not tested by it**: that the real port reads `Messages = 0` into `ud.fta_on` (the port with
+the file and without it differs only after M3-25, since before it `FTA(73,p,1)` shows the message
+whatever the switch is: the status line is 61 either way); that the round trip of the line
+exits 0 (it cannot before M3-25, whose command has the plain call); a
+`.cfg` for a line that is not an own line (not supported: `config_path` ignores it); the key
+`Messages` read by the EXE's library (the EXE's trace shows it: 161 tics differ from the
+messages-on trace).
+
+**Not here**: M3-25, which brings `FTA` to the source's two arguments and turns the status line
+to `equal`; a field of the script for the switch (the file is the existing form of the
+configuration); a second line with the messages off; frames for the line.
+
+**Decided by the coordinator**: the issue takes the number M3-27 and comes first; M3-25
+depends on it, so that its proof is a line that diverges before and matches after. Reason:
+AGENTS.md sections 5 and 13.
+
+**Which open work moves what this text names**, on 2026-12-20: pull request 232 (M3-21, under
+review) changes `CMakeLists.txt` and adds one unit test: this text names no line of that file,
+and the count of tests rises by one. The corpus line makes `trace_own/holster` and
+`record_bytes_own/holster` through the loops of `CMakeLists.txt`, which this change does not
+touch. M3-25 is the one issue that waits for this one.
+
+## M3-28 The other locals the source leaves unset
+
+- Kind: fix
+- Depends: M3-06
+- Traces: unchanged: expected, not measured; the draft measures which of the reads a corpus line reaches
 - Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L "retail|replay|own|unit" -j8 --no-tests=error --output-on-failure'`
 - Runs on: data
 
-Not brought to standard. Found by the review of pull request 225 (M3-17), read and not
-run. `loadefs` and the `include` of `parsecommand` test `fp == 0` as the 1.5 source does
-(`Game/src/gamedef.c` 718 and 1480 on `8cd199a`), and `kopen4load` gives -1 for a file it
-does not find. A CON that is in neither the directory nor the GRP, and an `include` that is
-missing, go on to `kfilelength(-1)`: the port's `Engine/src/filesystem.c` then reads
-`openFiles[-1]`, memory outside its array, and prints a message of its own or goes on with
-what lies there. The original reads before an array of its own in the same call, so what
-the EXE does depends on what the compiled layout puts there.
+Not brought to standard; the command is a stand-in. M3-06 took the two locals to which the
+tree had added an initialiser, `q` of `moveeffectors` and `j` of `operatesectors`. Left are
+locals that the source leaves unset and reads before a write, where the port's value is what
+the host's stack holds or a guess. Found by the drafting agents of M3-06 and M3-15, not
+looked into:
 
-Before an author starts: what the EXE does for each of the two cases, by version, read in
-the engine's group-file code (`KEN:`) and then in the EXE for what lies before the array
-(AGENTS.md section 3: a result that depends on the compiled layout), and run once under
-the emulator with an install that lacks the file; the explicit code that gives the same
-on 64 bits, with the EXE address (section 7); a test of its own that starts the port
-without the file; and the acceptance command gets a part that fails on the tree as it is.
-M3-24 owns the questions `loadefs` asks at the console and M3-20 the engine's simulation
-functions: the draft says where this meets each.
+- `p` of `movestandables`, read in `spritesound(DUKE_GRUNT,ps[p].i)` before `p =
+  findplayer(s,&x)` (`RECON: ACTORS.C:1648-1649`);
+- `clostest` in `game.c` (`RECON: GAME.C:4777`);
+- `fs` and `furthest_angle` in `gamedef.c`;
+- `x2`, `y2` and `z2` of `computergetinput`, which the tree sets to 0 (`RECON: PLAYER.C:6270`).
+
+What the draft needs for each: the declaration in the source and every read before a write,
+case by case; whether a corpus line reaches the read (`covered.py --reached`); the frame of
+the routine in the 1.5 EXE; and, as the review of pull request 231 did for `q`, the frame of
+its caller and of the routine called before it, which say how old the stack word can be.
+Where a play reaches the read, the word the EXE finds there is read in the emulator. Then
+the explicit named code of AGENTS.md section 7 with the EXE address, as
+`MOVESTANDABLES_L_ON_ENTRY` (M1-09) and `MOVEEFFECTORS_Q_ON_ENTRY` (M3-06) have it. The value
+of `MOVEEFFECTORS_Q_ON_ENTRY`, 0 as a stand-in, is the question M3-06 records for the owner;
+"Seen by its review" of M3-06 says where the search for the EXE's value starts.
