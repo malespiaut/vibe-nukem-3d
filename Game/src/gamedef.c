@@ -465,7 +465,7 @@ uint8_t  parsecommand(void)
                 if(*textptr == 0x0a) line_number++;
                 if( *textptr == 0 )
                 {
-                    printf("  * ERROR!(L%d) Found '/*' with no '*/'.\n",j);
+                    printf("  * ERROR!(L%d) Found '/*' with no '*/'.\n",j,label+(labelcnt<<6));
                     error++;
                     return 0;
                 }

@@ -21,7 +21,7 @@ aa4239851b2eece4 type RECON: GAMEDEF.C:79: last_used_text, a text pointer, decla
 96a6246c50b87ee3 type RECON: GAMEDEF.C:9747: &j, a long *, where pushmove takes a short *: the cast of the pointer
 1be6c8c7a8bf36b4 type RECON: GAMEDEF.C:9841: %ld of a 32-bit value printed %d (%hd of a short)
 c828e6546e20d949 type RECON: GAMEDEF.C:5242: origtptr, a text pointer, declared apart from the u8 locals (AGENTS.md section 7)
-e5d038dec48000f1 type RECON: GAMEDEF.C:5268: %ld of a 32-bit value printed %d; the argument no conversion prints left out
+6b56a82275d5b89d type RECON: GAMEDEF.C:5268: %ld of a 32-bit value printed %d
 771e5d8a849b7a2b type RECON: GAMEDEF.C:5295, 5416, 5482, 5636, 5690: %ld of a 32-bit value printed %d (%hd of a short)
 c2ddd0036191d7bf type RECON: GAMEDEF.C:5310: %ld of a 32-bit value printed %d (%hd of a short)
 b7d91ccc31403442 type RECON: GAMEDEF.C:5335: %ld of a 32-bit value printed %d (%hd of a short)
