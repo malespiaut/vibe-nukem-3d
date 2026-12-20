@@ -25,6 +25,7 @@ Prepared for public release: 03/21/2003 - Charlie Wiederhold, 3D Realms
 //-------------------------------------------------------------------------
 
 #include "duke3d.h"
+#include "global.h"
 
 // PRIMITIVE
 
@@ -207,9 +208,6 @@ int32_t ldist(spritetype *s1,spritetype *s2)
     return(FindDistance2D(vx,vy) + 1);
 }
 
-// Declaration here just to shut down compiler warning:
-// The linker was able to find it :/ regardless !
-int FindDistance3D(int ix, int iy, int iz);
 int32_t dist(spritetype *s1,spritetype *s2)
 {
     int32_t vx,vy,vz;
@@ -550,10 +548,10 @@ void operatesectors(short sn,short ii)
 {
     int32_t j, l, q, startwall, endwall;
     short i;
-//    uint8_t  sect_error;
+    uint8_t  sect_error;
     sectortype *sptr;
 
-//    sect_error = 0;
+    sect_error = 0;
     sptr = &sector[sn];
 
     switch(sptr->lotag&(0xffff-49152))
@@ -1012,7 +1010,7 @@ void operaterespawns(short low)
 
 void operateactivators(short low,short snum)
 {
-    short i, j, k, *p;
+    short i, j, k, *p, nexti;
     walltype *wal;
 
     for(i=numcyclers-1;i>=0;i--)
@@ -1474,7 +1472,7 @@ uint8_t  checkhitswitch(short snum,int32_t w,uint8_t  switchtype)
                 x = headspritestat[3];
                 while(x >= 0)
                 {
-                   if( (sprite[x].hitag) == lotag )
+                   if( ((sprite[x].hitag) == lotag) )
                    {
                        switch(sprite[x].lotag)
                        {
@@ -1561,8 +1559,10 @@ void breakwall(short newpn,short spr,short dawallnum)
 void checkhitwall(short spr,short dawallnum,int32_t x,int32_t y,int32_t z,short atwith)
 {
     short j, i, sn = -1, darkestwall;
+    signed char nfloors,nceilings;
+    short nextj;
     walltype *wal;
-   
+    spritetype *s;
 
     wal = &wall[dawallnum];
 
@@ -1865,9 +1865,9 @@ void checkplayerhurt(struct player_struct *p,short j)
 
 uint8_t  checkhitceiling(short sn)
 {
-    short i, j;
-
-  
+    short i, j, q, darkestwall, darkestceiling;
+    signed char nfloors,nceilings;
+    walltype *wal;
 
     switch(sector[sn].ceilingpicnum)
     {
@@ -1940,7 +1940,7 @@ uint8_t  checkhitceiling(short sn)
 
 void checkhitsprite(short i,short sn)
 {
-    short j, k, p;
+    short j, k, l, nextj, p;
     spritetype *s;
 
     i &= (MAXSPRITES-1);
@@ -2449,7 +2449,8 @@ void cheatkeys(short snum)
 
     if( (sb_snum&(1<<22)) && p->quick_kick == 0)
         if( !PLUTOPAK || p->curr_weapon != KNEE_WEAPON || p->kickback_pic == 0 )
-		// FIX_00066: Removed the QuickKick restrictions for 1.3/1.3d (like 1.3d dos version behavior)
+        // 1.3D kicks whatever the weapon: EXE 1.3D 0x533c0 tests quick_kick alone; EXE 1.4
+        // 0x5ddc8 and EXE 1.5 0x5e248 test curr_weapon and kickback_pic too.
     {
         p->quick_kick = 14;
         FTA(80,p);
@@ -2713,10 +2714,11 @@ void cheatkeys(short snum)
                     sb_snum |= 1<<19;
                     p->weapon_pos = -9;
                 }
-                // j is 0xffffffff when no weapon key is down and 12 to 14 when bits 8 to 11 of the
-                // input hold 13 to 15. EXE 1.5 0x5e8f2 reads gotweapon[j] with a 32-bit address;
-                // 0x5e8fa and 0x5e912 send j above 11 to 0x5eaf3, where this guard sends it too:
-                // the read decides nothing.
+                // j is 0xffffffff when no weapon key is down and when the previous-weapon key finds
+                // none (its loop does not start, as with the detonator in hand, or ends at
+                // i == 10); it is 12 to 14 when bits 8 to 11 of the input hold 13 to 15. EXE 1.5
+                // 0x5e8f2 reads gotweapon[j] with a 32-bit address; 0x5e8fa and 0x5e912 send j
+                // above 11 to 0x5eaf3, where this guard sends it too: the read decides nothing.
                 else if(j < MAX_WEAPONS && p->gotweapon[j] && p->curr_weapon != j ) switch(j)
                 {
                     case KNEE_WEAPON:
