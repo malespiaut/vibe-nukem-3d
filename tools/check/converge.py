@@ -606,7 +606,8 @@ def self_test_in(root):
 
 
 def self_test_late(root):
-    """Cases after self_test_in: braces in literals and a --count that ends with exit 2."""
+    """Cases after self_test_in: braces in literals, the empty line --count writes and a --count
+    that ends with exit 2."""
     # A brace inside a string literal does not move a statement into another unit.
     write(root, TABLE, "t.c ref/T.C\n")
     function = 'void f(void) {\n    s = " { ";\n}\n'
