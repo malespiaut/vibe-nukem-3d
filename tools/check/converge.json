@@ -1,5 +1,5 @@
 {
- "Game/src/actors.c": 18,
+ "Game/src/actors.c": 17,
 
  "Game/src/gamedef.c": 6,
 
@@ -9,5 +9,5 @@
 
  "Game/src/premap.c": 61,
 
- "Game/src/sector.c": 40
+ "Game/src/sector.c": 39
 }

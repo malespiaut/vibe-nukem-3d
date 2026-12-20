@@ -599,6 +599,12 @@ static inline spritetype sprite_m1(void)
 }
 
 #define SPRITE_AT(n) ((n) == -1 ? sprite_m1() : sprite[n])
+
+// EXE 1.5 keeps q of moveeffectors at [esp+0x30] (the function is at 0x332f0) and stores nothing
+// there before its cases. Case 5 reads it at 0x35349 after a search that leaves it unwritten when
+// no locator has lotag 0. Where no earlier sprite of the call wrote it either, the EXE reads what
+// earlier calls left on the stack: this stand-in is not that value.
+#define MOVEEFFECTORS_Q_ON_ENTRY 0
 extern int32_t animatevel[MAXANIMATES];
 // extern int32_t oanimateval[MAXANIMATES];
 extern short neartagsector, neartagwall, neartagsprite;
