@@ -64,10 +64,11 @@ M5-17, frames with keys come with the screens that need them (M5-13).
   the first, and the distance 5, in the guest of three runs at tic 20 (DEMO1, DEMO2, DEMO3).
 - `RECON: GAME.C:3183`: while `totalclock < lastvisinc` the player's `visibility` moves a quarter
   of the way to its constant, otherwise it is set to it. The simulation sets
-  `lastvisinc = totalclock+32` where a weapon flashes (`PLAYER.C:1343` and the lines like it).
+  `lastvisinc = totalclock+32` where a weapon flashes (`PLAYER.C:5182` and the lines like it
+  in `processinput`).
   A frame depends on the frames before it, so the capture sets `lastvisinc` to 0. Evidence 1c
   says the first redraw settles `visibility` and that the second is the one to take.
-- Drawing calls the C library `rand()` (`RECON: PLAYER.C:1694`, the chaingun's jitter). Its state
+- Drawing calls the C library `rand()` (`RECON: PLAYER.C:1933`, the chaingun's jitter). Its state
   is at `EXE 1.5 0xe25a4` (`1.5.json`: `rand`). The capture sets it to 1 before the redraw it
   takes (evidence 1c, cause 6).
 - The palette the screen shows is the VGA DAC and nothing else: the game fades through a local
@@ -86,8 +87,8 @@ M5-17, frames with keys come with the screens that need them (M5-13).
    second redraw to the call of nextpage() and its return; the first redraw settled
    `visibility`"; 5 "read the 64000 bytes at 0xa0000 and the DAC; unmask the interrupt". It
    then says that steps 1, 2 and 4 write guest memory (the clock, `lastvisinc`, the state of
-   `rand()`), that `domovethings()` reads the clock (`RECON: PLAYER.C:1343, 2904, 6386, 6581`)
-   and, in the bots' input, the C library `rand()`, and that no column of the trace shows
+   `rand()`), and ends with the sentence given under "Seen by its first review": where
+   `domovethings()` reads the clock and `rand()`, and that no column of the trace shows
    either, which `regen.py` checks. The code: `Refused`; `read_list(path, names)` gives
    `{NAME: [TIC, ...]}` and refuses a line without two fields, a NAME the corpus lacks, a TIC
    that is not decimal digits and a TIC not above the one before it for its NAME;
@@ -195,9 +196,10 @@ running beside:
 - `style.py --check 9d8050d` exit 0, `licences.py` exit 0 (364 files), `ctest -L unit -j8` 35
   of 35.
 - The rule of item 3 for a run whose trace differs is not in the spike: nobody has run it.
-- `RECON: GAME.C:8706`, `8731`, `8789`, `9352` and `3183`, `PLAYER.C:1343`, `1694` and `2904`,
+- `RECON: GAME.C:8706`, `8731`, `8789`, `9352` and `3183`, `PLAYER.C:2904`,
   `MENUES.C:3164-3182` and the six addresses of `1.5.json` and of `1.4.json`: read, each is
-  what this text says.
+  what this text says. The coordinator had passed `PLAYER.C:1343` and `1694` too, reading
+  the lines and not the blocks they lie in: the first review found both.
 
 **Tested by the acceptance command**, each thing singly, with the change that breaks it (made
 by the drafting agent on the spike, each seen to fail the command, each undone):
@@ -324,6 +326,59 @@ new: two runs of the EXE itself give two pictures. Decided by the coordinator:
   here.
 - Not decided: which byte the runs that gave `f83a3b2c` held. No run that logged the byte
   gave that checksum: the link rests on the 256 values written, not on a run left alone.
+
+**Seen by its first review** (pull request 223, rejected on row 13, one sentence),
+2026-12-20, on the head `ebe9b3f`:
+
+- The command: exit 8 on `base` at its third part; exit 0 twice on the head, the eight
+  result lines the same. The fourteen breaks fail as the list says; "the clock not held" is
+  one break of two lines, as the list words it. The three files written again by
+  `regen.sh --frames`, one demo at a time, have the committed bytes.
+- The sentence of the docstring of `tools/oracle/frames.py` that this text gave: "domovethings()
+  reads the clock (RECON: PLAYER.C:1343, 2904, 6386, 6581) and, in the bots' input, the C
+  library rand()". Read again by the coordinator, each line with its block and its callers:
+  - `PLAYER.C:1343` is in `DoFire`, under `#ifdef WW2` (1303): not compiled for 1.5
+    (`RECON: MAKEFILE:50-58`).
+  - `PLAYER.C:6386` and `6581` are in `computergetinput` (6244), the bots' input, as its
+    three `rand()` (6350, 6354, 6534). Its one call is `GAME.C:759`, in `faketimerhandler`,
+    which `domovethings()` does not call.
+  - `PLAYER.C:2904`, `if(totalclock > 1024)`, and `2908`, `if(rand()&1)` under `#ifndef WW2`,
+    are in `doincrements` (2735). `processinput` (2959) calls it at 4283, and
+    `domovethings()` calls `processinput` at `GAME.C:9447`. None of the four lies in a
+    block the 1.5 build leaves out.
+- The same slip stood twice in "What the original does": `PLAYER.C:1343` for the weapon
+  flash is `PLAYER.C:5182` (in `processinput`, in the branch of the builds without `WW2`
+  and `WW2WEAPON`), and `PLAYER.C:1694` for the chaingun is `1933` (1694 is the shotgun
+  of `WW2WEPDISPLAY`). Both are corrected above.
+
+The last two sentences of the docstring of `tools/oracle/frames.py`, word for word, their
+lines broken as the file needs:
+
+"Steps 1, 2 and 4 write guest memory: the clock, `lastvisinc`, the state of `rand()`.
+domovethings() reads the clock (RECON: PLAYER.C:2904) and the C library rand() (RECON:
+PLAYER.C:2908), both in doincrements(), which it reaches through processinput() (RECON:
+GAME.C:9447, PLAYER.C:4283); no column of the trace shows either, so the trace of a run
+that takes frames is compared with the committed one, which tools/oracle/regen.py checks."
+
+The answer changes those sentences and nothing else, in that file alone.
+
+Notes of that review, and what becomes of each:
+
+- `tools/oracle/regen_test.sh`: four lines of the older cases `replay` and `own` gained
+  `2>/dev/null` after `cat "$tmp"/up/*`. No assertion changes. They stay; the pull
+  request's text says so and why.
+- "Settled" asked the author to show that the 76 lines of `1.5/demo1` are the lines the
+  file had. No commit holds the 77-line file, so no review can hold a run against it. The
+  ask is dropped: the review's writing run gave the committed bytes, which shows more.
+- The text's "written with `regen.sh --frames`, one line per run" does not parse: the
+  author words it again.
+- The 94 lines hold 17 distinct palette checksums; the 18 of the measured parts is of the
+  95-line list.
+- The head comment of `tools/oracle/regen.sh` gives two usages and does not name
+  `--frames`. This change may not touch the file: M5-16 has the note.
+- `dostrace.py` refuses a `--frames` that is no list of tics, and `regen.py` has `NAME:
+  frames written: N`, `regen.sh: cannot read tests/frames.txt` and a refusal of a prefix
+  with no listed frame, exit 2: beyond this text, each as its docstring says. They stay.
 
 ## M5-02 Frame test on the port, and the EXE's rand()
 
@@ -637,6 +692,10 @@ the line of tic 2100 or by the wrapper above. A frame of 1.4 in a fade; the CD c
 (1e).
 
 **Not here:** the port's 1.4 side (M5-14); 1.3D.
+
+Known since the first review of pull request 223 (M5-01), 2026-12-20: the head comment of
+`tools/oracle/regen.sh` gives two usages and "Exit 1 when a checked line is not identical";
+it does not name `--frames`. This change gives it the usage with `--frames`.
 
 ## M5-17 The frame with no demo
 

@@ -952,3 +952,18 @@ this text were corrected; the change they describe is the same.
 - `OK (skipped=1)` is the result with `DN3D_GAMEFILES` not set, as the coordinator ran it.
   With it set no test is skipped: `Ran 130 tests`, `OK` (the author, on its head).
 
+**Seen by its review** (pull request 224, accepted and merged as `a723462`), 2026-12-20:
+
+- On `base` the command exits 1 at its first case (`type object 'Status' has no attribute
+  'test_keep_exported'`); on the head exit 0 twice, and in the merged tree. Each break of
+  the table fails with `a stand-in's lines were kept`.
+- With the variable exported, the whole of `tools/trace/` leaves three files of stand-ins
+  on `base` and makes no directory on the head; neither `status.py` nor the stand-in gets
+  the variable (the review's `strace`).
+- By the coordinator on `master` at `a723462`: the command, exit 0 in 31 seconds.
+- Notes, left as they are. "status.py, which runs port.py", in the comment of the case of
+  `test_status.py`: it calls `main` of `port.py` and starts none, as the goal says. The
+  case puts the variable into the copy `setUp` makes of the environment, not into
+  `os.environ`; a run with it exported gives the same. `test_improved` hands the caller's
+  environment to `git`, which does not read the variable.
+
