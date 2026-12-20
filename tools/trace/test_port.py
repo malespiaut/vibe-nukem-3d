@@ -99,6 +99,16 @@ with open("t.dmo", "rb") as f:
         sys.exit(1)
 """ + PLAY
 
+# Writes the TICS lines of TRACE with 0 put before the seed of the last: a play that diverges.
+DIVERGED = """
+import os
+with open(TRACE) as f:
+    lines = f.read().splitlines()[:TICS]
+lines[-1] = lines[-1].replace(" seed=", " seed=0", 1)
+with open(os.environ["DN3D_TRACE"], "a") as f:
+    f.write("".join(line + "\\n" for line in lines))
+"""
+
 
 def alive(pid):
     try:
@@ -162,8 +172,11 @@ class Port(unittest.TestCase):
             f.write(head + body)
         os.chmod(exe, 0o755)
 
-    def start(self, gamefiles, *options, name=NAME):
+    def start(self, gamefiles, *options, name=NAME, keep=None):
         env = dict(os.environ, DN3D_GAMEFILES=gamefiles, TMPDIR=self.tmp)
+        env.pop("DN3D_KEEP_TRACES", None)  # ctest of the acceptance command sets it
+        if keep is not None:
+            env["DN3D_KEEP_TRACES"] = keep
         env.pop("DN3D_UNTIMED", None)  # test_untimed shows port.py sets it itself
         env.pop("DN3D_TRACE_TICS", None)  # and test_trace_tics this one
         port = os.path.join(self.tree, "tools", "trace", "port.py")
@@ -173,7 +186,8 @@ class Port(unittest.TestCase):
 
     def test_term(self):
         self.standin(HANG)
-        self.start(os.path.join(self.cwd, "gamefiles"))
+        keep = os.path.join(self.cwd, "kept")
+        self.start(os.path.join(self.cwd, "gamefiles"), keep=keep)
         deadline = time.monotonic() + WAIT_S
         while not os.path.exists(self.pidfile):
             self.assertIsNone(self.proc.poll(), "port.py ended before the stand-in ran")
@@ -187,6 +201,7 @@ class Port(unittest.TestCase):
         self.assertEqual(out, "")
         self.assertFalse(alive(pid), "the stand-in still runs")
         self.assertEqual(os.listdir(self.tmp), [])
+        self.assertFalse(os.path.exists(keep), "a stopped run kept a trace")
 
     def test_relative(self):
         self.standin(PLAY)
@@ -288,6 +303,45 @@ class Port(unittest.TestCase):
         self.assertIn("t.txt:1: 0 is not in 1 to 1048576", err)
         self.assertFalse(os.path.exists(self.pidfile), "the stand-in started")
         self.assertEqual(os.listdir(self.tmp), [])
+
+    def kept(self, body):
+        """Stdout, exit status and bytes of the file DN3D_KEEP_TRACES gives for NAME."""
+        self.standin(body)
+        keep = os.path.join(self.cwd, "kept")
+        self.start(os.path.join(self.cwd, "gamefiles"), keep=keep)
+        out, _ = self.proc.communicate(timeout=WAIT_S)
+        with open(os.path.join(keep, NAME + ".trace"), "rb") as f:
+            return out, self.proc.returncode, f.read()
+
+    def committed(self):
+        with open(self.trace) as f:
+            return f.read().splitlines()[:self.tics]
+
+    def test_keep(self):
+        want = self.committed()
+        out, status, data = self.kept(PLAY)
+        self.assertEqual(out, "identical: %d tics\n" % self.tics)
+        self.assertEqual(status, 0)
+        self.assertEqual(data, "".join(x + "\n" for x in want).encode())
+
+    def test_keep_diverged(self):
+        want = self.committed()
+        want[-1] = want[-1].replace(" seed=", " seed=0", 1)
+        out, status, data = self.kept(DIVERGED)
+        self.assertEqual(out, "first divergence at tic %d: seed differ\n" % (self.tics - 1))
+        self.assertEqual(status, 1)
+        self.assertEqual(data, "".join(x + "\n" for x in want).encode())
+
+    def test_keep_unset(self):
+        # Without DN3D_KEEP_TRACES no .trace file is made anywhere under the test's directory.
+        self.standin(PLAY)
+        self.start(os.path.join(self.cwd, "gamefiles"))
+        out, _ = self.proc.communicate(timeout=WAIT_S)
+        self.assertEqual(self.proc.returncode, 0)
+        committed = os.path.join(self.tree, "tests", "traces")
+        made = [os.path.join(d, n) for d, _, names in os.walk(os.path.dirname(self.cwd))
+                for n in names if n.endswith(".trace") and not d.startswith(committed)]
+        self.assertEqual(made, [])
 
 
 if __name__ == "__main__":
