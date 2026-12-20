@@ -174,7 +174,8 @@ class Port(unittest.TestCase):
 
     def start(self, gamefiles, *options, name=NAME, keep=None):
         env = dict(os.environ, DN3D_GAMEFILES=gamefiles, TMPDIR=self.tmp)
-        env.pop("DN3D_KEEP_TRACES", None)  # ctest of the acceptance command sets it
+        # Exported by a caller, the variable would put a stand-in's lines in its DIR.
+        env.pop("DN3D_KEEP_TRACES", None)
         if keep is not None:
             env["DN3D_KEEP_TRACES"] = keep
         env.pop("DN3D_UNTIMED", None)  # test_untimed shows port.py sets it itself
@@ -185,8 +186,16 @@ class Port(unittest.TestCase):
                                      stderr=subprocess.PIPE, text=True)
 
     def test_term(self):
+        # One run with DN3D_KEEP_TRACES and one without: each exits 1 with nothing on stdout,
+        # and the first keeps no trace.
         self.standin(HANG)
         keep = os.path.join(self.cwd, "kept")
+        self.term(keep)
+        self.term(None)
+        self.assertFalse(os.path.exists(keep), "a stopped run kept a trace")
+
+    def term(self, keep):
+        """TERM once the stand-in runs: exit 1, no stdout, the stand-in ended, TMPDIR empty."""
         self.start(os.path.join(self.cwd, "gamefiles"), keep=keep)
         deadline = time.monotonic() + WAIT_S
         while not os.path.exists(self.pidfile):
@@ -201,7 +210,7 @@ class Port(unittest.TestCase):
         self.assertEqual(out, "")
         self.assertFalse(alive(pid), "the stand-in still runs")
         self.assertEqual(os.listdir(self.tmp), [])
-        self.assertFalse(os.path.exists(keep), "a stopped run kept a trace")
+        os.remove(self.pidfile)  # the next run's stand-in writes its own
 
     def test_relative(self):
         self.standin(PLAY)
@@ -333,7 +342,8 @@ class Port(unittest.TestCase):
         self.assertEqual(data, "".join(x + "\n" for x in want).encode())
 
     def test_keep_unset(self):
-        # Without DN3D_KEEP_TRACES no .trace file is made anywhere under the test's directory.
+        # Without DN3D_KEEP_TRACES, once port.py has ended, no .trace file is under the test's
+        # directory outside tree/tests/traces.
         self.standin(PLAY)
         self.start(os.path.join(self.cwd, "gamefiles"))
         out, _ = self.proc.communicate(timeout=WAIT_S)
