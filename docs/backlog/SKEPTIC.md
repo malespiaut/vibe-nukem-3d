@@ -536,6 +536,15 @@ Notes: <observations that are not on the list>
   and a hold at every `dostrace.py` caught the test `oracle_tools`, which calls that tool
   without game files; three runs were lost so. The break by hand from a clean tree that row 10
   asks for may have a worktree of its own. (Pull request 239.)
+- A citation of an EXE address that an older, reviewed line of the same file already carries
+  in the same words is not read again in the EXE where the brief says so: it goes under "Not
+  checked" with the issue that read it. Where a thing under "Tested by the acceptance
+  command" names no single change ("the build"), the skeptic picks one and says which.
+  (Pull request 241.)
 - The rules do not change under a running skeptic: it reads them at the commit it was given.
+  One case did happen: the coordinator found a sentence of the issue false while the review
+  ran, corrected it and sent the skeptic the new rules commit with the sentence. The skeptic
+  then reads the changed hunks of the issue, keeps its step-2 list as written, and names
+  both commits in the verdict, the new one on its second line. (Pull request 241.)
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.

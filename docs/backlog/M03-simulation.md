@@ -4110,6 +4110,33 @@ patch applies. The counts of tests are the tree's: M5-02, in work, adds three.
   of `moveexplosions`. What AGENTS.md section 9 and `baseline.py` hold is the number of long
   functions: 123 on both. The pull request's text says the same of that number.
 
+**Seen by its review** (pull request 241 on the head `65af17d`, accepted and merged as
+`1ed0224`), 2026-12-20: nothing against the change. The command by the coordinator on `master`
+at `1ed0224`: exit 0 once, in 197 seconds, with `converge.py: the counts of
+tools/check/converge.json hold` and `100% tests passed out of 177`; `git status` clean and
+`TMPDIR` empty after it.
+
+- Nine breaks for the things under "Tested by the acceptance command", none survives. The
+  127 traces the port writes are the same bytes on the base and on the head. `build-clang`
+  and `build-uchar` 174 of 174, `build-mingw` under Wine 166 of 166.
+- Each changed line was read against `RECON: ACTORS.C` with the list of every preprocessor
+  conditional of that file; no cited line lies under `WW2`, `EDUKE` or `NAM`. The 14 new
+  warnings are the ones "The warnings" names, each on a line made equal to the source.
+- Not under "Tested" nor under "Not tested", and it belongs under the second: the `extern`
+  of `actor_tog` (row 1, step 2). The definition `uint8_t  actor_tog;` put back passes the
+  parts of the command before the tests: the hunk `(file)` takes the base's hash, the count
+  stays 2 and the list of the command names no `(file)` line. The reading of the diff holds
+  it, and M3-29 has the hunk.
+- "Tested", the build: the thing names no single change. The review took the declaration of
+  `actor_tog` out; the author took a `;` out.
+- The pull request says `converge.py` prints the same hashes on its tree: with the committed
+  allowlist the tool prints none of the three new ones; it prints each once its line is
+  taken out.
+- Not checked by the review: the EXE at the two addresses of the `bug` line, which says no
+  more than M1-09 read; the base in the three other build directories; the corpus lines of
+  1.4 and 1.3D; a drawing effect of the removed `vscrn();` that the three self-frame demos
+  do not show, which waits for the frame test against the EXE (M5-02).
+
 ## M3-15 Converge player.c as far as the rules go
 
 - Kind: fix
@@ -4575,9 +4602,15 @@ other agents running.
 - Not run by the coordinator: the three other build directories, `covered.py` and the breaks;
   those are the drafting agent's, above, and the author runs each.
 
-**Not started: waits for the coordinator's brief.** It starts on the `master` of that day. If
-M3-14 or M3-16 is merged first, `tools/check/converge.json` has other counts for `actors.c`
-and `sector.c` and the same for `player.c`; the author runs `converge.py --count` on that tree.
+**Started on the `master` that has pull requests 241 and 242** (M3-14, merged as `1ed0224`,
+and M3-16, merged as `6eb369b`), 2026-12-20. They changed `Game/src/actors.c` and
+`Game/src/sector.c`, the allowlist of each and their counts in `tools/check/converge.json`
+(14 to 2 and 14 to 0), and no other file: on that tree `converge.py Game/src/player.c` ends
+`58 not allowed, 2 allowed`, and with the coordinator's trial carried onto it `11 not
+allowed, 20 allowed`, `converge.py --check` passing (the tool alone; the command was not
+run again there). The trial's patch is the same on the three trees apart from its `index`
+lines. The counts of tests are the tree's: M5-02, in review as pull request 243, adds three
+to the label list.
 
 ## M3-16 Converge sector.c
 
