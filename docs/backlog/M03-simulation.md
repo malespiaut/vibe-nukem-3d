@@ -3747,26 +3747,343 @@ The tree clears `sprite[]`, `sector[]` and `wall[]` before loading a map (`FIX_0
 clearing, reproduce the parking, drop the `filler` mask from `docs/trace-format.md`, the library
 and `trace.c`, and regenerate the reference traces. A stronger check, not a weaker one.
 
-## M3-14 Converge actors.c
+## M3-14 Converge actors.c as far as the rules go
 
 - Kind: fix
-- Depends: M1-16, M3-04, M3-05, M3-12
-- Traces: may change: only where a line the tree had altered runs; each is listed with its RECON line
-- Acceptance: `sh -c 'python3 tools/check/converge.py Game/src/actors.c --zero && ctest --test-dir build -L "retail|replay|own" --output-on-failure'`
+- Depends: M1-16, M3-04, M3-05, M3-06, M3-12, M3-25
+- Traces: unchanged: the lines that go are dead (`VOLUMEONE`), a `case` no sprite of the corpus reaches (tile 3999), a call that changes drawing state only (`vscrn`) and declarations; every line of the corpus stays `equal`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && sh tools/check/fetch_refs.sh && ! python3 -B tools/check/converge.py Game/src/actors.c | grep -E "^Game/src/actors\.c ((addweapon|checkavailweapon|ifhitbyweapon|moveeffectors|moveexplosions|movestandables|movetransports|moveweapons) |movesprite (e710ef395f09d5a2|6e2a0debb3530911))" && python3 -B tools/check/converge.py --check && ! grep -q "l not defined here" Game/src/actors.c && python3 -B tools/trace/status.py --check && ctest --test-dir build -L "retail|replay|own|unit|selfframes" -j8 --no-tests=error --output-on-failure'`
 - Runs on: data
 
-Make `Game/src/actors.c` equal to RECON `ACTORS.C` built as 1.5. Every remaining hunk is on
-`tools/check/allowlist/actors.c.txt` with one of the five reasons. No rename, no reformatting, no
-split. `--zero` exits 0 when the file has no unlisted hunk. The tree's comment on the SIDEBOLT1
-line, "l not defined here. Line is met in 2nd demo with l = 0", goes: since M1-09 `l` is -1
-there, and `converge.py` does not compare comments.
+Goal: `Game/src/actors.c` equals `RECON: ACTORS.C` built as 1.5, apart from hunks on
+`tools/check/allowlist/actors.c.txt`, each with one of the five reasons of AGENTS.md section 5
+and a citation, and apart from 2 hunks that no reason of the five fits (listed under "What
+stays"). The count of `actors.c` in `tools/check/converge.json` falls from 14 to 2; M3-25,
+merged before this issue starts, took it from 17 to 14. This issue does not reach `--zero`:
+one of the 2 is M3-20's (the engine's `tilesizy[]`) and one is M3-29's (the byte the source
+reads of `numenvsnds`). The text of M3-14 that stood before said `--zero`; it was written
+before anything was measured. The rulings of the coordinator apply: `pointer` only for a
+pointer the EXE keeps in 32 bits, `version` only for a branch that cites an EXE address, `bug`
+only with an address. The proof is `converge.py --check` with the committed count, the list of
+functions that have no hunk left, and the traces.
 
-Known since M3-09 was brought to standard: a word that holds a script address holds
-`SCRIPT_BASE` plus 4 times the word index (`Game/src/script_word.h`). A line made equal to
-the source that reads such a word as an address goes through `script_read`, or
-`script_from_word` for a jump, with a line of reason `pointer` on the allowlist; M3-15 to
-M3-17 too.
+This issue is for the author who has read AGENTS.md and this text and nothing else.
 
+**What the tree has**, at `f6ade41` (`master`), measured by the drafting agent on 2026-12-20,
+GCC 16.2.1, Clang 23.1.7. `G/` is `Game/src/`, `RECON:` is `build/refs/recon` after
+`sh tools/check/fetch_refs.sh`. Each `RECON:` line cited was read with the preprocessor lines
+above it (the drafting agent listed every `#if`, `#ifdef`, `#ifndef`, `#else` and `#endif` of
+`ACTORS.C` with `awk`; the list is in the notes): no cited line lies under `WW2`, `EDUKE` or
+`NAM`; `RECON: ACTORS.C:237-239` lies under `#ifdef VOLUMEONE`, which the 1.5 build does not
+define (`RECON: DUKE3D.H:45` has it commented out), and so is not in the text `converge.py`
+compares; `RECON: ACTORS.C:155-176` is an `EDUKE` block inside `addweapon` that no row cites.
+M3-25 is merged when this issue starts: it took the third argument from the three calls of
+`FTA` in this file, rows 6, 8 and 9 of the table, each on its own line, and nothing else of
+`actors.c`; no line number below moves.
+
+- `python3 -B tools/check/converge.py Game/src/actors.c` prints `17 not allowed, 14 allowed`
+  (`14 not allowed, 14 allowed` once M3-25 is merged); `tools/check/converge.json` holds 17;
+  `tools/check/allowlist/actors.c.txt` has 13 lines (the
+  line of `f1d598e661eaccd5` allows two hunks, so 31 hunks in all). Of the 14 allowed hunks
+  none changes: they are the `krand` calls in the EXE's order (`bug`), `MOVESTANDABLES_L_ON_ENTRY`
+  and `MOVEEFFECTORS_Q_ON_ENTRY`.
+- The file has no word of the compiled script. `grep -n
+  "script\|insptr\|moveptr\|actionptr\|aiptr\|scrptr"`
+  finds no line in `G/actors.c` and none in `RECON: ACTORS.C`. So the note of M3-14 on
+  `script_read` and `script_from_word` has no line to serve here: no hunk of this file reads a
+  word of the script as an address. The only pointer kept in a 32-bit word is SE 21 of
+  `moveeffectors` (`RECON: ACTORS.C:6599-6615`, `G/actors.c:6553` on `f6ade41`): the tree has
+  `(int32_t)` where the source has `(long)`, the tool reads the two as one spelling, and there
+  is no hunk. M3-22 owns it.
+- The sound calls (`FX_SetReverb`, `FX_VoiceAvailable`, `FX_StopAllSounds`) are the source's
+  text in the tree; the file has no call into the timer and none into SDL. No hunk is of the
+  reason `platform`.
+- `python3 -B tools/check/baseline.py --print` gives `Game/src/actors.c warnings 234` and 123 long
+  functions in all.
+- Clang, `-Wuninitialized -Wsometimes-uninitialized -Wconditional-uninitialized` on
+  `G/actors.c`, finds one read of a local before a write: `p` of `movestandables`
+  (`RECON: ACTORS.C:1648` reads `ps[p].i`, `1649` writes `p`). The tree has the same two lines
+  and the source declares `p` without a value: no hunk. It stays with M3-28. The tool's list
+  is not a proof that no other exists.
+
+**What the original does**, hunk by hunk. The table has one row per hunk, in the order
+`converge.py` prints them at `f6ade41`, 17 rows. Class: 1 a spelling that compiles on 64 bits to
+what the source's text does; 2 a pointer the EXE keeps in 32 bits; 3 a call into the platform
+layer; 4 a change of behaviour the tree made; 5 code the source has and the tree lacks; 6 an
+original bug that needs explicit code on 64 bits. A hunk with one line of class 4 is class 4.
+"G/" is the line of `f6ade41`; End says what the hunk is after this issue.
+
+| # | Unit | Hash | G/ | What differs | Class | End | RECON: |
+|---|---|---|---|---|---|---|---|
+| 1 | (file) | 084edd70faad4e5b | 29-30 | `extern i32 numenvsnds;` and a definition `u8 actor_tog;` where the source has `extern u8 numenvsnds, actor_tog;` | 1 | `actor_tog` becomes `extern`; the hunk stays, no reason (M3-29), as 624d1997 | 38 |
+| 2 | addweapon | d7461be198cb84c1 | 160 | call `vscrn();` (`FIX_00056`) at the end | 4 | goes | 131-188 |
+| 3 | checkavailweapon | 90c26c5955492169 | 211-212 | `if (VOLUMEONE) if (weap > 6) continue;` | 4 | goes | 237-239 |
+| 4 | ifhitbyweapon | 10fd644d9f2bb0a4 | 1041 | local `k` missing | 1 | goes | 1038 |
+| 5 | ifhitbyweapon | a5af649f584a7d27 | 1073-1074 | braces round the store to `frag_ps` missing | 1 | goes | 1070-1074 |
+| 6 | ifsquished | d6228c3eeebfa64d | 413 | third argument `0` of `FTA` | 4 | gone before this issue (M3-25) | 452 |
+| 7 | moveeffectors | 25525fcb440a61e5 | 5238-5239 | `(char *)` casts of `tempbuf` in `sprintf` and `gameexit`; `%d` for `%ld` | 1 | the casts go; `%d` stays `type` (9d628a9f) | 5284-5285 |
+| 8 | moveeffectors | 88056374d7cc1984 | 5822 | third argument `0` of `FTA` | 4 | gone before this issue (M3-25) | 5868 |
+| 9 | moveeffectors | a185ca67fa97e407 | 6440 | third argument `0` of `FTA` | 4 | gone before this issue (M3-25) | 6486 |
+| 10 | moveexplosions | 781f14609709c9b5 | 4460 | local `k` missing | 1 | goes | 4507 |
+| 11 | moveexplosions | a8e36f81983b8d55 | 4588 | extra `case FRAMEEFFECT1_13CON:` (`FIX_00037`) | 4 | goes | 4634 |
+| 12 | movesprite | e710ef395f09d5a2 | 610 | return type `int` written | 1 | stays `type` (e710ef39) | 649 |
+| 13 | movesprite | 6e2a0debb3530911 | 613 | local `a` missing | 1 | goes | 652 |
+| 14 | movesprite | 2e1dd8a84e1b0a51 | 631 | `tiles[].dim.height` for `tilesizy[]` | 1 | stays, no reason (M3-20) | 670 |
+| 15 | movestandables | 844ab4141241862b | 1549-1550 | locals `nextk`, `q`, `x1`, `y1` missing; `l` given `MOVESTANDABLES_L_ON_ENTRY` in its declaration | 6 | the locals go; the store of `l` on its own line stays `bug` (024840f3) | 1569-1570 |
+| 16 | movetransports | ec6bab4dc0028c39 | 2840 | local `nextk` missing | 1 | goes | 2892 |
+| 17 | moveweapons | 3a49ccdf244d59f5 | 2494-2495 | locals `tempsect`, `l`, `x1`, `y1` missing | 1 | goes | 2546-2547 |
+
+Counts: class 1: 10 hunks (1, 4, 5, 7, 10, 12, 13, 14, 16, 17); class 4: 6 (2, 3, 6, 8, 9, 11);
+class 6: 1 (15); classes 2, 3 and 5: 0. M3-25 takes rows 6, 8 and 9 first: 14 are left. After
+this issue 9 more are gone (2, 3, 4, 5, 10, 11, 13, 16, 17), 3 have an allowlist line (7, 12,
+15) and 2 stay not allowed (1, 14). The reasons of the three lines are `type` twice and `bug`
+once.
+
+**The class 4 hunks and the class 6 hunk**, what the source says, and who runs them. "Reached" was
+measured at `f6ade41` with `python3 -B tools/check/covered.py --reached` (the corpus: the three
+shipped 1.5 demos, the 120 replays and the own demos; the number is the sum of gcov's counts).
+
+- Row 2, `vscrn();` (`G/actors.c:160`, `RECON: ACTORS.C:131-188`): the source's `addweapon`
+  ends with the `switch` on the weapon; `grep -n vscrn build/refs/recon/ACTORS.C` finds
+  nothing. `vscrn` (`G/premap.c:357`, `RECON: PREMAP.C:374`) clamps `ud.screen_size`, calls
+  `flushperms` when it is 0, calls `setview` and sets `pub` and `pus`: it changes the
+  viewport and the drawing flags, and the tree's version does so at every weapon pick-up and
+  switch. Reached: line 160 ran 272 times. `addweapon` is called from `G/actors.c`,
+  `G/gamedef.c`, `G/player.c` and `G/sector.c`, so `domovethings()` runs it. Its effect is
+  drawing, which is priority 3;
+  `ctest -L selfframes` (the port's frames against its own, three demos) passes before and
+  after, so no frame of those three demos shows it. The frame test against the EXE (M5-02)
+  was not run for this issue. `G/player.c:1910` and six other places hold the same call
+  (`docs/evidence/1a-departures.md`, `FIX_00056`; also `G/game.c:6427`, `G/menues.c:2765` and
+  `3191`): `player.c` is M3-15's, `game.c` M3-19's, `menues.c` M5-11's.
+- Row 3, `if (VOLUMEONE) if (weap > 6) continue;` (`G/actors.c:211-212`): the source has
+  `if(weap > 6) continue;` under `#ifdef VOLUMEONE` (`RECON: ACTORS.C:237-239`), which the 1.5
+  build does not compile. `VOLUMEONE` is the macro `(0)` in `G/duke3d.h:99`: the two lines are
+  dead. gcov calls neither executable (`covered.py --reached` on 211 and on 212 each exit 2,
+  `is no code`). They go; the shareware weapon limit belongs to the branch that M9-03 adds,
+  with the address of the shareware EXE (AGENTS.md section 5: a 1.3D branch comes after the
+  file has converged). Not `version`: the line cites no EXE address.
+- Row 11, `case FRAMEEFFECT1_13CON:` (`G/actors.c:4588`, `RECON: ACTORS.C:4634`): the tile 3999
+  of `G/names.h:629` that `FIX_00037` added, next to the 1.5 `FRAMEEFFECT1` (4095,
+  `G/names.h:627`). The body is shared: the line after the labels, `if(s->owner >= 0)`, ran
+  33720 times (`G/actors.c:4589`), and gcov cannot tell the two labels apart. So the drafting
+  agent put a probe in
+  a scratch copy of `moveexplosions` (one byte appended to a file when the picnum of a sprite
+  of status 5 is 3999; the probe was removed) and played `ctest -L "retail|replay|own"` (126
+  lines, exit 0): the file was never written. No play has such a sprite; the proof of the line
+  that goes is the source's text. The tile is `FRAMEEFFECT1` of the 1.3D data (the comment
+  of `G/names.h:629` says what `FIX_00037` meant it for): what a 1.3D play does with it comes
+  back in M8 as a branch that cites the 1.3D EXE, after the file has converged (AGENTS.md
+  section 5). `G/game.c:3838` and `6071` and the two `#define`s (`G/names.h:629`,
+  `G/soundefs.h:627`) stay: M3-19 owns the first two, and the name stays defined for M8.
+- Row 15, `l` (`G/actors.c:1550`): the tree's `int32_t l=MOVESTANDABLES_L_ON_ENTRY, x, *t;`
+  where `RECON: ACTORS.C:1570` has `long l, x, *t, x1, y1;`. The value is M1-09's (read in
+  the EXE: EXE 1.5 0x38baf, EXE 1.5 0x2c598); only its place changes: the store becomes one
+  statement before `i = headspritestat[6];`, as `q = MOVEEFFECTORS_Q_ON_ENTRY;` is in
+  `moveeffectors` (M3-06). Reached: the SIDEBOLT1 line that reads `l` (`G/actors.c:2229`, `RECON:
+  ACTORS.C:2281`) ran 346 times. The four locals the tree lacks (`nextk`, `q`, `x1`, `y1`) are
+  declared and never used in the source: a count of each name over the function, `RECON:
+  ACTORS.C:1567` to its closing brace, finds the declaration only.
+- The comment of `G/actors.c:2229`, `// l not defined here. Line is met in 2nd demo with l = 0.`:
+  since M1-09 `l` is -1 there (`MOVESTANDABLES_L_ON_ENTRY`), the comment is wrong, and
+  `converge.py` does not compare comments. It goes, and the line is the source's text,
+  `if(l&1) s->cstat ^= 2;`.
+- Rows 6, 8 and 9 (`FTA`): `RECON: ACTORS.C:452`, `5868`, `6486` call `FTA` with two arguments;
+  M3-25 gave the tree's calls the same text before this issue starts. Not here.
+
+**The class 1 hunks.**
+
+- Row 1 was sorted as a spelling, and half of it is one. The source declares both names
+  `char`, which the tree spells `u8` (`char` of Watcom is unsigned). `actor_tog` is defined
+  in `RECON: GAME.C:153` and `G/game.c:110`; the tree's `u8 actor_tog;` in `actors.c` is a
+  second, tentative definition that only `-fcommon`
+  (`CMakeLists.txt:41`, `63`) lets link. It becomes `extern uint8_t  actor_tog;`.
+  `numenvsnds` is defined `long` in `RECON: SOUNDS.C:15` and `int32_t` in `G/sounds.c:43`, and
+  the tree declares it `extern int32_t numenvsnds;` as it is defined. The source's `char`
+  reads one byte of it (`RECON: ACTORS.C:1425`, the one read of this file); the tree reads 32
+  bits. The two differ for a value of 256 or more, so this is not a spelling: the line stays
+  as it is, the hunk stays not allowed, and M3-29 reads the EXE and writes the byte read as
+  explicit code. The source's own text, `extern u8 numenvsnds` beside a 32-bit definition,
+  would read the low byte by the luck of the layout, which AGENTS.md section 4, priority 4,
+  forbids.
+- Rows 4, 10, 13, 16, 17 (locals): the source declares `k` in `ifhitbyweapon` and in
+  `moveexplosions`, `a` in `movesprite`, `nextk` in `movetransports`, and `tempsect`, `l`,
+  `x1`, `y1` in `moveweapons`; none is used (`python3` over each function's lines in
+  `RECON: ACTORS.C`: one occurrence, the declaration). They come back; each brings an
+  unused-variable warning.
+- Row 5: the source has braces round the store; the comment between them is not compared.
+- Row 7: the source's `sprintf(tempbuf, ...)` and `gameexit(tempbuf)` pass `tempbuf` as it is;
+  the tree's `(char *)` only silences a sign warning (`tempbuf` is `u8[2048]`, `G/global.c:96`,
+  and `sprintf` takes `char *`). The casts go (AGENTS.md section 6, the exception for a line
+  made equal to the source). The `%ld` of the source prints `t[3]`, an `i32`: the tree's `%d`
+  stays, `type`.
+- Row 12: `RECON: ACTORS.C:649` has `movesprite(` with no return type, which C89 reads as `int`;
+  C17 does not allow it, and the tree writes `int`. Stays, `type`.
+- Row 14: `tiles[].dim.height` is the engine's name. No reason of the five fits. M3-20 settles the
+  engine's names (its text names this kind of hunk: `parse` 9a24f4140af107d7 of `gamedef.c`).
+
+**What stays** (2 hunks not allowed after this issue): row 1, which is M3-29's, and row 14,
+which is M3-20's. `--zero` passes when both are merged and not before. Each of them
+recomputes `converge.json` with `converge.py --count`.
+
+**The change**, in the order of the table. Only three files change: `G/actors.c`,
+`tools/check/allowlist/actors.c.txt` and `tools/check/converge.json`. The drafting agent's spike
+changes 15 lines added and 16 removed in `actors.c`.
+
+1. `G/actors.c`, class 4: the line `vscrn();` with its comment, in `addweapon`; the two lines of
+   `if (VOLUMEONE)` in `checkavailweapon`; the label `case FRAMEEFFECT1_13CON:` in
+   `moveexplosions`; the comment `// l not defined here. Line is met in 2nd demo with l = 0.`
+   at the end of the line `if(l&1) s->cstat ^= 2;`. No line is added and no comment.
+2. `G/actors.c`, class 1 and 6: row 1 `extern int32_t numenvsnds;` stays and
+   `extern uint8_t  actor_tog;` replaces the definition; locals as in rows 4, 10, 13, 15, 16, 17
+   (the names, in the source's order: `short j, k, p;`, `short i, j, k, nexti, sect, p;`,
+   `short retval, dasectnum, a, cd;`, `short i, j, k, m, nexti, nextj, nextk, p, q, sect;` and
+   `int32_t l, x, *t, x1, y1;`, `..., nexti, nextj, nextk;`, `short i, j, k, nexti, p, q,
+   tempsect;` and `int32_t dax,day,daz, x, l, ll, x1, y1;`, with the tree's types); the braces of
+   row 5; the casts of row 7 out; and in `movestandables` the statement `l =
+   MOVESTANDABLES_L_ON_ENTRY;` on the line before `i = headspritestat[6];`. No rename, no
+   reformatting, no new comment.
+3. `tools/check/allowlist/actors.c.txt`: three lines at the end of the file, each with the
+   hash `converge.py` prints for its hunk after steps 1 and 2 (the hash of a hunk changes with
+   any change of its text; the three below are those of the coordinator's trial), words as
+   follows:
+   - `9d628a9f4fa60621 type`, then `RECON: ACTORS.C:5284: %ld of a 32-bit value printed %d`
+   - `e710ef395f09d5a2 type`, then `RECON: ACTORS.C:649: the source gives movesprite no return
+     type, which is int; the tree writes int`
+   - `024840f309bfaa49 bug`, then `EXE 1.5 0x38baf, EXE 1.5 0x2c598: the store of l of
+     movestandables on entry, named MOVESTANDABLES_L_ON_ENTRY`
+   Each line is one line of the file: hash, reason, one space, the words with single spaces.
+   The file has 13 lines before and 16 after. The hunk of row 1 gets no line: after step 2
+   the tool prints it as `(file) 624d199720f56484`, not allowed.
+4. `tools/check/converge.json`: `python3 -B tools/check/converge.py --count`, run once (it
+   rewrites the file): `actors.c` 14 to 2, the other five as they are.
+
+Not here: the three `FTA` calls (M3-25); the engine's `tilesizy[]` (M3-20); `p` of
+`movestandables` and the other unset locals (M3-28); the byte read of `numenvsnds` (M3-29);
+SE 21 (M3-22); the shareware branch (M9-03); the tile 3999 of 1.3D (M8); the other `vscrn`
+calls (M3-15, M3-18, M3-19, M5-11); the cases of `FRAMEEFFECT1_13CON` in `G/game.c` (M3-19)
+and its two `#define`s.
+
+**The proof** (AGENTS.md section 5, a fix toward vanilla). No corpus line diverges before this
+change, so none can match after it: the proof is the `RECON:` line of each row of the table,
+which the pull request gives row by row beside the tree's line after the change, and
+`converge.py`, which compares the two texts. No trace the port writes changes (row 3 of the
+table of `docs/backlog/SKEPTIC.md`), and `python3 -B tools/trace/status.py --improved BASE`
+exits 1 with `no line better than`, as that file says of a status file that is the base's.
+
+**Measured by the drafting agent**, spike of three local commits on `f6ade41`, never pushed
+(`f89fdbe` class 4 lines; `5b35de1` class 1 and 6 lines, allowlist, count; `f3ae85b` the
+citations), before M3-25 and with a fourth allowlist line, for row 1, that this text does not
+take over: its counts are 17 to 4 where this issue's are 14 to 2, and its command asked for
+the line `4 not allowed` where this one names the functions. Its `actors.c` is the one this
+text asks for. GCC 16.2.1, Clang 23.1.7, MinGW-w64 GCC 16.2.0 with Wine 11.23, machine loaded
+(load average 9 to 27). Logs are in the notes.
+
+- Units: 17 hunks = class 1: 10, class 4: 6, class 6: 1.
+- Before, `f6ade41`: `converge.py --check` exit 0 with 17; `status.py --check` exit 0; `ctest
+  --test-dir build -L "retail|replay|own|unit" -j8` 172 of 172, exit 0, 231 s.
+- Commit `f89fdbe` (class 4 lines alone): `converge.py Game/src/actors.c` `14 not allowed, 14
+  allowed`; `ctest -L "retail|replay|own|unit|selfframes"` 175 of 175, exit 0, 185 s.
+- Commit `5b35de1` and `f3ae85b` (the same `actors.c`): `4 not allowed, 18 allowed`;
+  `converge.py --check` exit 0; `status.py --check` exit 0; ctest 175 of 175, exit 0, 201 s.
+- The acceptance command, whole, on `f3ae85b`: exit 0 in 184 s on a build made, with `converge.py:
+  the counts of tools/check/converge.json hold` and `100% tests passed out of 175`.
+- On `f6ade41` the command stops at its `grep`: `converge.py Game/src/actors.c` ends `17 not
+  allowed, 14 allowed`, `grep -q` exits 1. With the spike's allowlist and `converge.json` and
+  the unchanged `actors.c` it ends `16 not allowed, 15 allowed` and `converge.py --check` exits 1
+  (`16 not allowed, committed 4`).
+- No trace moves: all 123 lines of `tests/corpus-status.txt` are `equal` and stay so (`status.py
+  --check` exit 0), and the 6 `retail` tests pass. Frames: `ctest -L selfframes` 3 of 3 on
+  GCC, exit 0.
+- Clang 23.1.7 (`build-clang`): ctest 174 of 175, exit 8, 142 s; the one failure is
+  `frames_1.5/demo1` (`first difference at frame 163, tic 492: indexes`). The same line on
+  `f6ade41` built with Clang prints the same (the drafting agent put the base `actors.c` back,
+  rebuilt `build-clang` and ran `selfframes.py 1.5/demo1`). M5-02 owns it.
+- `build-uchar` (`-funsigned-char`): `ctest -L "retail|replay|own|unit"` 172 of 172, exit 0, 185 s.
+  `build-mingw` under Wine: 164 of 164, exit 0, 218 s (the cross build has no `selfframes`).
+- Warnings, `baseline.py --print`: `actors.c` 234 before, 248 after. The 14 that come: 12 unused
+  variables (`a`, `k` twice, `l`, `nextk` twice, `q`, `tempsect`, `x1` twice, `y1` twice) and 2
+  `-Wpointer-sign` (the `sprintf` and `gameexit` of row 7). None goes. Long functions: 123 before
+  and after. `style.py --check f6ade41`, `licences.py`, `layers.py`: exit 0.
+- `covered.py f6ade41 f3ae85b`: exit 1 and lists `Game/src/actors.c:5237` and `5238`, the
+  `sprintf` and `gameexit` of row 7 (SE 6 and 14 without a locator): no play reaches them.
+  Every other changed line the tool counts as executable ran.
+
+**Measured by the coordinator**, 2026-12-20, on the tree M3-25 leaves: the head `9931328` of
+pull request 237 (M3-27) with the spike of M3-25 carried onto it (`converge.json` by
+`--count`), then the drafting agent's three commits carried over, the allowlist line of row 1
+taken out and `converge.json` made again. GCC 16.2.1, MinGW-w64 GCC 16.2.0 with Wine 11.23,
+`nice -n 19`, other agents running.
+
+- Before: `converge.py Game/src/actors.c` ends `14 not allowed, 14 allowed`; the command exits
+  1 in 34 seconds at its first `grep`, which prints the 12 lines of the functions it
+  names.
+- With the change: `2 not allowed, 17 allowed`, the two being `(file) 624d199720f56484` and
+  `movesprite 2e1dd8a84e1b0a51`; `converge.py --count` writes `actors.c` 2. The command exits
+  0 twice, in 212 and 171 seconds, `100% tests passed out of 177`; `git status` clean
+  and `TMPDIR` empty after each.
+- `build-uchar`, `ctest -L "retail|replay|own|unit" -j8`: exit 0, 174 of 174 in
+  205 seconds; `build-mingw` under Wine: exit 0, 166 of 166 in 217
+  seconds. Clang was not run again: the drafting agent's run stands, with the one frame test
+  that fails there before and after.
+- `covered.py` on the change: exit 1 in 292 seconds, `Game/src/actors.c:5237` and
+  `5238` and no other line.
+- `style.py --check`, `licences.py` and `layers.py` against the base: exit 0.
+
+**The warnings.** `python3 -B tools/check/baseline.py --check BASE`, BASE the commit the branch
+starts from, exits 1 with `Game/src/actors.c: warnings 234 -> 248` and a last line that
+starts `baseline: worse than`. AGENTS.md section 6 allows the 14 that the lines made equal to the
+source bring, where the issue names the file and the counts: `actors.c` 234 before,
+248 after: 12 unused variables (`a`, `k` twice, `l`, `nextk` twice, `q`, `tempsect`,
+`x1` twice, `y1` twice) and 2 `-Wpointer-sign` (the `sprintf` and `gameexit` of row 7). The
+pull request shows the tool's output and exit status as they are and does not call the check
+passed. No other file's count rises and no function becomes longer than it is.
+
+**Tested by the acceptance command**, each thing singly and what then fails (the coordinator's
+trial; "the list" is the first `grep` of the command, which fails when it prints a line):
+
+- each line that goes stays gone: `case FRAMEEFFECT1_13CON:`, `vscrn();`, the two lines of
+  `if (VOLUMEONE)`, the declaration `short j, p;` of `ifhitbyweapon`, or the two casts of row
+  7 put back each make the list print the function (`moveexplosions`, `addweapon`,
+  `checkavailweapon`, `ifhitbyweapon`, `moveeffectors`), and `converge.py --check` exits 1
+  with `3 not allowed, committed 2`;
+- the allowlist is complete: its last line removed makes the list print `movestandables` and
+  `--check` exit 1;
+- the comment of the SIDEBOLT1 line stays gone: put back, it makes no hunk (`converge.py`
+  does not compare comments); the `! grep -q "l not defined here"` of the command fails;
+- the simulation: `l = MOVESTANDABLES_L_ON_ENTRY;` changed to `l = 0;` makes the list print
+  `movestandables`, and `trace_1.5/demo2` fails, as M1-09 said it would;
+- the build: the compile of `actors.c` on 64 bits with GCC. Clang, `-funsigned-char` and
+  MinGW are not in the command: the author runs each once.
+
+**Not tested by it**: that no sprite of the corpus is a `FRAMEEFFECT1_13CON` (measured once
+with a probe, not repeatable by the command); `vscrn();` in `addweapon` put back is seen by
+`converge.py` only: no trace and none of the three frame tests moves (checked: `selfframes`
+passes with and without it), so a drawing effect of the call that those three demos do not show
+is not covered, and the frame test against the EXE (M5-02) was not run; the SE 6 and 14 error
+path (row 7), which no play reaches; the other builds; `--zero`; a hunk that comes new in a
+function the list does not name and is put on the allowlist (the reviewer reads the three
+lines). The read of `numenvsnds` is M3-29's.
+
+**Decided by the coordinator.**
+
+- Row 1: the hunk gets no reason. `type` is for a spelling, and a 32-bit read where the
+  source's declaration reads a byte is a difference of behaviour, however far from any play.
+  M3-29 reads the EXE and has it.
+- `vscrn();` goes now. The source decides (`RECON: ACTORS.C:131-188` has no such call), no
+  trace sees the call, and the port's frames of the three demos are the same with and without
+  it. A frame of the EXE cannot be held against the port's yet (M5-02); what the call hid, if
+  anything, shows there.
+- `case FRAMEEFFECT1_13CON:` goes now and comes back in M8 as a branch on the version; the
+  cases of `game.c` are M3-19's, and the two `#define`s stay.
+- The acceptance command names functions and two hashes, not a count: M3-20 and M3-29 move the
+  count of this file, and `converge.py --check` holds it to the committed one.
+- The sentence "Known since M3-09 was brought to standard" of the old text is gone with it:
+  this file reads no word of the script.
+
+**Not started: waits for M3-25.** When it is merged the coordinator checks that `converge.py
+Game/src/actors.c` ends `14 not allowed, 14 allowed` on that `master` and that the trial
+still applies, and starts the author.
 
 ## M3-15 Converge player.c
 
@@ -3778,6 +4095,12 @@ M3-17 too.
 
 As M3-14, for `Game/src/player.c` against RECON `PLAYER.C`. The drawing half of the file
 (`displayweapon` and the rest) converges here too; its pixels are M5's.
+
+Known since M3-09 was brought to standard (the note stood in M3-14, whose file reads no word
+of the script): a word that holds a script address holds `SCRIPT_BASE` plus 4 times the word
+index (`Game/src/script_word.h`). A line made equal to the source that reads such a word as
+an address goes through `script_read`, or `script_from_word` for a jump, with a line of
+reason `pointer` on the allowlist; M3-16 too.
 
 ## M3-16 Converge sector.c
 
@@ -5959,3 +6282,43 @@ the explicit named code of AGENTS.md section 7 with the EXE address, as
 `MOVESTANDABLES_L_ON_ENTRY` (M1-09) and `MOVEEFFECTORS_Q_ON_ENTRY` (M3-06) have it. The value
 of `MOVEEFFECTORS_Q_ON_ENTRY`, 0 as a stand-in, is the question M3-06 records for the owner;
 "Seen by its review" of M3-06 says where the search for the EXE's value starts.
+
+## M3-29 The byte that actors.c reads of numenvsnds
+
+- Kind: fix
+- Depends: M3-14
+- Traces: unchanged: the read sets a field the trace masks until M6-07, and the two readings differ only when `numenvsnds` is 256 or more
+- Acceptance: `python3 -B tools/check/converge.py --check`
+- Runs on: data
+
+A stub, filed by the coordinator on 2026-12-20 from the draft of M3-14. Not at standard: the
+command above is a stand-in, and no author starts before the text is measured.
+
+**What is known.** `RECON: ACTORS.C:38` declares `extern char numenvsnds,actor_tog;` and
+`RECON: SOUNDS.C:15` defines `long backflag,numenvsnds;`. Watcom's `char` is unsigned: the one
+read of the name in `ACTORS.C`, `if(numenvsnds == NumVoices)` (`RECON: ACTORS.C:1425`, in
+`movefx`), takes one byte of a 32-bit variable, and `NumVoices` is an `int32` (`RECON:
+CONFIG.C:54`). The tree declares `extern int32_t numenvsnds;` (`G/actors.c:29` on `f6ade41`)
+and compares all 32 bits (`G/actors.c:1400`). `pan3dsound` sets the variable to 0 and counts
+it up once for each sound that plays from a `MUSICANDSFX` sprite with a lotag below 999
+(`RECON: SOUNDS.C:563`, `610-611`). The compare decides whether `movefx` stops another ambient
+sound before it starts one, and with that whether `T1` of the sprite becomes 1. The trace
+masks `T1`, `T2` and `T5` of `MUSICANDSFX` sprites until M6-07 makes the sound state equal to
+DOS: no trace of today shows this read.
+
+**What is missing.** The instruction of the EXE that makes the compare, in 1.5, 1.4 and 1.3D
+(an address each, with its operand width: AGENTS.md section 3 lets the EXE decide what depends
+on the compiled layout); the largest value `numenvsnds` can take, from the bounds of
+`Sound[].num` and of the sound numbers, and the largest it takes in the corpus; whether a play
+of the project can make it 256.
+
+**The change, as far as it can be said now.** The source's own text, `extern u8 numenvsnds`
+beside a definition of 32 bits, reads the low byte on a little-endian host by the luck of the
+layout, which AGENTS.md section 4 priority 4 forbids. The read becomes explicit code that takes
+the low byte, named and with the EXE address, and its hunk goes on the allowlist of `actors.c`
+as `bug`; the declaration stays `extern int32_t numenvsnds;` and the hunk of the declaration is
+then allowed as `type`. After M3-14 that hunk, `(file)` of `actors.c`, is one of the two the
+allowlist does not have; the other is M3-20's.
+
+Not here: `actor_tog` (M3-14 makes it `extern`); what `pan3dsound` counts when the port plays
+no sound, which is the sound state the simulation reads (M6-07).
