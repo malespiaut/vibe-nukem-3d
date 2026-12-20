@@ -35,7 +35,8 @@ citation contradicts is row 13; the others are ignored.
    `head`, and `merged`, a worktree of `origin/master` in which
    `git merge -q --no-stat --no-commit --no-ff` of `head` is run: row 20. Where the acceptance
    command reads the commit `HEAD` and not the files (a tool that clones or checks out `HEAD`,
-   as `bincmp.sh --self-test` does), commit that merge there, `git commit -q -m merged`, or the
+   as `bincmp.sh --self-test` and `covered.py BASE HEAD` do), commit that merge there,
+   `git commit -q -m merged`, or the
    command tests `origin/master` without the change. The commit is never pushed. A command
    that reads the index (`git ls-files`) sees the staged merge: no commit is needed for it.
 2. **Write the rejection list before reading the diff.** From the issue alone: its kind, its
@@ -298,7 +299,15 @@ Notes: <observations that are not on the list>
   in the issue why it stays. (Pull request 200.)
 - Row 10 where a listed thing can be broken by more than one single change and the issue
   names none: the skeptic fixes one before any is run, and gives the others it ran as notes.
-  The coordinator then names the change in the issue. (Pull request 201.)
+  The coordinator then names the change in the issue. (Pull request 201.) A break that takes
+  out a line whose number a test holds, an assertion a test names by file and line, blanks
+  the line: the line deleted moves those after it and fails their tests too, which is a
+  second change. (Pull request 208.)
+- A review that stops before its verdict (a usage limit, a session that ends) is resumed by
+  the coordinator in the same skeptic: nothing was posted, so no rejection is counted. A run
+  that had ended with its status on disk stands where the head and the files it read are the
+  same bytes; a run under way at the stop is made again whole; `merged` follows step 9.
+  Worktrees under `/tmp` are deleted by the system after ten days. (Pull request 208.)
 - Rows 13 and 21 reach ground the issue does not describe when the change, on that ground,
   does what a sentence of the issue says it never does: a tool said to write to one directory
   alone that writes outside it through a link. The issue shares the cause and is corrected

@@ -2093,6 +2093,48 @@ Settled from what its author raised (pull request 208, head `e0dc7d7`):
   by a script of the author's. The breaks of "Tested by the acceptance command", each alone
   on `e0dc7d7`: each fails in the part named there.
 
+Seen by its review, left as it is (pull request 208, accepted on the first round, merged as
+`5ac2f9e`):
+
+- The comment of `SCRIPT_INDEX` in `Game/src/script_word.c` says "a script address in a trace
+  or a dump is this or-ed with its word index". That is the canonical form of
+  `docs/trace-format.md`; the file the port writes holds addresses on `SCRIPT_BASE` since
+  this change, and `scriptlib.canon` in Python turns them. Read as the document reads, the
+  sentence holds. M3-17, the next change of that code, puts the words "canonical form" there.
+- `docs/trace-format.md` keeps "the address `script[]` has in the memory read" for the second
+  word of a dump's header; for the port that is the link address, as the new sentence two
+  lines on says.
+- The count of `gamedef.c` falls from 77 to 76 because two hunks of `loadefs` became one,
+  not because a departure went, as "Settled" has it.
+- Three lines over 100 columns went into older files: `menues.c:651`, which is the source's
+  line, and two lines of the allowlist.
+- The older comment of another port above `if(t4>10000)` in `game.c` ("ok for w32. Doesn't
+  work for other plateform") stays. With addresses on `SCRIPT_BASE` the test holds on every
+  host; M5-11 and M3-17 have that code.
+- An assertion of `script_word.c` blanked keeps the line numbers and fails its own test
+  alone; the line deleted fails every assertion test after it by its number, as "Settled"
+  says of a moved line.
+- The numbers of the casts (99 and 67) are counted with each file's line of
+  `build/compile_commands.json`, `-fsyntax-only -Wpointer-to-int-cast -Wint-to-pointer-cast`;
+  this text did not say how. The review counted the same.
+- While CMake makes the Wine prefix of the cross build, Wine prints `Unhandled page fault on
+  read access` once; the configure goes on and the 29 tests pass. Not this change's.
+- The review's numbers: the command on `e0dc7d7`, exit 0 in 591 and 549 seconds; on the
+  base, exit 8 in 49 seconds; in the merged tree of `d18054b`, exit 0 in 508 seconds, 163 of
+  163. `build-clang`: 163 of 164 with `selfframes`, `frames_1.5/demo1` failing on the base
+  too. The cross build: 29 of 29. The port's traces of the 124 lines of 1.5 from base and
+  head: the same bytes, by a script of the review's. The breaks a to o of its list: each
+  fails. The review stopped on a usage limit on 2026-12-13 and went on on 2026-12-20; the
+  runs under way at the stop were made again whole.
+- Run by nobody: `build-uchar`; `build-clang` and the cross build in the merged tree; the
+  ten lines of `menues.c` (no test saves or loads a game); a play that reads outside
+  `script[]`.
+- The coordinator's run of the command on `5ac2f9e`, GCC 16.2.1, with the game files: exit
+  0 in 463 seconds; 1 of 1, 163 of 163, `equal: 20 tables`, the `converge.py` line, the table
+  of `covered.py` with no line under it (`origin/master` was two backlog commits ahead of
+  that tree, so it had no changed line to judge); nothing left in its `TMPDIR`, `git
+  status` clean.
+
 ## M3-10 Version from the data, not from guesses
 
 - Kind: fix
@@ -3008,6 +3050,11 @@ the EXE.
 Known since M3-09 was brought to standard: when `FIX_00093` goes, an action word of 2048
 reaches `script_read`, which stops the program. Say first, with the CON files of each
 version, whether any gives that number as an action, and what the EXE reads there (M3-07).
+
+Known since the review of pull request 208 (M3-09): the comment of `SCRIPT_INDEX` in
+`Game/src/script_word.c` says "in a trace or a dump" of what is the canonical form of
+`docs/trace-format.md`; the port's dump holds addresses on `SCRIPT_BASE`. This issue puts
+the words "canonical form" there.
 
 
 ## M3-18 Converge premap.c and global.c
