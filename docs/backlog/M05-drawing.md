@@ -880,8 +880,42 @@ the self frames stay; the five frames of `1.5/demo1` that Clang draws otherwise 
 (its text has the cause and the runs), and the pointers cut to 32 bits are M5-15's. `exeframe`
 passes in `build-clang`: no frame of the 94 is drawn differently by the two compilers.
 
-**Not started: waits for the coordinator's brief.** It starts on the `master` of that day; the
-line numbers above are those of `50294ad`.
+**Started on `9a46705`**, 2026-12-20, before pull request 239 (M3-25) was merged; the code of
+that commit is the code of `50294ad`, whose line numbers this text has.
+
+**Settled after the author's report, before its review** (pull request 243 on the head
+`3a55536`), 2026-12-20:
+
+- The head is the change, `903b8a2`, and after it a merge of `origin/master` at `3d62ae2`
+  (pull request 239, merged while the author ran), which the author made so that its runs
+  are on the tree a review merges. The base of the review is `3d62ae2`, and the pull request
+  says so as its one departure. `git diff 3d62ae2 3a55536` is the diff of the drafting
+  agent's spike, `git diff 50294ad 62d4050`, byte for byte apart from the `index` lines (the
+  coordinator's `diff` of the two): 14 files, 869 lines added, 14 removed.
+- Pull request 239 changed none of the 14 files (`git diff --stat 9a46705 3d62ae2` on them
+  prints nothing), and the lines this text names in other files are at `3d62ae2` what they
+  were: `Game/src/player.c:1211`, `Game/src/config.c:239` and `248` (read by the coordinator).
+  Where this text shows a command with `50294ad` or `9a46705` as BASE, the pull request has
+  `3d62ae2`; the failing state is shown on `9a46705`.
+- `tests/frame-status.txt` of the head, written by the author on the merged tree, is the
+  spike's file byte for byte: pull request 239 moved the status of no frame. The counts of
+  tests are this text's: 2, 2, 3, 177 and 3 in the command (174 for the label list on
+  `3d62ae2`), 168 under Wine.
+- The author found one directory `test_frames-*` in its temporary directory after its first
+  run of the command, with the test's copy of the tree and an empty `frames-*` in it; none
+  after its two other runs nor after three runs of the test alone, and the coordinator's two
+  runs left none. What the code says: the directory is the `tempfile.TemporaryDirectory` of
+  `setUp` (`tools/frame/test_frames.py:35`), removed by `addCleanup`; the `frames-*` is the
+  `mkdtemp` of `play` (`tools/frame/port.py:69`), made by a tool the test starts with
+  `TMPDIR` inside that directory and removed in a `finally` (`:94`). A test that ends,
+  passed or failed, removes both; a test killed while a tool plays leaves exactly this.
+  `frame_tools` passed both times the command runs it (alone, and in the label list), so
+  the process that left the directory was neither. The author stopped shells of its own at
+  about that time and did not establish more; nor did the coordinator. "Removed on every
+  way out" in this text is said of a tool that ends, not of one that is killed.
+- The author ran 17 breaks, the 11 of "Breaks" among them and at least one for each thing
+  of "Tested by the acceptance command" but the last ("no trace moves", for which this text
+  gives none); each was stopped by the part this text names.
 
 **How a later issue changes a line of `tests/frame-status.txt`**: it makes a frame equal, then
 `python3 -B tools/frame/status.py --write --exe build/duke3d` plays the three demos (about 40
