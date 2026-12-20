@@ -35,7 +35,7 @@
 1.5/demo1@E4L6 equal
 1.5/demo1@E4L7 equal
 1.5/demo1@E4L8 equal
-1.5/demo1@E4L9 511
+1.5/demo1@E4L9 equal
 1.5/demo1@E4L10 equal
 1.5/demo1@E4L11 equal
 1.5/demo2@E1L1 equal
@@ -76,7 +76,7 @@
 1.5/demo2@E4L6 equal
 1.5/demo2@E4L7 equal
 1.5/demo2@E4L8 equal
-1.5/demo2@E4L9 1436
+1.5/demo2@E4L9 equal
 1.5/demo2@E4L10 equal
 1.5/demo3@E1L1 equal
 1.5/demo3@E1L2 equal
@@ -115,9 +115,9 @@
 1.5/demo3@E4L6 equal
 1.5/demo3@E4L7 equal
 1.5/demo3@E4L8 equal
-1.5/demo3@E4L9 441
+1.5/demo3@E4L9 equal
 1.5/demo3@E4L10 equal
 1.5/demo3@E4L11 equal
 own/walk equal
 own/holo 151
-own/crane 173
+own/crane equal
