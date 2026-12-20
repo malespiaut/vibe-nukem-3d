@@ -4048,24 +4048,226 @@ M3-17). The engine's names are this issue's to settle, with the hunks they leave
 game files.
 
 
-## M3-21 Traces on a Windows build and with unsigned char
+## M3-21 Traces under unsigned char and under Wine
 
-- Kind: fix
-- Depends: M2-05, M3-01
-- Traces: may change: only in the two new builds; the GCC and Clang traces on Linux stay equal
-- Acceptance: `sh -c 'ctest --test-dir build-uchar -L retail --output-on-failure && ctest --test-dir build-mingw -L retail --output-on-failure && ctest --test-dir build -L retail --output-on-failure'`
+- Kind: non-simulation
+- Depends: M2-05, M2-20, M3-01
+- Traces: unchanged: the plain GCC and Clang traces stay equal; the new builds equal them
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && cmake -B build-uchar -S . -DCMAKE_C_FLAGS=-funsigned-char && cmake --build build-uchar -j8 && cmake -B build-mingw -S . -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++ && cmake --build build-mingw -j8 && ctest --test-dir build-uchar -R "^char_sign$" --no-tests=error --output-on-failure && ctest --test-dir build-mingw -R "^trace_1\.5/demo1$" --no-tests=error --output-on-failure && ctest --test-dir build -L "unit|retail|replay|own" -j8 --no-tests=error --output-on-failure && ctest --test-dir build-uchar -L "unit|retail|replay|own" -j8 --no-tests=error --output-on-failure && ctest --test-dir build-mingw -L "unit|retail|replay|own" -j8 --no-tests=error --output-on-failure'`
 - Runs on: data
 
-Retail data never reaches a Windows or macOS machine, so two more builds run on the local runner:
+Goal: `build-uchar` (GCC, plain `char` unsigned as Watcom's) and `build-mingw` (MinGW-w64, run
+under Wine) are made by the commands above and play the corpus. This text replaces the
+paragraph written before anything was measured. That paragraph said "where a trace differs, a
+type is wrong". Measured on `b4fd062`, no trace differs in either build, so no type changes
+and nothing in `Game/src` or `Engine/src` is touched: the change is the recipe and its tests.
+What the owner does (the workflow and the runner) is not here: see "Not here".
 
-- `build-uchar`: GCC with `-funsigned-char`. Watcom's `char` is unsigned; the host's is signed on
-  x86 and on Apple's ARM, unsigned on other ARM systems.
-- `build-mingw`: cross-compiled with MinGW-w64 and run under Wine. `long` is 32 bits there and 64
-  on Linux.
+This issue is for the author who has read AGENTS.md and this text and nothing else. The
+drafting agent measured on `b4fd062`. The coordinator read the cited lines, carried the spike
+onto `3e1b75e` (three local commits, never pushed; `git cherry-pick` merged `CMakeLists.txt`
+by itself) and ran the command there: "Measured by the coordinator".
 
-Where a trace differs, a type is wrong: give the value the width and sign the EXE gives it, citing
-the instruction. `retail.yml` gains both builds; the runner image gains `mingw-w64` and `wine`, and
-the owner runs `tools/ci-runner/install.sh` again. Not covered: the macOS build with retail data.
+**What the tree has**, measured by the drafting agent on 2026-12-20, on `b4fd062` and on three
+local commits on it that were never pushed (the spike, `72f1ba8`), GCC 16.2.1, Clang 23.1.7,
+MinGW-w64 GCC 16.2.0, Wine 11.23, CMake 4.5.2, other agents running. Each build directory was
+made once and kept; `DN3D_KEEP_TRACES` kept the port's trace of every line of 1.5 (126
+files, three demos, 120 replays and three own lines) of each play.
+
+- `build-uchar` is made by `cmake -B build-uchar -S . -DCMAKE_C_FLAGS=-funsigned-char`. The
+  tree's own flags stay: `cmake --build build-uchar --verbose` shows `-funsigned-char -std=c17
+  -Wpedantic -D_DEFAULT_SOURCE -O2 -fwrapv -fno-strict-aliasing -fno-aggressive-loop-optimizations
+  -fcommon -no-pie` on `Game/src/actors.c`, and 396 lines of the log hold the flag. It reaches
+  every file, SDL3's and the new C files' too: `CMakeLists.txt` gives those files their own
+  options through `COMPILE_OPTIONS`, which replace `add_compile_options` and keep `CMAKE_C_FLAGS`.
+- On `build-uchar` with GCC, `ctest` exits 0 for `retail` (6 tests, 32 seconds), `own` (7, 44),
+  `selfframes` (3, 37), `replay` (120, `-j8`, 174) and `unit` (37, `-j8`, 45). The 126
+  traces are the same bytes as those of the plain GCC build (`diff -rq` of the two directories
+  prints nothing). The plain build's own runs exit 0 in 39, 45, 30, 157 and 42 seconds.
+- On `build-uchar` with Clang (`-DCMAKE_C_COMPILER=clang -DCMAKE_C_FLAGS=-funsigned-char`): the same
+  126 traces, byte for byte; `retail`, `own`, `replay` and `unit` exit 0; `selfframes` exits 8
+  with `frames_1.5/demo1` failing, which `docs/backlog/SKEPTIC.md` names as failing in
+  `build-clang` until M5-02. Whether it fails the same way without the flag was not run.
+- `build-mingw` is made by the line of M2-20's acceptance command. Under Wine, `port.py --exe`
+  with a script of three lines that runs `wine duke3d.exe` plays the whole corpus: the 126
+  lines (`port.py` for the three demos, `status.py` for the 120 replays and three own lines),
+  8 at a time, in 166 seconds, each exit 0, and the 126 traces are the same bytes as the plain
+  GCC build's. The game files are found as on Linux: `port.py` links them in its temporary
+  directory, the program is started in it, and `DN3D_TRACE` is the Unix path of that
+  directory, which Wine's C library opens. `TMPDIR` stays on the host, since `port.py` is the
+  host's. After the runs no process with the prefix in its environment was left.
+- Plain `char` in the two source directories: 143 lines of `Game/src` and `Engine/src` name it
+  without `signed`, `unsigned`, `const`, a cast or a pointer (counted with `grep`, comments
+  out). The drafting agent read all but the 16 of `Engine/src/multi.c`, a file the build does
+  not compile. They hold text (file names, quotes, menu strings, `char text[512]`) or
+  scratch: `tempbuf` of `Engine/src/engine.c` marks bunches and holds a mirror texture's
+  bytes; `error` and `warning` of `Game/src/duke3d.h` count the CON compiler's messages;
+  `char ii` of `Game/src/game.c`, in `strget`, indexes a buffer of 41 under `c == 998`, and is the
+  only line GCC's `-Wchar-subscripts` names in the two directories (twice, 2539 and 2540, the
+  password echo of a menu). None is simulation state that a number's sign decides. Simulation
+  data that Watcom's `char` holds is already `uint8_t` or `int8_t`. A warning is a guide, not a
+  proof, and the 126 equal traces are what this rests on.
+- The CON text is read through `char *textptr` (`Game/src/gamedef.c`, `isalnum(*textptr)` and
+  `isaltok`). A byte at or above 0x80 is read as a negative number by default and as itself
+  with `-funsigned-char`. Counted with `grep -P '[\x80-\xff]'`: 0 lines in the 9 CON files of
+  1.4 and 1.5 under `gamefiles`; 1 line in 1 CON file of 1.3D, and the same in the shareware
+  1.3D. 1.3D is not played by the port today (M8); see "Not here".
+- `build-mingw` has no trace test on `b4fd062`: `CMakeLists.txt` puts every test that starts
+  the port in `if(NOT CMAKE_CROSSCOMPILING)`, and `ctest --test-dir build-mingw -L retail
+  --no-tests=error` there exits 0 and runs nothing (`version_grps`, skipped).
+- `ctest -L selfframes` under Wine: `frames_1.5/demo1` passes, `frames_1.5/demo2` fails at
+  "frame 348, tic 1047: indexes" and `frames_1.5/demo3` fails too. With every `rand()` of
+  `Game/src/game.c` and `Game/src/player.c` replaced by 0, a local edit never committed,
+  `1.5/demo2` gives on Linux and under Wine the same 1311 frame lines (`cmp` prints nothing),
+  and on Linux alone the same first difference from the committed file, frame 348. The host's
+  `rand()` is the cause: the committed frames are those of glibc's. `M5-02` replaces
+  the host's `rand()` with the EXE's (`EXE 1.5 0xaa3ef`) and drops `tests/selfframes`.
+
+**What the original does.** Nothing is read from an EXE for this change: no type changes. Two
+facts the text above relies on, each from its source:
+
+- Watcom's plain `char` is unsigned (`AGENTS.md` section 7). The sources spell the signed ones
+  out: `RECON: BUILD.H:109`, `signed char shade;` in `spritetype`, and `RECON: DUKE3D.H:275`,
+  `signed char avel, horz;` in `input`; neither line lies in a preprocessor block. The next
+  line of `BUILD.H`, 110, `char pal, clipdist, filler;`, is unsigned in Watcom, and in the tree
+  `uint8_t`. The tree has `int8_t shade` at `Engine/src/build.h:124` and `int8_t avel, horz` at
+  `Game/src/duke3d.h:329`.
+- `long` is 32 bits in Watcom, as in MinGW-w64, and 64 on Linux: `RECON: BUILD.H:107`, `long
+  x, y, z;`. Outside comments, `grep -w long` finds the word in `Engine/src/display.c` (a
+  string of a macro), in `Game/src/trace.c` (an error message) and in `Engine/src/multi.c` (60
+  lines, a file the build does not compile). Simulation state is `int32_t`.
+
+**The change.**
+
+- `tests/unit/test_char_sign.c`, new: `argv[1]` is `signed` or `unsigned`; exit 0 when
+  `(char)255 > 0` agrees, 1 and a line on stderr when not, 2 and a line of usage with no
+  argument. Its first line is `// SPDX-License-Identifier: GPL-2.0-or-later`; its second, word
+  for word: `// The sign of plain char: argv[1] is "signed" or "unsigned". Exit 0 when the
+  compiler has it so.` (one line in the file). It includes `plat_types.h`: `i32 main(i32 argc,
+  char **argv)`, and the flag that holds `c > 0` is a `b32`, so that `style.py` counts no `int`.
+  Comment before the check, word
+  for word: "Watcom's plain char is unsigned; build-uchar gives it that sign with
+  -funsigned-char."
+- `CMakeLists.txt`, after `sound_off`: the target `test_char_sign` with `NEW_C_OPTIONS` and
+  `Platform/src` as an include directory; `CHAR_SIGN` is `unsigned` when `CMAKE_C_FLAGS`
+  matches `-funsigned-char` and `signed` otherwise; the test `char_sign` of label `unit`
+  runs it. Comment, word for word: "Plain char as the flags of this build directory leave it:
+  unsigned when CMAKE_C_FLAGS has -funsigned-char, as in build-uchar, signed otherwise."
+- `CMakeLists.txt`, the block `if(NOT CMAKE_CROSSCOMPILING)` ends after `version_port`. A new
+  block before the first trace loop sets `DUKE3D_EXE`: `$<TARGET_FILE:duke3d>` on the host; in a
+  cross build the file `${CMAKE_BINARY_DIR}/duke3d-wine`, which `file(GENERATE)` writes with
+  the mode of its owner's execution: `#!/bin/sh`, then `exec` and the words of
+  `CMAKE_CROSSCOMPILING_EMULATOR` (`env -u DISPLAY -u WAYLAND_DISPLAY WINEPREFIX=... wine`), the
+  path of `duke3d.exe`, and `"$@"`. Comment, word for word: "The program the trace tests start. A
+  cross build starts it through its emulator: port.py takes one path, so a script of the build
+  directory holds the command."
+- `CMakeLists.txt`: the seven `$<TARGET_FILE:duke3d>` of the loops (`trace_` of the 1.5 demos,
+  `frames_`, `script_1.5` and its tail, the replays, the own lines, `record_bytes_`) become
+  `${DUKE3D_EXE}`. Those loops are no longer in the host-only block. `frames_` is inside
+  `if(NOT CMAKE_CROSSCOMPILING)`, with this addition to its comment, word for word: "Not in a
+  cross build: the file holds what a host build draws, and the rand() of another C library
+  gives other numbers (M5-02)." (The drafting agent's spike said "two of the three differ there"; it
+  measured the cause on `1.5/demo2` alone.)
+  `demo_version` and `demo_version_signal` stay host-only, in a block of their own at the
+  end. `version_port`, `regen_test`, `trace_tools`, `oracle_tools`, `frame_tools` and
+  `shareware_tools` stay
+  where they were.
+- No other file. In particular nothing in `Game/src`, `Engine/src` or `Platform/src`, and no
+  new option: the recipe of `build-uchar` is `-DCMAKE_C_FLAGS=-funsigned-char`, which the
+  coordinator writes into `docs/backlog/SKEPTIC.md`, step 4, when this issue is merged. A
+  CMake option would reach `add_compile_options` and not the new C files, which replace it: the
+  variable of CMake reaches all.
+
+**Measured by the coordinator**, 2026-12-20, GCC 16.2.1, MinGW-w64 GCC 16.2.0, Wine 11.23,
+`nice -n 19`, other agents running, the build directories made by the command itself:
+
+- On `3e1b75e`, `build` already made: exit 8 after 74 seconds, at the first `ctest`: `No
+  tests were found!!!` (`char_sign` does not exist). That is the failing state the pull request
+  shows.
+- On the spike, the three directories made by the command: exit 0 in 789 seconds: `100% tests
+  passed out of 1` twice, then `out of 172` (`build`), `out of 172` (`build-uchar`) and `out
+  of 164` (`build-mingw`). `git status` clean, `TMPDIR` empty and no process of Wine left
+  afterwards. The counts are of `3e1b75e`: a test that another pull request adds raises them,
+  and the exit status judges.
+- The flag as `b32` (the drafting agent's spike had `i32`): the test builds in `build` and
+  `build-uchar`; by hand `signed` exits 0 in `build` and 1 in `build-uchar`, `unsigned` the
+  reverse, no argument 2; `style.py --check` and `licences.py` exit 0.
+
+**Measured by the drafting agent** on `b4fd062` and its spike there, GCC 16.2.1, `nice -n 19`,
+other agents running, the game files at `$DN3D_GAMEFILES`.
+
+- The acceptance command on `b4fd062` (a copy made by `git archive`, no build directory):
+  exit 8 after 256 seconds, at the first `ctest` with `No tests were found!!!`, since `char_sign`
+  does not exist. By hand on that copy, `ctest --test-dir build-mingw -R '^trace_1\.5/demo1$'
+  --no-tests=error` exits 8 too.
+- On the spike with the directories already made: exit 0 in 614 seconds, and again in 522:
+  `100% tests passed out of 1`, `... out of 1`, `... out of 171` (`build`), `... out of 171`
+  (`build-uchar`) and `... out of 164` (`build-mingw`), each corpus play 167 seconds of test
+  time (`ctest`'s own total, `-j8`).
+- With the spike: `status.py --check`, `converge.py --check`, `baseline.py --check b4fd062`,
+  `style.py --check b4fd062`, `licences.py`, `layers.py` and `tools/backlog/check.py` exit 0,
+  each in under 4 seconds (`style.py` exited 1 on the first form of the test, which spelled
+  `int`; the `i32` form is the one above).
+- `build-mingw` under Wine, one at a time: `retail` 6 tests exit 0 (45 seconds), `own` 6
+  tests (14), `replay` 120 with `-j8` (175), `unit` 31 (under 1).
+- Breaks, each a local edit put back afterwards, on the build named:
+
+| Edit | Build | Result |
+|---|---|---|
+| `int8_t shade;` of `spritetype` in `Engine/src/build.h` becomes `char shade;` | `build-uchar` | `retail` 3 and `own` 3 fail; `port.py 1.5/demo1`: `first divergence at tic 1: sec,wal,hit differ`; `own/walk` tic 1; `own/holo` tic 151 `spr` |
+| the same | `build` | `port.py 1.5/demo1`: `identical: 2706 tics` |
+| `int8_t avel, horz;` of `input` in `Game/src/duke3d.h` becomes `char avel, horz;` | `build-uchar` | `port.py 1.5/demo1`: `first divergence at tic 24: ang,ps,spr differ`; the three own lines stay `identical` |
+| the same | `build` | `port.py 1.5/demo1`: `identical: 2706 tics` |
+| `HOST_BINARY` of `Platform/src/plat_file.c` is 0 under `_WIN32` | `build-mingw` | `port.py own/walk`: `equal for 0 tics, then lengths differ: 600 vs 0`, 4 seconds |
+| the `-Wl,--image-base=0x400000` line of `CMakeLists.txt` out | `build-mingw` | the same line, 3 seconds |
+| `long` in place of `int32_t` for `randomseed` of `Engine/src/build.h` (the build of `test_trace` stops: a declaration of `test_trace.c` differs; only `duke3d` made) | `build`, `build-mingw` | `port.py own/walk`: `identical: 600 tics` in both |
+| `long` in place of `int32_t` for `posxv, posyv, poszv` of the `player_struct` in `Game/src/duke3d.h` | `build`, `build-mingw` | the same |
+
+**Tested by the acceptance command**, each thing singly:
+
+- `build-uchar` has plain `char` unsigned: `char_sign` is `test_char_sign unsigned` there. By
+  hand, `build/test_char_sign unsigned` and `build-uchar/test_char_sign signed` each exit 1 with
+  a line on stderr, and with no argument it exits 2. A `build-uchar` made without the flag was
+  not run.
+- Plain `char` data that the simulation reads as a signed number: `shade` of sprites, `avel` and
+  `horz` of the input, each put back to `char`, fail the traces of `build-uchar` (rows 1 and 3
+  above) and not of `build`: the second is what the build is for.
+- The Windows build plays: the binary mode of the files and the image base, each taken out,
+  fail `port.py own/walk` under Wine at once (rows 5 and 6; `trace_own/walk` runs that).
+- `build-mingw` has the trace tests: `-R "^trace_1\.5/demo1$"` fails when there are none.
+- The traces of `build` stay equal: its `retail`, `replay` and `own` tests are in the command.
+
+**Not tested by it:**
+
+- A `long` where `int32_t` stands (rows 7 and 8): no trace of any build moves. `randomseed`
+  keeps its low 32 bits when it is 64 bits wide, and the trace line holds 32. The trace
+  covers fields, so a `long` that keeps the 32-bit values is not seen. What breaks on a
+  `long` that changes a value is a type not seen in the corpus.
+- Clang with `-funsigned-char`: measured, not in the command (the command names no Clang build;
+  M3-01 owns Clang).
+- The frames under Wine and under `-funsigned-char` with Clang (`selfframes`): see "Not here".
+- A byte at or above 0x80 in a CON file (1.3D), in either build.
+- That the plain GCC and Clang traces stay equal to these builds' beyond the corpus: the
+  command compares each build with the committed traces, not with each other. The drafting
+  agent's byte comparison of the kept traces is not a command of the tree.
+
+**Not here:**
+
+- The sentence of `docs/backlog/SKEPTIC.md`, step 4, on the two builds: the coordinator's.
+- `.github/workflows/retail.yml` gaining the two builds, the runner image gaining `mingw-w64`
+  (the C compiler and the C++ one, `x86_64-w64-mingw32-g++`, which SDL3's configure asks for)
+  and `wine`, and `tools/ci-runner/install.sh` run again. They are the owner's; no agent
+  writes or runs them. What a later issue needs from them: both build directories made
+  and tested in the order of the command above, `DN3D_GAMEFILES` set as for `build`, the job's
+  30-minute limit (`retail.yml`: `timeout-minutes: 30`) against 522 seconds measured here on
+  a machine with 24 cores, and a Wine of the version of the measure (11.23; the image's
+  `ubuntu:24.04` carries another, not measured).
+- The frame test under Wine: M5-02 owns the `rand()` and `selfframes`.
+- 1.3D: CON text with a byte at or above 0x80 read through `isalnum(*textptr)` with a
+  negative argument, which the C library of Windows may refuse. M8 owns 1.3D.
+- `frames_1.5/demo1` with Clang: known, M5-02.
+- macOS with retail data, as the old text said.
+- An option or a preset: not needed, see "The change".
 
 ## M3-22 SE 21 holds no pointer in 32 bits
 
