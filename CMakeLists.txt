@@ -211,6 +211,19 @@ target_link_libraries(test_sound_off PRIVATE sound_off)
 add_test(NAME sound_off COMMAND test_sound_off)
 set_tests_properties(sound_off PROPERTIES LABELS unit)
 
+# Plain char as the flags of this build directory leave it: unsigned when CMAKE_C_FLAGS has
+# -funsigned-char, as in build-uchar, signed otherwise.
+add_executable(test_char_sign tests/unit/test_char_sign.c)
+set_target_properties(test_char_sign PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
+target_include_directories(test_char_sign PRIVATE Platform/src)
+if(CMAKE_C_FLAGS MATCHES "-funsigned-char")
+    set(CHAR_SIGN unsigned)
+else()
+    set(CHAR_SIGN signed)
+endif()
+add_test(NAME char_sign COMMAND test_char_sign ${CHAR_SIGN})
+set_tests_properties(char_sign PROPERTIES LABELS unit)
+
 # Platform/src/plat_types.h. Not SYSTEM, so that a warning in the header stops the build.
 # NDEBUG shows that assert ignores it.
 add_executable(test_types tests/unit/test_types.c)
@@ -299,6 +312,19 @@ set_tests_properties(regen_test trace_tools oracle_tools frame_tools shareware_t
 add_test(NAME version_port
          COMMAND python3 ${CMAKE_SOURCE_DIR}/tests/unit/test_version_port.py $<TARGET_FILE:duke3d>)
 set_tests_properties(version_port PROPERTIES LABELS unit)
+endif()
+
+# The program the trace tests start. A cross build starts it through its emulator: port.py takes
+# one path, so a script of the build directory holds the command.
+if(CMAKE_CROSSCOMPILING)
+    list(JOIN CMAKE_CROSSCOMPILING_EMULATOR " " EMULATOR_COMMAND)
+    file(GENERATE OUTPUT ${CMAKE_BINARY_DIR}/duke3d-wine
+         CONTENT "#!/bin/sh\nexec ${EMULATOR_COMMAND} $<TARGET_FILE:duke3d> \"$@\"\n"
+         FILE_PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE)
+    set(DUKE3D_EXE ${CMAKE_BINARY_DIR}/duke3d-wine)
+else()
+    set(DUKE3D_EXE $<TARGET_FILE:duke3d>)
+endif()
 
 # One trace test per 1.5 line of the corpus that is no replay (no @ in its name) and no own line
 # (no own/ at its start), playing the duke3d of this build directory.
@@ -310,22 +336,26 @@ foreach(LINE IN LISTS CORPUS)
         continue()
     endif()
     add_test(NAME trace_${NAME}
-             COMMAND python3 tools/trace/port.py ${NAME} --exe $<TARGET_FILE:duke3d>
+             COMMAND python3 tools/trace/port.py ${NAME} --exe ${DUKE3D_EXE}
              WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
     set_tests_properties(trace_${NAME} PROPERTIES LABELS retail)
-    # The port's frames against its own, tests/selfframes/NAME.txt.
-    add_test(NAME frames_${NAME}
-             COMMAND python3 tools/frame/selfframes.py ${NAME} --exe $<TARGET_FILE:duke3d>
-             WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-    set_tests_properties(frames_${NAME} PROPERTIES LABELS selfframes)
+    # The port's frames against its own, tests/selfframes/NAME.txt. Not in a cross build: the file
+    # holds what a host build draws, and the rand() of another C library gives other numbers
+    # (M5-02).
+    if(NOT CMAKE_CROSSCOMPILING)
+        add_test(NAME frames_${NAME}
+                 COMMAND python3 tools/frame/selfframes.py ${NAME} --exe ${DUKE3D_EXE}
+                 WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+        set_tests_properties(frames_${NAME} PROPERTIES LABELS selfframes)
+    endif()
 endforeach()
 
 # The tables of the CON compiler of the duke3d of this build directory against
 # tests/script/1.5.txt, and the same with ` 99` after the last line of GAME.CON.
-add_test(NAME script_1.5 COMMAND python3 tools/trace/script.py 1.5 --exe $<TARGET_FILE:duke3d>
+add_test(NAME script_1.5 COMMAND python3 tools/trace/script.py 1.5 --exe ${DUKE3D_EXE}
          WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 add_test(NAME script_1.5_tail
-         COMMAND python3 tools/trace/script.py 1.5 --tail --exe $<TARGET_FILE:duke3d>
+         COMMAND python3 tools/trace/script.py 1.5 --tail --exe ${DUKE3D_EXE}
          WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 set_tests_properties(script_1.5 script_1.5_tail PROPERTIES LABELS retail)
 
@@ -335,7 +365,7 @@ file(STRINGS tests/corpus.txt REPLAYS REGEX "^[^# ]*@[^# ]* 1\\.5 ")
 foreach(LINE IN LISTS REPLAYS)
     string(REGEX MATCH "^[^ ]+" NAME "${LINE}")
     add_test(NAME trace_${NAME}
-             COMMAND python3 tools/trace/status.py ${NAME} --exe $<TARGET_FILE:duke3d>
+             COMMAND python3 tools/trace/status.py ${NAME} --exe ${DUKE3D_EXE}
              WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
     set_tests_properties(trace_${NAME} PROPERTIES LABELS replay)
 endforeach()
@@ -346,18 +376,19 @@ file(STRINGS tests/corpus.txt OWN REGEX "^own/[^# ]* 1\\.5 ")
 foreach(LINE IN LISTS OWN)
     string(REGEX MATCH "^[^ ]+" NAME "${LINE}")
     add_test(NAME trace_${NAME}
-             COMMAND python3 tools/trace/status.py ${NAME} --exe $<TARGET_FILE:duke3d>
+             COMMAND python3 tools/trace/status.py ${NAME} --exe ${DUKE3D_EXE}
              WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
     set_tests_properties(trace_${NAME} PROPERTIES LABELS own)
     # The file the port records from the script is the file mkdemo.py makes of it.
     string(REGEX REPLACE "^own/" "" SCRIPT "${NAME}")
     add_test(NAME record_bytes_${NAME}
              COMMAND python3 tools/trace/record.py tests/demos/${SCRIPT}.txt --same
-                     --exe $<TARGET_FILE:duke3d>
+                     --exe ${DUKE3D_EXE}
              WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
     set_tests_properties(record_bytes_${NAME} PROPERTIES LABELS own)
 endforeach()
 
+if(NOT CMAKE_CROSSCOMPILING)
 # The port plays a demo of version 117 and no other.
 add_test(NAME demo_version
          COMMAND python3 tests/unit/test_demo_version.py $<TARGET_FILE:duke3d>

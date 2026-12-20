@@ -4496,6 +4496,42 @@ the change does not rest on it.
   `tools/trace/` and `tools/oracle/`) since: the tests under Wine were not run with them by
   the author. `merged` of the review has both.
 
+**Seen by its review** (pull request 232 on the head `cf0d54d`, accepted and merged as
+`f6ade41`), 2026-12-20: nothing against the change. The command by the coordinator on
+`master` at `f6ade41`: exit 0 once, in 681 seconds, the five summaries `100% tests passed
+out of` 1, 1, 172, 172 and 164; `git status` clean and `TMPDIR` empty after it.
+
+- Seven breaks of the five listed things, none survives; the rows of the table that the
+  review made again give the same lines. The 126 traces the port writes are the same bytes on
+  base and head, and on head in `build`, `build-uchar` and `build-mingw` under Wine.
+- `cmake --build build-uchar --clean-first --verbose`: 382 compile lines, none without
+  `-funsigned-char`, `Game/src/actors.c` and the new test among them.
+- Not tested by the command, found beyond the list: `-fsigned-char` appended to
+  `add_compile_options` makes the game's plain `char` signed again in `build-uchar`, and
+  `char_sign`, `trace_1.5/demo1` and `trace_own/walk` pass there; with `shade` as `char` as
+  well, `trace_1.5/demo1` still passes. `char_sign` is built with `NEW_C_OPTIONS`, which
+  replace `add_compile_options`: it holds that the flag of `CMAKE_C_FLAGS` reaches a new C
+  file, not the sign of the game's files. What holds that sign is the configure line of
+  the command and the two rows of the table on `shade` and on `avel, horz`.
+- A host whose plain `char` is unsigned with no flag: `clang --target=aarch64-linux-gnu`
+  accepts `_Static_assert((char)255 > 0, ...)`, the targets of x86-64 Linux, arm64 macOS and
+  x86-64 MinGW refuse it. On Linux on aarch64 `char_sign` would ask for `signed` and fail in
+  a plain build. No such host runs this workflow and the tree names no architecture: for a
+  later issue, with the owner's word on whether that host is wanted.
+- With the `if` round the frame tests taken out, under Wine: `frames_1.5/demo1` passes,
+  `frames_1.5/demo2` first differs at frame 348, tic 1047, and `frames_1.5/demo3` at frame 562,
+  tic 1689. M5-02 and M5-18 take it from there.
+- M2-20's command no longer passes: its name check counts the trace tests this issue puts
+  into the cross build (126 lines of `ctest -N` on `master`). Recorded in M2-20.
+- Two notes on `CMakeLists.txt`, no finding. The older comment "The tests below run on the
+  host: a cross build leaves them out." heads the first host-only block, which now ends after
+  `version_port`: it holds for that block and no longer for every test below it in the file.
+  The words of the generated script are not quoted: a build directory with a blank in its
+  path would split them. The issue that next touches those lines takes both.
+- Not checked by the review: `build-clang` on base and in `merged`, Clang with
+  `-funsigned-char`, the two `long` edits, what a failed run leaves in the `Temp` directory
+  of the Wine prefix.
+
 ## M3-22 SE 21 holds no pointer in 32 bits
 
 - Kind: refactor

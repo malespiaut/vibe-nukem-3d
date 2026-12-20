@@ -3685,3 +3685,11 @@ Seen by its second review, left as it is (pull request 197, accepted, merged as 
   lines to standard error at each start; they are in the output of a failing test.
 - The text of the pull request names earlier commits and their runs: the history of the
   hand-ins, which `SKEPTIC.md` keeps out of the text.
+
+**Since M3-21** (pull request 232, merged as `f6ade41`), 2026-12-20: the part `! ctest --test-dir
+build-mingw -N | grep -q -E ": (regen_test|trace_tools|frame_tools|trace_|frames_)"` of the
+command above no longer passes, and is not meant to. M3-21 puts the trace tests into the cross
+build, where they run under Wine: 126 lines of `ctest -N` there now match `trace_`. The
+command is the record of what was accepted when this issue was merged; since M3-21 its own
+command holds the cross build. Seen by the review of pull request 232; no tool or workflow
+of the tree runs the command of this issue.

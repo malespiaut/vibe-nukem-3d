@@ -53,10 +53,14 @@ citation contradicts is row 13; the others are ignored.
    the acceptance command has been run by it), every build directory
    the tree knows (`build`, `build-clang`, `build-uchar`, `build-mingw`; `build-clang` is made
    by `cmake -B build-clang -S . -DCMAKE_C_COMPILER=clang`, as M3-01's command makes it;
+   `build-uchar` by `cmake -B build-uchar -S . -DCMAKE_C_FLAGS=-funsigned-char`, as M3-21's
+   command makes it, and there `ctest -L "unit|retail|replay|own"` plays the corpus;
    `build-mingw` by `cmake -B build-mingw -S . -DCMAKE_SYSTEM_NAME=Windows
    -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++`, as
-   M2-20's command makes it, and there `ctest -L unit` runs under Wine with `DN3D_GAMEFILES`
-   unset; a
+   M2-20's command makes it, and there the same labels run under Wine with `DN3D_GAMEFILES`
+   set, the Wine prefix being the one the tree puts inside the build directory (the frame
+   tests, `demo_version` and the tests of the tools are not registered there; on a `head`
+   older than M3-21 the cross build has `ctest -L unit` alone, with `DN3D_GAMEFILES` unset); a
    directory that nothing of `head` says how to make goes under "Not checked"), and every
    checker that
    exists: `tools/backlog/check.py`, `tools/check/baseline.py --check`, `converge.py --check` (after
@@ -502,6 +506,16 @@ Notes: <observations that are not on the list>
   executed` and exit 1 is then what the issue says. Where the issue leaves the value of a
   stack word on entry open, the frame of the caller and of the routine called before it say
   how old the word can be: read them, and say what was not looked for. (Pull request 231.)
+- A thing under "Tested by the acceptance command" that names a state and not a change
+  ("`build-uchar` has plain `char` unsigned") can be undone by several single changes. The
+  skeptic fixes one before any is run; another that survives is a note, with what the
+  command then still holds, and the coordinator puts it under "Not tested by it". An older
+  comment that heads a block whose end the diff moves is read by its place: true of the block
+  as it now ends, it stands; false of it, it is row 13 by the bound under the table. The
+  break "by hand from a clean tree" of row 10 may take a worktree of its own. Where a merge
+  puts tests into a build directory, the command of an older, merged issue that judges the
+  names of the tests there can stop passing: the skeptic says so in a note and the
+  coordinator records it in that issue. (Pull request 232.)
 - The rules do not change under a running skeptic: it reads them at the commit it was given.
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.
