@@ -2442,7 +2442,6 @@ void cheatkeys(short snum)
     uint8_t  dainv;
     uint32_t sb_snum, j;
     struct player_struct *p;
-	uint8_t  playing_old_demo = 0;
 
     sb_snum = sync[snum].bits;
     p = &ps[snum];
@@ -2462,28 +2461,11 @@ void cheatkeys(short snum)
         FTA(80,p,0);
     }
 		
-	// FIX_00040: Preventing multi keypress locks
-	playing_old_demo =	ud.playing_demo_rev == BYTEVERSION_27     ||
-						ud.playing_demo_rev == BYTEVERSION_28     || 
-						ud.playing_demo_rev == BYTEVERSION_116    || 
-						ud.playing_demo_rev == BYTEVERSION_117;
-
-	if(!playing_old_demo)
-	{
-		// A more efficient toggle (make old demos going oos):
-		j = sb_snum & ((15<<8)|(1<<12)|(1<<15)|(1<<16)|(1<<22)|(1<<19)|(1<<20)|(1<<21)|(1<<24)| \
-						(1<<25)|(1<<27)|(1<<28)|(1<<29)|(1<<30)|(1<<31));
-		sb_snum = j & ~p->interface_toggle_flag;
-		p->interface_toggle_flag = j;
-	}
-
-    if( playing_old_demo && !(sb_snum&((15<<8)|(1<<12)|(1<<15)|(1<<16)|(1<<22)|(1<<19)|(1<<20)|(1<<21)|(1<<24)|(1<<25)|(1<<27)|(1<<28)|(1<<29)|(1<<30)|(1<<31))) )
+    if( !(sb_snum&((15<<8)|(1<<12)|(1<<15)|(1<<16)|(1<<22)|(1<<19)|(1<<20)|(1<<21)|(1<<24)|(1<<25)|(1<<27)|(1<<28)|(1<<29)|(1<<30)|(1<<31))) )
         p->interface_toggle_flag = 0;
-    else if(((p->interface_toggle_flag == 0 && ( sb_snum&(1<<17) ) == 0) && playing_old_demo) ||
-		((sb_snum && ( sync[snum].bits&(1<<17) ) == 0) && !playing_old_demo))
+    else if(p->interface_toggle_flag == 0 && ( sb_snum&(1<<17) ) == 0)
     {
-		if(playing_old_demo)
-			p->interface_toggle_flag = 1;
+        p->interface_toggle_flag = 1;
 
         if( sb_snum&(1<<21) )
         {

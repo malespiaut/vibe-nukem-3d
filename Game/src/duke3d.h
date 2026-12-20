@@ -459,8 +459,7 @@ struct player_struct
     short dummyplayersprite,extra_extra8,quick_kick;
     short heat_amount,actorsqu,timebeforeexit,customexitsound;
 
-    short weaprecs[16],weapreccnt;
-	uint32_t interface_toggle_flag;
+    short weaprecs[16],weapreccnt,interface_toggle_flag;
 
     short rotscrnang,dead_flag,show_empty_weapon;
     short scuba_amount,jetpack_amount,steroids_amount,shield_amount;
