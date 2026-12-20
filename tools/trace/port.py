@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Trace of the port playing a 1.5 line of tests/corpus.txt, compared with its committed trace.
 
-Usage: port.py NAME [--exe PATH] [--equal-tics N] [--columns LIST] [--seed-tics N]
+Usage: port.py NAME [--exe PATH] [--demo-file FILE] [--equal-tics N] [--columns LIST]
+              [--seed-tics N]
 
 Runs the port, build/duke3d of the tree or the PATH of --exe read from the directory port.py
 was started in, with DN3D_TRACE, with DN3D_TRACE_TICS set to the corpus line's TICS, so that the
@@ -14,7 +15,8 @@ tools/oracle/duke3d.cfg. For a replay, a line whose name has an @, the demo ther
 link, whose bytes 5 and 6 are the volume and the level of the line's MAP less 1 (E2L3: 1 and 2);
 its committed trace is short. For a line whose name starts with own/, the demo there is the file
 tools/trace/mkdemo.py makes of its script, tests/demos/ and the rest of the name with .txt added,
-made in the directory, not linked; its committed trace is full. A relative DN3D_GAMEFILES is
+made in the directory, not linked; its committed trace is full. --demo-file FILE, for an own
+line: the bytes of FILE in place of that file, the script not read. A relative DN3D_GAMEFILES is
 read from the directory port.py was started in. Stops the port when its trace has the corpus
 line's TICS lines and it has not exited 5 seconds later, after 600 seconds, or on TERM, HUP or
 INT, and removes the directory. Compares the first TICS lines with tests/traces/NAME.trace; a
@@ -31,8 +33,8 @@ tracediff.py prints.
 --seed-tics N: the seed column of tics 0 to N-1 equal. Both options given: both must hold.
 Exit 2 with one line on stderr on a usage error, a name that is no 1.5 line of the corpus, a
 replay with --equal-tics or --seed-tics (a short trace has no columns), a replay whose MAP is
-not ExLy, an own line whose script cannot be read or is refused, DN3D_GAMEFILES not set or the
-port missing.
+not ExLy, an own line whose script cannot be read or is refused, --demo-file for a line that is
+no own line or a FILE that cannot be read, DN3D_GAMEFILES not set or the port missing.
 TERM, HUP or INT from the start of main until main checks for one, after the port has been
 stopped and its trace read: exit 1 with nothing on stdout, after the port is stopped and the
 directory removed; with a usage error found as well, exit 2. Just before that check they are
@@ -87,6 +89,7 @@ def parse(argv):
     ap = Parser(add_help=False)
     ap.add_argument("name")
     ap.add_argument("--exe")
+    ap.add_argument("--demo-file")
     ap.add_argument("--equal-tics", type=int)
     ap.add_argument("--columns")
     ap.add_argument("--seed-tics", type=int)
@@ -133,6 +136,18 @@ def own_demo(name):
         return mkdemo.demo_from_script(path)
     except (mkdemo.Refused, OSError, UnicodeError) as e:
         usage_error(mkdemo.script_error(path, e))
+
+
+def demo_file(name, path):
+    """The bytes of path, for the own line name; a usage error for another line or a file that
+    cannot be read."""
+    if not name.startswith("own/"):
+        usage_error("--demo-file needs an own line, not " + name)
+    try:
+        with open(path, "rb") as f:
+            return f.read()
+    except OSError as e:
+        usage_error("%s: %s" % (path, e.strerror))
 
 
 def run_port(exe, install, demo, replay_map, made, tics, tmp):
@@ -246,7 +261,11 @@ def main(argv):
     replay_map = map_name if "@" in a.name else None
     if replay_map and (a.equal_tics is not None or a.seed_tics is not None):
         usage_error("%s is a replay: its short trace has no columns to compare" % a.name)
-    made = own_demo(a.name) if a.name.startswith("own/") else None
+    made = None
+    if a.demo_file is not None:
+        made = demo_file(a.name, a.demo_file)
+    elif a.name.startswith("own/"):
+        made = own_demo(a.name)
     gamefiles = os.environ.get("DN3D_GAMEFILES")
     if not gamefiles:
         usage_error("DN3D_GAMEFILES is not set")
