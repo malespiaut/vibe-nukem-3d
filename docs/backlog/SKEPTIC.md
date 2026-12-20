@@ -396,6 +396,17 @@ Notes: <observations that are not on the list>
   `origin/master` added, and the exit status judges. White space the issue asks for and no
   part of its command holds is read in the diff. `gh pr review` and `gh pr merge` are run
   without a pipe, so that their status is seen. (Pull request 217.)
+- The breaks an issue asks of its author are shown to the coordinator; row 10 is the
+  skeptic's own breaks. A break the text shows on a commit after which the file that judges
+  it changed is a note, and the skeptic makes it on `head`. A break that "Settled" asks the
+  answer to show is held as a run of row 18. Where an issue says a comment is read again
+  against the code and a run, the reading and the run are the skeptic's. Before a round
+  ends the skeptic keeps the checksums (`sha256sum`) of the traces it took: a resumed round
+  holds a new head against them. Since `d4a5d5d` the tree keeps the port's traces itself
+  (`DN3D_KEEP_TRACES=DIR` over the trace tests): row 3 is `diff -r` of two such
+  directories where `base` has the tool. `gh pr view --json mergeable` can say `UNKNOWN`
+  just after `origin/master` moved: `git merge-tree --write-tree` decides row 20. (Pull
+  request 215, second round.)
 - The rules do not change under a running skeptic: it reads them at the commit it was given.
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.
