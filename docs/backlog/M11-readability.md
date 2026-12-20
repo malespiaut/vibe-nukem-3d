@@ -852,8 +852,10 @@ on the head `522852c`:
   test does not have. The issue gave no words: it does now. No code changes for it: a test
   that dies of a signal with its work done leaves nothing.
 
-The second paragraph of the docstring of `tests/unit/test_demo_version.py`, word for word,
-its lines broken as the file needs:
+The last paragraph of the docstring of `tests/unit/test_demo_version.py`, the one on
+signals, word for word, its lines broken as the file needs. (This text called it "the
+second paragraph" until the answer was pushed, and the pull request's text says so after
+it: it is the fourth of four.)
 
 "TERM, HUP or INT, those the host's Python names, while a play runs: the port is killed, the
 directory under TMPDIR removed and the status is 1, with nothing on stderr and no
@@ -863,7 +865,9 @@ it; where no play follows it changes nothing. Before main, during Python's start
 as Python's defaults. While Python ends, its handlers gone, one kills the test: its
 directory is removed and its lines are printed by then."
 
-The answer changes that paragraph and nothing else, in that file alone.
+The answer changes that paragraph and nothing else, in that file alone. Seen by the
+coordinator on its head `6b95db9`: the paragraph is these words, white space aside, and the
+two heads differ in that file alone, `origin/master` merged aside.
 
 Notes of that review, left as they are:
 
