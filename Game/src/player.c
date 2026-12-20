@@ -207,7 +207,7 @@ int32_t hitawall(struct player_struct *p,short *hitw)
     return ( FindDistance2D(sx-p->posx,sy-p->posy) );
 }
 
-short aim(spritetype *s,short aang, short auto_aim)
+short aim(spritetype *s,short aang)
 {
     uint8_t  gotshrinker,gotfreezer;
     short i, j, a, k, cans;
@@ -233,16 +233,6 @@ short aim(spritetype *s,short aang, short auto_aim)
     dx3 = sintable[(a+512)&2047];
     dy3 = sintable[a&2047];
 
-	// FIX_00015: Backward compliance with older demos (down to demos v27, 28, 116 and 117 only)
-
-	//if player has AutoAim ON do the function.
-	if((auto_aim && nHostForceDisableAutoaim == 0)||
-		ud.playing_demo_rev == BYTEVERSION_27     ||
-		ud.playing_demo_rev == BYTEVERSION_28     || 
-		ud.playing_demo_rev == BYTEVERSION_116    || 
-		ud.playing_demo_rev == BYTEVERSION_117) 
-		// don't disable any autoaim in case we are playing an old demo
-	{
 	    for(k=0;k<4;k++)
 	    {
 			if( j >= 0 )
@@ -309,7 +299,6 @@ short aim(spritetype *s,short aang, short auto_aim)
 					}
 				}
 		}
-	}
 
     return j;
 }
@@ -501,7 +490,7 @@ void shoot(short i,short atwith)
 
             if(p >= 0)
             {
-				j = aim( s, AUTO_AIM_ANGLE, ps[p].auto_aim!= 0 );
+				j = aim( s, AUTO_AIM_ANGLE );
                 if(j >= 0)
                 {
                     dal = ((sprite[j].xrepeat*tiles[sprite[j].picnum].dim.height)<<1)+(5<<8);
@@ -730,7 +719,7 @@ void shoot(short i,short atwith)
 
             if(p >= 0)
             {
-				j = aim( s, AUTO_AIM_ANGLE, ps[p].auto_aim==2 );
+				j = aim( s, AUTO_AIM_ANGLE );
                 if(j >= 0)
                 {
                     dal = ((sprite[j].xrepeat*tiles[sprite[j].picnum].dim.height)<<1)-(12<<8);
@@ -818,7 +807,7 @@ void shoot(short i,short atwith)
 
             if(p >= 0)
 			{
-                j = aim( s, 48, ps[p].auto_aim==2);
+                j = aim( s, 48 );
                 if(j >= 0)
                 {
                     dal = ((sprite[j].xrepeat*tiles[sprite[j].picnum].dim.height)<<1)+(8<<8);
@@ -999,7 +988,7 @@ void shoot(short i,short atwith)
 
             if(p >= 0)
             {
-                j = aim( s, AUTO_AIM_ANGLE, ps[p].auto_aim==2);
+                j = aim( s, AUTO_AIM_ANGLE );
                 if(j >= 0)
                 {
                     dal = ((sprite[j].xrepeat*tiles[sprite[j].picnum].dim.height)<<1)+(5<<8);
@@ -1090,7 +1079,7 @@ void shoot(short i,short atwith)
             if( s->extra >= 0 ) s->shade = -96;
             if(p >= 0)
             {
-                j = aim( s, AUTO_AIM_ANGLE, ps[p].auto_aim==2);
+                j = aim( s, AUTO_AIM_ANGLE );
                 if(j >= 0)
                 {
                     dal = ((sprite[j].xrepeat*tiles[sprite[j].picnum].dim.height)<<1);
@@ -1850,19 +1839,6 @@ void getinput(short snum)
           }
 	 }
 
-	// FIX_00039: Toggle autoaim between Normal (full) and partial (on bullet weapons only)
-	if( ACTION(gamefunc_Auto_Aim) && nHostForceDisableAutoaim == 0)
-	{
-		ud.auto_aim++;
-		ud.auto_aim = ((ud.auto_aim-1)%2)+1;
-		sprintf(fta_quotes[103],"AUTOAIM %s", ud.auto_aim?(ud.auto_aim==1)?"BULLET ONLY":"NORMAL (FULL)":"OFF");
-		vscrn();	// FIX_00056: Refresh issue w/FPS, small Weapon and custom FTA, when screen resized down
-					// This is because we use the same FTA for BULLET and NORMAL text: duke doesn't see we 
-					// changed the text and doesnt issue a refresh 
-		FTA(103,&ps[screenpeek],1); // Originally reserved for "screen saved". Now used dynamically. 
-		CONTROL_ClearAction(gamefunc_Auto_Aim);
-	}
-
     if(multiflag == 1)
     {
         loc.bits =   1<<17;
@@ -1878,8 +1854,8 @@ void getinput(short snum)
     loc.bits |=   ACTION(gamefunc_Aim_Up)<<3;
     loc.bits |=   ACTION(gamefunc_Aim_Down)<<4;
     loc.bits |=   ACTION(gamefunc_Run)<<5;
-	loc.bits |=   (ud.auto_aim==2)<<6; // 2 = normal, 1 = bullet only, 0 = disabled (not implemented)
-	loc.bits |=   ud.weaponautoswitch<<7;
+    loc.bits |=   ACTION(gamefunc_Look_Left)<<6;
+    loc.bits |=   ACTION(gamefunc_Look_Right)<<7;
 
     j=0;
     if (ACTION(gamefunc_Weapon_1))
@@ -2704,9 +2680,6 @@ void processinput(short snum)
         return;
     }
 
-	p->weaponautoswitch = (sb_snum&(1<<7))?1:0;
-	p->auto_aim = (sb_snum&(1<<6))?2:1; // 2 == normal == full; 1 == partial; 0 = none (not implemented)
-
 	doubvel = TICSPERFRAME;
 
     if (p->rotscrnang > 0) p->rotscrnang -= ((p->rotscrnang>>1)+1);
@@ -2714,34 +2687,17 @@ void processinput(short snum)
 
     p->look_ang -= (p->look_ang>>2);
 
-	// 1<<6: toggle ud.auto_aim
-	if(	((ud.playing_demo_rev == BYTEVERSION_27 ||
-		ud.playing_demo_rev == BYTEVERSION_28 || 
-		ud.playing_demo_rev == BYTEVERSION_116 || 
-		ud.playing_demo_rev == BYTEVERSION_117) &&
-		sb_snum&(1<<6)) ||
-		(ACTION(gamefunc_Look_Left) && (p->gm&MODE_GAME) && 
-		!(p->gm&MODE_MENU) && !(p->gm&MODE_TYPE) && !(ud.pause_on) && (ud.recstat != 2)))
-	{
-		p->look_ang -= 152;
-		p->rotscrnang += 24;
-	}
+    if( sb_snum&(1<<6) )
+    {
+        p->look_ang -= 152;
+        p->rotscrnang += 24;
+    }
 
-	// 1<<7 : ANTIWEAPONSWITCH
-	if(	((ud.playing_demo_rev == BYTEVERSION_27 ||
-		ud.playing_demo_rev == BYTEVERSION_28 || 
-		ud.playing_demo_rev == BYTEVERSION_116 || 
-		ud.playing_demo_rev == BYTEVERSION_117) &&
-		sb_snum&(1<<7)) ||
-		(
-         ACTION(gamefunc_Look_Right) && (p->gm&MODE_GAME) &&
-		!(p->gm&MODE_MENU) && !(p->gm&MODE_TYPE) && !(ud.pause_on) && (ud.recstat != 2)
-         )
-         )
-	{
-		p->look_ang += 152;
-		p->rotscrnang -= 24;
-	}
+    if( sb_snum&(1<<7) )
+    {
+        p->look_ang += 152;
+        p->rotscrnang -= 24;
+    }
 
 	if(p->on_crane >= 0)
         goto HORIZONLY;
