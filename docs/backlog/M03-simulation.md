@@ -3998,7 +3998,8 @@ text asks for. GCC 16.2.1, Clang 23.1.7, MinGW-w64 GCC 16.2.0 with Wine 11.23, m
 - Clang 23.1.7 (`build-clang`): ctest 174 of 175, exit 8, 142 s; the one failure is
   `frames_1.5/demo1` (`first difference at frame 163, tic 492: indexes`). The same line on
   `f6ade41` built with Clang prints the same (the drafting agent put the base `actors.c` back,
-  rebuilt `build-clang` and ran `selfframes.py 1.5/demo1`). M5-02 owns it.
+  rebuilt `build-clang` and ran `selfframes.py 1.5/demo1`). M5-03 owns it (this line said
+  M5-02 before M5-02 was brought to standard).
 - `build-uchar` (`-funsigned-char`): `ctest -L "retail|replay|own|unit"` 172 of 172, exit 0, 185 s.
   `build-mingw` under Wine: 164 of 164, exit 0, 218 s (the cross build has no `selfframes`).
 - Warnings, `baseline.py --print`: `actors.c` 234 before, 248 after. The 14 that come: 12 unused

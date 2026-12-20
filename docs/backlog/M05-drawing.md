@@ -1,6 +1,6 @@
 # M5 Drawing and screens, 1.5 and 1.4
 
-Exit test: `sh -c 'python3 tools/frame/status.py --all-equal && ctest --test-dir build -L "frames|palettes" --output-on-failure'`
+Exit test: `sh -c 'python3 tools/frame/status.py --all-equal && ctest --test-dir build -L "frames|exeframe|palettes" --output-on-failure'`
 
 Every frame named in `tests/frames.txt` has the palette indexes and colours of the same frame of
 the EXE: the 95 demo frames of 1.5 and the 14 of 1.4 measured in `docs/evidence/README.md` (1c, 1e),
@@ -395,65 +395,522 @@ with 1024 at 0x4f914 and calls `rand()` 0xaa3ef once, at 0x4f934.
 - The command by the coordinator on `master` at `3872567`: exit 0 in 246 seconds, the
   eight result lines, nothing left in `TMPDIR`, `git status` clean, no emulator left.
 
-## M5-02 Frame test on the port, and the EXE's rand()
+## M5-02 Frame test on the port against the EXE's frame lines
 
 - Kind: non-simulation
 - Depends: M5-01, M2-04
-- Traces: unchanged
-- Acceptance: `sh -c 'ctest --test-dir build -L unit --output-on-failure && python3 tools/frame/status.py --check'`
+- Traces: unchanged: no committed trace changes, and the traces of the three 1.5 demos stay identical with the new variable set (the tests `exeframe_1.5/demoN` fail unless they are); `tests/frame-status.txt` is new
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -R "^plat_frame_(held|off)$" --no-tests=error --output-on-failure && ctest --test-dir build -R "^(frame_status|frame_tools)$" --no-tests=error --output-on-failure && ctest --test-dir build -L "^exeframe$" --no-tests=error --output-on-failure && ctest --test-dir build -L "retail|replay|own|unit" -j8 --no-tests=error --output-on-failure && ctest --test-dir build -L "^selfframes$" --no-tests=error --output-on-failure && python3 -B tools/trace/status.py --check && python3 -B tools/frame/status.py --check && git diff --quiet origin/master -- tests/selfframes tools/frame/selfframes.py'`
 - Runs on: data
 
-- `Game/src/crand.c`: the EXE's C library generator, `state = state * 1103515245 + 12345`, result
-  `(state >> 16) & 0x7fff` (EXE 1.5 0xaa3ef). Every `rand()` call of the game goes to it, where it
-  stands. Unit test: the first five values from state 1.
-- The capture of M2-04 holds that state as the oracle does and writes the two checksums.
-- Reported by the drafting agent of M3-21, 2026-12-20, not checked by the coordinator: in a
-  MinGW build played under Wine the port's own frames of `1.5/demo2` and `1.5/demo3` differ
-  from the Linux build's, first at frame 348, tic 1047, in the indexes, and with every
-  `rand()` of `game.c` and `player.c` made 0 the two builds gave the same 1311 lines for
-  `1.5/demo2`: the host's `rand()` is the cause, which this issue takes away.
-- `tools/frame/port.py NAME TIC`: exit 0 when the port's line equals the EXE's. On a mismatch it may
-  write both pictures to a temporary directory for the developer; never into the repository or a log.
-- `tools/frame/status.py`: `tests/frame-status.txt`, `--check`, `--improved BASE`, `--all-equal`, as
-  `tools/trace/status.py`. Expected at first: 13 of the first 27 equal (evidence 1c).
-- CTest label `frames`: one test per frame that `tests/frame-status.txt` calls equal.
-- `tests/selfframes.txt` and its label go.
+Goal: the port writes, for each of the 94 frames of `tests/frames.txt` (the three 1.5 demos), the
+line `TIC INDEXES PALETTE` under the conditions the EXE's line of `tests/frames/NAME.txt` was
+taken, and `tests/frame-status.txt` says for each frame whether the port equals the EXE's line or
+which checksum differs. The port keeps its other way of writing frame lines, the one the self
+frames use (`tests/selfframes/`, label `selfframes`), as it is. The EXE's `rand()` is M5-18,
+which comes after this issue and changes no listed frame. This text replaces the paragraph
+written before anything was measured.
 
-Known since M5-01 was brought to standard (2026-12-20). The lists of `tests/frames.txt` are
-M5-01's own, 76, 10 and 8 frames of the three demos: the tics of the 27 and 68 frames of
-evidence 1c were never kept, so "13 of the first 27 equal" names frames that list does not
-have and is measured again when this issue is brought to standard. TIC in
-`tests/frames/NAME.txt` is the number of the trace line, from 0; `plat_frame` writes tics
-begun, one more, for the same picture: this issue writes or maps. The EXE's frames are taken
-with the clock on a tic boundary, `lastvisinc` 0, the second redraw, and the state of
-`rand()` 1 before it; the port's side does the same. Nobody has run the port against a line
-of M5-01.
+This issue is for the author who has read AGENTS.md and this text and nothing else. Measured by
+a drafting agent on 2026-12-20 on `50294ad` (pull request 237, M3-27, merged; it follows 232,
+M3-21) and on two local commits on it, never pushed: the commit of this issue (`62d4050`) and,
+on top of it, the commit of M5-18 (`89d8782`). The first round of the spike was on `2c7118b` and
+the second on `f6ade41` (commits `7cabe5c` and `152928f`); what is said below of them is marked
+with its commit. GCC 16.2.1, Clang 23.1.7, MinGW-w64 GCC 16.2.0 under Wine 11.23, the game files,
+one emulator at a time. No byte of a game file is in this text: a value named here is a count, a
+tic, an address or a status.
 
-Known since the review of pull request 198 (M3-01), not looked into. The port built by Clang
-draws 5 of the 901 frames of `1.5/demo1` otherwise than the port built by GCC, in the indexes
-alone, at tics 492, 738, 1197, 1875 and 2490; the frames of `1.5/demo2` and `1.5/demo3` and the
-traces of the 124 lines are the same. It follows one object: the Clang build linked with
-`engine.c.o` of the GCC build draws the frames of `tests/selfframes/1.5/demo1.txt`, which were
-written from a GCC build; `engine.c` compiled by Clang at `-O0` and at `-O1` draws as its
-`-O2` build. A lead of the review, not tested: pointers cut to 32 bits, through `FP_OFF`
-at `E/engine.c` 1866, 3062, 3108, 4777 and 8941 and by a cast of `globalpalwritten` to
-`int32_t` at 694 (lines of `14966bc`). Which of the two builds draws
-those frames as the EXE does is not known: no frame of the port is held against the EXE yet.
-This issue's frame test runs on both builds, `build` and `build-clang`; a frame that the two
-draw differently is not called equal before both equal the EXE, and the cause is found here
-or in the issue of M5-04 to M5-07 whose frame shows it.
+**What the tree has**, at `50294ad`.
 
-The cause for `1.5/demo1`, measured by the coordinator on `2115f3f`, 2026-12-20 (M5-03 has
-the runs): the read past `sintable[]` in `displayweapon`. With that one line as the source
-has it, the GCC and the Clang build draw the same 901 frames, and 23 of them are not those of
-`tests/selfframes/1.5/demo1.txt`. `sintable[]` is an object of `engine.c`: what lies after it
-is the compiler's choice, which is what the linking above showed. The lead on pointers cut to
-32 bits is not the cause of this difference; it stays not tested.
+- `Platform/src/plat_frame.c` writes `TIC INDEXES PALETTE` to `$DN3D_FRAME` at every call of
+  `plat_frame_show`, which `Engine/src/display.c:658` makes at each `nextpage`; TIC is the last
+  value `plat_frame_tic` was given, the count of tics begun, which `Game/src/trace.c:419` sets
+  after `tic++`. The line of trace tic T says T + 1. Nothing holds the clock: the playback loop
+  runs several tics for one picture (`display.c:976`, `totalclock += plat_clock_sample()`), and
+  `lastvisinc` is not set. The files `tests/selfframes/1.5/demoN.txt` (901, 1311 and 1078
+  lines, first tics 3, 6, 9, 12) are what that writes; `tools/frame/selfframes.py` compares with
+  them; the tests `frames_NAME` (label `selfframes`) run it, in a host build only (`CMakeLists.txt`,
+  inside `if(NOT CMAKE_CROSSCOMPILING)`).
+- The listed tics are 20, 60, 100, 140, 200, ... (`tests/frames.txt`). The port's pictures fall
+  at tics begun 3, 6, 9, ...: after the trace tics 2, 5, 8, ... For 34 of the 94 listed tics, T + 1
+  is a multiple of 3 and the port writes a line with that number; for the other 60 it writes
+  none, so no listed line can be held against the port's today. (Measured by the drafting agent
+  on `2c7118b` with a line written to a file at each draw of `1.5/demo1`: 902 draws, `lockclock`
+  12 higher at each, `totalclock - lockclock` 0 at the draw.)
+- The configuration the port is played with is `tools/oracle/duke3d.cfg`, or for an own line that
+  has one `tests/demos/NAME.cfg` (M3-27: `mkdemo.config_path`, which `main` of
+  `tools/trace/port.py` passes to `run_port` as `config`; only `own/holster` has one, and none of
+  the 94 frames is of an own line). `run_port` copies it into the directory of the run. The
+  oracle's file names neither `ScreenGamma` nor `Crosshairs`, so the
+  port keeps the defaults of `CONFIG_SetDefaults` (`Game/src/config.c:239` and `248`):
+  `ud.brightness = 16` and `ud.crosshair = 1`. The EXE's are 0 and 0 (`RECON: CONFIG.C:290` for
+  the crosshair; the function, `RECON: CONFIG.C:274-293`, does not set the brightness, and the
+  EXE's palettes equal the port's when the port has `ScreenGamma = 0`). First round, `2c7118b`:
+  with the file as it stood no frame of the 94 was equal and every PALETTE differed; with
+  `ScreenGamma = 0` 8 were; with `Crosshairs = 0` as well, 33.
+
+**What the original does** (what the line of `tests/frames/NAME.txt` was taken under:
+`tools/oracle/frames.py`, steps 1 to 5 of its docstring).
+
+- The timer interrupt is masked and `totalclock` is `lockclock + 4`: the tic about to run leaves
+  the clock on a boundary, interpolation 0, and no later tic is due (`RECON: GAME.C:8706`,
+  `8731`, `9352`).
+- `lastvisinc` is 0, so `visibility` is set at once to `ud.const_visibility` at the first
+  redraw (`RECON: GAME.C:3183-3188`).
+- `domovethings()` and the first redraw run; the state of the C library's `rand()` is 1 (EXE 1.5
+  0xe25a4: M5-18); the second redraw runs; then the 64000 bytes at 0xa0000 and the DAC are read.
+  INDEXES is the CRC32 of the 200 rows of 320 indexes, PALETTE the CRC32 of the 768 bytes blue,
+  green, red of the DAC. TIC is the number of the trace line, from 0, at whose entry the frame
+  was taken.
+- The configuration is the EXE's own defaults plus `tools/oracle/duke3d.cfg` (the line's own file
+  for an own line): brightness 0 and no crosshair, as above.
+
+**The change**, one commit (`62d4050`), 14 files, 869 lines added and 14 removed
+(`git diff --stat 50294ad 62d4050`). In the order of the commit:
+
+1. `Platform/src/plat_frame.h` and `plat_frame.c`. The port has two ways to write a line. Without
+   `DN3D_FRAME_TICS` nothing changes: `plat_frame_tic` and `plat_frame_show` are as they were.
+   With `DN3D_FRAME` and `DN3D_FRAME_TICS=TIC,TIC,...` (decimal digits, each above the one
+   before, at most 256; anything else: `frame: DN3D_FRAME_TICS: not a list of tics: REST` on
+   stderr and exit 1) two functions are new: `b32 plat_frame_hold(i32 tic)`, called with the
+   number of the trace line about to run, returns 1 for the next tic of the list and starts a hold;
+   `b32 plat_frame_holding(void)`. `plat_frame_show` writes nothing outside a hold and nothing at
+   the first redraw of a held tic; at the second it appends `TIC INDEXES PALETTE` with the held
+   TIC and ends the hold. The comments the change adds, word for word, one line to a row (a
+   double backtick opens and closes a span that holds single ones):
+
+   | File | Line of the comment, word for word |
+   |---|---|
+   | `plat_frame.c` | ``// A held tic shows two redraws: the first settles `visibility` (RECON: GAME.C:3183), the second`` |
+   | `plat_frame.c` | `// is the frame.` |
+   | `plat_frame.c` | `// The tics of DN3D_FRAME_TICS, in order, read at the first call; wanted_next is the first not` |
+   | `plat_frame.c` | `// held yet. wanted_count is -1 until then, 0 when DN3D_FRAME or DN3D_FRAME_TICS is not set.` |
+   | `plat_frame.c` | ``// DN3D_FRAME_TICS is `TIC,TIC,...`, decimal digits, each above the one before it. Without`` |
+   | `plat_frame.c` | `// DN3D_FRAME, or without DN3D_FRAME_TICS, no tic is wanted.` |
+   | `plat_frame.c`, in `plat_frame_show` | `// With DN3D_FRAME_TICS only the second redraw of a held tic is a frame; the first only` |
+   | `plat_frame.c`, in `plat_frame_show` | `// passes.` |
+   | `plat_frame.h`, first line, changed | `// Checksums of the frames the port shows, for tools/frame/selfframes.py and tools/frame/port.py.` |
+   | `plat_frame.h`, before `plat_frame_hold` | `// tic is the number of the trace line, from 0, of the tic about to run. Returns 1 when it is in` |
+   | `plat_frame.h` | `// the list DN3D_FRAME_TICS=TIC,TIC,... (which needs DN3D_FRAME): the clock is then held until its` |
+   | `plat_frame.h` | `// frame is written. Returns 0 for any other tic, and for every tic without the two variables,` |
+   | `plat_frame.h` | `// where plat_frame_show is as it was.` |
+   | `plat_frame.h`, before `plat_frame_holding` | `// 1 from a tic that plat_frame_hold took until its frame is written.` |
+   | `plat_frame.h`, end of the comment of `plat_frame_show` | `// With DN3D_FRAME_TICS it writes a line for a held tic only, at its second redraw, with the` |
+   | `plat_frame.h` | `// number plat_frame_hold took: the first redraw writes nothing.` |
+
+2. `Platform/src/plat_clock.c`: `plat_clock_sample()` returns 0 first thing while
+   `plat_frame_holding()` (includes `plat_frame.h`), with the comment `// A frame is held: no
+   tic is due until it is written.` So no tic runs between the two redraws, in the port's untimed
+   playback (`DN3D_UNTIMED=1`) as in a timed one.
+3. `Game/src/trace.c`, `trace_tic` (entry of `domovethings()`): after `plat_frame_tic(tic);`,
+   `if (plat_frame_hold(this_tic)) { totalclock = lockclock + TICSPERFRAME; lastvisinc = 0; }`
+   with the comment `// A frame is wanted at the entry of this tic: the clock on a tic boundary
+   and no muzzle-flash` / `// fade left by earlier frames, as steps 1 and 2 of
+   tools/oracle/frames.py have them.` and, before the first enum, `extern i32 lastvisinc;`
+   (defined in `Game/src/player.c:1211`). `tests/unit/test_trace.c` gets
+   `volatile i32 totalclock;`, `i32 lockclock, lastvisinc;` and `i32 g_iTicksPerFrame = 26,
+   g_iTickRate = 120;` so that it links.
+4. `tools/trace/port.py`: `frame_config(config)`, its docstring word for word: `config with the
+   keys that give the EXE's defaults for a frame: ScreenGamma = 0 under` / `[Screen Setup] and
+   Crosshairs = 0 under a [Misc] added at the end.` and, after a blank line, `The port's defaults
+   are brightness 16 and a crosshair; the EXE's are brightness 0 (not set` / `by RECON:
+   CONFIG.C:274-292; its palettes equal the port's with ScreenGamma = 0) and no` / `crosshair
+   (RECON: CONFIG.C:290). The oracle's file has neither key, and the port's defaults` / `are not the
+   source's yet.` `run_port(exe, install, demo, replay_map, made, config, tics, tmp)` (the `config`
+   of M3-27) copies the file it is given as before, through `frame_config` when `DN3D_FRAME_TICS`
+   is in the environment: the keys are added to whichever file that is, the oracle's or the own
+   line's. The module docstring gets a paragraph after the first: `With DN3D_FRAME_TICS in the
+   environment, the copy of the configuration file, whichever it is, has` / `the keys ScreenGamma
+   = 0 and Crosshairs = 0 added (frame_config): the EXE's defaults for a frame,` / `which the
+   port's are not yet (M6-05).` The oracle's file is not changed: it is the configuration of
+   every corpus line and of the self frames, whose palettes are those of the port's defaults
+   (measured on `62d4050` with `frame_config` applied to every run, which is the two keys in the
+   file: `frames_1.5/demo1` fails at frame 0, tic 3, `indexes and palette`). The port's defaults
+   are not the source's yet: M6-05 makes them so, takes `frame_config` out and writes the self
+   frames again. `tools/trace/record.py` also takes
+   `DN3D_FRAME_TICS` out of the environment of the port it records with (the line that takes out
+   `DN3D_FRAME` and two others). `tools/trace/test_port.py` gets the class `FrameConfig`, test
+   `test_keys`, comment `# The oracle's file plus two keys: the keys, and nothing else, are what
+   a frame adds.`; and, in `Port`, the test `test_frame_keys`: a stand-in port that exits 1
+   unless its `duke3d.cfg` is the own line's `tests/demos/t.cfg` (`[Screen Setup]` and
+   `Messages = 0`) with the two keys added, run with `DN3D_FRAME_TICS=20`; `start` takes the
+   variable out of the environment it passes on, and `frame_tics=` puts it back for this one.
+5. `tools/frame/port.py NAME TIC [--exe PATH]`; its module docstring, word for word:
+
+  """The port's frames of a demo of tests/frames.txt, held against the lines of the DOS EXE.
+
+  Usage: port.py NAME TIC [--exe PATH]
+
+  NAME TIC is a line of tests/frames.txt. Plays NAME once with tools/trace/port.py (--exe PATH
+  passed on), with DN3D_FRAME set to a file in a temporary directory, removed on every way out, and
+  DN3D_FRAME_TICS set to TIC. The port holds the clock at the entry of that tic of its trace and
+  writes `TIC INDEXES PALETTE` for the second redraw (Platform/src/plat_frame.h). Compares that line
+  with the line of TIC in tests/frames/NAME.txt: `NAME TIC: equal`, exit 0; or `NAME TIC: differs:
+  WHAT`, WHAT being indexes, palette or both, exit 1. When tools/trace/port.py does not exit 0 its
+  output is printed and its status is the exit status: a run whose trace differs from the
+  committed one proves nothing about its frames. A run that wrote no line for TIC: `NAME TIC: no
+  line from the port`, exit 1. A NAME TIC that tests/frames.txt does not list, or that
+  tests/frames/NAME.txt has no line for: one line on stderr and exit 2.
+  """
+
+   It plays NAME once through `tools/trace/port.py`, with `DN3D_FRAME` a
+   file in a temporary directory removed on every way out and `DN3D_FRAME_TICS=TIC`, then
+   prints and exits: `NAME TIC: equal`, 0; `NAME TIC: differs: indexes`, `palette` or `both`, 1;
+   `NAME TIC: no line from the port`, 1; the output and status of `tools/trace/port.py` when it
+   does not exit 0 (a run whose trace differs from the committed one proves nothing about its
+   frames), that status; exit 2 with one line on stderr for a NAME TIC `tests/frames.txt` does not
+   list (`port.py: NAME TIC is not a line of tests/frames.txt`) or that `tests/frames/NAME.txt`
+   has no line for (`port.py: tests/frames/NAME.txt has no line for tic TIC`). Functions
+   `listed`, `exe_lines(name, tics)`, `play(name, tics, exe)` (docstring: `(status, stdout,
+   stderr, {TIC: (INDEXES, PALETTE)}) of tools/trace/port.py playing name` / `with a frame held
+   at each of tics. Only complete lines of the port's file count.`), `difference`, `main`.
+6. `tools/frame/status.py`: `tests/frame-status.txt` and its modes. `status.py NAME [--exe PATH]`
+   plays NAME once with all its frames held, prints `NAME: equal F of N frames` and exits 0 when
+   each frame has in the file the status the play gave, else 1 and on stderr `status.py:
+   tests/frame-status.txt has X for NAME TIC, the port gives Y` for the first that has another
+   or none (a trace that differs, or a tic with no line from the port: its output or `status.py:
+   no line from the port for NAME TIC`, and that status or 1); `--write [--exe PATH]` plays
+   every NAME and writes the file once all were played; `--check` plays nothing (exit 0 when the
+   file has exactly the lines of `tests/frames.txt`, in order, each `NAME TIC STATUS`, STATUS
+   `equal`, `indexes`, `palette` or `both`; else 1 and the first wrong line); `--improved BASE`
+   (see "How a later issue changes a line"); `--all-equal`. Exit 2 on a usage error. Its
+   module docstring, word for word:
+
+  """Where the port stands on each frame of tests/frames.txt: tests/frame-status.txt.
+
+  Usage: status.py NAME [--exe PATH] | --write [--exe PATH] | --check | --improved BASE
+         | --all-equal
+
+  The file has one line for each line of tests/frames.txt, in its order: `NAME TIC STATUS`, STATUS
+  being equal, or indexes, palette or both: which checksum of the frame differs from the line of
+  tests/frames/NAME.txt.
+
+  NAME: plays the demo once with the frames of NAME held (port.play of tools/frame/port.py, --exe
+  passed on) and prints one line, `NAME: equal F of N frames`. Exit 0 when each frame has in the
+  file the status the play gave; else 1 and, on stderr, the first frame that has another or none:
+  `status.py: tests/frame-status.txt has X for NAME TIC, the port gives Y`. When tools/trace/port.py
+  does not exit 0 its output is printed and its status is the exit status; so does a tic of
+  NAME to which the port wrote no line, with a line on stderr.
+  --write: plays every NAME of tests/frames.txt one after the other and writes the file once all
+  were played; before that the file is not touched.
+  --check: plays nothing. Exit 0 when the file has exactly the lines of tests/frames.txt, in its
+  order, each with one of the four statuses; else 1 and the first wrong line on stderr.
+  --improved BASE: plays nothing. Exit 0 when --check holds, no frame is worse than in
+  `git show BASE:tests/frame-status.txt` and one is better: worse is equal that became another
+  status, or a line of BASE gone; better is a status that became equal. Exit 2 when git gives no
+  such file. Git runs after baseline.py's drop_git_variables.
+  --all-equal: plays nothing. Exit 0 when --check holds and every line says equal.
+  Exit 2 with one line on stderr on a usage error.
+  """
+7. `tests/frame-status.txt`: 94 lines, 33 `equal` and 61 `indexes` (table in "Measured").
+8. `tools/frame/test_frames.py`: 10 tests in a copied tree with a stand-in for
+   `tools/trace/port.py` (no game file, no build; 2.2 seconds): `test_judge`, `test_kinds`,
+   `test_no_line_and_port_failure`, `test_unlisted`, `test_no_exe_line`, `test_missing_frame`,
+   `test_name`, `test_check`, `test_improved`, `test_all_equal_and_write`. Its comments:
+   `# Writes LINES to $DN3D_FRAME, its arguments and DN3D_FRAME_TICS to ARGS, prints OUT, exits`
+   / `# STATUS.`; the module's docstring `port.py and status.py of tools/frame in a copied tree
+   with a stand-in for tools/trace/port.py:` / `no game file, no build.` The existing
+   `frame_tools` runs it.
+9. `tests/unit/test_plat_frame.c`: the usage line becomes `Usage: test_plat_frame FILE
+   [held|off]`; `held` and `off` are the two new cases, their comments word for word: `// A held
+   tic: its clock is held from plat_frame_hold to the second redraw, which alone writes a line,
+   with the held tic whatever plat_frame_tic said.`; `// Tic 0 is a tic like another: wanted,
+   held, written as 0.`; `// A tic not in the list is not held; its redraws write nothing.`;
+   `// DN3D_FRAME_TICS without DN3D_FRAME wants no tic.` The case with no argument but FILE is
+   the old test, unchanged.
+10. `CMakeLists.txt` (lines at the commit): 119-121, tests `plat_frame_held` and `plat_frame_off`
+    (`test_plat_frame ... held|off`, label `unit`); 311-313, test `frame_status`
+    (`python3 tools/frame/status.py --check`, label `unit`), in the block that is not built when
+    cross-compiling; 348-355, inside the loop of the trace tests and outside the `if(NOT
+    CMAKE_CROSSCOMPILING)` that holds `frames_NAME`, one test `exeframe_NAME` (`python3
+    tools/frame/status.py NAME --exe ${DUKE3D_EXE}`, label `exeframe`) for each 1.5 line that has
+    a file `tests/frames/NAME.txt`; its comment: `# The port's frames of tests/frames.txt against
+    the lines of the EXE, tests/frames/NAME.txt,` / `# as tests/frame-status.txt says. Only a line
+    with a file in tests/frames/ gets the test.` Nothing of the lines of `frames_NAME` or of its
+    comment changes, nor the `if` around them. Names and label: `frames_NAME` and `selfframes`
+    are taken, and `ctest -L frames` is a regular expression that matches `selfframes` as well;
+    `exeframe` matches no `-L frames` and `-L frames` matches no `exeframe` (see "Which label").
+11. Not changed: `tools/frame/selfframes.py`, `tools/frame/test_selfframes.py`, `tests/selfframes/`
+    (`git diff --stat origin/master -- tests/selfframes tools/frame/selfframes.py` is empty:
+    the last step of the command), the tests `frames_NAME` and their label, the oracle's
+    `tools/oracle/duke3d.cfg`.
+
+**Which label.** `ctest -L "frames|palettes"` (the exit test of M5 as it was) runs `selfframes`
+and, in M5-12, `palettes`; it does not run `exeframe`. The exit test of M5 is now `-L
+"frames|exeframe|palettes"`: the coordinator edited the introduction of
+`docs/backlog/M05-drawing.md` when it filed this text. This issue does not edit that file.
+
+**Why no trace can move.**
+
+- Without `DN3D_FRAME_TICS` (every corpus, replay, own and self-frame run, `own/holster`
+  among them): `plat_frame_hold`
+  reads the variable once and returns 0 for every tic (`wanted_next == wanted_count == 0`), so
+  `trace_tic` takes no branch it did not take; `plat_frame_holding()` is 0, so
+  `plat_clock_sample()` is what it was; `plat_frame_show` takes the old path.
+  `tools/trace/port.py` adds the two keys to its copy of the configuration only with the
+  variable. The traces of the tests `trace_*` and the frames of `frames_NAME` are therefore
+  those of `50294ad`: the command runs both, and the status file `tests/corpus-status.txt` by
+  `trace/status.py --check`. The test that holds this for `own/holster` is `trace_own/holster`
+  of the label list (`-L "retail|replay|own|unit"`), which plays that line with its own
+  configuration and without the variable and passes only on its committed trace; `exeframe`
+  does not play it (no frame of the 94 is of an own line).
+- With it (the tests `exeframe_NAME`): the port plays the whole demo once with the clock held and
+  `lastvisinc` cleared at the 76, 10 or 8 tics; `tools/trace/port.py` compares its trace with the
+  committed one and `status.py` passes its status on, so each `exeframe_NAME` passes only if the
+  trace of that run is identical: 2706, 3936 and 3237 tics, as the corpus line says. What a
+  held clock can reach: `domovethings()` reads `totalclock` and `rand()` once each, in
+  `doincrements`, to choose the knuckle sound (`RECON: PLAYER.C:2904-2910`: a call of
+  `spritesound`, no simulation field); `lastvisinc` and `totalclock` set `p->visibility` at the
+  redraw (`RECON: GAME.C:3183-3188`), a field the trace masks (`Game/src/trace.c:71`). So no
+  column of the trace shows either, as `tools/oracle/frames.py` says of the EXE's capture; the
+  identical trace of each `exeframe` run is the measure that the port's hold moves none.
+
+
+**Measured by the drafting agent**, 2026-12-20, `nice -n 19`, other agents running, one emulator
+at a time, on `50294ad` and the commit of this issue, `62d4050`. The numbers are from the logs of
+the runs, kept in the drafting agent's directory, not from memory. Round two measured the same
+change on `f6ade41` (`7cabe5c`); what is said of it is marked with that commit.
+
+- The command on `50294ad` (a copy of its tree, `build` made): exit 8 after 1 second, at its
+  first `ctest`: `No tests were found!!!` for `-R "^plat_frame_(held|off)$"`. That is the failing
+  state the pull request shows.
+- The command on `62d4050`, `build` already made: exit 0 twice, in 307 and 463 seconds (the
+  machine was loaded). The steps print `100% tests passed out of 2` (`plat_frame_held`,
+  `plat_frame_off`; 0.01 second), `out of 2` (`frame_status`, `frame_tools`; 3.27 and 3.55
+  seconds), `out of 3` (`exeframe_1.5/demo1`, `demo2`, `demo3`; 39.08 and 38.98 seconds), `out of
+  177` (`unit|retail|replay|own`; 229 and 377 seconds; 174 on `50294ad`: the three new unit
+  tests), `out of 3` (`selfframes`; 34.90 and 41.71 seconds); `trace/status.py --check`,
+  `frame/status.py --check` and `git diff --quiet` print nothing.
+- `ctest -L "^selfframes$"` on `50294ad`: 3 of 3, exit 0, 36 seconds; on `62d4050`: 3 of 3 in 35
+  and 42 seconds (the fifth step of the command). `git diff --stat 50294ad 62d4050 --
+  tests/selfframes tools/frame/selfframes.py tools/oracle/duke3d.cfg` prints nothing.
+- The label list on `50294ad`: 174 of 174, 213 seconds, exit 0. It holds `trace_own/holster` and
+  `record_bytes_own/holster` (M3-27), which pass on `62d4050` with the other 175: that line
+  plays with its own `tests/demos/holster.cfg` and without `DN3D_FRAME_TICS`.
+- Status of the 94 frames (`tests/frame-status.txt`, the same file as on `7cabe5c`: `git diff
+  7cabe5c 62d4050 -- tests/frame-status.txt` prints nothing): 33 `equal`, 61 `indexes`, no `palette`
+  and no `both`. By demo: `1.5/demo1` 23 of 76 equal, `1.5/demo2` 7 of 10, `1.5/demo3` 3 of 8.
+  Equal tics: demo1 180, 1000, 1020, 1300, 1340, 1380, 1400, 1420, 1500, 1620, 1660, 1700,
+  1780, 1820, 1940, 2100, 2220, 2420, 2540, 2580, 2660, 2680, 2700; demo2 200, 600, 2200, 2600,
+  3000, 3400, 3800; demo3 2200, 2600, 3000. Not equal: demo2 1000, 1400, 1800; demo3 200, 600,
+  1000, 1400, 1800; demo1 the other 53, among them 1800 and 2600.
+- Where they differ (first round, `2c7118b`, with the same capture): `1.5/demo1` 1800 and 2600
+  in 5905 and 5800 pixels, all in x 128 to 319, y 106 to 165: the weapon, the read past
+  `sintable[]` that M5-03 owns. The other frames, 1 to 14 isolated pixels each (demo1 60: 1
+  pixel; demo2 1000: 1; demo3 200: 14); not attributed one by one. Not run again since.
+- Compilers, `ctest -L "^exeframe$"` on `62d4050`: GCC 3 of 3 in 39 seconds, 8, 20 and 12 for
+  the three demos; Clang (`build-clang`, `-DCMAKE_C_COMPILER=clang`), on `89d8782`, 3 of 3 in 25
+  seconds; MinGW-w64 under Wine, 3 of 3 in 45 seconds on `62d4050` and 44 on `89d8782`. The
+  lines of `1.5/demo1`, `demo2` and `demo3` from GCC, Clang and the unsigned-`char` build agreed
+  in round one (94 lines each, `cmp`; `2c7118b`). `build-uchar` (`-funsigned-char`) on `89d8782`,
+  the label list and `exeframe` and `selfframes`: 184 of 184, exit 0, 356 seconds.
+- The label list `unit|retail|replay|own` under Wine (`build-mingw`, configured with
+  `-DCMAKE_SYSTEM_NAME=Windows` and the two MinGW compilers, M3-21's line), on `62d4050`: 168 of
+  168, exit 0, 244 seconds (166 on `7cabe5c`); `wineserver -k` under the prefix of the build
+  directory afterwards (it found no server). `exeframe_NAME` is registered in a cross build, run
+  through `build-mingw/duke3d-wine` as the trace tests are, and passes there; `plat_frame_held`
+  and `plat_frame_off` are registered (C tests, run by the emulator); `frame_status` and
+  `frame_tools` are not (they are in the block that a cross build leaves out: Python tools of
+  the host that start no port).
+- On `62d4050`: `style.py --check 50294ad` exit 0 ("not worse"), `layers.py` exit 0 (114 files),
+  `licences.py` exit 0 (381 files), `baseline.py --check 50294ad` exit 0 ("not worse than
+  50294ad": no warning count rises), `converge.py --check` exit 0 (the counts hold; this change
+  touches none of the six files it compares). `tools/trace/test_port.py`: 17 tests, in the
+  `trace_tools` test.
+
+**Breaks**, each alone on `62d4050`, one rebuild each, with the part of the command that stops it
+(the part was run, not the whole command); the first ten were run in this round:
+
+- `totalclock = lockclock + TICSPERFRAME;` taken out of `trace_tic`: `-L "^exeframe$"`, exit 8 in
+  44 seconds, 3 of 3 fail; `status.py: tests/frame-status.txt has equal for 1.5/demo1 180, the
+  port gives indexes`.
+- `return;` taken out of the `HOLD_SETTLE` branch (the first redraw is written): `-R
+  "^plat_frame_held$"`, exit 8 in 0 seconds; `tests/unit/test_plat_frame.c:140: assertion
+  failed: plat_frame_holding()`.
+- The old path of `plat_frame_show` dropped (`wanted_count == 0` returns): `-L "^selfframes$"`,
+  exit 8 in 53 seconds, 3 of 3 fail (`equal for 0 frames, then lengths differ`).
+- `ScreenGamma = 0` out of `frame_config`: `-L "^exeframe$"`, exit 8 in 61 seconds, 3 of 3 fail;
+  `... has indexes for 1.5/demo1 20, the port gives both`, and for demo2 200 `the port gives
+  palette`.
+- `Crosshairs = 0` out of `frame_config`: the same step, exit 8 in 54 seconds, 3 of 3 fail;
+  `... has equal for 1.5/demo1 180, the port gives indexes`.
+- `frame_config` applied to every run (`if True:` for the test of `DN3D_FRAME_TICS`):
+  `-L "^selfframes$"`, exit 8 in 62 seconds, 3 of 3 fail; `1.5/demo1: first difference at frame
+  0, tic 3: indexes and palette` (the same measure as the two keys in the oracle's file).
+- `frame_config` never applied (`if False:`): `-R "^trace_tools$"`, exit 8 in 46 seconds;
+  `FAIL: test_frame_keys`.
+- `run_port` reads `tools/oracle/duke3d.cfg` and not `config`: the same step, exit 8 in 34
+  seconds; `FAIL: test_frame_keys` and `FAIL: test_own_cfg` (M3-27's test).
+- The status file with `1.5/demo1 20 indexes` written `equal`: `-R "^exeframe_1.5/demo1$"`, exit 8
+  in 13 seconds; `status.py: tests/frame-status.txt has equal for 1.5/demo1 20, the port gives
+  indexes`.
+- `--improved` accepts a file that is no better (`if not better:` made `if False:`): `-R
+  "^frame_tools$"`, exit 8 in 9 seconds; `FAIL: test_improved ... AssertionError: 0 != 1`.
+- A file of `tests/selfframes/` changed (one line appended): the last step,
+  `git diff --quiet origin/master -- tests/selfframes tools/frame/selfframes.py`, exit 1,
+  no output.
+
+Run in round two on `7cabe5c` (the same code before M3-27 was carried in; not run again):
+`lastvisinc = 0;` taken out (`-L "^exeframe$"`, 2 of 3 fail, demo3 passes); the
+`plat_frame_holding()` return taken out of `plat_clock_sample` (3 of 3 fail);
+`plat_frame_hold(this_tic)` written `plat_frame_hold(tic)` (3 of 3 fail); `getenv("DN3D_FRAME")
+== NULL ||` taken out of `read_wanted` (`-R "^plat_frame_(held|off)$"`: `test_plat_frame.c:166:
+assertion failed: !plat_frame_hold(1)`); the line `1.5/demo1 60` deleted (`-R "^frame_status$"`:
+`status.py: tests/frame-status.txt:2: 1.5/demo1 100 indexes, where tests/frames.txt has
+1.5/demo1 60`); `status.py` ignoring the exit status of `tools/trace/port.py` (`-R
+"^frame_tools$"`: `FAIL: test_all_equal_and_write`).
+
+**Tested by the acceptance command**, each thing with the single change that breaks it and the
+part that then fails ("Breaks" has the output of each):
+
+- the clock is on a tic boundary at a held tic: `totalclock = lockclock + TICSPERFRAME;` out of
+  `trace_tic` (`exeframe`);
+- `lastvisinc` is cleared: `lastvisinc = 0;` out of `trace_tic` (`exeframe`, 2 of 3; round
+  two);
+- no tic runs between the two redraws: the `plat_frame_holding()` return out of
+  `plat_clock_sample` (`exeframe`; round two);
+- the held tic is the number of the trace line: `plat_frame_hold(this_tic)` written
+  `plat_frame_hold(tic)` (`exeframe`; round two);
+- the line is that of the second redraw: `return;` out of the `HOLD_SETTLE` branch
+  (`plat_frame_held`);
+- nothing is wanted without both variables: `getenv("DN3D_FRAME") == NULL ||` out of
+  `read_wanted` (`plat_frame_off`; round two);
+- without the variables the old path writes every redraw: the old path of `plat_frame_show`
+  dropped (`selfframes`);
+- the two keys are the EXE's defaults: `ScreenGamma = 0` out of `frame_config`; `Crosshairs =
+  0` out of it (each `exeframe`);
+- the keys go to a frame run alone: `frame_config` applied to every run (`selfframes`);
+- the keys go to a frame run, whichever file it plays with: `frame_config` never applied;
+  `run_port` reading the oracle's file (each `trace_tools`, test `test_frame_keys`);
+- `tests/frame-status.txt` is what the port draws: one line `indexes` written `equal`
+  (`exeframe_1.5/demo1`);
+- its shape is the list's: the line `1.5/demo1 60` deleted (`frame_status`; round two);
+- the tools judge and refuse as their docstrings say: `--improved` accepting a file that is no
+  better; `status.py` ignoring the exit status of `tools/trace/port.py` (each `frame_tools`;
+  the second in round two);
+- the self frames and their tool are untouched: one line appended to a file of
+  `tests/selfframes/` (the last step);
+- no trace moves: the 127 trace tests of the label list, and `exeframe`, which fails unless
+  the trace of its run is the committed one. No break was run for it.
+
+**Not tested by it**:
+
+- That the list of tics is refused when it is not `TIC,TIC,...` (the `fail` of `read_wanted`):
+  no test starts the port with a bad list. Not tried.
+- The check `wanted_count == 0 && tic == 0` of `plat_frame_show`: written `tic == 0` the tests
+  still pass, because `frame_tic` is never 0 once `trace_tic` has called `plat_frame_tic`,
+  which it does before `plat_frame_hold`; the two differ only if that order changed. A held tic
+  0 is written as 0 (case `held`).
+- That `status.py --write` writes what `status.py NAME` accepts, with the real port: only with
+  the stand-in (`test_all_equal_and_write`); the file of this commit was made by `--write`
+  from a GCC build and `exeframe_NAME` accepts it, which tests the pair once.
+- The 1.4 and 1.3D frames; a frame drawn with `rand()` (M5-18's "Not here").
+- That the 61 differences are the causes M5-03 to M5-06 name.
+- `frame_config` for a configuration file that has a `[Misc]` section or no `[Screen Setup]`:
+  its assertion stops the run; the oracle's file and `tests/demos/holster.cfg` have one
+  `[Screen Setup]` and no `[Misc]`, which the assertion asks for.
+
+**Not here**:
+
+- Any change of drawing code or of `tests/selfframes/`.
+- The oracle's `tools/oracle/duke3d.cfg`, and the defaults of `CONFIG_SetDefaults` against
+  `RECON: CONFIG.C:274-293`: M6-05 owns the configuration. The port's defaults are not the
+  source's yet (brightness 16 and crosshair 1 reach the frames; the volumes, `auto_run` and the
+  others are not known to); `frame_config` stands in for them, and M6-05 makes them so, takes
+  `frame_config` out of `tools/trace/port.py` and writes the self frames again.
+- The pictures of a mismatch (`port.py` writes none); a status finer than the checksum (the
+  count of differing pixels): a fix that reduces the differences without making a frame equal
+  cannot use `--improved`, and has `port.py NAME TIC` and the pixel count of its own tool.
+- The exit test of M5 and the `rand()` (M5-18).
+- Moving `frames_NAME` out of the host-only `if` and the comment of that `if`: M3-21 left them,
+  and a later issue does it once M5-18 has landed (M5-18's "Not here").
+- A status finer than the checksum is decided against for this issue; M5-03 decides when it is
+  brought to standard.
+
+**Decided by the coordinator**, 2026-12-20, before this text:
+
+- The two keys are added by `frame_config` of `tools/trace/port.py`, with `DN3D_FRAME_TICS`
+  alone, and the oracle's file stays as it is: the committed self frames would change with the
+  keys in it. The configuration of the port is M6-05's.
+- The self frames stay; the new tests have names and a label of their own.
+- The assertion of `frame_config` stays as the spike has it: no file of the tree has a
+  `[Misc]` section, and M6-05 takes the function out.
+- A two-line comment given above as one span is broken where the spike breaks it or anywhere
+  under 100 columns: the words are the rule, not the break.
+
+**Which open work moves what this text names**, on 2026-12-20: pull requests 232 (M3-21) and 237
+(M3-27) are merged and this text is on them: the trace tests start `${DUKE3D_EXE}`,
+`exeframe_NAME` stands in the same loop and uses the same variable, so `build-mingw` registers
+it; `run_port` takes the `config` file of M3-27 and `frame_config` is applied to the text of
+whichever it is. M3-25 changes the port's trace of `own/holster`, which plays without
+`DN3D_FRAME_TICS`: nothing of this text. M5-03 to M5-06 change `tests/frame-status.txt` and
+nothing else of this text; M5-18 changes the `plat_frame.c` branch of the first redraw and the
+two self-frame files; M6-05 takes `frame_config` out.
+
+**Read and measured by the coordinator**, 2026-12-20.
+
+- Each `RECON:` line this text cites was read in the 1.5 text: `GAME.C:8706` (the loop of the
+  tics due), `8731` (the interpolation), `9352` (`lockclock += TICSPERFRAME;`), `3183-3188`
+  (the `if` on `lastvisinc` and its `else`), `PLAYER.C:2904-2910`, `CONFIG.C:274-293` (the
+  function; `ud.crosshair = 0;` is line 290). The drafting agent's text had `3183-3187`,
+  `2904-2909` and, once, `CONFIG.C:268-291`. The docstring of `frame_config` keeps `274-292`,
+  the statements of the function.
+- Each tree line was read at `50294ad`: `Engine/src/display.c:658` and `976`,
+  `Game/src/trace.c:71` and `419`, `Game/src/config.c:239` and `248`, `Game/src/player.c:1211`.
+  The counts: 94 frames in `tests/frames.txt` (76, 10 and 8), 901, 1311 and 1078 lines of self
+  frames, 127 lines of `tests/corpus.txt` that start `1.5` or `own`; in the spike 33 `equal`
+  and 61 `indexes` (23 of 76, 7 of 10, 3 of 8), 17 tests in `tools/trace/test_port.py`, 10 in
+  `tools/frame/test_frames.py`, and the three ranges of `CMakeLists.txt`.
+- Each comment and docstring given word for word above is in the spike with those words (a
+  script held the 28 comment spans and the two module docstrings against the commit).
+- The command, on the tree M3-25 leaves (pull request 239, in review when this was run) with
+  the spike's commit carried onto it, GCC 16.2.1, `nice -n 19`, other agents running: on the
+  base exit 8 in 1 second, `No tests were found!!!`; with the change exit 0 twice,
+  in 621 seconds (with the build of the tree) and 465, load average 35 to 47,
+  `100% tests passed out of` 2, 2, 3, 177 and 3 each time; `git status` clean and `TMPDIR`
+  empty after each. M3-25 changes no file this issue changes.
+
+**Sentences elsewhere that this text overtakes.** Texts written before this one say that M5-02
+has the port's `rand()`, that it drops the self frames, or that it owns the failure of
+`frames_1.5/demo1` in `build-clang`: in `docs/backlog/M01-oracle.md` (M1-13), `M02-platform.md`
+(M2-07), `M03-simulation.md` (M3-01, M3-04, M3-17, M3-21), M5-01 and the old text of this issue.
+They are records of their day and stay as written; the sentence of M3-14, which has not
+started, and the one of `SKEPTIC.md` were corrected. What holds: the `rand()` is M5-18's;
+the self frames stay; the five frames of `1.5/demo1` that Clang draws otherwise are M5-03's
+(its text has the cause and the runs), and the pointers cut to 32 bits are M5-15's. `exeframe`
+passes in `build-clang`: no frame of the 94 is drawn differently by the two compilers.
+
+**Not started: waits for the coordinator's brief.** It starts on the `master` of that day; the
+line numbers above are those of `50294ad`.
+
+**How a later issue changes a line of `tests/frame-status.txt`**: it makes a frame equal, then
+`python3 -B tools/frame/status.py --write --exe build/duke3d` plays the three demos (about 40
+seconds) and writes the file the port gives; the diff of the file is the claim, one line per frame
+that became `equal`. `python3 -B tools/frame/status.py --improved origin/master` is the
+proof: it exits 0 when the file has the shape of the list, no frame is worse than in the base
+(an `equal` that became another status, or a line of the base that is gone) and one frame is
+better (a status that became `equal`). Changes among `indexes`, `palette` and `both` are neither.
+Runs, on `62d4050`, with `HEAD` as BASE and the file edited by hand (the six runs of round
+two, run again):
+
+- the file as committed: `status.py: no frame better than in HEAD` on stderr, exit 1;
+- `1.5/demo1 20 indexes` made `equal`: no output, exit 0;
+- that, and `1.5/demo1 180 equal` made `indexes`: `status.py: worse than HEAD: 1.5/demo1 180
+  equal, now indexes`, exit 1;
+- the line `1.5/demo1 60` deleted: `status.py: tests/frame-status.txt:2: 1.5/demo1 100 indexes,
+  where tests/frames.txt has 1.5/demo1 60`, exit 1;
+- BASE `50294ad`, which has no file: `status.py: git show: fatal: path
+  'tests/frame-status.txt' exists on disk, but not in '50294ad'`, exit 2;
+- `--all-equal`: `status.py: not equal: 1.5/demo1 20 indexes`, exit 1.
+
+A pull request that claims a frame shows the `--improved` output with its exit status, the
+changed lines of the file, the traces unchanged, and `status.py NAME` exit 0 for each demo it
+touches (the file and the play agree).
 
 ## M5-03 Weapon and mask lines of player.c as the source
 
 - Kind: drawing
-- Depends: M5-02
+- Depends: M5-02, M5-18
 - Traces: unchanged
 - Acceptance: `sh -c 'python3 tools/frame/port.py 1.5/demo1 1800 && python3 tools/frame/port.py 1.5/demo1 2600 && python3 tools/frame/status.py --improved origin/master'`
 - Runs on: data
@@ -484,7 +941,8 @@ Reported by the drafting agent of M3-15 and measured by the coordinator on `2115
 - `--write` from each build gives the same file of 901 lines (`cmp` exit 0). 23 lines of
   `tests/selfframes/1.5/demo1.txt` change, at the tics 492, 495, 561, 738, 741, 1197, 1200,
   1290, 1293, 1797, 1800, 1839, 1842, 1875, 1878, 1905, 1908, 1944, 1947, 2490, 2493, 2598
-  and 2601: the five tics of M5-02's note are among them.
+  and 2601: the five tics at which the Clang build of the tree draws otherwise (492, 738,
+  1197, 1875 and 2490; the review of pull request 198, M3-01) are among them.
 - So what lies after `sintable[]` differs between the two builds, and the committed file
   holds what the GCC build reads there. The pull request of this issue writes that file anew,
   and `frames_1.5/demo1` then passes in `build-clang`.
@@ -793,3 +1251,287 @@ pressed in `KB_KeyDown[]` per redraw; `keydown` is in `1.5.json` and `1.4.json` 
 menu stops the demo, and its trace is not compared.
 
 **Not here:** the port's side; the other screens of M5-13.
+
+## M5-18 The EXE's rand() in the port
+
+- Kind: fix
+- Depends: M5-02
+- Traces: unchanged: no committed trace changes (the 127 traces of the command are identical, and none can show this fix: of the 18 sites of `rand()` three write simulation state, in the input of a bot, which a playback does not run, see "Why no demo shows it"); `tests/selfframes/1.5/demo2.txt` and `demo3.txt` are written again (20 and 19 lines change, demo1 none)
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && sh tools/check/fetch_refs.sh && ctest --test-dir build -R "^plat_rand$" --no-tests=error --output-on-failure && ctest --test-dir build -R "^plat_frame_held$" --no-tests=error --output-on-failure && ! nm build/duke3d | grep -qwE "rand|srand" && ctest --test-dir build -L "^selfframes$" --no-tests=error --output-on-failure && ctest --test-dir build -L "^exeframe$" --no-tests=error --output-on-failure && ctest --test-dir build -L "retail|replay|own|unit" -j8 --no-tests=error --output-on-failure && python3 -B tools/trace/status.py --check && python3 -B tools/frame/status.py --check && python3 -B tools/check/converge.py --check'`
+- Runs on: data
+
+Goal: every `rand()` of the game is the generator of the DOS EXE's C library, the project's copy
+named by AGENTS.md section 7, with its state 1 before the second redraw of a held frame, as the
+EXE's capture sets it; and the port never calls the host's `rand()` or `srand()`. This text
+replaces the line of M5-02's old text that put the generator in `Game/src/crand.c`.
+
+This issue is for the author who has read AGENTS.md and this text and nothing else. Measured by
+the drafting agent on 2026-12-20: the commit of M5-18 (`89d8782`) on the commit of M5-02
+(`62d4050`) on `50294ad`, local, never pushed; GCC 16.2.1, Clang 23.1.7, MinGW-w64 GCC 16.2.0
+under Wine 11.23, the game files. No byte of a game file is in this text.
+
+**What the tree has**, at `62d4050`.
+
+- The host's `rand()`. The calls (`grep -nE "(^|[^_A-Za-z])(rand|srand) *\(" Game/src
+  Engine/src Platform/src`, comments left out): `Game/src/sounds.c` 344, 345, 455, 456;
+  `Game/src/player.c` 1532, 1546, 1549, 1555, 1699, 1700, 1745, 1746, 2286, 4169, 4173, 4353;
+  `Game/src/game.c` 5658, 9997; `Game/src/premap.c` 1157; and `srand(plat_clock_ms())` at
+  `Engine/src/display.c:292`. `Engine/src/multi.c:544` is a comment. `nm build/duke3d` lists
+  `U rand` and `U srand` of the C library.
+- The committed `tests/selfframes/1.5/demoN.txt` hold what glibc's numbers draw: with the
+  EXE's generator 20 lines of demo2 and 19 of demo3 change (below). Which of the sites draws
+  them was not looked into. None of the 94 frames of `tests/frames.txt` draws with `rand()`:
+  a build with the host's generator and a build with `plat_rand` wrote the same status file
+  (first round, `2c7118b`; not run again on `89d8782`).
+
+**What the original does.**
+
+- The three EXEs hold the same generator, `state = state * 0x41c64e6d + 0x3039`, the result
+  `(state >> 16) & 0x7fff`, the state initially 1 in the LE data object. EXE 1.5: the routine at
+  0xaa3ef (`push edx; call 0xaa3e9; test eax,eax; je; imul edx,[eax],0x41c64e6d; add edx,0x3039;
+  mov [eax],edx; mov eax,edx; shr eax,0x10; and eax,0x7fff; pop edx; ret`), its getter at
+  0xaa3e9 (`mov eax,0xe25a4; ret`). EXE 1.4: routine 0xa927f, getter 0xa9279, state 0xe25e4.
+  EXE 1.3D: routine 0x9e875, getter 0x9e86f, state 0xd1898.
+- No `srand` is called. In each EXE the only reference to the state's address is the `mov
+  eax,imm32` of the getter (a scan of every fixup of the code object, and of the raw bytes of
+  the code and of every data object, for the address: one fixup, none raw); the getter is
+  called from two functions only: the generator, and the function that stores a value through
+  it, the `srand` of the C library (`push edx; mov edx,eax; call getter; test eax,eax; je;
+  mov [eax],edx; pop edx; ret`; EXE 1.5 0xaa413, EXE 1.4 0xa92a3, EXE 1.3D 0x9e899). A scan of
+  the code for `E8 rel32` calls of that function, `E9` jumps to it, and fixups that name its
+  address: none in the three EXEs.
+- EXE 1.5 has 18 calls of the generator: 0x1dc48, 0x266ef, 0x4dca2, 0x4dd80, 0x4de16, 0x4deba,
+  0x4e837, 0x4e849, 0x4eacd, 0x4eadf, 0x4f934, 0x53d93, 0x53db2, 0x54bde, 0x60364, 0x60374,
+  0x607f4, 0x60807 (the scan: `E8` calls to 0xaa3ef); EXE 1.4 18, EXE 1.3D 15. `RECON:` has 18
+  in the 1.5 source, each in a block that is compiled: `SOUNDS.C:376, 377, 487, 488` (pitch),
+  `PLAYER.C:1933, 1947, 1950, 1956` (chaingun), `2231, 2232` (freezer), `2447, 2448` (shrinker),
+  `2908` (the knuckle sound in `doincrements`), `6350, 6354, 6534` (the bots' input,
+  `computergetinput`), `GAME.C:5416` (the viewscreen static) and `9925` (`dobonus`). The tree's
+  sites are the same 18, at `player.c:4169`, `4173` and `4353` for the bots, `player.c:2286` for
+  the knuckle sound, `game.c:9997` for `dobonus`, `game.c:5658` for the static.
+- In blocks that 1.5 does not compile: `PLAYER.C:1694, 1825, 2286, 2287, 2362, 2363` (`#ifdef
+  WW2WEPDISPLAY`, which `PLAYER.C:1-9` defines under `WW2` alone), `MMULTI.C:102, 274, 275`
+  (`SIMULATEERRORS`, 0 at `MMULTI.C:23`), `GAMEDEF.C:10722` (`EDUKE`). `RECON: PREMAP.C` has no
+  `rand()`: `premap.c:1157`, the bots' names, is the other port's and is M3-18's.
+
+**Why no demo shows it.** The 18 sites, by what they write: `computergetinput` (the bots'
+input, `player.c:4169`, `4173`, `4353`) writes `syn->bits` and the goal sector: simulation;
+`doincrements` (`player.c:2286`) chooses which of two sounds plays, no simulation field;
+`sounds.c` 344, 345, 455, 456 choose the pitch of a sound; `displayweapon` (`player.c:1532` to
+`1746`, 8 sites) and `animatesprites` (`game.c:5658`) draw; `dobonus` (`game.c:9997`) draws the
+bonus screen. `computergetinput` has one call, in `faketimerhandler` (`RECON: GAME.C:758-759`;
+`Game/src/game.c:838-839`), after the line that returns when `ready2send` is 0 (`RECON:
+GAME.C:720`; `game.c:775`). `playback` sets `ready2send` to 0 before its loop (`RECON:
+GAME.C:8697`; `game.c:8751`; `enterlevel`, which sets it through `resettimevars`, `RECON:
+PREMAP.C:1280`, runs before that line), and the stores of 1 in `GAME.C` test `ud.recstat != 2`
+first (`RECON: GAME.C:2467-2469`, `2578-2580`, `6832`); the others are in `MENUES.C`, where a
+key starts or loads a game. A demo plays the inputs it holds, a bot's among them, and makes
+none: no playback, whatever the header of its demo, runs the three sites; they run in a live
+game with bots alone. The drafting agent measured besides that the header of each of
+`1.5/demo1`, `demo2` and `demo3` has one player and `playerai` 0 (the count at bytes 10 and
+26), and that `tools/trace/mkdemo.py` allows one player (`HEADER`, `players`: 1 to 1). No
+trace of the corpus holds a value that `rand()` made, and none moves with this change; what
+proves the fix is the generator's code in the EXE, as AGENTS.md section 5 asks of a fix that
+no demo reaches.
+
+**What the pull request shows** (AGENTS.md section 5; `docs/backlog/SKEPTIC.md` rows 6 and 11),
+and no more of the EXE than this: the disassembly of the generator (EXE 1.5 0xaa3ef), of its
+getter (0xaa3e9) and of the store function (0xaa413), each with what it does as one line (the
+instructions under "What the original does"); the list of the 18 call addresses of 0xaa3ef
+beside the 18 lines of `RECON:` that call `rand()`: the two lists have the same length. Which
+function each address lies in is not asked for: AGENTS.md section 7 names the routine and
+the source names the calls. The same three addresses for EXE 1.4 and 1.3D only if the pull
+request claims them. `python3 -B tools/trace/status.py --improved BASE`
+for BASE the commit it is based on: on the status file that is the base's, as under `Traces:
+unchanged`, the tool exits 1 with `no line better than` (measured below): that is not
+SKEPTIC row 5, which asks for `worse than`.
+
+**The change**, one commit (`89d8782`), 11 files, 116 lines added and 45 removed
+(`git diff --stat 62d4050 89d8782`).
+
+1. `Platform/src/plat_rand.h` and `plat_rand.c` (new, `GPL-2.0-or-later WITH
+   AdditionRef-Build-linking-exception`): `i32 plat_rand(void)` and `void plat_rand_set(u32
+   state)`; `static u32 rand_state = 1`. Comments word for word, both files: `// The C library's
+   rand() of the DOS EXE, not the host's.`; in the header: `// EXE 1.5 0xaa3ef: state = state *
+   0x41c64e6d + 0x3039; the result is (state >> 16) & 0x7fff.` and `// The state, 1 at start-up
+   (EXE 1.5 0xe25a4).` The unsigned arithmetic is the `imul` low 32 bits and the logical `shr`.
+   The generator is in the platform layer, which Engine and Game may call and which names
+   neither (`layers.py`), so that `plat_frame.c` can set the state.
+2. `Game/src/duke3d.h`, after `#define TRAND krand()`: `// The C library's rand() of the DOS EXE
+   (plat_rand.h), not the host's, for every file that includes` / `// this one.`, `#include
+   <plat_rand.h>`, `#define rand() plat_rand()`. The sources stay `rand()` (`converge.py` sees no
+   hunk, and AGENTS.md section 7 asks for the project's copy). Every `.c` of `Game/src` that
+   includes `duke3d.h` sees it: 19 of the 23 files, among them `sounds.c`, `premap.c`,
+   `player.c` and `game.c`, which hold every call; the four that do not (`animlib.c`,
+   `cvars.c`, `sound_off.c`, `version.c`) call no `rand()`. `Engine/src` and `Platform/src`
+   call none; `Engine/src/multi.c:544` is a comment. The proof that no file reaches the host's
+   is the link: `nm build/duke3d | grep -wE "rand|srand"` prints nothing (the command's step).
+3. `Engine/src/display.c`: `_platform_init` loses the comment `// FIX_00061: "ERROR: Two players
+   have the same random ID" too frequent cuz of internet windows times`, the line
+   `srand(plat_clock_ms());` and the blank line after. It seeded the host's generator, which
+   nothing reads once every `rand()` is `plat_rand()`; the EXE seeds nothing (above).
+   `plat_clock_ms` has no caller left (`Platform/src/plat_clock.h:18`): left, not this issue's.
+4. `Platform/src/plat_frame.c`: at the first redraw of a held tic, `plat_rand_set(1)`; the comment
+   of the branch ends `passes, and the state of rand() is 1 after it, as the EXE has it.`
+   `plat_frame.h`: the comment of `plat_frame_show` says so (`the first redraw writes nothing and
+   sets the state of plat_rand` / `to 1.`).
+5. `tests/unit/test_plat_rand.c` (new): the first five values from state 1 are 16838, 5758,
+   10113, 17515, 31051 (the first is `(1 * 0x41c64e6d + 0x3039) >> 16`, which is 1103527590 >> 16
+   = 16838; the others follow by the same recurrence), and `plat_rand_set(1)` starts them again.
+   `tests/unit/test_plat_frame.c`, case `held`: `plat_rand_set(5)`, then after the first redraw
+   `plat_rand() == 16838`; its comment:
+   `// The first redraw leaves the state of plat_rand at 1: its first value is 16838.`
+6. `CMakeLists.txt`: `Platform/src/plat_rand.c` joins `plat`; test `plat_rand` (label `unit`,
+   `test_plat_rand`), comment `# The generator of the DOS EXE's C library.`
+7. `tests/selfframes/1.5/demo2.txt` and `demo3.txt`, written again with `python3 -B
+   tools/frame/selfframes.py 1.5/demoN --exe build/duke3d --write` (GCC): 20 and 19 lines
+   change, in the indexes alone; no TIC and no PALETTE changes; `demo1.txt` is the same.
+   The tics (the number of tics begun, as the file has them): demo2: 1047, 1053, 1056, 1059,
+   1062, 1065, 1242, 1245, 1248, 1251, 1254, 1257, 1260, 1263, 1266, 1269, 1272, 1275, 1278,
+   1281; demo3: 1689, 1695, 1731, 1734, 1737, 1740, 1887, 1890, 1893, 1896, 1971, 1974, 1977,
+   1980, 2004, 2010, 2952, 2955, 2958.
+
+**Measured by the drafting agent**, 2026-12-20, `nice -n 19`, other agents running, on `50294ad`,
+`62d4050` and `89d8782`. Round two measured the same change on `f6ade41` (`7cabe5c`, `152928f`);
+what is said of it is marked with its commit.
+
+- The command on `62d4050` (the base of this issue), `build` already made: exit 8 after 7
+  seconds, at its first `ctest`: `No tests were found!!!` for `-R "^plat_rand$"` (after
+  `fetch_refs.sh`, which fetches the sources once). That is the failing state the pull request
+  shows.
+- The command on `89d8782`, `build` already made: exit 0 twice, in 396 and 309 seconds. Its
+  steps print `100% tests passed out of 1` (`plat_rand`; 0.02 and 0.00 seconds), `out of 1`
+  (`plat_frame_held`), nothing for `nm`, `out of 3` (`selfframes`; 46.45 and 44.15 seconds),
+  `out of 3` (`exeframe`; 61.14 and 42.11), `out of 178` (`unit|retail|replay|own`; 280.92 and
+  220.79; 177 on `62d4050`: `plat_rand`), and nothing for the three scripts.
+- `nm build/duke3d | grep -wE "rand|srand"`: on `62d4050` `U rand@GLIBC_2.2.5` and
+  `U srand@GLIBC_2.2.5`; on `89d8782` nothing (`plat_rand` is `T`, as is `plat_rand_set`).
+  `grep -rnE "(^|[^_A-Za-z])(rand|srand) *\(" Game/src Engine/src Platform/src` on `89d8782`
+  finds no `srand`, no call of `rand` outside `Game/src` (the one hit of `Engine/src` is the
+  comment `multi.c:544`) and in `Game/src` the macro line of `duke3d.h` and the 19 calls of
+  "What the tree has" (`sounds.c` 4, `player.c` 12, `game.c` 2, `premap.c` 1), which the macro
+  turns into `plat_rand()`.
+- `python3 -B tools/trace/status.py --improved 62d4050` on `89d8782`, whose status file is the
+  base's: `status.py: no line better than in 62d4050` on stderr, exit 1. That is what a fix
+  with `Traces: unchanged` prints; SKEPTIC row 5 is `worse than`, which it does not print.
+- The self frames. Before the files are written again, `selfframes.py NAME --exe build/duke3d`
+  (GCC) on `89d8782` with the files of `62d4050`: `1.5/demo1: identical: 901 frames` (8
+  seconds), `1.5/demo2: first difference at frame 348, tic 1047: indexes` (21),
+  `1.5/demo3: first difference at frame 562, tic 1689: indexes` (12): the same two places the
+  review of M3-21 saw in a MinGW build under Wine. After `--write`: 901, 1311 and 1078 lines,
+  as before, and no line differs from the files this commit commits, which are the files of
+  `152928f` (round two): 0, 20 and 19 lines differ from the files of `62d4050`, in the indexes
+  alone (the tics are listed under "The change"). `1.5/demo1` does not change.
+- GCC, Clang and MinGW under Wine, each `--write` from its own build, on `89d8782`: GCC and
+  Clang give the same files for `demo2` and `demo3` (`cmp` exit 0), and for `demo1` differ in 5
+  lines, at the tics 492, 738, 1197, 1875 and 2490: the five that M5-03 names for `1.5/demo1`,
+  which the weapon's read past `sintable[]` explains. GCC and MinGW under Wine give the same
+  three files, 901, 1311 and 1078 lines, no line different. So with the EXE's generator the
+  self frames of a host GCC build are what a Wine build draws; `build-clang` differs from them
+  in the five lines of `demo1` until M5-03.
+- Clang: `ctest -L "^exeframe$"`: 3 of 3, exit 0, 25 seconds. MinGW under Wine on `89d8782`,
+  the label list `unit|retail|replay|own`: 169 of 169, exit 0, 218 seconds; `exeframe`: 3 of 3,
+  exit 0, 44 seconds; `wineserver -k` under the prefix afterwards (it found no server).
+  `build-uchar` (`-funsigned-char`), the label list, `exeframe` and `selfframes`: 184 of 184,
+  exit 0, 356 seconds.
+- On `89d8782`: `style.py --check 50294ad` exit 0, `layers.py` exit 0 (117 files),
+  `licences.py` exit 0 (384 files), `baseline.py --check 50294ad` exit 0 ("not worse"),
+  `converge.py --check` exit 0 (the counts hold: the macro makes no hunk).
+
+**Breaks**, each alone on `89d8782`, with the part of the command that stops it:
+
+- `plat_rand_set(1)` of the first redraw taken out of `plat_frame_show`: `-R "^plat_frame_held$"`,
+  exit 8 in 0 seconds; `tests/unit/test_plat_frame.c:146: assertion failed: plat_rand() ==
+  16838`.
+- The multiplier written `0x41c64e6fu`: `-R "^plat_rand$"`, exit 8 in 0 seconds; `tests/unit/
+  test_plat_rand.c:16: assertion failed: plat_rand() == first[i]`.
+- `#define rand() plat_rand()` taken out of `duke3d.h`: the `nm` step, exit 1; the command stops
+  there, with no output of its own.
+- `srand(plat_clock_ms());` put back in `_platform_init`: the same step, exit 1.
+- A call written `plat_rand()` in place of `rand()` (`Game/src/player.c`, the line of
+  `weapon_xoffset += 1-(rand()&3);`): `python3 -B tools/check/converge.py --check`, exit 1;
+  `Game/src/player.c: 66 not allowed, committed 65`.
+- The two files of the self frames left as `62d4050` has them: `-L "^selfframes$"`, exit 8 in 63
+  seconds, 2 of 3 fail; `1.5/demo2: first difference at frame 348, tic 1047: indexes` and
+  `1.5/demo3: first difference at frame 562, tic 1689: indexes`.
+
+Run in round two on `152928f` (not run again): the mask of `plat_rand` written `0xffffu` (the
+same line of `test_plat_rand.c`).
+
+**Tested by the acceptance command**, each thing with the single change that breaks it and the
+part that then fails ("Breaks" has the output of each):
+
+- the generator is the routine's, the five values and the restart: the multiplier written
+  `0x41c64e6fu`; the mask written `0xffffu` (each `plat_rand`; the second in round two);
+- the first redraw of a held frame sets the state to 1: `plat_rand_set(1)` out of
+  `plat_frame_show` (`plat_frame_held`);
+- no file of the program reaches the host's generator: `#define rand() plat_rand()` out of
+  `duke3d.h`; `srand(plat_clock_ms());` back in `_platform_init` (each the `nm` step);
+- `rand()` stays the source's text: a call written `plat_rand()` in `Game/src/player.c`
+  (`converge.py --check`);
+- the self frames are what the new generator draws: the two files left as the base has them
+  (`selfframes`);
+- no trace and no line of the EXE's frames moves: the 127 trace tests of the label list and
+  `exeframe`. No break was run for it.
+
+**Not tested by it**:
+
+- That a frame that draws with `rand()` equals the EXE's: no frame of the 94 does. The state
+  1 before the second redraw is checked by the unit test and by the EXE's capture side
+  (`tools/oracle/frames.py`), not by a frame.
+- That the generator is the EXE's at the three addresses: a test cannot read the EXE; the pull
+  request shows the disassembly (above), and the unit test holds the values computed from the
+  routine's formula.
+- That the 1.4 and 1.3D EXEs' generators, which are the same routine, are what a later version
+  branch needs: 1.3D has 15 calls, not 18.
+- The 18 sites one by one: the call order at each site is the source's (the macro keeps the
+  text), not tested.
+- That the removed `srand` is not read by SDL: the SDL3 source of the build
+  (`build/_deps/sdl3-src/src`) has no call of the C library's `rand`, `srand`, `random` or
+  `srandom` outside comments and `SDL_rand*` (a `grep`); `nm` of the link shows no import.
+
+**Not here**:
+
+- `premap.c:1157`, `rand()%BOT_MAX_NAME` for the bots' names: not in `RECON:`, the other port's,
+  M3-18's; reported, not changed. It calls `plat_rand()` through the macro like any other.
+- Moving the `frames_NAME` tests out of the host-only `if(NOT CMAKE_CROSSCOMPILING)` of
+  `CMakeLists.txt`, and its comment (`the rand() of another C library gives other numbers
+  (M5-02)`): the self frames are measured equal under Wine now, so a later issue can; that
+  comment names M5-02 where M5-18 is the issue, and stays until then.
+- `plat_clock_ms` (no caller left), `Engine/src/multi.c:544` (a comment).
+- A frame of the list that draws with `rand()`: a chaingun or shrinker frame in
+  `tests/frames.txt` and a run of the EXE.
+
+**Read by the coordinator**, 2026-12-20.
+
+- The three EXEs, with `tools/tracespike/ledis.py`: the getter, the generator and the store
+  function are at the addresses above and have those instructions in each; the scan for `E8`
+  calls gives 18 callers of the generator in EXE 1.5 (the 18 addresses above), 18 in EXE 1.4
+  and 15 in EXE 1.3D, none of the store function, and two of the getter (the generator and
+  the store function); the state's initial value in the data object is 1 in each.
+- The 18 lines of `RECON:` with the preprocessor block each lies in, and the 10 that 1.5 does
+  not compile. The drafting agent's text had the three lines of `computergetinput` in
+  `GAME.C`: they are `PLAYER.C:6350, 6354, 6534`.
+- The lines of the tree at `50294ad`: the 19 calls, `Engine/src/display.c:292`,
+  `Engine/src/multi.c:544`, `Game/src/game.c:775`, `838-839` and `8751`; 19 of the 23 `.c` files
+  of `Game/src` include `duke3d.h`.
+- The command was not run by the coordinator: it is run on the tree M5-02 leaves before this
+  issue starts, and what it gives is written here.
+
+**Decided by the coordinator.**
+
+- The generator is `Platform/src/plat_rand.c`, not a file of `Game/src`: `plat_frame.c` sets
+  its state, and the platform layer names neither Engine nor Game.
+- M5-03 starts after this issue is merged: both may write lines of `tests/selfframes/`, and
+  the second writes on what the first left.
+- `plat_clock_ms` keeps its declaration; an issue of M2 or M6 that needs or removes it says
+  so.
+
+**Not started: waits for M5-02.**
+
+**Which open work moves what this text names**, on 2026-12-20: M5-02 is the base. M3-18 (the
+bots' names) removes or keeps `premap.c:1157`, which this text names as a call that goes through
+the macro; the macro and the count of sites change by one line. M5-03 changes the five lines
+of `demo1.txt` that GCC and Clang draw differently; whichever lands second writes
+`tests/selfframes/1.5/demo1.txt` again, and this text writes no line of that file. M3-21's
+comment above stays.

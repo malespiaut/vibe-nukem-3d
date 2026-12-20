@@ -381,7 +381,8 @@ Notes: <observations that are not on the list>
   in its place: it is made false only when what it says of the thing it names no longer
   holds. A test that starts the port and handles no signal falls under no row: a note, and
   the coordinator gives it an owner. `frames_1.5/demo1` fails in `build-clang` on `master`
-  until M5-02, which owns it: a note. (Pull request 213.)
+  until M5-03, which owns it (this line said M5-02 before M5-02 was brought to standard): a
+  note. (Pull request 213.)
 - A comment is read in its place: words that hold for another call or test of the command
   and not for the code they stand on are contradicted (row 13). The bound for a sentence of
   the issue with two readings covers the sentence word for word; a comment that says it

@@ -81,7 +81,7 @@ shows in a savegame of a CON file with a number in the range (M3-09, "The base")
 ## M6-05 DUKE3D.CFG both ways
 
 - Kind: fix
-- Depends: M2-08
+- Depends: M2-08, M5-02
 - Traces: unchanged: file format only
 - Acceptance: `ctest --test-dir build -L files --output-on-failure`
 - Runs on: data
@@ -96,6 +96,20 @@ not looked into: with the line `PlayerName = DUKE`, no quotes, in `[Comm Setup]`
 not read and the port ends with SIGSEGV at exit, in `CONFIG_WriteSetup` under `SCRIPT_Free`
 (exit status -11); with the name in quotes it exits 0. What the EXE does with that line is
 not known.
+
+Known since M5-02 was brought to standard (2026-12-20). The defaults of `CONFIG_SetDefaults`
+are not the source's (`RECON: CONFIG.C:274-293`): `G/config.c:224` and `225` have `FXVolume =
+220` and `MusicVolume = 200` where the source has 192 and 128 (`CONFIG.C:280`, `281`);
+`G/config.c:248` has `ud.crosshair = 1` where the source has 0 (`CONFIG.C:290`); and
+`G/config.c:239` sets `ud.brightness = 16`, which the source's function does not set (the
+EXE's palettes equal the port's with `ScreenGamma = 0`). The tree's function has other
+lines the source's has not (223, 226, 227, 231, 232, 237, 240 to 243 and 251 to 272 of
+`50294ad`); the drafting agent of M5-02 listed them and looked into none. Brightness
+and crosshair reach the frames: `frame_config` of `tools/trace/port.py` (M5-02) adds the keys
+`ScreenGamma = 0` and `Crosshairs = 0` to the configuration of a frame run and stands in for
+the defaults. This issue makes the defaults the source's, takes `frame_config`, its two tests
+and its paragraph of the module docstring out, and writes `tests/selfframes/` again: the
+committed self frames were drawn with the port's defaults.
 
 ## M6-06 Sound calls of the EXE, per tic
 
