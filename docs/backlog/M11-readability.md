@@ -752,6 +752,25 @@ Settled after the author's report, before the review of pull request 215:
 - `tools/trace/test_status.py` hands an exported `DN3D_KEEP_TRACES` on to the `port.py` it
   starts: M11-15.
 
+Seen by its second review (pull request 215, accepted, merged as `d4a5d5d`), 2026-12-20,
+the same skeptic resumed on an answer in `tools/trace/test_port.py` alone:
+
+- `tools/trace/port.py` is the same bytes on both heads. The three comments and two
+  docstrings the answer adds or rewords held, each against a probe in the code under it.
+- The command on the head: exit 0 twice (514 and 584 seconds) and in two merged trees (658
+  and 692), the second made after pull requests 213 and 217 landed: there the three labels
+  hold 133 tests. By the coordinator on `master` at `d4a5d5d`: exit 0 in 416 seconds, the
+  command without its `rm -rf`, which a safety check of the coordinator's session refuses
+  inside `sh -c`; the two directories were not there.
+- Row 3: the 126 kept files are the bytes of the skeptic's own traces of the base, and in
+  each merged tree those of its own traces of that `master`.
+- Seven breaks of `port.py` fail, the five of the issue and the author's two.
+- Left as it is: no case shows the `pop` of `test_port.py`. With its two lines out the 120
+  cases pass, and with an absolute DIR exported the cases of that file leave three files
+  of a stand-in there: M11-15 asks for the case.
+- Not run again on the new head, since they read no file it changes: the cross build, the
+  other tests of `unit`, the other checkers.
+
 ## M11-14 test_demo_version.py stops its port on a signal
 
 - Kind: non-simulation
@@ -832,3 +851,8 @@ Not brought to standard. Seen by the first review of pull request 215 (M11-13): 
 would keep a stand-in's lines under the name of a replay. The test takes the variable out, as
 `test_port.py` does, and a case shows it. Before an author starts, the acceptance command
 gets a part that fails on the tree as it is.
+
+Known since the second review of pull request 215: the `pop` of `tools/trace/test_port.py`
+has no case either. With its two lines out the 120 cases pass, and with an absolute DIR
+exported the 12 cases of that file leave `1.5/demo1.trace`, `1.5/demo1@E2L3.trace` and
+`own/t.trace` there, 2706 lines of a stand-in each. One case for each of the two files.
