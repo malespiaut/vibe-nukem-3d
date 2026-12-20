@@ -1521,13 +1521,13 @@ void loadefs(char  *filenam, char  *mptr)
 
     if(error)
     {
-        Error(EXIT_SUCCESS, "ERROR in CON(%s)\n", filenam);
+		Error(EXIT_SUCCESS, "ERROR in CON(%s)\n", filenam);
     }
     else
     {
         total_lines += line_number;
         printf("Code Size:%d bytes(%d labels).\n",(int32_t)((scriptptr-script)<<2)-4,labelcnt);
-    }
+	}
 }
 
 uint8_t  dodge(spritetype *s)
