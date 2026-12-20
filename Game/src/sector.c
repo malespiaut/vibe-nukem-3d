@@ -548,7 +548,7 @@ uint8_t  activatewarpelevators(short s,short d) //Parm = sectoreffectornum
 
 void operatesectors(short sn,short ii)
 {
-    int32_t j=0, l, q, startwall, endwall;
+    int32_t j, l, q, startwall, endwall;
     short i;
 //    uint8_t  sect_error;
     sectortype *sptr;

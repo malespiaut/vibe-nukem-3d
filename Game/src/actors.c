@@ -4990,12 +4990,13 @@ void moveexplosions(void)  // STATNUM 5
 
 void moveeffectors(void)   //STATNUM 3
 {
-    int32_t q=0, l, m, x, st, j, *t;
+    int32_t q, l, m, x, st, j, *t;
     short i, k, nexti, nextk, p, sh, nextj;
     spritetype *s;
     sectortype *sc;
     walltype *wal;
 
+    q = MOVEEFFECTORS_Q_ON_ENTRY;
     fricxv = fricyv = 0;
 
     i = headspritestat[3];
