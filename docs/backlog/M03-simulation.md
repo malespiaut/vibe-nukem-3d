@@ -4068,7 +4068,8 @@ script of the own line NAME (`tools/trace/record.py`, M3-11); `dostrace.py --dem
 that file under QEMU; the port plays it (`port.py NAME --demo-file FILE`); `tracediff.py`
 compares the two traces. It prints the line of `mkboot.sh --check`, then `record:`, `dos:`
 and `port:`, each with the last line its step's tool printed, and ends with the line of
-`tracediff.py`. M4-04 and M8 name this tool for their versions.
+`tracediff.py`. Where `build/boot.img` is missing, the line of the `mkboot.sh` that makes it
+comes first. M4-04 and M8 name this tool for their versions.
 
 What it adds: after M3-11 the recorded file of an own line is, byte for byte, the file
 `regen.sh --check --only own/` has the EXE play, so for those lines the DOS half repeats that
@@ -4163,6 +4164,57 @@ its head `e2666a6`:
 - The command by the author, twice (read by the coordinator in the author's two logs):
   exit 0 in 103 seconds each, `dos: 600 tics in 57s`, `port: identical: 600 tics`,
   `identical: 600 tics`.
+
+**Seen by the coordinator before its review**, 2026-12-20, on the head `e2666a6`: one
+sentence of the tool's head comment is false at a moment it names, and the issue had left
+the words to the author. It gives them now. No line of code changes.
+
+The comment said: "HUP, INT or TERM makes it exit 1: at once while a step runs, once it has
+ended while mkboot.sh or tracediff.py runs." The traps are set after `mktemp -d`, and
+`mkboot.sh` runs before it. 18 runs of the tool with stand-ins for `mkboot.sh` and for
+`python3` (no emulator, no game file), one signal each, sent to the shell once the stand-in
+of that moment sleeps, under bash (`/bin/sh`) and under dash:
+
+| Moment | Shell | HUP | INT | TERM |
+|---|---|---|---|---|
+| `mkboot.sh` runs | bash | dies of it | exit 0, the whole run made | dies of it |
+| `mkboot.sh` runs | dash | dies of it | dies of it | dies of it |
+| the step `record` runs | both | exit 1 at once | exit 1 at once | exit 1 at once |
+| `tracediff.py` runs | both | exit 1 once it ended | exit 1 once it ended | exit 1 once it ended |
+
+`TMPDIR` was empty after each. Where the shell died, the stand-in of `mkboot.sh` ran on.
+
+The head comment of `tools/oracle/roundtrip.sh`, word for word, its lines broken as the file
+needs, a line of `#` alone between the two paragraphs:
+
+"roundtrip.sh VERSION NAME: the port records the script of the own line NAME of
+tests/corpus.txt (tools/trace/record.py), the DOS EXE plays that file (dostrace.py
+--demo-file), the port plays it (port.py NAME --demo-file), and tracediff.py compares the
+DOS trace with the port's. TICS, DEMO and MAP come from the corpus line. Prints the line of
+mkboot.sh --check, one line for each of the three steps, the last its tool printed, then
+what tracediff.py prints. Makes build/boot.img with mkboot.sh when it is missing, which
+prints a line of its own first."
+
+"Exit 0 when the two traces are identical and each step succeeds; 1 when they differ or a
+step fails, port.py failing also where the port's trace is not tests/traces/NAME.trace; 2
+with one line on stderr for a usage error, a VERSION other than 1.5, a NAME that is no own
+line of the corpus, DN3D_GAMEFILES not set or empty, or build/duke3d missing. The recorded
+demo, the traces and the files of the steps are made in a directory of mktemp -d, which is
+TMPDIR for the steps. The traps are set once that directory is made. From then on an exit
+sends TERM to the step that runs, waits for it and removes the directory, and HUP, INT or
+TERM makes the tool exit 1: at once while a step runs, once it has ended while tracediff.py
+runs. Before the traps are set (the checks, mkboot.sh, mktemp) a signal acts as the shell's
+default; during the removal at exit it is ignored. In the commands next to either edge the
+directory can stay. A signal ignored when the shell starts stays ignored."
+
+The first sentence of the head comment of `tools/oracle/roundtrip_test.sh`, word for word:
+"roundtrip_test.sh: tools/oracle/roundtrip.sh refuses what it cannot run, and a run sent HUP
+while its emulator runs leaves nothing."
+
+The limit "the directory can stay" is given by kind: between `mktemp -d` and the two
+`trap` lines, and between the start of the `EXIT` trap and its first command, a signal
+finds no trap or the trap that exits. A run that shows it is a note. The answer changes the
+two comments and nothing else.
 
 ## M3-24 The console questions of loadefs
 
