@@ -1,2 +1,20 @@
 c710b81bc7ff5e37 bug EXE 1.5 0x49914: krand calls of tracers in the EXE's order
 70ff5f7e43abb361 bug EXE 1.5 0x501ef, 0x50202: krand calls of dead_flag in the EXE's order
+5ce61dcedd41fa9a platform RECON: PLAYER.C:2521-2523: BUTTON of MACT read through ACTION of G/control.c
+389e8c904bb32b4b platform RECON: PLAYER.C:2526: BUTTON of MACT read through ACTION of G/control.c
+76ab572e38cd7b4d platform RECON: PLAYER.C:2542-2554: BUTTON of MACT read through ACTION of G/control.c
+dcb47febeae06edc platform RECON: PLAYER.C:2557-2583: BUTTON of MACT read through ACTION of G/control.c
+7517bb22564880c6 platform RECON: PLAYER.C:2587-2594: BUTTON of MACT read through ACTION of G/control.c
+9cf8fb6149b649cd platform RECON: PLAYER.C:2596: BUTTON of MACT read through ACTION of G/control.c
+fe46cae302c8f79e platform RECON: PLAYER.C:2598-2599: BUTTON of MACT read through ACTION of G/control.c
+d8e1d44f4ce64968 platform RECON: PLAYER.C:2601-2604: BUTTON of MACT read through ACTION of G/control.c
+a76a5e80317a7696 platform RECON: PLAYER.C:2606-2607: BUTTON of MACT read through ACTION of G/control.c
+33e91a33992ff806 platform RECON: PLAYER.C:2612-2614: BUTTON of MACT read through ACTION of G/control.c
+21a1a2019d4fd6a2 platform RECON: PLAYER.C:2639-2643: BUTTON of MACT read through ACTION of G/control.c
+2f9f3462306ceaf7 platform RECON: PLAYER.C:2646-2647: BUTTON of MACT read through ACTION of G/control.c
+c3e9a559365706d2 platform RECON: PLAYER.C:2653-2654: BUTTON of MACT read through ACTION of G/control.c
+f28d4a7d6b0a245a platform RECON: PLAYER.C:2665-2666: BUTTON of MACT read through ACTION of G/control.c
+2f26037cdf69467b platform RECON: PLAYER.C:2682-2693: BUTTON of MACT read through ACTION of G/control.c
+989f62900a28fdc9 type RECON: PLAYER.C:6183: the return type the source leaves to implicit int
+7d2f2086109e67ac type RECON: PLAYER.C:3240: %ld of a 32-bit value printed %d
+102ee66a77f34279 type RECON: PLAYER.C:3245: %ld of a 32-bit value printed %d
