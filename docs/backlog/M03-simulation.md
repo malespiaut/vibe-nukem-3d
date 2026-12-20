@@ -4038,7 +4038,8 @@ source bring, where the issue names the file and the counts: `actors.c` 234 befo
 248 after: 12 unused variables (`a`, `k` twice, `l`, `nextk` twice, `q`, `tempsect`,
 `x1` twice, `y1` twice) and 2 `-Wpointer-sign` (the `sprintf` and `gameexit` of row 7). The
 pull request shows the tool's output and exit status as they are and does not call the check
-passed. No other file's count rises and no function becomes longer than it is.
+passed. No other file's count rises, and the count of long functions stays 123: of the
+functions that are over the limit already two grow and one shrinks ("Settled").
 
 **Tested by the acceptance command**, each thing singly and what then fails (the coordinator's
 trial; "the list" is the first `grep` of the command, which fails when it prints a line):
@@ -4100,6 +4101,14 @@ patch applies. The counts of tests are the tree's: M5-02, in work, adds three.
   --check` and ran `--print` after the change alone; the 14 warnings that come are named from
   the compiler's output on both trees.
 - `master` moved to `77e2d78` after the author started, in `docs/backlog/` alone.
+- "The warnings" said that no function becomes longer than it is. That was false as written
+  and is corrected there (found when the author of M3-16 reported the same sentence of that
+  issue): `ifhitbyweapon` has 83 lines where it had 81, `movestandables` 905 where it had 904
+  and `moveexplosions` 530 where it had 531 (`baseline.py --print` on `591bf51` and on
+  `65af17d`, the coordinator's runs): the two braces the source has in `ifhitbyweapon`, the
+  store of `l` on a line of its own in `movestandables`, and the `case` this text takes out
+  of `moveexplosions`. What AGENTS.md section 9 and `baseline.py` hold is the number of long
+  functions: 123 on both. The pull request's text says the same of that number.
 
 ## M3-15 Converge player.c
 
