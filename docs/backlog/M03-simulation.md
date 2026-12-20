@@ -3914,6 +3914,24 @@ coordinator on the author's head `4b8db97`, GCC 16.2.1.
   stays on the commit the branch was made from; `baseline.py --check`, `style.py --check`
   and `covered.py` take the merge base of the head.
 
+**Settled after the merge of pull request 227**, 2026-12-20, on the author's head `def48ab`.
+
+- The head is `4bddfd4` merged with `origin/master` at `cc86199`. git could not merge one
+  file by itself, `tools/check/converge.json`; the head has what `--count` writes there:
+  `actors.c` 18, `gamedef.c` 6, `global.c` 37, `player.c` 65, `premap.c` 61, `sector.c` 40. No
+  other file of the head differs from the tree `git merge-tree --write-tree` writes of the
+  two (the coordinator's check). The merge changed none of `gamedef.c`, `global.c`, `game.c`,
+  `script_word.c` and the allowlist.
+- Item 3 of "The change": the declaration with `loadfromgrouponly` is line 572 of
+  `Game/src/duke3d.h` on that head (577 before: five lines fewer stand above it since pull
+  request 227); `Game/src/global.c:128` is as said.
+- The command ends with `100% tests passed out of 170`: pull request 222 added one test. By
+  the author twice on `def48ab`: exit 0 in 252 and 191 seconds, each with `converge.py: the
+  counts of tools/check/converge.json hold` and `equal: 20 tables` (read by the coordinator
+  in the author's two logs). `licences.py` counts 365 files there.
+- `baseline.py --check`, `style.py --check` and `covered.py` take `cc86199`, the merge base
+  of that head.
+
 ## M3-18 Converge premap.c and global.c
 
 - Kind: fix
