@@ -4443,6 +4443,27 @@ other agents running, the game files at `$DN3D_GAMEFILES`.
 - macOS with retail data, as the old text said.
 - An option or a preset: not needed, see "The change".
 
+**Settled after the author's report, before its review**, 2026-12-20 (pull request 232, head
+`cf0d54d` on `2115f3f`). One row of the drafting agent's table no longer holds as written, and
+the change does not rest on it.
+
+- Row 8 (`long` for `posxv, posyv, poszv` of `player_struct`), measured on `b4fd062`: in
+  `build` the tree no longer builds with that edit. Pull request 227 (`cc86199`, after
+  `b4fd062`) added three `_Static_assert` to `Game/src/duke3d.h` (491 to 493 on `2115f3f`:
+  two offsets of `player_struct` and its size, 920), and a `long` of 8 bytes moves all three;
+  seen by the author, and the lines read by the coordinator. In `build-mingw`, where `long` has
+  4 bytes, `port.py own/walk` stays identical, as the row says.
+- So the first sentence of "Not tested by it" stands for row 7 in both builds and for row 8
+  in `build-mingw`; in `build` the compiler now stops row 8. A `long` in a struct that has no
+  such assertion is still not seen.
+- The author's two runs of the command on `cf0d54d`: exit 0 in 773 and 652 seconds, the five
+  summaries as "Measured by the coordinator" gives them (1, 1, 172, 172, 164). One earlier
+  try stopped at SDL3's configure after 5 seconds, while other checks of the author shared
+  its `TMPDIR`; the pull request says so.
+- The branch holds no merge of `origin/master`, which has gained pull request 226 (files of
+  `tools/trace/` and `tools/oracle/`) since: the tests under Wine were not run with them by
+  the author. `merged` of the review has both.
+
 ## M3-22 SE 21 holds no pointer in 32 bits
 
 - Kind: refactor
