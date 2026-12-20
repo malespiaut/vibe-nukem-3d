@@ -612,6 +612,14 @@ def self_test_late(root):
     write(root, "t.c", "int z;\n" + function)
     expect("brace in a literal", counts(root), {"t.c": 0})
 
+    # --count writes an empty line between two counts.
+    write(root, TABLE, "t.c ref/T.C\nu.c ref/T.C\n")
+    write(root, "u.c", "int z;\n")
+    expect("--count of two rows", run(root, "--count"), 0)
+    with open(os.path.join(root, COUNTS), encoding="utf-8") as f:
+        expect("converge.json of two rows", f.read(), '{\n "t.c": 0,\n\n "u.c": 1\n}\n')
+    write(root, TABLE, "t.c ref/T.C\n")
+
     # A --count that ends with exit 2 leaves converge.json as it was.
     write(root, COUNTS, "kept\n")
     os.remove(os.path.join(root, "ref/T.C"))
