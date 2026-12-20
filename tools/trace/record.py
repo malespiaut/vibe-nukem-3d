@@ -55,7 +55,8 @@ POLL_S = 0.05
 DEMO_FILE = "demo1.dmo"  # RECON: GAME.C:8571
 INPUT_FILE = "input.bin"
 NAME_MAX = 10  # the port keeps 10 characters of the name
-# The values the port records for these fields, whatever the script says.
+# The values the port records for these fields, save respawn_monsters, which it records as 1
+# where the skill modulo 5 is 4 (G/game.c:7417-7419). A script must have these values.
 PORT_FIELDS = {"ffire": 1, "coop": 0, "monsters_off": 0, "respawn_monsters": 0,
                "respawn_items": 0, "respawn_inventory": 0, "playerai": 0}
 STOP_SIGNALS = tuple(getattr(signal, n) for n in ("SIGTERM", "SIGHUP", "SIGINT")
@@ -64,7 +65,8 @@ stopped = []
 
 
 class Failed(Exception):
-    """The port gave no file, or not the same one: exit 1 with str() on stderr."""
+    """Raised by record where the port runs past TIMEOUT_S, exits with a status other than 0 or
+    leaves no demo1.dmo. main then exits 1, with its text on stderr unless a signal came."""
 
 
 def on_signal(signum, frame):
@@ -116,7 +118,8 @@ def read_script(path):
 
 def check_name(path, name):
     """A usage error for a name the port does not record as it stands (G/game.c, the copy of
-    myname into ud.user_name: upper case, 10 characters; XDUKE without PlayerName)."""
+    myname into ud.user_name: upper case, 10 characters; myname is XDUKE, G/global.c, where
+    the configuration has no PlayerName)."""
     if name is None:
         usage_error("%s: no name: the port records XDUKE" % path)
     if name != name.upper():
@@ -153,7 +156,7 @@ def prepare(install, fields, runs, tmp):
 
 
 def record(exe, install, fields, runs, tmp):
-    """The bytes of the file the port recorded in tmp; Failed when it gave none.
+    """The bytes of the file the port recorded in tmp, or Failed.
 
     None without starting the port when a signal came before; a signal while it runs stops it.
     """
