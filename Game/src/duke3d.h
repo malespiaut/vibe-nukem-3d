@@ -330,6 +330,7 @@ typedef struct
     short fvel, svel;
     uint32_t bits;
 } input;
+_Static_assert(sizeof(input) == 10, "input: one record of a demo is 10 bytes");
 
 #pragma pack(pop)
 
@@ -485,6 +486,11 @@ struct player_struct
 
 	uint8_t  fakeplayer;
 };
+
+// EXE 1.5 player record (tools/trace/psfields.py): rotscrnang at 798, scream_voice at 828.
+_Static_assert(offsetof(struct player_struct, rotscrnang) == 798, "player_struct offset");
+_Static_assert(offsetof(struct player_struct, scream_voice) == 828, "player_struct offset");
+_Static_assert(sizeof(struct player_struct) == 920, "player_struct size: LP64 and LLP64");
 
 extern uint8_t  tempbuf[2048];
 extern uint8_t packbuf[576];
