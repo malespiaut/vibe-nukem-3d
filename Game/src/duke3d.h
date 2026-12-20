@@ -569,7 +569,7 @@ extern short screenpeek;
 extern int current_menu;
 extern int32_t tempwallptr,animatecnt;
 extern int32_t lockclock;
-extern uint8_t  display_mirror,rtsplaying;
+extern uint8_t  display_mirror,loadfromgrouponly,rtsplaying;
 
 extern int32_t movefifoend[MAXPLAYERS];
 extern int32_t ototalclock;

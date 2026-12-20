@@ -1,7 +1,7 @@
 {
  "Game/src/actors.c": 18,
- "Game/src/gamedef.c": 76,
- "Game/src/global.c": 38,
+ "Game/src/gamedef.c": 6,
+ "Game/src/global.c": 37,
  "Game/src/player.c": 65,
  "Game/src/premap.c": 61,
  "Game/src/sector.c": 40

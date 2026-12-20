@@ -282,11 +282,11 @@ extern int32_t transword(void );
 //#line "gamedef.c" 342
 extern void transnum(void );
 //#line "gamedef.c" 402
-extern uint8_t  parsecommand(int readfromGRP );
+extern uint8_t  parsecommand(void);
 //#line "gamedef.c" 1227
-extern void passone(int readfromGRP);
+extern void passone(void);
 //#line "gamedef.c" 1239
-extern void loadefs(char  *fn,char  *mptr, int readfromGRP);
+extern void loadefs(char  *fn,char  *mptr);
 //#line "gamedef.c" 1342
 extern uint8_t  dodge(spritetype *s);
 //#line "gamedef.c" 1374
@@ -551,6 +551,8 @@ extern short ssp(short i,uint32_t cliptype);
 extern void insertspriteq(short i);
 //#line "actors.c" 666
 extern void lotsofmoney(spritetype *s,short n);
+extern void lotsofmail(spritetype *s,short n);
+extern void lotsofpaper(spritetype *s,short n);
 //#line "actors.c" 676
 extern void guts(spritetype *s,short gtype,short n,short p);
 //#line "actors.c" 718
