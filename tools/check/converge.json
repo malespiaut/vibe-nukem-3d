@@ -1,13 +1,13 @@
 {
- "Game/src/actors.c": 17,
+ "Game/src/actors.c": 14,
 
- "Game/src/gamedef.c": 6,
+ "Game/src/gamedef.c": 5,
 
  "Game/src/global.c": 37,
 
- "Game/src/player.c": 65,
+ "Game/src/player.c": 58,
 
  "Game/src/premap.c": 61,
 
- "Game/src/sector.c": 39
+ "Game/src/sector.c": 14
 }

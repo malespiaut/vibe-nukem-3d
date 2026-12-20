@@ -2319,9 +2319,9 @@ void operatefta(void)
          gametext(320>>1,k,fta_quotes[ps[screenpeek].ftq],0,2+8+16+1+32);
 }
 
-void FTA(short q,struct player_struct *p, int mode)
+void FTA(short q,struct player_struct *p)
 {
-    if( ud.fta_on == 1 || mode)
+    if( ud.fta_on == 1)
     {
         if( p->fta > 0 && q != 115 && q != 116 )
             if( p->ftq == 115 || p->ftq == 116 ) return;
@@ -6216,7 +6216,7 @@ void cheats(void)
                             sprite[ps[myconnectindex].i].pal =
                                 ps[myconnectindex].palookup;
 
-                            FTA(17,&ps[myconnectindex],1);
+                            FTA(17,&ps[myconnectindex]);
                         }
                         else // set off
                         {
@@ -6224,7 +6224,7 @@ void cheats(void)
                             sprite[ps[myconnectindex].i].extra = max_player_health;
                             hittype[ps[myconnectindex].i].extra = -1;
                             ps[myconnectindex].last_extra = max_player_health;
-                            FTA(18,&ps[myconnectindex],1);
+                            FTA(18,&ps[myconnectindex]);
                         }
 
                         sprite[ps[myconnectindex].i].extra = max_player_health;
@@ -6261,7 +6261,7 @@ void cheats(void)
                         ps[myconnectindex].firstaid_amount =         max_player_health;
 
                         ps[myconnectindex].got_access =              7;
-                        FTA(5,&ps[myconnectindex],1);
+                        FTA(5,&ps[myconnectindex]);
                         ps[myconnectindex].cheat_phase = 0;
 
                         ps[myconnectindex].cheat_phase = 0;
@@ -6370,13 +6370,13 @@ void cheats(void)
                             cameradist = 0;
                             cameraclock = totalclock;
                         }
-                        // FTA(22,&ps[myconnectindex],1);
+                        FTA(22,&ps[myconnectindex]);
                         ps[myconnectindex].cheat_phase = 0;
                         KB_FlushKeyboardQueue();
                         return;
 
                     case 5: // time
-                        // FTA(21,&ps[myconnectindex]);
+                        FTA(21,&ps[myconnectindex]);
                         ps[myconnectindex].cheat_phase = 0;
                         KB_FlushKeyboardQueue();
                         return;
@@ -6395,7 +6395,7 @@ void cheats(void)
                         }
                         operateforcefields(ps[myconnectindex].i,-1);
 
-                        FTA(100,&ps[myconnectindex],1);
+                        FTA(100,&ps[myconnectindex]);
                         ps[myconnectindex].cheat_phase = 0;
                         KB_FlushKeyboardQueue();
                         return;
@@ -6417,7 +6417,7 @@ void cheats(void)
 
                         ps[myconnectindex].firstaid_amount =         max_player_health;
                         ps[myconnectindex].got_access =              7;
-                        FTA(5,&ps[myconnectindex],1);
+                        FTA(5,&ps[myconnectindex]);
                         ps[myconnectindex].cheat_phase = 0;
                         KB_FlushKeyboardQueue();
                         return;
@@ -6430,7 +6430,7 @@ void cheats(void)
                         return;
 
                     case 11: // beta
-                        FTA(105,&ps[myconnectindex],1);
+                        FTA(105,&ps[myconnectindex]);
                         KB_ClearKeyDown(sc_H);
                         ps[myconnectindex].cheat_phase = 0;
                         KB_FlushKeyboardQueue();
@@ -6440,7 +6440,7 @@ void cheats(void)
                         ps[myconnectindex].steroids_amount = 399;
                         ps[myconnectindex].heat_amount = 1200;
                         ps[myconnectindex].cheat_phase = 0;
-                        FTA(37,&ps[myconnectindex],1);
+                        FTA(37,&ps[myconnectindex]);
                         KB_FlushKeyboardQueue();
                         return;
 
@@ -6465,7 +6465,7 @@ void cheats(void)
                         return;
 
                     case 16: // todd
-                        FTA(99,&ps[myconnectindex],1);
+                        FTA(99,&ps[myconnectindex]);
                         ps[myconnectindex].cheat_phase = 0;
                         KB_FlushKeyboardQueue();
                         return;
@@ -6478,7 +6478,7 @@ void cheats(void)
                                 show2dsector[i] = 255;
                             for(i=0;i<(MAXWALLS>>3);i++)
                                 show2dwall[i] = 255;
-                            FTA(111,&ps[myconnectindex],1);
+                            FTA(111,&ps[myconnectindex]);
                         }
                         else
                         {
@@ -6486,14 +6486,14 @@ void cheats(void)
                                 show2dsector[i] = 0;
                             for(i=0;i<(MAXWALLS>>3);i++)
                                 show2dwall[i] = 0;
-                            FTA(1,&ps[myconnectindex],1);
+                            FTA(1,&ps[myconnectindex]);
                         }
                         ps[myconnectindex].cheat_phase = 0;
                         KB_FlushKeyboardQueue();
                         return;
 
                     case 19: // allen
-                        FTA(79,&ps[myconnectindex],1);
+                        FTA(79,&ps[myconnectindex]);
                         ps[myconnectindex].cheat_phase = 0;
                         KB_ClearKeyDown(sc_N);
                         return;
@@ -6502,7 +6502,7 @@ void cheats(void)
                         ud.clipping = 1-ud.clipping;
                         KB_FlushKeyboardQueue();
                         ps[myconnectindex].cheat_phase = 0;
-                        FTA(112+ud.clipping,&ps[myconnectindex],1);
+                        FTA(112+ud.clipping,&ps[myconnectindex]);
                         return;
 
 					case 21: // weapons
@@ -6519,7 +6519,7 @@ void cheats(void)
 
                         KB_FlushKeyboardQueue();
                         ps[myconnectindex].cheat_phase = 0;
-                        FTA(119,&ps[myconnectindex],1);
+                        FTA(119,&ps[myconnectindex]);
                         return;
 
                     case 22: // inventory
@@ -6533,7 +6533,7 @@ void cheats(void)
                         ps[myconnectindex].holoduke_amount =         2400;
                         ps[myconnectindex].jetpack_amount =          1600;
                         ps[myconnectindex].firstaid_amount =         max_player_health;
-                        FTA(120,&ps[myconnectindex],1);
+                        FTA(120,&ps[myconnectindex]);
                         ps[myconnectindex].cheat_phase = 0;
                         return;
 
@@ -6541,7 +6541,7 @@ void cheats(void)
                         ps[myconnectindex].got_access =              7;
                         KB_FlushKeyboardQueue();
                         ps[myconnectindex].cheat_phase = 0;
-                        FTA(121,&ps[myconnectindex],1);
+                        FTA(121,&ps[myconnectindex]);
                         return;
 
                     case 24: // debug
@@ -6568,7 +6568,7 @@ void cheats(void)
             {
                 if(ud.player_skill == 4)
                 {
-                    FTA(22,&ps[myconnectindex],1);
+                    FTA(22,&ps[myconnectindex]);
                     ps[myconnectindex].cheat_phase = 0;
                 }
                 else
@@ -6673,14 +6673,14 @@ void nonsharedkeys(void)
     {
         CONTROL_ClearAction(gamefunc_Show_Opponents_Weapon);
         ud.showweapons = 1-ud.showweapons;
-        FTA(82-ud.showweapons,&ps[screenpeek],1);
+        FTA(82-ud.showweapons,&ps[screenpeek]);
     }
 
     if( ACTION(gamefunc_Toggle_Crosshair) )
     {
         CONTROL_ClearAction(gamefunc_Toggle_Crosshair);
         ud.crosshair = 1-ud.crosshair;
-        FTA(21-ud.crosshair,&ps[screenpeek],1);
+        FTA(21-ud.crosshair,&ps[screenpeek]);
     }
 
     if(ud.overhead_on && ACTION(gamefunc_Map_Follow_Mode) )
@@ -6693,7 +6693,7 @@ void nonsharedkeys(void)
             ud.foly = ps[screenpeek].oposy;
             ud.fola = ps[screenpeek].oang;
         }
-        FTA(83+ud.scrollmode,&ps[myconnectindex],1);
+        FTA(83+ud.scrollmode,&ps[myconnectindex]);
     }
 
     if( SHIFTS_IS_PRESSED || ALT_IS_PRESSED )
@@ -6737,7 +6737,7 @@ void nonsharedkeys(void)
 					MUSIC_StopSong(); // FIX_00074: Shift f5 doesn't change hi-res tunes, but only midi tunes.
                     playmusic(&music_fn[0][music_select][0]);
                     strcpy(&fta_quotes[26][0],text);
-                    FTA(26,&ps[myconnectindex],1);
+                    FTA(26,&ps[myconnectindex]);
                     return;
                 }
 
@@ -6840,7 +6840,7 @@ void nonsharedkeys(void)
                 FAKE_F2:
                 if(sprite[ps[myconnectindex].i].extra <= 0)
                 {
-                    FTA(118,&ps[myconnectindex],1);
+                    FTA(118,&ps[myconnectindex]);
                     return;
                 }
                 cmenu(350);
@@ -6913,7 +6913,7 @@ void nonsharedkeys(void)
 
             if(sprite[ps[myconnectindex].i].extra <= 0)
             {
-                FTA(118,&ps[myconnectindex],1);
+                FTA(118,&ps[myconnectindex]);
                 return;
             }
             screencapt = 1;
@@ -6949,7 +6949,7 @@ void nonsharedkeys(void)
                 cameradist = 0;
                 cameraclock = totalclock;
             }
-            FTA(109+ps[myconnectindex].over_shoulder_on,&ps[myconnectindex],1);
+            FTA(109+ps[myconnectindex].over_shoulder_on,&ps[myconnectindex]);
         }
 
         if( KB_KeyPressed( sc_F5 ) && MusicDevice != NumSoundCards )
@@ -6958,7 +6958,7 @@ void nonsharedkeys(void)
             strcpy(text,&music_fn[0][music_select][0]);
             strcat(text,".  USE SHIFT-F5 TO CHANGE.");
             strcpy(fta_quotes[26],text);
-            FTA(26,&ps[myconnectindex],1);
+            FTA(26,&ps[myconnectindex]);
 
         }
 
@@ -6966,7 +6966,13 @@ void nonsharedkeys(void)
         {
             KB_ClearKeyDown( sc_F8 );
             ud.fta_on = !ud.fta_on;
-            FTA(24-ud.fta_on,&ps[myconnectindex],1);
+            if(ud.fta_on) FTA(23,&ps[myconnectindex]);
+            else
+            {
+                ud.fta_on = 1;
+                FTA(24,&ps[myconnectindex]);
+                ud.fta_on = 0;
+            }
         }
 
         if(KB_KeyPressed( sc_F9 ) && (ps[myconnectindex].gm&MODE_GAME) )
@@ -7033,7 +7039,7 @@ void nonsharedkeys(void)
     {
         CONTROL_ClearAction(gamefunc_AutoRun);
         ud.auto_run = 1-ud.auto_run;
-        FTA(85+ud.auto_run,&ps[myconnectindex],1);
+        FTA(85+ud.auto_run,&ps[myconnectindex]);
     }
 
     if( ACTION(gamefunc_Map) )
@@ -7067,8 +7073,8 @@ void nonsharedkeys(void)
             ud.brightness = 56;
 
         setbrightness(ud.brightness>>2,&ps[myconnectindex].palette[0]);
-        if(ud.brightness < 40) FTA( 29 + (ud.brightness>>3) ,&ps[myconnectindex],1);
-        else if(ud.brightness < 80) FTA( 96 + (ud.brightness>>3) - 5,&ps[myconnectindex],1);
+        if(ud.brightness < 40) FTA( 29 + (ud.brightness>>3) ,&ps[myconnectindex]);
+        else if(ud.brightness < 80) FTA( 96 + (ud.brightness>>3) - 5,&ps[myconnectindex]);
     }
 }
 
@@ -9395,12 +9401,12 @@ uint8_t  domovethings(void)
             {
                 strcpy(fta_quotes[122],&ud.user_name[multiwho][0]);
                 strcat(fta_quotes[122]," SAVED A MULTIPLAYER GAME");
-                FTA(122,&ps[myconnectindex],1);
+                FTA(122,&ps[myconnectindex]);
             }
             else
             {
                 strcpy(fta_quotes[122],"MULTIPLAYER GAME SAVED");
-                FTA(122,&ps[myconnectindex],1);
+                FTA(122,&ps[myconnectindex]);
             }
             break;
         }
@@ -9418,12 +9424,12 @@ uint8_t  domovethings(void)
                 {
                     strcpy(fta_quotes[122],&ud.user_name[multiwho][0]);
                     strcat(fta_quotes[122]," LOADED A MULTIPLAYER GAME");
-                    FTA(122,&ps[myconnectindex],1);
+                    FTA(122,&ps[myconnectindex]);
                 }
                 else
                 {
                     strcpy(fta_quotes[122],"MULTIPLAYER GAME LOADED");
-                    FTA(122,&ps[myconnectindex],1);
+                    FTA(122,&ps[myconnectindex]);
                 }
                 return 1;
             }
@@ -10569,7 +10575,7 @@ void takescreenshot(void)
 	else
 		sprintf(fta_quotes[103],"CAN'T WRITE FILE!");
 
-	FTA(103,&ps[screenpeek],1);
+	FTA(103,&ps[screenpeek]);
 
 }
 

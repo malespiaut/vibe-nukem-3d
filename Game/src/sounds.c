@@ -276,7 +276,7 @@ uint8_t  loadsound(uint16_t num)
     if(fp == -1)
     {
         sprintf(&fta_quotes[113][0],"Sound %s(#%d) not found.",sounds[num],num);
-        FTA(113,&ps[myconnectindex],1);
+        FTA(113,&ps[myconnectindex]);
         return 0;
     }
 
