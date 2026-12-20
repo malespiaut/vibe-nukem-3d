@@ -844,11 +844,12 @@ once; a second signal; KILL; macOS and Windows.
 - Runs on: data
 
 Goal: a caller that exports `DN3D_KEEP_TRACES` and runs the tests of `tools/trace/` gets no
-line of a stand-in in its DIR, and one case in each of the two test files that start
-`port.py` shows it.
+line of a stand-in in its DIR, and one case in each of the two test files whose tests
+run `port.py` shows it.
 
-Seen by the two reviews of pull request 215 (M11-13). `tools/trace/test_status.py` hands the
-environment on to the `port.py` that `status.py` starts. `tools/trace/test_port.py` takes
+Seen by the two reviews of pull request 215 (M11-13). `tools/trace/test_status.py` hands its
+environment on to `status.py`, which runs `main` of `port.py` in its own process
+(`tools/trace/status.py:104`). `tools/trace/test_port.py`, which starts `port.py`, takes
 the variable out (the `pop` in `start`), and no case shows that: with its two lines out
 the cases pass. A `ctest` over the label `unit` and the trace labels under the variable
 would keep a stand-in's lines under the name of a replay.
@@ -863,11 +864,11 @@ would keep a stand-in's lines under the name of a replay.
   directory.
 - `tools/trace/test_port.py`: a case `test_keep_exported`: `start` is called with no `keep`
   while `os.environ` holds the variable, naming a directory in the test's `cwd`
-  (`unittest.mock.patch.dict`); the play ends with status 0 and no such directory. No
-  other line of the file changes.
+  (`unittest.mock.patch.dict`); the play ends with status 0 and no such directory. The
+  file gains the line `from unittest import mock` for it; no line it had changes.
 
-**By the coordinator**, 2026-12-20, a trial on `1046fa3`, `TMPDIR` its own and the variable
-not set unless said:
+**By the coordinator**, 2026-12-20, a trial on `1046fa3`, `TMPDIR` its own, `DN3D_GAMEFILES`
+not set, and the variable not set unless said:
 
 - On the tree as it is, `python3 -B tools/trace/test_status.py Status.test_keep_exported`
   and the same of `test_port.py Port`: status 1 each, `AttributeError: type object 'Status'
@@ -888,10 +889,21 @@ not set unless said:
 | `run_status` gives `self.env` as it is | `Status.test_keep_exported`: `a stand-in's lines were kept` |
 | the `pop` of `start` taken out of `test_port.py` | `Port.test_keep_exported`: `a stand-in's lines were kept` |
 
-**Not tested by it:** a third test that would start `port.py` with the caller's environment
+**Not tested by it:** a third test that would run `port.py` with the caller's environment
 (the run over all of `tools/trace/` with the variable exported is the coordinator's, not
 the command's); the tests of `tools/oracle/` and `tools/frame/`, which start no
 `tools/trace/port.py` today (`tools/frame/test_selfframes.py` writes a stand-in for it).
 
 **Not here:** `tools/trace/port.py` and `status.py`; a change of what the variable does.
+
+**Settled after the author's report, before its review**, 2026-12-20. Three sentences of
+this text were corrected; the change they describe is the same.
+
+- `status.py` starts no `port.py`: it imports it and calls its `main`. The text said "the
+  `port.py` that `status.py` starts" and now says what the code does. The comment of the
+  author's case in `test_status.py` says "does not reach status.py, which runs port.py".
+- The case of `test_port.py` needs `from unittest import mock`. The text said no other line
+  of the file changes; the trial had the import too.
+- `OK (skipped=1)` is the result with `DN3D_GAMEFILES` not set, as the coordinator ran it.
+  With it set no test is skipped: `Ran 130 tests`, `OK` (the author, on its head).
 
