@@ -455,8 +455,10 @@ def counts(root):
 
 
 def do_count(root):
-    """--count: count every row, then write the counts."""
-    text = json.dumps(counts(root), indent=1, sort_keys=True) + "\n"
+    """--count: count every row, then write the counts, an empty line between two of them."""
+    # git's merge takes changes of two neighbouring lines as one conflict; with a line between
+    # them it merges both.
+    text = json.dumps(counts(root), indent=1, sort_keys=True).replace(",\n", ",\n\n") + "\n"
     with open(os.path.join(root, COUNTS), "w", encoding="utf-8") as f:
         f.write(text)
     return 0
@@ -604,13 +606,22 @@ def self_test_in(root):
 
 
 def self_test_late(root):
-    """Cases after self_test_in: braces in literals and a --count that ends with exit 2."""
+    """Cases after self_test_in: braces in literals, the empty line --count writes and a --count
+    that ends with exit 2."""
     # A brace inside a string literal does not move a statement into another unit.
     write(root, TABLE, "t.c ref/T.C\n")
     function = 'void f(void) {\n    s = " { ";\n}\n'
     write(root, "ref/T.C", function + "int z;\n")
     write(root, "t.c", "int z;\n" + function)
     expect("brace in a literal", counts(root), {"t.c": 0})
+
+    # --count writes an empty line between two counts.
+    write(root, TABLE, "t.c ref/T.C\nu.c ref/T.C\n")
+    write(root, "u.c", "int z;\n")
+    expect("--count of two rows", run(root, "--count"), 0)
+    with open(os.path.join(root, COUNTS), encoding="utf-8") as f:
+        expect("converge.json of two rows", f.read(), '{\n "t.c": 0,\n\n "u.c": 1\n}\n')
+    write(root, TABLE, "t.c ref/T.C\n")
 
     # A --count that ends with exit 2 leaves converge.json as it was.
     write(root, COUNTS, "kept\n")
