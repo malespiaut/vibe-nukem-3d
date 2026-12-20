@@ -13,3 +13,43 @@ c49e81da108bc2b5 pointer RECON: GAMEDEF.C:5494, 5649, 5707: the labels of move, 
 3bb20fe85b1d4c6e pointer RECON: GAMEDEF.C:11338: the action word at 16 bytes on: script_read
 82ce953a266f9574 pointer RECON: GAMEDEF.C:11342: the action word at 12 bytes on: script_read
 3aa7753d9e8d9371 pointer RECON: GAMEDEF.C:11344: the action words at 4 and 12 bytes on: script_read
+aa4239851b2eece4 type RECON: GAMEDEF.C:79: last_used_text, a text pointer, declared apart from the u8 flags (AGENTS.md section 7)
+50590dbc564b83ca platform RECON: GAMEDEF.C:7723: fopen through plat_fopen
+82deaf0dc772c2ed platform RECON: GAMEDEF.C:7727: fclose of fpo through plat_fclose
+2bdce0c2871e8d8e type RECON: GAMEDEF.C:8965: %ld of a 32-bit value printed %d (%hd of a short)
+2bf69103dba81d98 pointer RECON: GAMEDEF.C:9140: moveptr a 32-bit word, read by script_read (as the hunk of alterang)
+96a6246c50b87ee3 type RECON: GAMEDEF.C:9747: &j, a long *, where pushmove takes a short *: the cast of the pointer
+1be6c8c7a8bf36b4 type RECON: GAMEDEF.C:9841: %ld of a 32-bit value printed %d (%hd of a short)
+c828e6546e20d949 type RECON: GAMEDEF.C:5242: origtptr, a text pointer, declared apart from the u8 locals (AGENTS.md section 7)
+e5d038dec48000f1 type RECON: GAMEDEF.C:5268: %ld of a 32-bit value printed %d; the argument no conversion prints left out
+771e5d8a849b7a2b type RECON: GAMEDEF.C:5295, 5416, 5482, 5636, 5690: %ld of a 32-bit value printed %d (%hd of a short)
+c2ddd0036191d7bf type RECON: GAMEDEF.C:5310: %ld of a 32-bit value printed %d (%hd of a short)
+b7d91ccc31403442 type RECON: GAMEDEF.C:5335: %ld of a 32-bit value printed %d (%hd of a short)
+aab15e67a4f6e163 type RECON: GAMEDEF.C:5342: %ld of a 32-bit value printed %d (%hd of a short)
+4db0f4b7320ad581 type RECON: GAMEDEF.C:5347: %ld of a 32-bit value printed %d (%hd of a short)
+b9844ed6b02a38b3 type RECON: GAMEDEF.C:5425: %ld of a 32-bit value printed %d (%hd of a short)
+e998f8aab35d199a type RECON: GAMEDEF.C:5490: %ld of a 32-bit value printed %d (%hd of a short)
+e1fc8fdb03f0d638 platform RECON: GAMEDEF.C:5586: FixFilePath of the DOS path of an include, before kopen4load
+7a65327ec2d7a87a type RECON: GAMEDEF.C:5590: %ld of a 32-bit value printed %d (%hd of a short)
+21328a8db783d817 type RECON: GAMEDEF.C:5644: %ld of a 32-bit value printed %d (%hd of a short)
+c6dfba15f887672e type RECON: GAMEDEF.C:5699: %ld of a 32-bit value printed %d (%hd of a short)
+92bd6f2f2048a558 type RECON: GAMEDEF.C:5725: %ld of a 32-bit value printed %d (%hd of a short)
+aeb088fe48eaeaa2 type RECON: GAMEDEF.C:5731: %ld of a 32-bit value printed %d (%hd of a short)
+6c2980d450717962 type RECON: GAMEDEF.C:5853: %ld of a 32-bit value printed %d (%hd of a short)
+330e41db6c18cd2a type RECON: GAMEDEF.C:5863: %ld of a 32-bit value printed %d (%hd of a short)
+f0939870c25f6fd6 pointer RECON: GAMEDEF.C:5965, 7321: the fail location of an if and of else, a script word: script_to_word
+65a5d1d14921be3d type RECON: GAMEDEF.C:5971: %ld of a 32-bit value printed %d (%hd of a short)
+0169bb90b80bf068 type RECON: GAMEDEF.C:7335: %ld of a 32-bit value printed %d (%hd of a short)
+9f314bb7276e74c1 type RECON: GAMEDEF.C:7372: %ld of a 32-bit value printed %d (%hd of a short)
+edd555e495a84f41 type RECON: GAMEDEF.C:7395: %ld of a 32-bit value printed %d (%hd of a short)
+b2b482d9fdcfbd2f type RECON: GAMEDEF.C:7421: %ld of a 32-bit value printed %d (%hd of a short)
+2cc08af47c9062b8 type RECON: GAMEDEF.C:7453: %ld of a 32-bit value printed %d (%hd of a short)
+c3885e84882f9647 type RECON: GAMEDEF.C:7468: %ld of a 32-bit value printed %d (%hd of a short)
+47d86425a79d9e19 type RECON: GAMEDEF.C:7482: %ld of a 32-bit value printed %d (%hd of a short)
+376d98a8c221f785 type RECON: GAMEDEF.C:7496: %ld of a 32-bit value printed %d (%hd of a short)
+3b0c114385a64437 type RECON: GAMEDEF.C:7511: %ld of a 32-bit value printed %d (%hd of a short)
+34ffc40133af1f3f type RECON: GAMEDEF.C:7559: %ld of a 32-bit value printed %d (%hd of a short)
+4eb7a3fb679965f8 type RECON: GAMEDEF.C:7566: %ld of a 32-bit value printed %d (%hd of a short)
+84c3bd53d304abd1 type RECON: GAMEDEF.C:5208: %ld of a 32-bit value printed %d (%hd of a short)
+dce947c84b8a02c3 type RECON: GAMEDEF.C:5226: %ld of a 32-bit value printed %d (%hd of a short)
+f7ec34ba85e69722 type RECON: GAMEDEF.C:5168, 5170, 5172, 5174, 5176, 5177: %ld of a 32-bit value printed %d (%hd of a short)

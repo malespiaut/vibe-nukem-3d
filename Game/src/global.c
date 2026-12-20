@@ -125,7 +125,7 @@ fx_device device;
 SAMPLE Sound[ NUM_SOUNDS ];
 SOUNDOWNER SoundOwner[NUM_SOUNDS][4];
 
-uint8_t  numplayersprites,earthquaketime;
+uint8_t  numplayersprites,loadfromgrouponly,earthquaketime;
 
 int32_t fricxv,fricyv;
 struct player_orig po[MAXPLAYERS];
