@@ -3481,7 +3481,7 @@ short EGS(short whatsect,int32_t s_x,int32_t s_y,int32_t s_z,short s_pn,int8_t s
     s->pal = 0;
     s->lotag = 0;
 
-    hittype[i].picnum = sprite[s_ow].picnum;
+    hittype[i].picnum = SPRITE_AT(s_ow).picnum;
 
     hittype[i].lastvx = 0;
     hittype[i].lastvy = 0;
@@ -3494,8 +3494,8 @@ short EGS(short whatsect,int32_t s_x,int32_t s_y,int32_t s_z,short s_pn,int8_t s
     hittype[i].movflag = 0;
     hittype[i].tempang = 0;
     hittype[i].dispicnum = 0;
-    hittype[i].floorz = hittype[s_ow].floorz;
-    hittype[i].ceilingz = hittype[s_ow].ceilingz;
+    hittype[i].floorz = s_ow == -1 ? HITTYPE_M1_FLOORZ : hittype[s_ow].floorz;
+    hittype[i].ceilingz = s_ow == -1 ? HITTYPE_M1_CEILINGZ : hittype[s_ow].ceilingz;
 
     T1=T3=T4=T6=0;
     if( actorscrptr[s_pn] )
@@ -4395,10 +4395,10 @@ short spawn( short j, short pn )
                 break;
 
             case WATERDRIP:
-                if((j >= 0 && sprite[j].statnum == 10) || sprite[j].statnum == 1)
+                if((j >= 0 && sprite[j].statnum == 10) || SPRITE_AT(j).statnum == 1)
                 {
                     sp->shade = 32;
-                    if(sprite[j].pal != 1)
+                    if(SPRITE_AT(j).pal != 1)
                     {
                         sp->pal = 2;
                         sp->z -= (18<<8);
