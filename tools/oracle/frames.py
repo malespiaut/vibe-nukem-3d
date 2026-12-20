@@ -17,10 +17,11 @@ At the entry of tic TIC, tools/oracle/dostrace.py takes the frame in five steps:
 4. state of the C library rand() = 1, then the second redraw to the call of nextpage() and its
    return; the first redraw settled `visibility`;
 5. read the 64000 bytes at 0xa0000 and the DAC; unmask the interrupt.
-Steps 1, 2 and 4 write guest memory: the clock, `lastvisinc`, the state of `rand()`.
-domovethings() reads the clock (RECON: PLAYER.C:1343, 2904, 6386, 6581) and, in the bots' input,
-the C library rand(); no column of the trace shows either, so the trace of a run that takes
-frames is compared with the committed one, which tools/oracle/regen.py checks.
+Steps 1, 2 and 4 write guest memory: the clock, `lastvisinc`, the state of `rand()`. domovethings()
+reads the clock (RECON: PLAYER.C:2904) and the C library rand() (RECON: PLAYER.C:2908), both in
+doincrements(), which it reaches through processinput() (RECON: GAME.C:9447, PLAYER.C:4283); no
+column of the trace shows either, so the trace of a run that takes frames is compared with the
+committed one, which tools/oracle/regen.py checks.
 """
 import re
 import struct
