@@ -8,7 +8,7 @@
 # no build/duke3d: each must exit 2 with one line on stderr that names the reason, nothing on
 # stdout and its TMPDIR empty. The signal runs the tool of this tree on own/walk, with
 # $DN3D_GAMEFILES and build/duke3d: once the emulator's file ram is under its TMPDIR, at most
-# 240 seconds after the start, it is sent HUP, and must exit with a status other than 0, leave
+# 240 seconds after the start, it is sent HUP, and must exit 1, the status of its trap, leave
 # its TMPDIR empty and leave no process whose command line names that directory.
 #
 # Exit status: 0 every case ok, 1 a case failed, 2 no temporary directory or no copy made.
@@ -109,7 +109,7 @@ done
 kill -HUP "$pid" 2> /dev/null
 status=0
 wait "$pid" || status=$?
-[ "$status" -ne 0 ] || seen="$seen exit 0 after HUP;"
+[ "$status" -eq 1 ] || seen="$seen exit $status after HUP, want 1;"
 [ -z "$(ls -A "$run")" ] || seen="$seen its TMPDIR not empty: $(ls -A "$run");"
 left=$(ps -eo pid=,args= | MARK=$run/ awk 'index($0, ENVIRON["MARK"]) { printf " %s", $1 }')
 [ -z "$left" ] || seen="$seen processes left:$left;"
