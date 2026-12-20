@@ -462,10 +462,12 @@ fi
 if ! cmp -s "$tmp/up.cfg" "$tree/tools/oracle/duke3d.cfg"; then
     seen="$seen; own/t without t.cfg: --cfg is not tools/oracle/duke3d.cfg"
 fi
+written=$seen
 printf 'Messages = 0\n' >"$tree/tests/demos/t.cfg" || exit 2
 rm -f "$tmp/up.cfg"
 start --only own/t
 finish 0
+seen="$written$seen"
 if ! cmp -s "$tmp/up.cfg" "$tree/tests/demos/t.cfg"; then
     seen="$seen; own/t with t.cfg: --cfg is not tests/demos/t.cfg"
 fi
