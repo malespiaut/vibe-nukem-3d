@@ -752,6 +752,25 @@ Settled after the author's report, before the review of pull request 215:
 - `tools/trace/test_status.py` hands an exported `DN3D_KEEP_TRACES` on to the `port.py` it
   starts: M11-15.
 
+Seen by its second review (pull request 215, accepted, merged as `d4a5d5d`), 2026-12-20,
+the same skeptic resumed on an answer in `tools/trace/test_port.py` alone:
+
+- `tools/trace/port.py` is the same bytes on both heads. The three comments and two
+  docstrings the answer adds or rewords held, each against a probe in the code under it.
+- The command on the head: exit 0 twice (514 and 584 seconds) and in two merged trees (658
+  and 692), the second made after pull requests 213 and 217 landed: there the three labels
+  hold 133 tests. By the coordinator on `master` at `d4a5d5d`: exit 0 in 416 seconds, the
+  command without its `rm -rf`, which a safety check of the coordinator's session refuses
+  inside `sh -c`; the two directories were not there.
+- Row 3: the 126 kept files are the bytes of the skeptic's own traces of the base, and in
+  each merged tree those of its own traces of that `master`.
+- Seven breaks of `port.py` fail, the five of the issue and the author's two.
+- Left as it is: no case shows the `pop` of `test_port.py`. With its two lines out the 120
+  cases pass, and with an absolute DIR exported the cases of that file leave three files
+  of a stand-in there: M11-15 asks for the case.
+- Not run again on the new head, since they read no file it changes: the cross build, the
+  other tests of `unit`, the other checkers.
+
 ## M11-14 test_demo_version.py stops its port on a signal
 
 - Kind: non-simulation
@@ -777,7 +796,8 @@ trace).
   while no signal came, the port runs and the limit is not reached, in place of
   `proc.wait(timeout=limit)`; its `finally` kills the port as today. `main` returns 1 after
   a `play` when a signal came, inside the `try` whose `finally` removes the directory. The
-  docstring of the file says what a signal gives.
+  docstring of the file says what a signal gives, in the words under "Seen by its first
+  review".
 - `tests/unit/test_demo_version_signal.py`, new, with the SPDX line, `unittest`: a stand-in
   for the port that writes its PID to a file and sleeps, an empty directory as
   `DN3D_GAMEFILES`, a new `TMPDIR`. For TERM, HUP and INT in turn, HUP where the host names
@@ -812,23 +832,138 @@ trace).
 
 **Not tested by it:** a signal before `main` sets the handler, which acts as Python's
 default; a signal between two plays, after which the next port is started and killed at
-once; a second signal; KILL; macOS and Windows.
+once; a signal after `main` looked the last time, which the docstring describes and the
+first review ran; a second signal; KILL; macOS and Windows.
 
 **Not here:** `tools/trace/port.py`; the limits `PLAY_S` and `REFUSED_S`; another test.
+
+**Seen by its first review** (pull request 222, rejected on row 13, one clause), 2026-12-20,
+on the head `522852c`:
+
+- The command on the head: exit 0 twice; on the base status 8 at its first `ctest`. The
+  four breaks fail as the table says. No trace test moves, under GCC and Clang.
+- The docstring said of a signal that comes after `main` looked the last time that it
+  "changes nothing". A signal sent when `demo_version ok` reaches stdout kills the test:
+  status -15, -1 or -2, the seven lines printed, stderr and `TMPDIR` empty. The real port,
+  one run each: TERM -15, HUP -1, INT 0. A stand-in that exits at once, 20 runs each: TERM
+  17 times -15, HUP 19 times -1, INT 18 times -2, the others 0. Sent just after the last
+  look, TERM and HUP gave status 0 with `demo_version ok`.
+- `tools/trace/port.py`, the model, has those words under a `pthread_sigmask` that this
+  test does not have. The issue gave no words: it does now. No code changes for it: a test
+  that dies of a signal with its work done leaves nothing.
+
+The last paragraph of the docstring of `tests/unit/test_demo_version.py`, the one on
+signals, word for word, its lines broken as the file needs. (This text called it "the
+second paragraph" until the answer was pushed, and the pull request's text says so after
+it: it is the fourth of four.)
+
+"TERM, HUP or INT, those the host's Python names, while a play runs: the port is killed, the
+directory under TMPDIR removed and the status is 1, with nothing on stderr and no
+`demo_version ok`. The handler main sets first only notes the signal, and main looks for one
+after each play. At another moment a noted signal cuts the next play short and is seen after
+it; where no play follows it changes nothing. Before main, during Python's start, they act
+as Python's defaults. While Python ends, its handlers gone, one kills the test: its
+directory is removed and its lines are printed by then."
+
+The answer changes that paragraph and nothing else, in that file alone. Seen by the
+coordinator on its head `6b95db9`: the paragraph is these words, white space aside, and the
+two heads differ in that file alone, `origin/master` merged aside.
+
+Notes of that review, left as they are:
+
+- "a signal" in the comment of `CMakeLists.txt` and in the first line of the new test's
+  docstring was read as TERM, HUP or INT, the signals of that test. USR1 while the
+  stand-in sleeps gives status -10 and leaves the stand-in and the directory.
+- "with nothing on stderr": a signal before a failing assertion of `main` (no argument,
+  `DN3D_GAMEFILES` not set) leaves that assertion's traceback. The words above say "while a
+  play runs".
+- `stop` of the new test finds the stand-in by its PID file: one that has not written it
+  yet is not looked for.
 
 ## M11-15 test_status.py takes DN3D_KEEP_TRACES out of its environment
 
 - Kind: non-simulation
 - Depends: M11-13
 - Traces: unchanged
-- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -R "^trace_tools$" --no-tests=error --output-on-failure'`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && python3 -B tools/trace/test_status.py Status.test_keep_exported && python3 -B tools/trace/test_port.py Port.test_keep_exported && ctest --test-dir build -R "^trace_tools$" --no-tests=error --output-on-failure && python3 -B tools/check/style.py --check "$(git merge-base origin/master HEAD)"'`
 - Runs on: data
 
-Not brought to standard. Seen by the first review of pull request 215 (M11-13): with
-`DN3D_KEEP_TRACES=DIR` exported, `python3 -B -m unittest discover -s tools/trace -p
-"test_*.py"` leaves `1.5/demo1@E2L3.trace`, `1.5/demo1@E2L4.trace` and `own/t.trace` in DIR,
-10 lines of a stand-in each: `tools/trace/test_status.py` hands the environment on to the
-`port.py` it starts. A `ctest` over the label `unit` and the trace labels under the variable
-would keep a stand-in's lines under the name of a replay. The test takes the variable out, as
-`test_port.py` does, and a case shows it. Before an author starts, the acceptance command
-gets a part that fails on the tree as it is.
+Goal: a caller that exports `DN3D_KEEP_TRACES` and runs the tests of `tools/trace/` gets no
+line of a stand-in in its DIR, and one case in each of the two test files whose tests
+run `port.py` shows it.
+
+Seen by the two reviews of pull request 215 (M11-13). `tools/trace/test_status.py` hands its
+environment on to `status.py`, which runs `main` of `port.py` in its own process
+(`tools/trace/status.py:104`). `tools/trace/test_port.py`, which starts `port.py`, takes
+the variable out (the `pop` in `start`), and no case shows that: with its two lines out
+the cases pass. A `ctest` over the label `unit` and the trace labels under the variable
+would keep a stand-in's lines under the name of a replay.
+
+**The change.** Two files and no other.
+
+- `tools/trace/test_status.py`: `run_status` gives `status.py` the environment of the test
+  without `DN3D_KEEP_TRACES`, under the comment `test_port.py` has at its `pop`, word for
+  word: `Exported by a caller, the variable would put a stand-in's lines in its DIR.` A case
+  `test_keep_exported`: the variable, naming a directory beside the test's `tmp`, is put
+  into the environment the test got; one play that is `equal`; status 0 and no such
+  directory.
+- `tools/trace/test_port.py`: a case `test_keep_exported`: `start` is called with no `keep`
+  while `os.environ` holds the variable, naming a directory in the test's `cwd`
+  (`unittest.mock.patch.dict`); the play ends with status 0 and no such directory. The
+  file gains the line `from unittest import mock` for it; no line it had changes.
+
+**By the coordinator**, 2026-12-20, a trial on `1046fa3`, `TMPDIR` its own, `DN3D_GAMEFILES`
+not set, and the variable not set unless said:
+
+- On the tree as it is, `python3 -B tools/trace/test_status.py Status.test_keep_exported`
+  and the same of `test_port.py Port`: status 1 each, `AttributeError: type object 'Status'
+  has no attribute 'test_keep_exported'` and the like for `Port`. The command fails at the
+  first. `python3 -B -m unittest discover -s tools/trace -p "test_*.py"`: `Ran 128 tests`,
+  `OK (skipped=1)`; with `DN3D_KEEP_TRACES=DIR` exported, the same, and DIR holds
+  `1.5/demo1@E2L3.trace`, `1.5/demo1@E2L4.trace` and `own/t.trace`.
+- With the change: each of the two cases `Ran 1 test`, `OK`, 0.6 second; the whole
+  `Ran 130 tests`, `OK (skipped=1)`, 28 seconds; with the variable exported the same, and
+  DIR is not made.
+- `style.py --check 1046fa3`: exit 0.
+- Not run by the coordinator: the command as one command; the trial has no build directory.
+
+**Tested by the acceptance command.** The author breaks each once and says what fails:
+
+| Break | Seen by the coordinator on the trial |
+|---|---|
+| `run_status` gives `self.env` as it is | `Status.test_keep_exported`: `a stand-in's lines were kept` |
+| the `pop` of `start` taken out of `test_port.py` | `Port.test_keep_exported`: `a stand-in's lines were kept` |
+
+**Not tested by it:** a third test that would run `port.py` with the caller's environment
+(the run over all of `tools/trace/` with the variable exported is the coordinator's, not
+the command's); the tests of `tools/oracle/` and `tools/frame/`, which start no
+`tools/trace/port.py` today (`tools/frame/test_selfframes.py` writes a stand-in for it).
+
+**Not here:** `tools/trace/port.py` and `status.py`; a change of what the variable does.
+
+**Settled after the author's report, before its review**, 2026-12-20. Three sentences of
+this text were corrected; the change they describe is the same.
+
+- `status.py` starts no `port.py`: it imports it and calls its `main`. The text said "the
+  `port.py` that `status.py` starts" and now says what the code does. The comment of the
+  author's case in `test_status.py` says "does not reach status.py, which runs port.py".
+- The case of `test_port.py` needs `from unittest import mock`. The text said no other line
+  of the file changes; the trial had the import too.
+- `OK (skipped=1)` is the result with `DN3D_GAMEFILES` not set, as the coordinator ran it.
+  With it set no test is skipped: `Ran 130 tests`, `OK` (the author, on its head).
+
+**Seen by its review** (pull request 224, accepted and merged as `a723462`), 2026-12-20:
+
+- On `base` the command exits 1 at its first case (`type object 'Status' has no attribute
+  'test_keep_exported'`); on the head exit 0 twice, and in the merged tree. Each break of
+  the table fails with `a stand-in's lines were kept`.
+- With the variable exported, the whole of `tools/trace/` leaves three files of stand-ins
+  on `base` and makes no directory on the head; neither `status.py` nor the stand-in gets
+  the variable (the review's `strace`).
+- By the coordinator on `master` at `a723462`: the command, exit 0 in 31 seconds.
+- Notes, left as they are. "status.py, which runs port.py", in the comment of the case of
+  `test_status.py`: it calls `main` of `port.py` and starts none, as the goal says. The
+  case puts the variable into the copy `setUp` makes of the environment, not into
+  `os.environ`; a run with it exported gives the same. `test_improved` hands the caller's
+  environment to `git`, which does not read the variable.
+

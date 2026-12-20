@@ -102,7 +102,9 @@ class Status(unittest.TestCase):
 
     def run_status(self, *args):
         status = os.path.join(self.tree, "tools", "trace", "status.py")
-        return subprocess.run([sys.executable, status, *args], cwd=self.tree, env=self.env,
+        # Exported by a caller, the variable would put a stand-in's lines in its DIR.
+        env = {k: v for k, v in self.env.items() if k != "DN3D_KEEP_TRACES"}
+        return subprocess.run([sys.executable, status, *args], cwd=self.tree, env=env,
                               stdin=subprocess.DEVNULL, capture_output=True, text=True,
                               timeout=WAIT_S)
 
@@ -208,6 +210,16 @@ class Status(unittest.TestCase):
         self.standin("equal")
         done = self.assert_exit(0, OWN)
         self.assertEqual(done.stdout, OWN + " equal\n")
+
+    def test_keep_exported(self):
+        # DN3D_KEEP_TRACES in the environment the test got does not reach status.py, which runs
+        # port.py: no DIR is made.
+        keep = os.path.join(os.path.dirname(self.tmp), "kept")
+        self.env["DN3D_KEEP_TRACES"] = keep
+        self.standin("equal")
+        self.write_status(FIRST + " equal", SECOND + " equal")
+        self.assert_exit(0, FIRST)
+        self.assertFalse(os.path.exists(keep), "a stand-in's lines were kept")
 
 
 if __name__ == "__main__":

@@ -1460,7 +1460,7 @@ lines shorter.
 **Place 2: the guard in `operatesectors`, case 23** (`Game/src/sector.c`, lines 885 to 889,
 under "Why would this ever be -1?", closed by "FIXME: CRASH HERE").
 
-- The source, `RECON: SECTOR.C:864-880`, has no guard. When no effector 11 of the sector is
+- The source, `RECON: SECTOR.C:864-882`, has no guard. When no effector 11 of the sector is
   idle the search ends with `i` of -1 and `j` of -1, and `l = sector[SECT].lotag&0x8000;`
   reads `sprite[-1].sectnum`. `l` is used under `if(j >= 0)` alone.
 - The EXE: 0x5a39d, `movsx edx,word [eax+0x2258bc]`, reads `sprite[i].sectnum` and 0x5a3ad
@@ -1648,6 +1648,33 @@ Settled after the author's report, before the review of pull request 221:
 - The branch is two commits on `8f67fb2`; the line numbers of "Known since pull request 214"
   hold there.
 
+Seen by its review (pull request 221, accepted at the first round, merged as `0fca494`),
+2026-12-20, GCC 16.2.1 and Clang 23.1.7, load 27 to 50:
+
+- The command on the head: exit 0 twice (306 and 344 seconds), `identical: 171 tics`, 163 of
+  163; in two merged trees (255 and 282 seconds), 169 of 169; on the base exit 1 after 37
+  seconds with `first divergence at tic 151: hit differ`. By the coordinator at `138074a`
+  (`0fca494` and one commit in `docs/`): exit 0 in 274 seconds, 169 of 169.
+- One trace of the port for each of the 126 lines of 1.5, from the base and from the head:
+  125 are the same bytes; `own/holo` differs at tics 151 to 170, in `hit` alone, and on the
+  head is the committed trace byte for byte.
+- The five breaks fail as the issue says. The guard of `cheatkeys` taken out also fails
+  `converge.py --check` (`Game/src/sector.c: 41 not allowed, committed 42`). `floorz` and
+  `ceilingz` of `EGS` put back to `hittype[s_ow]`, which the issue lists as not tested:
+  `identical: 171 tics`.
+- Each instruction the text shows is the one the EXE has at that address, and each `RECON:`
+  line says what the issue says of it, but one: `if(j >= 0)` is `SECTOR.C:882`, and the
+  range of place 2 is corrected above from `864-880`.
+- The words at offsets 14, 24 and 26 of the last 44 bytes of the palette are 22, 17 and
+  10496 in the GRP of every version under `gamefiles`: `sector[17]` is in range with each.
+- Left as it is, each with its owner: the comment of `cheatkeys` names two cases of `j`
+  above 11, and the previous-weapon key leaves 0xffffffff too, with the detonator in hand
+  or when the loop ends at `i == 10`; the guard sends it the same way (M3-16 completes the
+  comment). `sprite_m1` declares `spritetype s;` and fills it whole with `memcpy`, where
+  AGENTS.md section 8 says to zero-initialise first; no checker looks (M3-19, which changes
+  `Game/src/duke3d.h`).
+- Not run by it: an emulator; places 2 and 4 and the two reads of `hittype[-1]` by a play
+  (no corpus line reaches them with another result); 1.4 and 1.3D.
 
 ## M3-08 CON compiler as the original
 
@@ -3139,7 +3166,7 @@ same skeptic resumed on an answer in one file:
 - Kind: fix
 - Depends: M1-16, M3-11
 - Traces: unchanged: the corpus is of version 117 and no input of it has bit 6 or 7 (measured)
-- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py --check && python3 -B tools/trace/status.py --check && python3 -B tools/check/covered.py --reached "Game/src/actors.c:132=p->random_club_frame = 0;" "Game/src/actors.c:147=p->curr_weapon = weapon;" "Game/src/player.c:493=j = aim( s, AUTO_AIM_ANGLE );" "Game/src/player.c:282=sdist = mulscale(dx3,xv,14) + mulscale(dy3,yv,14);" "Game/src/sector.c:2465=p->interface_toggle_flag = 0;" "Game/src/sector.c:2468=p->interface_toggle_flag = 1;" && ctest --test-dir build -L "unit|retail|replay|own" -j8 --no-tests=error --output-on-failure'`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py --check && python3 -B tools/trace/status.py --check && python3 -B tools/check/covered.py --reached "Game/src/actors.c:132=p->random_club_frame = 0;" "Game/src/actors.c:147=p->curr_weapon = weapon;" "Game/src/player.c:493=j = aim( s, AUTO_AIM_ANGLE );" "Game/src/player.c:282=sdist = mulscale(dx3,xv,14) + mulscale(dy3,yv,14);" "Game/src/sector.c:2459=p->interface_toggle_flag = 0;" "Game/src/sector.c:2462=p->interface_toggle_flag = 1;" && ctest --test-dir build -L "unit|retail|replay|own" -j8 --no-tests=error --output-on-failure'`
 - Runs on: data
 
 Goal: `actors.c`, `player.c` and `sector.c` hold no line of the four changes xDuke made to the
@@ -3254,7 +3281,7 @@ Commit 2, `FIX_00023` and `FIX_00039`:
 | `G/premap.c:526` | `p->auto_aim          = 2;` | goes | none |
 | `G/funct.h:201` | `extern short aim(spritetype *s,short aang, short auto_aim);` | `extern short aim(spritetype *s,short aang);` | `FUNCT.H:169` |
 | `G/player.c:210` | `short aim(spritetype *s,short aang, short auto_aim)` | `short aim(spritetype *s,short aang)` | `PLAYER.C:212` |
-| `G/player.c:236-245` and the `}` before `return j;` (`311`) | `FIX_00015` comment, `if((auto_aim && nHostForceDisableAutoaim == 0)\|\| ud.playing_demo_rev == ...)`, its comment and `{` | go; the `for` loop stays, one tab deeper than the source | `PLAYER.C:243-308` |
+| `G/player.c:236-245` and the `}` before `return j;` (`312`) | `FIX_00015` comment, `if((auto_aim && nHostForceDisableAutoaim == 0)\|\| ud.playing_demo_rev == ...)`, its comment and `{` | go; the `for` loop stays, one tab deeper than the source | `PLAYER.C:243-308` |
 | `G/player.c:504`, `733`, `821`, `1002`, `1093` | `aim( s, AUTO_AIM_ANGLE, ps[p].auto_aim!= 0 )` (`504`), `ps[p].auto_aim==2` (the others), `aim( s, 48, ps[p].auto_aim==2)` (`821`) | `aim( s, AUTO_AIM_ANGLE )`, `aim( s, 48 )` | `PLAYER.C:511`, `777`, `866`, `1067`, `1162` |
 | `G/player.c:1853-1864` | `FIX_00039` block: `if( ACTION(gamefunc_Auto_Aim) && nHostForceDisableAutoaim == 0) { ud.auto_aim++; ... CONTROL_ClearAction(gamefunc_Auto_Aim); }` | goes | none |
 | `G/player.c:1881` | `loc.bits \|=   (ud.auto_aim==2)<<6; // ...` | `loc.bits \|=   ACTION(gamefunc_Look_Left)<<6;` | `PLAYER.C:2553` |
@@ -3265,8 +3292,8 @@ Commit 3, `FIX_00040`:
 
 | Place | Text at `13bd57e` | Becomes | RECON |
 |---|---|---|---|
-| `G/sector.c:2445` | `uint8_t  playing_old_demo = 0;` | goes | `SECTOR.C:2405-2410`: none |
-| `G/sector.c:2465-2486` | `FIX_00040` comment, the assignment of `playing_old_demo`, the `if(!playing_old_demo) { j = ...; sb_snum = j & ~p->interface_toggle_flag; ... }`, the two-branch `if` and `else if` and `if(playing_old_demo)` before the store of 1 | `if( !(sb_snum&(...)) )` `p->interface_toggle_flag = 0;` `else if(p->interface_toggle_flag == 0 && ( sb_snum&(1<<17) ) == 0)` `{` `p->interface_toggle_flag = 1;`; the mask is the source's | `SECTOR.C:2438-2443` |
+| `G/sector.c:2439` | `uint8_t  playing_old_demo = 0;` | goes | `SECTOR.C:2405-2410`: none |
+| `G/sector.c:2459-2480` | `FIX_00040` comment, the assignment of `playing_old_demo`, the `if(!playing_old_demo) { j = ...; sb_snum = j & ~p->interface_toggle_flag; ... }`, the two-branch `if` and `else if` and `if(playing_old_demo)` before the store of 1 | `if( !(sb_snum&(...)) )` `p->interface_toggle_flag = 0;` `else if(p->interface_toggle_flag == 0 && ( sb_snum&(1<<17) ) == 0)` `{` `p->interface_toggle_flag = 1;`; the mask is the source's | `SECTOR.C:2438-2443` |
 | `G/duke3d.h:462-463` | `short weaprecs[16],weapreccnt;` and `uint32_t interface_toggle_flag;` | `short weaprecs[16],weapreccnt,interface_toggle_flag;` | `DUKE3D.H:377` |
 
 Commit 4, the counts and the layout checks (new lines, each with its comment word for word):
@@ -3343,8 +3370,8 @@ on a spike of four commits on `13bd57e`, never pushed:
   `2698`, `2699` (the bodies of look-left and look-right). The proof for those lines is their
   `RECON:` text above, and for the look bodies that no demo has bit 6 or 7. `covered.py
   --reached` on the six lines of the acceptance command exits 0: `actors.c:132` 266,
-  `actors.c:147` 266, `player.c:493` 4782, `player.c:282` 17422, `sector.c:2465` 366779,
-  `sector.c:2468` 2401 plays of the line.
+  `actors.c:147` 266, `player.c:493` 4782, `player.c:282` 17422, `sector.c:2459` 366779,
+  `sector.c:2462` 2401 plays of the line.
 - A recording with the trace on, which `trace.c` does not do (a local change of the drafting
   agent, `ud.recstat != RECSTAT_PLAYBACK` read as `ud.recstat == 0`, never committed): the
   three scripts of `tests/demos/` recorded by `DN3D_INPUT` and traced. At `13bd57e` and at
@@ -3382,8 +3409,9 @@ request 213 merged (a local merge, never pushed) and the four changes of the spi
   (7 of 7) pass, since a demo of 117 takes the old branch.
 - `player_struct.weaponautoswitch` put back at the end of the record: the build fails
   (`static assertion failed: "player_struct size: LP64 and LLP64"`); converge passes.
-- `uint32_t interface_toggle_flag` put back: the build fails on both offset checks.
-- `interface_toggle_flag` stored 0 where the source stores 1 (`G/sector.c:2468`):
+- `uint32_t interface_toggle_flag` put back: the build fails on both offset checks and on
+  the size check.
+- `interface_toggle_flag` stored 0 where the source stores 1 (`G/sector.c:2462`):
   `converge.py --check` fails (`41 not allowed, committed 40`); `ctest -L own` passes 7 of 7, so
   the corpus lines of `own/` do not see it (the full corpus was not run with this break).
 - `look_ang -= 153` in the look-left body, which no demo runs: `converge.py --check` fails
@@ -3436,6 +3464,37 @@ DOS layout of `struct player_struct` in a savegame (M6-02); tic 0 of a recording
   lines before it builds, so the command fails in a second on a tree without the change.
 - Tic 0 of a game the port records, against the play of its file: not this issue's. M3-19
   has the note.
+
+Known since pull request 221 (M3-07) was merged as `0fca494`, 2026-12-20: it took six lines
+out of `Game/src/sector.c` before `cheatkeys` and put four in after the place this issue
+changes. Every line number of that file in this text, the two of the acceptance command
+among them, is six lower than when the issue was filed: the coordinator applied the four
+trial patches on `0fca494` and read the lines again. No other number of this text moved:
+that pull request adds 24 lines to `Game/src/duke3d.h` after line 582, below every line
+cited here, and changes `Game/src/game.c` line for line. A branch made before the merge
+merges `origin/master` before it runs the command.
+
+**Settled after the author's report, before its review**, 2026-12-20, on its head `9488215`
+(four commits and two merges of `origin/master`, the last at `138074a`).
+
+- The brace of the `if` taken out of `aim` is line 312 of `G/player.c`; 311 closes the `for`.
+  The table said 311; the author took out the right one.
+- `RECON: PLAYER.C:3347` and `3364` are the comments `// look_left` and `// look_right`,
+  outside the bodies the table names. They do not come: `converge.py` compares no comment.
+- The two calls of `aim` (`G/player.c:493`, `722`) keep the tabs the tree has. White space
+  is no hunk.
+- The break of `uint32_t interface_toggle_flag` fails the size check too.
+- Bases. The branch holds pull requests 217, 215 and 221. `baseline.py --check`, `style.py
+  --check` and `covered.py` take the merge base, `138074a`: `covered.py` then names the
+  eleven lines of this issue and no other, and `baseline.py --check` exits 0. Against
+  `962c11b`, which the branch was made from, they also name what pull request 217 brought:
+  `actors.c:1500`, and `Game/src/actors.c: warnings 233 -> 234`. The failing run of the
+  unchanged tree is on `962c11b`, with the two `sector.c` lines as the command had them
+  then (2465, 2468): it stops at `actors.c:132`, before either is read.
+- The command on that head, by the author, twice: exit 0. Both runs: 272, 272, 4911, 17943,
+  375915 and 2461 plays of the six lines, in the command's order, and `100% tests passed
+  out of 169` (read by the coordinator in the author's two logs). The plays under
+  "Measured" are of the corpus before pull requests 213 and 214 added to it.
 
 ## M3-13 Map load leaves memory as the original does
 
@@ -3492,6 +3551,11 @@ As M3-14, for `Game/src/player.c` against RECON `PLAYER.C`. The drawing half of 
 - Runs on: data
 
 As M3-14, for `Game/src/sector.c` against RECON `SECTOR.C`.
+
+Known since the review of pull request 221 (M3-07): the comment before the `j < MAX_WEAPONS`
+guard of `cheatkeys` names two cases of `j` above 11. There is a third: the previous-weapon
+key leaves 0xffffffff too, with the detonator in hand or when the loop ends at `i == 10`.
+The guard sends it the same way. This issue completes the comment.
 
 ## M3-17 Converge gamedef.c
 
@@ -3566,7 +3630,7 @@ original bug that needs explicit code. End: what the hunk is after this issue.
 | 22 | parse | 80522778489f1631 | third argument `0` of `FTA` | 4 | stays, no reason | 11165 |
 | 23 | parsecommand | a7cbb2a50efaa866 | `readfromGRP` parameter of `parsecommand` | 4 | goes | 5239 |
 | 24 | parsecommand | 63a2f65039234d48 | `tw` an i32 for a u8; `origtptr` declared apart | 1 | goes; `origtptr` stays `type` (c828e654) | 5242 |
-| 25 | parsecommand | e5d038dec48000f1 | %ld printed %d (%hd) | 1 | stays `type` (e5d038de) | 5268 |
+| 25 | parsecommand | e5d038dec48000f1 | %ld printed %d; the third argument, which no conversion prints, left out | 1 | the argument comes back; the `%d` stays `type` (6b56a822) | 5268 |
 | 26 | parsecommand | 771e5d8a849b7a2b | %ld printed %d (%hd) | 1 | stays `type` (771e5d8a) | 5295 |
 | 27 | parsecommand | c2ddd0036191d7bf | %ld printed %d (%hd) | 1 | stays `type` (c2ddd003) | 5310 |
 | 28 | parsecommand | b7d91ccc31403442 | %ld printed %d (%hd) | 1 | stays `type` (b7d91ccc) | 5335 |
@@ -3617,7 +3681,7 @@ original bug that needs explicit code. End: what the hunk is after this issue.
 | 73 | transnum | ee80d5a4664ead84 | cast `(const u8 *)` of `tempbuf` in `strcmp` | 1 | goes | 5215 |
 | 74 | transnum | dce947c84b8a02c3 | %ld printed %d (%hd) | 1 | stays `type` (dce947c8) | 5226 |
 | 75 | transword | cd17beeea1b7dde2 | cast `(const u8 *)` of `tempbuf` in `strcmp` | 1 | goes | 5156 |
-| 76 | transword | f7ec34ba85e69722 | %ld printed %d (%hd), six lines | 1 | stays `type` (f7ec34ba) | 5168-5178 |
+| 76 | transword | f7ec34ba85e69722 | %ld printed %d (%hd), six lines | 1 | stays `type` (f7ec34ba) | 5168-5177 |
 
 Counts: class 1: 47 hunks, class 2: 1, class 4: 28, classes 3, 5 and 6: 0. The platform calls
 (`plat_fopen`, `plat_fclose`, `FixFilePath`) sit in hunks whose other lines are class 4, so they are
@@ -3675,7 +3739,9 @@ it is named.
    The locals `tempang`, `j` and `sect` and the braces of `if(i == labelcnt)` and `if(j == 0)` come
    back; they bring warnings (below). The casts `(const char *)tempbuf` go: the source passes
    `tempbuf` as it is, and the sign warnings that come are allowed by AGENTS.md section 6, the
-   file and its count named here: `G/gamedef.c` 111 before, 122 after.
+   file and its count named here: `G/gamedef.c` 111 before, 123 after. The file includes
+   `global.h`, which declares `FixFilePath`: row 2 takes the file's own prototype out, and
+   `converge.py` compares no `#include` line.
 2. `G/funct.h`: `parsecommand(void)`, `passone(void)`, `loadefs(char *, char *)`; the prototypes of
    `lotsofmail` and `lotsofpaper` (the source calls them undeclared; the tree needs them).
 3. `G/global.c:128` and `G/duke3d.h:577`: `loadfromgrouponly` joins the two declarations the
@@ -3746,7 +3812,7 @@ request 213 merged (a local merge, never pushed) and the first commit of the spi
   1.3D installs, the reach counts, the scan of the CON files.
 
 **The warnings.** `python3 tools/check/baseline.py --check <base>` exits 1 on the head with the
-one line `Game/src/gamedef.c: warnings 111 -> 122`: the lines made equal to the source bring
+one line `Game/src/gamedef.c: warnings 111 -> 123`: the lines made equal to the source bring
 them, and AGENTS.md section 6 allows that where the issue names the file and the count. The
 pull request shows that run and lists the warnings that came and went, as the drafting
 agent's list above. No other count of the baseline rises, and no function becomes longer
@@ -3791,6 +3857,31 @@ with M3-24.
 - The value 2048 as an action: this change makes no line for it. M4-01 and M8-03 have the
   note.
 
+**Settled after the author's report, before its review**, 2026-12-20. Measured by the
+coordinator on the author's head `4b8db97`, GCC 16.2.1.
+
+- Row 25. `RECON: GAMEDEF.C:5268` passes `label+(labelcnt<<6)` after `j`, and no conversion of
+  the format prints it; the tree left it out, and the spike's allowlist line covered that
+  under `type`. Leaving an argument out is none of the five reasons: the argument comes
+  back. The hunk is then the `%d` alone, its hash 6b56a82275d5b89d, and the allowlist line
+  of e5d038dec48000f1 becomes that hash with the citation of the `%ld`. `converge.py
+  Game/src/gamedef.c` then prints `6 not allowed, 62 allowed` again (7 and 61 before the
+  line is replaced), and `baseline.py --print` gives `gamedef.c` 123 where the head had 122.
+  The counts 122 and "Added 14" of the two measured parts above are the spike's, without
+  the argument. The line is in the error path of a comment that does not end: no corpus
+  play runs it, and its proof is the source line.
+- Row 76. The six `printf` of the source are lines 5168, 5170, 5172, 5174, 5176 and 5177;
+  5178 is blank. The range said 5178.
+- `global.h`. The spike had the include and the text did not name it: step 1 does now.
+- `FixFilePath` is counted `platform`. It is the port's own (`RECON: GLOBAL.C` has none), and
+  since M2-18 its one statement is `plat_path_fix(filename)`: the call of `gamedef.c` goes
+  into the platform layer through it.
+- The author's citation of f0939870 names what the two stores are, "the fail location of
+  an if and of else" (`RECON: GAMEDEF.C:5963`, the comment of the first). Its wording is the
+  author's, read by the review against lines 5965 and 7321.
+- Bases. `master` moved under the author twice. The failing run of the unchanged tree
+  stays on the commit the branch was made from; `baseline.py --check`, `style.py --check`
+  and `covered.py` take the merge base of the head.
 
 ## M3-18 Converge premap.c and global.c
 
@@ -3850,6 +3941,10 @@ merged), not looked into:
   of the size check M3-12 puts after `struct player_struct`.
 - A game the port records, traced by a local change of `trace.c` that was never committed,
   differs from the play of its file at tic 0 in `ps` and `spr`, before M3-12 and after.
+
+Known since the review of pull request 221 (M3-07): `sprite_m1` of `Game/src/duke3d.h`
+declares `spritetype s;` and fills it whole with `memcpy`. AGENTS.md section 8 asks for the
+zero-initialisation first. One line, in this issue, which changes that file.
 
 ## M3-20 Engine simulation functions against the 1996-11-12 engine
 
@@ -3971,8 +4066,10 @@ Goal: one command shows that the DOS EXE plays a demo the port recorded to the t
 makes of the same file. `sh tools/oracle/roundtrip.sh VERSION NAME`: the port records the
 script of the own line NAME (`tools/trace/record.py`, M3-11); `dostrace.py --demo-file` plays
 that file under QEMU; the port plays it (`port.py NAME --demo-file FILE`); `tracediff.py`
-compares the two traces. It prints one line for each step and ends with the line of
-`tracediff.py`. M4-04 and M8 name this tool for their versions.
+compares the two traces. It prints the line of `mkboot.sh --check`, then `record:`, `dos:`
+and `port:`, each with the last line its step's tool printed, and ends with the line of
+`tracediff.py`. Where `build/boot.img` is missing, the line of the `mkboot.sh` that makes it
+comes first. M4-04 and M8 name this tool for their versions.
 
 What it adds: after M3-11 the recorded file of an own line is, byte for byte, the file
 `regen.sh --check --only own/` has the EXE play, so for those lines the DOS half repeats that
@@ -3982,17 +4079,23 @@ only check that would show a recorded file the script's demo does not equal.
 **The change.**
 
 - `tools/oracle/roundtrip.sh`, new, with the SPDX line: `set -eu`; a refusal (exit 2, one line
-  on stderr) for a VERSION other than 1.5, a NAME that is no own line of `tests/corpus.txt`, a
-  missing `DN3D_GAMEFILES` or `build/duke3d`; `build/boot.img` made by `mkboot.sh` when it is
+  on stderr) for a count of arguments other than two, a VERSION other than 1.5, a NAME that
+  is no own line of that version in `tests/corpus.txt`, `DN3D_GAMEFILES` not set or empty, a
+  missing `build/duke3d`; `build/boot.img` made by `mkboot.sh` when it is
   missing, as `selftest.sh` does; a directory from `mktemp -d`; an `EXIT` trap that stops the
   emulator and removes the directory; a trap on HUP, INT and TERM that exits 1. TICS, DEMO and
   MAP come from the corpus line. Exit 0 when the traces are identical, 1 when they differ or
-  a step fails.
+  a step fails, whatever status the step had. `port.py` is a step: it fails where the
+  port's trace of the file is not the committed trace of NAME; `tracediff.py` runs all the
+  same, and the tool exits 1.
 - `tools/trace/port.py`: the option `--demo-file FILE`, which plays FILE in place of the demo
-  `mkdemo.py` makes; a case of `tools/trace/test_port.py` for it.
-- `tools/oracle/roundtrip_test.sh`, new: each refusal, and the signal: start the tool, wait
-  at most 240 seconds for the emulator's file `ram` under its `TMPDIR`, send HUP, expect a
-  status other than 0, an empty `TMPDIR` and no process that names it.
+  `mkdemo.py` makes, for an own line: the script is then not read. A usage error (exit 2)
+  for a line that is no own line and for a FILE that cannot be read. One case of
+  `tools/trace/test_port.py` holds the three.
+- `tools/oracle/roundtrip_test.sh`, new: each refusal with its reason on the line of
+  stderr, and the signal: start the tool, wait at most 240 seconds for the emulator's file
+  `ram` under its `TMPDIR`, send HUP, expect status 1, an empty `TMPDIR` and no process that
+  names it.
 - No change to `dostrace.py`, `regen.py` or a workflow.
 
 **Measured by the drafting agent** on its spike, 2026-12-13, one emulator at a time: `sh
@@ -4007,12 +4110,15 @@ tools/oracle/roundtrip.sh 1.5 own/walk` exit 0 in 57 seconds, `600 tics in 46s`,
 
 **Tested by the acceptance command:** the round trip itself, the refusals and the signal. The
 author breaks each once: the recorded file changed in one `tic` before the DOS step must give
-`first divergence`; the trap left out must fail `roundtrip_test.sh`; a refusal left out must
-fail it; `--demo-file` ignored by `port.py` must fail its case.
+`first divergence` on the `port:` line and exit 1 (the last line stays `identical`: both
+sides played the changed file); the trap on the signals left out, and the `EXIT` trap left
+out, must each fail `roundtrip_test.sh`; a refusal left out must fail it; `--demo-file`
+ignored by `port.py` must fail its case.
 
-**Not tested by it:** `own/holo` and `own/crane`, on which the port diverges until M3-04 and
-M3-07; a script that is no own line; the 1.4 and 1.3D EXEs (M4-04, M8); a failure of QEMU
-other than a signal.
+**Not tested by it:** `own/holo` and `own/crane` (the command plays `own/walk` alone; the
+coordinator ran the tool on both, below); a script that is no own line; the 1.4 and 1.3D EXEs
+(M4-04, M8); a failure of QEMU other than a signal; INT and TERM, and a signal while
+`mkboot.sh` or `tracediff.py` runs; a `sh` other than bash, which is `/bin/sh` here.
 
 **Not here:** a workflow step, which is the owner's; any change to what the port records.
 
@@ -4033,6 +4139,98 @@ Known since pull requests 214 (M3-04) and 213 (M3-11) were merged:
 - The refusal of a `skill` above 3 comes before the check of `PORT_FIELDS`: a script with
   `skill 4` and `respawn_monsters 1` was refused with `respawn_monsters 1: the port records
   0`, which is false for that skill.
+
+**Settled after the author's report, before its review**, 2026-12-20. Six sentences of
+"The change" and of the tested list were made to say what the author found and built, on
+its head `e2666a6`:
+
+- The status after HUP. Where `sh` is bash, a tool without the trap on the signals still
+  runs its `EXIT` trap and dies of the signal: status 129, nothing left. "A status other
+  than 0" let that break pass; the test asks for 1, the status of the trap.
+- The break of one tic. `tracediff.py` holds the DOS trace of the run against the port's
+  trace of the same file, so a file changed for both sides stays `identical` there. What
+  shows it is `port.py`, which holds the port against the committed trace of the line. By
+  the author's report, of which no log is kept: `port: first divergence at tic 301:
+  ang,ps,spr differ` with the `avel` of tic 300 raised by 5, exit 1; one byte changed in
+  the compressed file stops the DOS run in its time limit.
+- The refusals the text did not name: a count of arguments other than two, an empty
+  `DN3D_GAMEFILES`, an own line of another version; `--demo-file` for a line that is no own
+  line or with a file that cannot be read. Each case holds the reason too: without it a
+  version refused as "no own line" passed for the refusal of the version.
+- The lines the tool prints: `mkboot:`'s check line comes first.
+- `own/crane` and `own/holo`, by the coordinator on that head, one emulator each: exit 0
+  in 73 and 50 seconds, `identical: 572 tics` and `identical: 171 tics`, nothing left under
+  `TMPDIR`. Pull request 221 (M3-07) made the second equal.
+- The command by the author, twice (read by the coordinator in the author's two logs):
+  exit 0 in 103 seconds each, `dos: 600 tics in 57s`, `port: identical: 600 tics`,
+  `identical: 600 tics`.
+
+**Seen by the coordinator before its review**, 2026-12-20, on the head `e2666a6`: one
+sentence of the tool's head comment is false at a moment it names, and the issue had left
+the words to the author. It gives them now. No line of code changes.
+
+The comment said: "HUP, INT or TERM makes it exit 1: at once while a step runs, once it has
+ended while mkboot.sh or tracediff.py runs." The traps are set after `mktemp -d`, and
+`mkboot.sh` runs before it. 18 runs of the tool with stand-ins for `mkboot.sh` and for
+`python3` (no emulator, no game file), one signal each, sent to the shell once the stand-in
+of that moment sleeps, under bash (`/bin/sh`) and under dash:
+
+| Moment | Shell | HUP | INT | TERM |
+|---|---|---|---|---|
+| `mkboot.sh` runs | bash | dies of it | exit 0, the whole run made | dies of it |
+| `mkboot.sh` runs | dash | dies of it | dies of it | dies of it |
+| the step `record` runs | both | exit 1 at once | exit 1 at once | exit 1 at once |
+| `tracediff.py` runs | both | exit 1 once it ended | exit 1 once it ended | exit 1 once it ended |
+
+`TMPDIR` was empty after each. Where the shell died, the stand-in of `mkboot.sh` ran on.
+
+The head comment of `tools/oracle/roundtrip.sh`, word for word, its lines broken as the file
+needs, a line of `#` alone between the two paragraphs:
+
+"roundtrip.sh VERSION NAME: the port records the script of the own line NAME of
+tests/corpus.txt (tools/trace/record.py), the DOS EXE plays that file (dostrace.py
+--demo-file), the port plays it (port.py NAME --demo-file), and tracediff.py compares the
+DOS trace with the port's. TICS, DEMO and MAP come from the corpus line. Prints the line of
+mkboot.sh --check, one line for each of the three steps, the last its tool printed, then
+what tracediff.py prints. Makes build/boot.img with mkboot.sh when it is missing, which
+prints a line of its own first."
+
+"Exit 0 when the two traces are identical and each step succeeds; 1 when they differ or a
+step fails, port.py failing also where the port's trace is not tests/traces/NAME.trace; 2
+with one line on stderr for a usage error, a VERSION other than 1.5, a NAME that is no own
+line of the corpus, DN3D_GAMEFILES not set or empty, or build/duke3d missing. The recorded
+demo, the traces and the files of the steps are made in a directory of mktemp -d, which is
+TMPDIR for the steps. The traps are set once that directory is made. From then on an exit
+sends TERM to the step that runs, waits for it and removes the directory, and HUP, INT or
+TERM makes the tool exit 1: at once while a step runs, once it has ended while tracediff.py
+runs. Before the traps are set (the checks, mkboot.sh, mktemp) a signal acts as the shell's
+default; during the removal at exit it is ignored. In the commands next to either edge the
+directory can stay. A signal ignored when the shell starts stays ignored."
+
+The first sentence of the head comment of `tools/oracle/roundtrip_test.sh`, word for word:
+"roundtrip_test.sh: tools/oracle/roundtrip.sh refuses what it cannot run, and a run sent HUP
+while its emulator runs leaves nothing."
+
+The limit "the directory can stay" is given by kind: between `mktemp -d` and the two
+`trap` lines, and between the start of the `EXIT` trap and its first command, a signal
+finds no trap or the trap that exits. A run that shows it is a note. The answer changes the
+two comments and nothing else.
+
+**Settled after the author's answer**, 2026-12-20, on its head `4d59675` (a merge of
+`origin/master` at `0cb1e3a` and one commit).
+
+- The two heads differ, the merge aside, in the two head comments alone; no line of code
+  changed (`git diff e2666a6 4d59675` over the tree, by the coordinator).
+- The author asked whether `mkboot.sh` prints one line when it makes the image. It does, on
+  success: `curl -fsSL` prints nothing, `unzip -p` writes into files, `mcopy` prints
+  nothing, and line 103 is the `echo` of `mkboot: wrote`. A failure prints on stderr and
+  ends the tool.
+- "A signal acts as the shell's default" before the traps: the author did not run it; the
+  18 runs above are the coordinator's.
+- The command by the author on that head, twice (read by the coordinator in the author's
+  logs): exit 0 in 180 and 132 seconds, `dos: 600 tics in 76s` and `in 65s`, `port:
+  identical: 600 tics`, `identical: 600 tics`, the eight `ok` lines of `roundtrip_test.sh`.
+  The breaks were made on `e2666a6`; the code they changed has the same bytes.
 
 ## M3-24 The console questions of loadefs
 

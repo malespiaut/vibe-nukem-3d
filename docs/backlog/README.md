@@ -254,6 +254,11 @@ one fresh skeptic per round.
 | M11-13 kept traces | 215 | reject | row 13, two comments of `test_port.py`, the issue the cause of both: a reason for a line of the test that holds for other tests of the command and not for the one it stands in, and "no file is made" of a run that makes a file and removes it. Everything else held: six breaks of listed things and four of the author killed, the 126 kept traces the same bytes as those of the base, on two runs and in `merged`. Three notes became parts of the answer or an issue: `test_term` no longer stopped a run without the variable; `test_status.py` hands the variable on (M11-15) |
 | M3-11 demo format | 213 | accept | second round, the same skeptic resumed on an answer that changed comments and docstrings of one file; the code of the two heads compared without them is the same. The four reworded sentences held against the port (ten skills recorded, four names). `origin/master` moved twice in `docs/` during the round: `merged` stood. One judgement: "unless a signal came" read as an exception, not as a claim about every signal |
 | M3-05 movefallers | 217 | accept | first round, nothing. Three breaks killed, 126 traces of the port the same bytes on base and head, the one new warning the one the issue names. `origin/master` moved with code under the review: `merged` was made and run again. The brief carried one sentence of another pull request's diff; the skeptic read it for what it could mean and said so |
+| M11-13 kept traces | 215 | accept | second round, the same skeptic resumed on an answer in one test file. Each reworded comment held against a probe; seven breaks killed. `origin/master` moved with code twice under the round: `merged` made twice. It had kept the checksums of its traces of the base, so row 3 held without playing the base again. One slip in the posted verdict (which run held `kept2`), said in its report |
+| M3-07 reads before the arrays | 221 | accept | first round, nothing. Five breaks killed; 125 of 126 traces of the port the same bytes, `own/holo` equal to DOS; every instruction the text shows read in the EXE. `origin/master` moved with code three times under the review: `merged` made again twice. Notes: a citation of the issue two lines short, a third case the issue's comment does not name, one rule no checker looks at |
+| M11-14 test signal | 222 | reject | row 13, one clause of a docstring: a signal after the last look "changes nothing". Sent when the last line reaches stdout it kills the test, status of the signal, its work done: 54 of 60 runs with a stand-in. Four breaks killed, the command exit 0 twice. The issue left the words of the docstring to the author and took `port.py` as the model, which blocks the signals there: it gives the words now |
+| M5-01 frame hashes | 223 | reject | row 13, one sentence of a docstring that the issue gave word for word: `domovethings()` reads the clock at four cited lines and `rand()` "in the bots' input". One line lies in a `WW2` block, two in `computergetinput()`, which `faketimerhandler()` calls and `domovethings()` does not. The command exit 0 twice, 14 breaks killed, the three files written again with the committed bytes. The coordinator had read the cited lines and neither their blocks nor their callers: the issue gives new words |
+| M11-15 keep exported | 224 | accept | first round, two breaks, each failing with the issue's line. With the variable exported `base` leaves three files of stand-ins and `head` makes no directory. `origin/master` moved twice in `docs/` under it and `merged` stood. The brief asked for every trace test on three trees: 35 minutes that could not see a change of two test files, where "Limits" lets the diff judge. Acceptance on `master`: exit 0 in 31 s |
 | M2-07 clock | 183 | reject | rows 21 and 13, the issue the cause of both: a test value it left open fails west of Greenwich ("in every time zone"), and a line number it told a comment to cite moved by the change's own include. 27 breaks killed, 123 traces equal on both trees |
 | M2-07 clock | 183 | accept | second round, nothing; 24 breaks killed, 123 traces equal on both trees, the clock test under 599 time zones. One judgement: a timed run shown on an earlier commit counted, the port's code bytes being the same |
 | M1-13 covered lines | 185 | accept | nothing; 21 breaks killed, the three data checks made by hand, each of 123 ports ends by itself with its lines. `master` moved with code after the verdict: merged tree made and run again. Notes: what `INT` does, a table that M2-07 moved |
@@ -344,6 +349,19 @@ one fresh skeptic per round.
   said a directory is removed "on every way out", after three signals tried at three moments;
   the next review found the moment where it is not (pull request 182, second round). What a
   review saw at some moments is written as seen at those moments, with the limit.
+- A cited source line is read with the block it lies in and with its callers. Two issues
+  in a row gave an author words the coordinator had not held that far: a sentence true while
+  a step runs and false while the step before the traps runs (pull request 226, found by
+  18 runs with stand-ins before the review), and a sentence whose cited lines exist but lie
+  in another game's block or in a function the named one never calls (pull request 223).
+- A loop of a shell that waits for a file or a process needs an upper bound. Six such loops
+  of three finished agents never ended, five of them for seven days: one waited for 27
+  lines of a file that got 25, one for a line a tool never wrote, one for a process number
+  that `pgrep -f` took from its own shell. Each kept its agent "waiting on its own
+  background work". Briefs say so now.
+- A wildcard `rm` refused to a drafting agent left files derived from the EXE in its
+  directory. A brief says: remove what was derived from the game files one file at a time,
+  by its full path.
 
 An author round took 3 to 37 minutes, a review 10 to 34, and a review costs more than the change
 it reads. Nothing is known yet about fixes and refactors of simulation code.

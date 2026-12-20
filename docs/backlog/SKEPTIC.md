@@ -396,6 +396,38 @@ Notes: <observations that are not on the list>
   `origin/master` added, and the exit status judges. White space the issue asks for and no
   part of its command holds is read in the diff. `gh pr review` and `gh pr merge` are run
   without a pipe, so that their status is seen. (Pull request 217.)
+- The breaks an issue asks of its author are shown to the coordinator; row 10 is the
+  skeptic's own breaks. A break the text shows on a commit after which the file that judges
+  it changed is a note, and the skeptic makes it on `head`. A break that "Settled" asks the
+  answer to show is held as a run of row 18. Where an issue says a comment is read again
+  against the code and a run, the reading and the run are the skeptic's. Before a round
+  ends the skeptic keeps the checksums (`sha256sum`) of the traces it took: a resumed round
+  holds a new head against them. Since `d4a5d5d` the tree keeps the port's traces itself
+  (`DN3D_KEEP_TRACES=DIR` over the trace tests): row 3 is `diff -r` of two such
+  directories where `base` has the tool. `gh pr view --json mergeable` can say `UNKNOWN`
+  just after `origin/master` moved: `git merge-tree --write-tree` decides row 20. (Pull
+  request 215, second round.)
+- Row 3 keeps the port's traces from `build`; the other build directories are held by
+  their trace tests. Row 11 for disassembly in the text is bounded by the routines the
+  issue names, not by a list in a brief. A rule of AGENTS.md sections 6 to 12 that no
+  command shows (zero-initialise, then assign) is read in the diff: a departure the issue
+  does not ask for is a note, and the coordinator gives it an owner. (Pull request 221.)
+- A sentence that says "a signal" with no list, in a file whose code names its signals, is
+  read as those signals; what another signal does is a note. A test with a trace label
+  that runs a changed test file is a trace test that reads the diff: row 3 is then run on
+  both trees, not judged by the diff. (Pull request 222.)
+- Step 6 reads a `RECON:` line with the preprocessor block it lies in: a line of a block
+  the build of that version does not compile (`RECON: MAKEFILE:50-58` gives `WW2` to two
+  other games alone) shows nothing of that EXE. Where a sentence says that a function
+  reads or calls something, the cited line is reached from that function: its callers are
+  read. A change inside a file the issue lists, which no sentence of "The change" describes
+  and the text does not state, is a note where no assertion and nothing the issue speaks of
+  changes; the coordinator names it in the issue. A case the issue words as two changes
+  that go together is one break. (Pull request 223.)
+- Where "Limits" lets the diff judge rows 2, 3 and 22 (pull requests 203, 200), a brief
+  that asks for every trace test all the same asks for runs that cannot see the change:
+  the skeptic says so in its notes and the coordinator's next brief of that kind does not
+  ask. (Pull request 224.)
 - The rules do not change under a running skeptic: it reads them at the commit it was given.
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.
