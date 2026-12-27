@@ -278,8 +278,8 @@ class Config(unittest.TestCase):
             self.assertNotEqual(mkdemo.config_path(root, "1.5/t"), path)
 
     def test_committed(self):
-        """Each committed .cfg is the oracle's file with one line added, Messages = 0, and the
-        lines of TAIL at its end."""
+        """Each committed .cfg is the oracle's file with one line added, Messages = 0, and then
+        the lines TAIL has under its name, if it has any."""
         root = os.path.dirname(os.path.dirname(HERE))
         with open(mkdemo.config_path(root, "1.5/demo1")) as f:
             base = f.read().splitlines()

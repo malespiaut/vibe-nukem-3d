@@ -8,5 +8,5 @@ name DUKE
 ffire 1
 
 tic 30                                  # stand
-tic 40 fvel=-20 svel=1280               # walk: vel 40 at angle 513
+tic 40 fvel=-20 svel=1280               # walk: vel 40 at angle 517
 tic 130                                 # stand
