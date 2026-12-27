@@ -18,3 +18,9 @@ dfb88269ea4044c6 bug EXE 1.5 0x276bf, 0x27725, 0x27749, 0x27756: krand calls of 
 5cff79a57f347a5f type RECON: GAME.C:9320: fta_quotes[122] where the source passes &fta_quotes[122], a pointer to the array
 a9c3f9a9cd4d444d type RECON: GAME.C:9337-9338: fta_quotes[122] where the source passes &fta_quotes[122], a pointer to the array
 2dfd693061938365 type RECON: GAME.C:9343: fta_quotes[122] where the source passes &fta_quotes[122], a pointer to the array
+052529a75f75d3c5 platform RECON: GAME.C:8583, 8585-8603: fopen and fwrite of opendemowrite through plat_fopen and plat_fwrite
+8b65a463e59253ee platform RECON: GAME.C:8765: BUTTON of MACT read through ACTION of G/control.c
+14d448076fee056e platform RECON: GAME.C:8768: CONTROL_ClearButton of MACT through CONTROL_ClearAction
+c2ace23a8ed92d05 bug EXE 1.5 0x22e69, 0x22e72, 0x22e80: the literal "demo_.dmo" written in place, kept in a writable array
+c858005994efb754 bug EXE 1.5 0x22ff6, 0x80616, 0x80653, 0xab870: the source's fourth argument of kread goes into ecx, which kread saves and writes before it reads it
+8bf73d8fc56280ec bug EXE 1.5 0x23071, 0x80616, 0x80653, 0xab870: the source's fourth argument of kread goes into ecx, which kread saves and writes before it reads it

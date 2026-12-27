@@ -8560,19 +8560,10 @@ uint8_t  opendemoread(uint8_t  which_demo) // 0 = mine
 
      if(which_demo == 1 && firstdemofile[0] != 0)
      {
-		if ((recfilep = TCkopen4load(firstdemofile,0)) == -1)
-		{
-			return(0);
-		}
+         if ((recfilep = kopen4load(firstdemofile,loadfromgrouponly)) == -1) return(0);
      }
      else
-	 {
-		 if ((recfilep = TCkopen4load(d,0)) == -1)
-		 {
-			return(0);
-		 }
-	 }
-
+         if ((recfilep = kopen4load(d,loadfromgrouponly)) == -1) return(0);
      kread(recfilep,&ud.reccnt,sizeof(int32_t));
      kread(recfilep,&ver,sizeof(uint8_t ));
      if( (ver != BYTEVERSION) ) // || (ud.reccnt < 512) )
@@ -8580,8 +8571,6 @@ uint8_t  opendemoread(uint8_t  which_demo) // 0 = mine
         kclose(recfilep);
         return 0;
      }
-
-	 ud.playing_demo_rev = ver;
 
 	 kread(recfilep,(uint8_t  *)&ud.volume_number,sizeof(uint8_t ));
      kread(recfilep,(uint8_t  *)&ud.level_number,sizeof(uint8_t ));
@@ -8594,6 +8583,7 @@ uint8_t  opendemoread(uint8_t  which_demo) // 0 = mine
      kread(recfilep,(int32 *)&ud.m_respawn_items,sizeof(int32));
      kread(recfilep,(int32 *)&ud.m_respawn_inventory,sizeof(int32));
      kread(recfilep,(int32 *)&ud.playerai,sizeof(int32));
+     // EXE 1.5 0x22ff6: the source's fourth argument, 1, goes into ecx; kread never reads it.
      kread(recfilep,(uint8_t  *)&ud.user_name[0][0],sizeof(ud.user_name));
      kread(recfilep,(int32 *)&ud.auto_run,sizeof(int32));
      kread(recfilep,(uint8_t  *)boardfilename,sizeof(boardfilename));
@@ -8604,6 +8594,7 @@ uint8_t  opendemoread(uint8_t  which_demo) // 0 = mine
      }
 
      for(i=0;i<ud.multimode;i++)
+        // EXE 1.5 0x23071: the source's fourth argument, 1, goes into ecx; kread never reads it.
         kread(recfilep,(int32 *)&ps[i].aim_mode,sizeof(uint8_t ));
      ud.god = ud.cashman = ud.eog = ud.showallmap = 0;
      ud.clipping = ud.scrollmode = ud.overhead_on = 0;
@@ -8616,30 +8607,16 @@ uint8_t  opendemoread(uint8_t  which_demo) // 0 = mine
 
 void opendemowrite(void)
 {
-    char  d[] = "demo1.dmo";
+    char  *d = "demo1.dmo";
     int32_t dummylong = 0;
     uint8_t  ver;
     short i;
-	char  fullpathdemofilename[16];
 
     if(ud.recstat == 2) kclose(recfilep);
 
     ver = BYTEVERSION;
 
-	// Are we loading a TC?
-	if(getGameDir()[0] != '\0'){
-		// Yes
-		sprintf(fullpathdemofilename, "%s\\%s", getGameDir(), d);
-	}
-	else{
-		// No 
-		sprintf(fullpathdemofilename, "%s", d);
-	}
-
-// CTW - MODIFICATION
-//  if ((frecfilep = fopen(d,"wb")) == -1) return;
-    if ((frecfilep = plat_fopen(fullpathdemofilename,"wb")) == NULL) return;
-// CTW END - MODIFICATION
+    if ((frecfilep = plat_fopen(d,"wb")) == (FILE *)NULL) return;
     plat_fwrite(&dummylong,4,1,frecfilep);
     plat_fwrite(&ver,sizeof(uint8_t ),1,frecfilep);
     plat_fwrite((uint8_t  *)&ud.volume_number,sizeof(uint8_t ),1,frecfilep);
@@ -8712,12 +8689,10 @@ uint8_t  in_menu = 0;
 int32_t playback(void)
 {
     int32_t i,j,k,l,t;
+    short p;
     uint8_t  foundemo;
 
-    if( ready2send ) 
-	{
-		return 0;
-	}
+    if( ready2send ) return 0;
 
 	/*
 	if(numplayers > 1)
@@ -8735,7 +8710,7 @@ int32_t playback(void)
 
     flushperms();
 
-	if(numplayers < 2 && ud.multimode_bot<2) foundemo = opendemoread(which_demo);
+    if(numplayers < 2) foundemo = opendemoread(which_demo);
 
     if(foundemo == 0)
     {
@@ -8748,18 +8723,10 @@ int32_t playback(void)
         for(t=0;t<63;t+=7) palto(0,0,0,t);
         drawbackground();
 
-        CONSOLE_HandleInput();
-        if( !CONSOLE_IsActive())
-        {
-            menus();
-        }
-        CONSOLE_Render();
+        menus();
         ps[myconnectindex].palette = palette;
         nextpage();
-        for(t=63;t>0;t-=7) 
-		{
-			palto(0,0,0,t);
-		}
+        for(t=63;t>0;t-=7) palto(0,0,0,t);
 
         ud.reccnt = 0;
     }
@@ -8767,10 +8734,7 @@ int32_t playback(void)
     {
         ud.recstat = 2;
         which_demo++;
-        if(which_demo == 10) 
-		{
-			which_demo = 1;
-		}
+        if(which_demo == 10) which_demo = 1;
 
         enterlevel(MODE_DEMO);
     }
@@ -8816,10 +8780,7 @@ int32_t playback(void)
             drawbackground();
         else
         {
-            if( !CONSOLE_IsActive() )
-            {
-                nonsharedkeys();
-            }
+            nonsharedkeys();
 
             j = min(max((totalclock-lockclock)*(65536/TICSPERFRAME),0),65536);
             displayrooms(screenpeek,j);
@@ -8830,10 +8791,17 @@ int32_t playback(void)
         }
 
         if( (ps[myconnectindex].gm&MODE_MENU) && (ps[myconnectindex].gm&MODE_EOL) )
-		{
-			printf("playback(1) :: goto RECHECK:\n");
-			goto RECHECK;
-		}
+            goto RECHECK;
+
+        if (KB_KeyPressed(sc_Escape))
+        {
+            KB_ClearKeyDown(sc_Escape);
+            FX_StopAllSounds();
+            clearsoundlocks();
+            ps[myconnectindex].gm |= MODE_MENU;
+            cmenu(0);
+            intomenusounds();
+        }
 
         if(ps[myconnectindex].gm&MODE_TYPE)
         {
@@ -8843,28 +8811,19 @@ int32_t playback(void)
         }
         else
         {
-            CONSOLE_HandleInput();
-            if( !CONSOLE_IsActive())
-            {
-                menus();
-            }
-            CONSOLE_Render();
+            menus();
             if( ud.multimode > 1 )
             {
                 ControlInfo noshareinfo;
-                if( !CONSOLE_IsActive() )
+                CONTROL_GetInput( &noshareinfo );
+                if( ACTION(gamefunc_SendMessage) )
                 {
-                    CONTROL_GetInput( &noshareinfo );
-                    if( ACTION(gamefunc_SendMessage) )
-                    {
-                        KB_FlushKeyboardQueue();
-                        CONTROL_ClearAction( gamefunc_SendMessage );
-                        ps[myconnectindex].gm = MODE_TYPE;
-                        typebuf[0] = 0;
-                        inputloc = 0;
-                    }
+                    KB_FlushKeyboardQueue();
+                    CONTROL_ClearAction( gamefunc_SendMessage );
+                    ps[myconnectindex].gm = MODE_TYPE;
+                    typebuf[0] = 0;
+                    inputloc = 0;
                 }
-
             }
         }
 
@@ -8876,27 +8835,18 @@ int32_t playback(void)
             ud.camera_time = totalclock+(TICRATE*2);
         }
 
-		if (VOLUMEONE)
-			if( ud.show_help == 0 && (ps[myconnectindex].gm&MODE_MENU) == 0 )
-				rotatesprite((320-50)<<16,9<<16,65536L,0,BETAVERSION,0,0,2+8+16+128,0,0,xdim-1,ydim-1);
-
-		getpackets();
+        getpackets();
         nextpage();
 
         if( ps[myconnectindex].gm==MODE_END || ps[myconnectindex].gm==MODE_GAME )
         {
             if(foundemo)
                 kclose(recfilep);
-            ud.playing_demo_rev = 0;
 			return 0;
         }
     }
     kclose(recfilep);
-	ud.playing_demo_rev = 0;
-    if(ps[myconnectindex].gm&MODE_MENU)
-	{
-		goto RECHECK;
-	}
+    if(ps[myconnectindex].gm&MODE_MENU) goto RECHECK;
 
     return 1;
 }
