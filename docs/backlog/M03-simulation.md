@@ -6038,6 +6038,40 @@ goes with the second block, the two with row 28. M3-19 has a note of this day on
 **Started on the `master` that first holds this paragraph**, 2026-12-27; its files outside `docs/`
 are those of `c05ebc6`.
 
+**Seen by its review** (pull request 259 on the head `27f9e98`, accepted and merged as `025043a`),
+2026-12-27: nothing against the change. The command by the coordinator on `master` at `025043a`:
+exit 0 once, in 249 seconds, with `Game/src/premap.c: 24 not allowed, 3 allowed`,
+`converge.py: the counts of tools/check/converge.json hold` and `100% tests passed out of 184`;
+`git status` clean and `TMPDIR` empty after it.
+
+- Fifteen breaks and one by hand from a clean tree, none survives: each stops the command in the
+  part this text names and prints the line it gives. The break of `fakeplayer` was made as worded
+  here, before `setpal(p);`; the base had the store after it, and either place is one hunk for A.
+- The 127 traces the port writes are the same bytes on the base and on the head. `covered.py` exits
+  1 with the 33 lines "Not tested by it" names, line for line. `build-clang` and `build-uchar` 178
+  of 178, `build-mingw` under Wine 169 of 169, `exeframe` 3 of 3 in each. `frames_1.5/demo1` fails
+  under Clang on the base and on the head alike, the branch being older than the merge of M5-03, and
+  passes in the merged tree. `master` gained pull request 253 under the review: the merged tree was
+  made on `3c91673` and again on `1a4ddce`, and the command passes in both with 184 tests.
+- By hash: the base has 55 hunks, the 32 of the table and 23 others; the head has the 24 of "What
+  stays" (those 23 and `xyzmirror 4c90200626e0c8f2`) and the three allowed. `baseline.py --check`
+  exits 1 with the one line of "The warnings"; taken as the tool takes them, the head has 14
+  warnings more (6 `-Wunused-variable`, 3 `-Wunused-but-set-variable`, 4 `-Wpointer-sign`, 1
+  `-Wconversion`) and 6 fewer, each of the 14 on a line this text names.
+- Notes on this text. The allowlist line of `_idle()` says that it "handles the events of the host";
+  `E/display.c:926-927` does so only when a window is open, as the paragraph on rows 18 to 21 says
+  and the allowlist line does not: the line is committed with those words, and the issue that next
+  changes `tools/check/allowlist/premap.c.txt` (M3-20) gives it the clause. In "The warnings" the
+  two `-Wmisleading-indentation` that go stand at the base's `G/premap.c:336` (`xyzmirror`) and
+  `992` (`newgame`), not in the shareware branch. The line of white space after `KB_ClearKeyDown`
+  (base 1394) goes with it, which step 1 and row 24 do not name; the source has no such line.
+  `countfragbars` in `G/game.c` keeps the tree's tabs, has no assertion and a loop without a fixed
+  bound: the tree's own text, as step 4 asks, and M5-11 owns it. After this change nothing reads the
+  engine's `mapCRC`, which "Not here" does not name: M3-20 has the note.
+- Not checked by the review: the base in `build-uchar` and `build-mingw`; the other build
+  directories in the merged tree, but for the self frames under Clang; the 33 changed lines no play
+  runs, which rest on the reading against `RECON: PREMAP.C` alone.
+
 ## M3-19 Converge the simulation half of game.c
 
 - Kind: fix
@@ -6117,6 +6151,11 @@ Known since M3-17 was brought to standard: `G/gamedef.c` reads `tiles[].dim.heig
 M3-17). The engine's names are this issue's to settle, with the hunks they leave in the
 game files.
 
+Known since the review of M3-18 (pull request 259, 2026-12-27), not looked into: after M3-18 nothing
+reads the engine's `mapCRC` (`E/engine.c:276`, set at 3305-3307 of `loadboard` on `025043a`;
+`E/build.h:139`). `build/refs/recon-build/ENGINE.C` and `BUILD.H` do not hold the name (`grep -c`: 0
+in each). The 24 hunks of `G/premap.c` that M3-18 leaves not allowed are this issue's too, and with
+them the clause the allowlist line of `_idle()` lacks ("when a window is open").
 
 ## M3-21 Traces under unsigned char and under Wine
 

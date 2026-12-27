@@ -615,5 +615,10 @@ Notes: <observations that are not on the list>
   `tools/oracle/roundtrip_test.sh` is a test of a tool that no CTest label has: row 23 runs it for a
   diff of a file `tools/oracle/dostrace.py` reads. The acceptance command on `master` after the
   merge is the coordinator's run, not a part of step 9. (Pull request 253, second round.)
+- `tools/check/style-allow.txt` is read by `style.py` as an allowlist file is by `converge.py`: a
+  diff of it is no diff of a tool, and row 23 runs no test for it. A failure a brief calls known on
+  `base` is shown by a run of the review where the build costs a minute. A break the issue gives to
+  an early part of the command is run through the whole command, which stops there within seconds,
+  and then through the parts alone. (Pull request 259.)
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.
