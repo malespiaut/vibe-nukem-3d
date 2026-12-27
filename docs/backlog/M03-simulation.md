@@ -8302,6 +8302,31 @@ M3-20.
 **Started on the `master` that first holds this paragraph**, 2026-12-27; its files outside `docs/`
 are those of `a82762c`.
 
+**Seen by its review** (pull request 278 on the head `673829f`, accepted and merged as `63a74b3`),
+2026-12-27: nothing against the change. The command by the coordinator on `master` at `63a74b3`:
+exit 0 in 186 seconds, the line of the compare,
+`converge.py: the counts of tools/check/converge.json hold` and `100% tests passed out of 194`, the
+tree clean and `TMPDIR` empty after it; `converge.py Game/src/actors.c` then ends
+`Game/src/actors.c: 1 not allowed, 19 allowed`.
+
+- Each of the 21 instructions of the table stands at its address in its EXE, and each line of the
+  pull request's disassembly is what the EXE holds there (a script of the review). The four bytes of
+  the address of `numenvsnds` occur three times in object 1 of each EXE, at the three instructions
+  of the table, and nowhere in objects 2 and 3; the fixup table has three records with that target.
+- The head with lines 17 and 18 of the allowlist taken out prints the hunks
+  `(file) 8bdb3a2fed30596f` and `movefx 65f1beed7ede1ad2` beside the one of `movesprite`: the hashes
+  of the two lines. The head with the three new lines taken out and the name put back in the compare
+  is the base's file byte for byte.
+- Each of the five breaks prints what this text gives; the second again by hand from a clean tree.
+  The sixth bullet of "Tested by the acceptance command" names no single change, a fault of this
+  text: the review made the constant `krand` adds 2, and the command exits 8 with
+  `30% tests passed, 136 tests failed out of 194`.
+- `covered.py` on the base and the head: exit 0 in 330 seconds, 129 plays `identical`, no line
+  listed.
+- Notes, no reasons: the pull request explains its 21 lines in one paragraph under them, not line by
+  line, and does not say that the `jne` goes past the block; its third block is headed `EXE 1.3d`
+  where AGENTS.md section 3 writes `EXE 1.3D`.
+
 ## M3-30 Converge global.c as far as the rules go
 
 - Kind: fix

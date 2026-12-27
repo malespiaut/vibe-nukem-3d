@@ -701,5 +701,14 @@ Notes: <observations that are not on the list>
   diff is read. `baseline.py --check` and `--print` configure `build` of the tree they run in: they
   are run after that tree's acceptance runs. `gh pr view --json mergeable` can say `UNKNOWN` after
   `origin/master` moved: `git merge-tree --write-tree` decides row 20. (Pull request 277.)
+- Where the issue asks for a disassembly beside the source's lines and not "with each line's
+  meaning", one paragraph under the listing that names each address and says what the instructions
+  do is the meaning of its lines; what the issue's reading says of a line and the paragraph leaves
+  out is a note. A bullet under "Tested by the acceptance command" that names no single change
+  ("that nothing else changed") is broken by a change of the skeptic's choice that the tests must
+  see, fixed at step 2, and is a note on the issue. `DN3D_KEEP_TRACES=DIR` may stand in the
+  environment of a whole acceptance command: the command exits as without it, and `DIR` then holds
+  the traces of the plays it ran (129 on `45031b1`, 123 under `1.5/` and 6 under `own/`; the
+  coordinator, 2026-12-27). (Pull request 278.)
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.
