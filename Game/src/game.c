@@ -2438,50 +2438,49 @@ void showtwoscreens(void)
 }
 
 
-void gameexit(char  *msg)
+void gameexit(char  *t)
 {
-    char  t[256];
-    
-    strncpy(t,msg,256); t[255] = 0;
+    short i;
+    char  copy[256];
+
+    // RECON: GAME.C:2192, EXE 1.5 0x1611f: a zero is written into the caller's string, which is
+    // a literal at most callers. The host cannot write a literal: t becomes a copy, which holds
+    // every message a caller passes.
+    strncpy(copy,t,256); copy[255] = 0;
+    t = copy;
 
     if(*t != 0) ps[myconnectindex].palette = (uint8_t  *) &palette[0];
 
     if(numplayers > 1)
-        allowtimetocorrecterrorswhenquitting();
-
-    if(ud.recstat == 1)
-        closedemowrite();
-
-    if(frecfilep != NULL)
     {
-        plat_fclose(frecfilep);
+        allowtimetocorrecterrorswhenquitting();
+        uninitmultiplayers();
+    }
+
+    if(ud.recstat == 1) closedemowrite();
+    else if(ud.recstat == 2)
+    {
+        // EXE 1.5 0x16082: fclose (0xaa21b) of frecfilep. For a stream that is not open (none was
+        // opened, or closedemowrite closed it) it returns -1 and does nothing else
+        // (0xaa224-0xaa22f).
+        if (frecfilep != NULL)
+        {
+            plat_fclose(frecfilep);
+        }
         frecfilep = NULL;
     }
 
     if(qe || cp)
         goto GOTOHERE;
 
-	// FIX_00089: scoreboard not shown for last player who quits a DM. Only 19.7 affected. (Sarah)
-    if( ud.m_recstat != 2 && ud.last_level >= 0 && playerswhenstarted > 1 && ud.coop != 1 && *t == ' ')
+    if(playerswhenstarted > 1 && ud.coop != 1 && *t == ' ')
     {
         dobonus(1);
-// CTW - MODIFICATION
-//      setgamemode();
-// FIX_00028: No need to call the videodriver on gameexit()
-//		setgamemode(ScreenMode,ScreenWidth,ScreenHeight);
-// CTW END - MODIFICATION
+        setgamemode(ScreenMode,ScreenWidth,ScreenHeight);
     }
 
-    if(playerswhenstarted > 1)
-        uninitmultiplayers();  /* deinits network transport. */
-
-// CTW - MODIFICATION
-/*  if( *t != 0 && *(t+1) != 'V' && *(t+1) != 'Y' && playonten == 0 )
-        showtwoscreens();*/
-    if( *t != 0 && *(t+1) != 'V' && *(t+1) != 'Y' && true)
-		if(ud.showcinematics) // FIX_00029: toggle cinematics on / off
-			showtwoscreens();
-// CTW END - MODIFICATION
+    if( *t != 0 && *(t+1) != 'V' && *(t+1) != 'Y' && playonten == 0 )
+        showtwoscreens();
 
     GOTOHERE:
 
@@ -2490,24 +2489,12 @@ void gameexit(char  *msg)
     if(*t != 0)
     {
         setvmode(0x3);
-        
-// CTW - MODIFICATION
-/*      if(playonten == 0)
+        if(playonten == 0)
         {
             if(*t == ' ' && *(t+1) == 0) *t = 0;
             printf("\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n");
             printf("%s%s","\n",t);
-        }*/
-        if(true)
-        {
-            if(*t == ' ' && *(t+1) == 0) *t = 0;
-            #if PLATFORM_DOS   // Is there a good reason for this? --ryan.
-            printf("\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n");
-            #else
-            printf("\n%s\n",t);
-            #endif
         }
-// CTW END - MODIFICATION        
     }
 
     uninitgroupfile();
@@ -8577,6 +8564,8 @@ int main(int argc,char  **argv)
 
 uint8_t  opendemoread(uint8_t  which_demo) // 0 = mine
 {
+    // RECON: GAME.C:8512, 8517, 8519: d points at the literal "demo_.dmo", whose fifth character
+    // is written in place (EXE 1.5 0x22e69, 0x22e72, 0x22e80). The host cannot write a literal.
     char  d[] = "demo_.dmo";
     uint8_t  ver;
     short i;
@@ -8699,7 +8688,14 @@ void closedemowrite(void)
             plat_fwrite(&totalreccnt,sizeof(int32_t),1,frecfilep);
             ud.recstat = ud.m_recstat = 0;
         }
-        plat_fclose(frecfilep);
+        // A call with ud.reccnt 0 closes the stream and leaves ud.recstat 1, so a later call
+        // closes it a second time (EXE 1.5 0x234bf). fclose (0xaa21b) returns -1 for a stream
+        // that its list of open streams does not hold and does nothing else (0xaa224-0xaa22f).
+        // NULL marks the closed stream for the host.
+        if (frecfilep != NULL)
+        {
+            plat_fclose(frecfilep);
+        }
         frecfilep = NULL;
     }
 }
