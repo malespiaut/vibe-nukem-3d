@@ -46,7 +46,7 @@ def equal_tics(a, b):
 
 
 class CorpusTest(unittest.TestCase):
-    def test_lines_play_their_own_demo(self):
+    def test_lines_play_own_demo(self):
         lines = corpus()
         traces = {fields[0]: forms(trace(fields[0])) for fields in lines}
         same = []
