@@ -69,8 +69,14 @@ target_include_directories(trace SYSTEM PRIVATE ${NEW_C_INCLUDES})
 add_library(plat STATIC Platform/src/plat_frame.c Platform/src/plat_rand.c
             Platform/src/plat_file.c Platform/src/plat_path.c
             Platform/src/plat_clock.c Platform/src/plat_input.c Platform/src/plat_video.c
-            Platform/src/plat_sha1.c Platform/src/plat_script.c)
+            Platform/src/plat_sha1.c Platform/src/plat_script.c
+            ${CMAKE_BINARY_DIR}/plat_version.c)
 set_target_properties(plat PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
+# plat_version.c, from git describe at each build (Platform/src/plat_version.cmake).
+add_custom_target(plat_version_c BYPRODUCTS ${CMAKE_BINARY_DIR}/plat_version.c
+    COMMAND ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DOUT=${CMAKE_BINARY_DIR}/plat_version.c
+            -P ${CMAKE_SOURCE_DIR}/Platform/src/plat_version.cmake)
+add_dependencies(plat plat_version_c)
 # The platform layer's calls of SDL. plat names no SDL.
 add_library(plat_sdl STATIC Platform/src/plat_host_sdl.c)
 set_target_properties(plat_sdl PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
@@ -302,6 +308,13 @@ add_test(NAME ptrcast_con COMMAND ${PTRCAST_CC} ${CMAKE_SOURCE_DIR}/Game/src/gam
 set_tests_properties(script_word script_word_low script_word_high script_word_zero
                      script_word_odd script_word_read_low script_word_read_high ptrcast_con
                      PROPERTIES LABELS unit)
+
+# The port without a GRP, with one beside it and with one in the working directory; in a cross
+# build through its emulator.
+add_test(NAME start
+         COMMAND python3 ${CMAKE_SOURCE_DIR}/tests/unit/test_start.py ${CMAKE_SOURCE_DIR}
+                 $<TARGET_FILE:duke3d> ${CMAKE_CROSSCOMPILING_EMULATOR})
+set_tests_properties(start PROPERTIES LABELS unit)
 
 # The tests below run on the host: a cross build leaves them out.
 if(NOT CMAKE_CROSSCOMPILING)

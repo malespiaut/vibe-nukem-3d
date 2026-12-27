@@ -27,6 +27,8 @@ Prepared for public release: 03/21/2003 - Charlie Wiederhold, 3D Realms
 #include "plat_file.h"
 #include "plat_clock.h"
 #include "plat_script.h"
+#include "plat_path.h"
+#include "plat_version.h"
 #ifdef PLATFORM_WIN32
   #include <windows.h>
 #endif
@@ -8125,6 +8127,26 @@ void findGRPToUse(char * groupfilefullpath){
         }
         
     }
+
+    // None there: then the directory of the program, which the original does not look in.
+    plat_closedir(dir);
+    struct plat_path_dir program = {0};
+    program = plat_path_program_dir();
+    if (!program.ok) {
+        return;
+    }
+    printf("Scanning directory '%s' for a GRP file like '%s'.\n",program.dir,baseDir);
+    dir = plat_opendir(program.dir);
+    if (dir == NULL) {
+        return;
+    }
+    while ((dirEntry = plat_readdir(dir)) != NULL) {
+        if (dukeGRP_Match(dirEntry->d_name, (i32)strlen(dirEntry->d_name))) {
+            snprintf(groupfilefullpath,512,"%s%s",program.dir,dirEntry->d_name);
+            break;
+        }
+    }
+    plat_closedir(dir);
 }
 
 #endif
@@ -8178,18 +8200,15 @@ int main(int argc,char  **argv)
 	//		"group of known dukers who know what they are doing should be using\n"
 	//		"it. Please report new bugs at xd@m-klein.com or on DX forums. Thx!\n\n");
 	
-	printf("*** Chocolate DukeNukem3D v%d.%d ***\n\n", CHOCOLATE_DUKE_REV_X, CHOCOLATE_DUKE_REV_DOT_Y);
+	printf("vibe-nukem-3d %s\n\n", plat_version);
 
 	// FIX_00033: Fake multi and AI are now fully working
 	ud.multimode = 1;  // xduke: must be done before checkcommandline or that will prevent Fakeplayer and AI
 	
     if (!load_duke3d_groupfile(groupfilefullpath))
     {
-        Error(EXIT_SUCCESS, "Could not initialize any original BASE duke3d*.grp file\n"
-							"Even if you are playing a custom GRP you still need\n"
-							"an original base GRP file as Shareware/Full 1.3D GRP or\n"
-							"the v1.5 ATOMIC GRP file. Such a file seems to be missing\n"
-							"or is corrupted\n");
+        Error(2, "No game data: no GRP file like '%s' could be opened in those directories.\n",
+              baseDir);
     }
 
 	// computing exe crc

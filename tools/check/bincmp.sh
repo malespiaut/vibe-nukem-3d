@@ -67,8 +67,11 @@ build_commit() {
         own_wts="$own_wts $3"
     fi
     log="$3.log"
+    # The build finds no git repository, so that it holds the version "unknown" and not the id of
+    # its commit (Platform/src/plat_version.cmake): no two commits would compile to the same code.
     if ! cmake -B "$3/build" -S "$3" -DCMAKE_C_FLAGS="-g0 -ffile-prefix-map=$3=." \
-        >"$log" 2>&1 || ! cmake --build "$3/build" -j8 >>"$log" 2>&1; then
+        >"$log" 2>&1 ||
+        ! GIT_DIR="$tmp/no-repository" cmake --build "$3/build" -j8 >>"$log" 2>&1; then
         tail -n 30 "$log" >&2
         echo "bincmp: build of $2 failed" >&2
         return 2
