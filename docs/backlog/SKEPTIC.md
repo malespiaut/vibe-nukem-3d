@@ -639,5 +639,11 @@ Notes: <observations that are not on the list>
   history). Where the diff changes `bincmp.sh` itself, `sh tools/check/bincmp.sh --self-test` is run
   whole on `head` (21 builds, about 20 minutes) and `sh tools/check/gitenv_test.sh` after it, never
   both at once. (Pull request 260.)
+- A disassembly in a pull request's text (row 6): the heading of a block is the meaning of its first
+  line, and a push, a pop, a compare or a jump whose meaning stands on the line beside it needs none
+  of its own; a line the issue's reading names has one, and no meaning is wrong. A file name that
+  the public source holds too is no game data where the text names it (row 11). Where other pull
+  requests are in review, the runs in `merged` may be left to the end, after a fetch: a `merged`
+  made first is often made twice. (Pull request 267.)
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.
