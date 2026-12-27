@@ -539,6 +539,10 @@ their status is recorded, with `python3 tools/trace/script.py 1.3d-sw` equal. Th
 each divergence. The 2003 source marks shareware code with `VOLUMEONE` (39 places); that is a guide
 to where, the shareware EXE decides.
 
+Known since M3-30 was brought to standard: the names of the episodes and the skills, where the
+shareware EXE holds them in its data and its CON does not define them, are a branch of this issue;
+M8-03 has the note for 1.3D.
+
 ## M9-04 Shareware trace test on GitHub's machines
 
 - Kind: non-simulation

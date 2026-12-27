@@ -3367,6 +3367,12 @@ same skeptic resumed on an answer in one file:
 - For M3-23: a script with `skill 4` and `respawn_monsters 1` is refused with
   `respawn_monsters 1: the port records 0`, and for that skill the port records 1.
 
+**Settled when M3-30 was brought to standard**, 2026-12-27: the row of the table above on
+`G/global.c:59-68` names M3-18 for the file. Of its seven names `BYTEVERSION_1_3` goes in M3-30, and
+`29` and `118` in M3-31; `27`, `28`, `116` and `117` keep their readers (`G/config.c:574-577`,
+`G/game.c:616`) and stay with `BYTEVERSION` and `crc32lookup` in the hunk `(file) 96131e39c40f1a66`
+of `global.c`, not allowed, for the issues M3-30 names.
+
 ## M3-12 Input bits and player fields xDuke added
 
 - Kind: fix
@@ -3733,6 +3739,10 @@ merges `origin/master` before it runs the command.
   `Game/src/menues.c:2771` ("Autoaim mode can now be toggled") stands in a file this change
   may not touch: M5-09 has the note.
 
+**Settled when M3-30 was brought to standard**, 2026-12-27: the row above on the `BYTEVERSION_*`
+variables names M3-18; the file is M3-30's and the two names without a reader are M3-30's and
+M3-31's, as the note at the end of M3-11 says.
+
 ## M3-13 Map load leaves memory as the original does
 
 - Kind: fix
@@ -3944,7 +3954,7 @@ as the oracle gives it today.
 the row of the sprite's byte 19 in the mask table of M1-01 (`docs/backlog/M01-oracle.md`),
 `FIX_00058` in `docs/evidence/1a-departures.md`, and the old text of this issue.
 
-**Not started: waits for the coordinator's brief.** It starts on the `master` of that day.
+**Started on `582a770`**, 2026-12-27; its code is the code of `5ad4c45`.
 
 ## M3-14 Converge actors.c as far as the rules go
 
@@ -5524,33 +5534,30 @@ tables`, `100% tests passed out of 171` (pull request 223 added one test).
 - `baseline.py --check` prints a second line beside the one the issue names, `baseline:
   worse than` with the base.
 
-## M3-18 Converge premap.c and global.c
+## M3-18 Converge the rest of premap.c as far as the rules go
 
 - Kind: fix
-- Depends: M1-16, M3-02, M3-10, M3-12, M3-17
-- Traces: may change: only where a line the tree had altered runs; each is listed with its RECON line
-- Acceptance: `sh -c 'python3 tools/check/converge.py Game/src/premap.c Game/src/global.c --zero && ctest --test-dir build -L "retail|replay|own" --output-on-failure'`
+- Depends: M1-16, M3-12, M3-32
+- Traces: unchanged: every hunk that goes is dead in a corpus play (a second player, a user map, the shareware branch, packet 132, a draw of the fragbars) or a declaration, or it is an effect no trace holds (`Sound[].lock`, `displayrooms`, the cache), and every line of `tests/corpus-status.txt` stays as it is
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py Game/src/premap.c | grep -x "Game/src/premap.c: 24 not allowed, 3 allowed" && python3 -B tools/check/converge.py --check && python3 -B tools/trace/status.py --check && ctest --test-dir build -L "retail|replay|own|unit|selfframes" -j8 --no-tests=error --output-on-failure'`
 - Runs on: data
 
-As M3-14. `FIX_00080` (weapon order copied from the local config into every player,
-`G/premap.c:1136-1147`) goes.
+Goal: `Game/src/premap.c` equals `RECON: PREMAP.C` built as 1.5, apart from hunks on
+`tools/check/allowlist/premap.c.txt`, each with one of the five reasons of AGENTS.md section 5 and a
+citation, and apart from 24 hunks that no reason of the five fits: each holds the engine's `tiles[]`
+form for `waloff[]` or `tilesizy[]` and nothing else that this issue can change (listed under "What
+stays", M3-20's). The count of `premap.c` in `tools/check/converge.json` falls from 55 to 24. This
+issue does not reach `--zero`. M3-31 and M3-32, merged before it, took the count from 61 to 55.
 
-Known since M3-12 and M3-17 were brought to standard (line numbers of `master` with pull
-request 213 merged):
+**Not brought to standard on the tree its predecessor leaves.** The header and the goal are the
+drafting agent's, of three rounds measured on `06b1b36`; the hashes and counts of the command are
+those of that measurement. The coordinator measures the change on the tree that M3-32 leaves and
+then files the text here. It does not start before.
 
-- M3-17 declares `loadfromgrouponly` as the source does and takes `global.c` to 37 hunks.
-  After it nothing reads `conVersion` (`G/global.c:52`, `G/duke3d.h:78`): the two lines go
-  here.
-- After M3-12 the hunk of `resetplayerstats` holds the one store of `fakeplayer`. The block
-  of `FIX_00080` (`G/premap.c:1140-1145`) is the last reader of `ud.playing_demo_rev`; the
-  two `FTA` of autoaim in `enterlevel` (`G/premap.c:1583-1594`) are this issue's.
-
-Known since the review of pull request 227 (M3-12), 2026-12-20, read in the code on `cc86199`
-and not run: the first of the two `FTA` of autoaim in `enterlevel` (`G/premap.c:1581-1585`)
-changes simulation state today. With `AutoAim = 1` in the configuration and `ud.recstat`
-other than 2 it writes `fta` and `ftq` of the player; no call of `aim` reads `ud.auto_aim`
-any more. No corpus line reaches it (a playback has `ud.recstat` 2; the default of the key
-is 2). It goes with the block, as said above.
+The stub that stood here before, "Converge premap.c and global.c", is replaced by M3-30, M3-31,
+M3-32 and this issue, which merge in that order. What it knew is in their texts: `conVersion`
+(M3-30), the block of `FIX_00080` (M3-31), the store of `fakeplayer` and the two `FTA` of autoaim in
+`enterlevel` (this issue).
 
 ## M3-19 Converge the simulation half of game.c
 
@@ -7444,3 +7451,394 @@ allowlist does not have; the other is M3-20's.
 
 Not here: `actor_tog` (M3-14 makes it `extern`); what `pan3dsound` counts when the port plays
 no sound, which is the sound state the simulation reads (M6-07).
+
+## M3-30 Converge global.c as far as the rules go
+
+- Kind: fix
+- Depends: M1-16, M3-10, M3-17, M3-25
+- Traces: unchanged: no line of the corpus reads a name that goes (`conVersion`, `BYTEVERSION_1_3`), the initialisers of `volume_names` and `skill_names` are text of the menus, which no trace holds, and every line of `tests/corpus-status.txt` stays as it is
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py Game/src/global.c | grep -x "Game/src/global.c: 4 not allowed, 2 allowed" && python3 -B tools/check/converge.py Game/src/global.c | grep -v "^[+-]" | grep -c -E "^Game/src/global.c [(]file[)] (96131e39c40f1a66|4ef2b2c70a3e461a|e1914482b419310b|2f3384fcb4b5b33b)$" | grep -x 4 && python3 -B tools/check/converge.py --check && python3 -B tools/trace/status.py --check && ctest --test-dir build -L "retail|replay|own|unit|selfframes" -j8 --no-tests=error --output-on-failure'`
+- Runs on: data
+
+Goal: `Game/src/global.c` equals `RECON: GLOBAL.C` built as 1.5, apart from hunks on
+`tools/check/allowlist/global.c.txt`, each with one of the five reasons of AGENTS.md section 5 and a
+citation, and apart from 4 hunks that no reason fits (listed under "What stays"). The count of
+`global.c` in `tools/check/converge.json` falls from 37 to 4. The stub of M3-18 that stood before
+said `--zero` and said that `conVersion` goes; it was written before anything was measured. M3-30
+(this issue), M3-31 (the weapon order of the config), M3-32 (the cache functions) and M3-18 (the
+rest of `premap.c`) replace it; they merge in that order. The rulings of the coordinator apply:
+`pointer` only for a pointer the EXE keeps in 32 bits, `version` only for a branch that cites an EXE
+address, `bug` only with an address, `platform` only for a call into the platform layer, and a hunk
+whose only difference is the engine's name for a thing stays not allowed.
+
+This issue is for the author who has read AGENTS.md and this text and nothing else.
+
+**What the tree has**, at `5ad4c45`, the code of `master` on 2026-12-27. The drafting agent measured
+on 2026-12-20 on `06b1b36` (GCC 16.2.1); `git diff --stat 06b1b36 5ad4c45` over `Game`, `Engine`,
+`Platform`, `tools`, `tests` and `CMakeLists.txt` names `actors.c`, `player.c`, `sector.c`, their
+three allowlists, `tools/check/converge.json` and `tools/check/style-allow.txt` (pull requests 241,
+242 and 244) and no other file, so every other file this text names is the same at both, line
+numbers included. The coordinator carried the drafting agent's change onto `5ad4c45` and measured
+again ("Measured"). `G/` is `Game/src/`, `E/` is `Engine/src/`; `RECON:` is `build/refs/recon` after
+`sh tools/check/fetch_refs.sh`. Each `RECON:` line cited was read with the preprocessor lines above
+it. The drafting agent listed every `#if`, `#ifdef`, `#ifndef`, `#else`, `#elif` and `#endif` of
+`GLOBAL.C` with `awk`: there is none, so no cited line of it lies under `WW2`, `EDUKE` or `NAM`.
+`RECON: DUKE3D.H:69` (`#define BYTEVERSION 117`) lies under `#else // APPVER_DN3DREV` (line 65) and
+`#else` (line 68), the 1.5 text, and is cited as M3-11 gives it; `RECON: DUKE3D.H:305` and `45` lie
+under none. `RECON: CONFIG.C:598`, `601`, `GAME.C:7878-7881` lie under none.
+
+- `python3 -B tools/check/converge.py Game/src/global.c` prints `37 not allowed, 0 allowed`;
+  `tools/check/converge.json` holds 37; `tools/check/allowlist/global.c.txt` does not exist. The 37
+  are 9 hunks of the unit `(file)` and 28 functions.
+- `RECON: GLOBAL.C` is 170 lines of data and holds no function. Of the 28 functions of `G/global.c`,
+  12 are declared by the headers of the Apogee library, which comes without source: `CheckParm`,
+  `Error`, `RegisterShutdownFunction`, `SafeFree`, `SafeMalloc`, `SafeRealloc`
+  (`RECON: MACT/UTIL_LIB.H`), `SafeFileExists`, `SafeOpenAppend`, `SafeOpenRead`, `SafeOpenWrite`,
+  `SafeRead`, `SafeWrite` (`RECON: MACT/FILE_LIB.H`). `FindDistance2D` and `FindDistance3D` are
+  routines of that library which M1-08 read in the EXE (EXE 1.5 0xa41b0 to 0xa420a and 0xa420c to
+  0xa4262). The other 14 are named by no header of `RECON: MACT/` and are not in `2003: GLOBAL.C`
+  (174 lines, no function): `FixFilePath`, `KeepShort`, `Keepint32_t`, `SafeLevelMalloc`,
+  `SafeWriteString`, `Shutdown`, `SwapIntelLong`, `SwapIntelLongArray`, `SwapIntelShort`,
+  `SwapIntelShortArray`, `SwapShort`, `Swapint32_t`, `setup_homedir`, `write2disk`. No issue has
+  read the 26 against the EXE, and nothing compares them: they are not read here either. Who calls
+  them (`grep -c -w` over the `.c` files of `Game/src`, `Engine/src` and `Platform/src`): simulation
+  code among others, `FindDistance2D` in `actors.c`, `player.c`, `sector.c` and `game.c`,
+  `FixFilePath` in `gamedef.c`, `SafeFileExists` in `premap.c`; `KeepShort`, `Keepint32_t`,
+  `SafeLevelMalloc`, `SafeOpenAppend`, `SafeOpenWrite`, `SafeWrite`, `SafeWriteString`, the six
+  `Swap` functions, `setup_homedir` and `write2disk`, 15 of the 28, are named in `global.c` alone.
+- `python3 -B tools/check/baseline.py --print` gives `Game/src/global.c warnings 34`.
+- `ctest --test-dir build -L "retail|replay|own|unit|selfframes" -j8` plays 177 tests on `5ad4c45`,
+  all of which pass; the number is the tree's, and other merges move it (pull request 243, M5-02,
+  adds three).
+
+**What the original does**, hunk by hunk. The table has one row per hunk of the unit `(file)` in the
+order `converge.py` prints them at `5ad4c45`. Class: 1 a spelling that compiles on 64 bits to what
+the source's text does; 2 a pointer the EXE keeps in 32 bits; 3 a call into the platform layer; 4 a
+change of behaviour the tree made; 5 code the source has and the tree lacks; 6 an original bug that
+needs explicit code on 64 bits. "G/" is the line of `5ad4c45`.
+
+| # | Hash | G/ | What differs | Class | End | RECON: |
+|---|---|---|---|---|---|---|
+| 1 | c83e2e7e1637d5a8 | 42-70 | `crc32lookup`, `conVersion`, `BYTEVERSION_27 28 29 116 117 118 1_3`, and `BYTEVERSION` as a variable | 4 | `conVersion` and `BYTEVERSION_1_3` go; the rest stays not allowed, hash 96131e39c40f1a66 (M6-02 to M6-04 and M10, see "What stays") | none; `DUKE3D.H:69` for `BYTEVERSION` |
+| 2 | 4ef2b2c70a3e461a | 82-84 | `moustat` defined under `#if PLATFORM_DOS`, which no file of the tree defines; the engine defines it (`E/engine.c:49`) | 1 | stays not allowed (M3-20) | 38 |
+| 3 | 04a6e71824023849 | 96-97 | `packbuf` on a line of its own | 1 | goes | 49 |
+| 4 | 9ece728e512d8f9e | 108-109 | `level_file_names` on a line of its own | 1 | goes | 60 |
+| 5 | 5a7e350bd54f6053 | 111-112 | `volume_names` and `skill_names` initialised | 4 | goes | 62-63 |
+| 6 | f26ecc13d16841fc | 162-163 | `killit_flag` on a line of its own | 1 | stays, `type` (f26ecc13d16841fc) | 113 |
+| 7 | a4b00411dddd0eb3 | 168-172 | `typebuf`, `music_fn`, `music_select` on lines of their own | 1 | stays, `type` (a4b00411dddd0eb3) | 118, 120 |
+| 8 | 56a793f2928bf852 | 210-214 | `myname[2048] = "XDUKE"`; `playonten` missing from the `networkmode` line, two `CTW` comments | 4 | `playonten` comes back; `myname` stays not allowed, hash e1914482b419310b (M3-33) | 158-159 |
+| 9 | 2f3384fcb4b5b33b | 362, 666-669, 781, 819 | `#error`, four `#undef`, `ApogeePath`, `shutdown_func`: lines of the tree's port of the library | 4 | stays not allowed (M6-13) | none |
+
+Counts: class 1: 5 hunks (2, 3, 4, 6, 7); class 4: 4 (1, 5, 8, 9); classes 2, 3, 5 and 6: 0. After
+this issue 3 hunks are gone (3, 4, 5), 2 have an allowlist line (6, 7) and 4 stay not allowed (1, 2,
+8, 9), 2 of them with a smaller text than before. The 28 functions leave the comparison; step 3 of
+the change says why.
+
+**The class 4 hunks**, what the source says, and who reads them.
+
+- Row 5, the initialisers (`G/global.c:111-112`): `RECON: GLOBAL.C:62-63` has
+  `char volume_names[4][33];` and `char skill_names[5][33];` and no value. The only writers in
+  `RECON:` and in the tree are the commands `definevolumename` and `defineskillname` of the CON
+  (`RECON: GAMEDEF.C:7368-7401`, `G/gamedef.c:1135-1172`); the readers are `G/game.c:2810`,
+  `G/menues.c:2293-2309`, `2412-2415`, `4064-4071` (`RECON: GAME.C:2561`, `MENUES.C:2097-2110`,
+  `2173-2176`, `3084-3092`). The tree's comment on the initialisers said "Names are not in 1.3 con
+  files. MUST be in code." So, from the code alone: with the initialisers gone a start whose CON has
+  no `definevolumename` and no `defineskillname` (the comment says that of 1.3D, which this drafting
+  agent did not read) shows empty names in the four lines of the episode menu, the four of the skill
+  menu, the multiplayer menu and the line `minitext` draws at `G/game.c:2810`. What 1.3D needs comes
+  back in M8 as a branch that cites the 1.3D EXE, with the four volume names and the five skill
+  names of the old initialisers as the table to check against the EXE's data: M8-03 (the CON of
+  1.3D) gains the row. The tree prints the names of 1.5's CON with or without the initialisers:
+  `script.py 1.5` (M3-09) compares the two tables with the EXE after the CON is read and passes on
+  both sides of this change.
+- Row 8, `playonten` (`G/global.c:212-215`): the source's line is
+  `char networkmode = 255, movesperpacket = 1,gamequit = 0,playonten = 0,everyothertime;`
+  (`RECON: GLOBAL.C:159`). The tree dropped the name and left it in two comments marked `CTW`; no
+  line of `G/` reads it (`grep -n playonten Game/src/*.c Game/src/*.h` finds comments only:
+  `G/game.c:2437`, `2453`, `G/global.c:213`, `G/duke3d.h:687`). The name comes back in the line and
+  in `extern` of `G/duke3d.h:686-689`, as the source has it, and the two `CTW` comment pairs go.
+- Row 1: `conVersion` (`G/global.c:52`, `G/duke3d.h:78`) has no reader any more: M3-17 took the
+  last, in `gamedef.c` (`grep -rn conVersion Game Engine Platform tools tests` finds the two lines).
+  `BYTEVERSION_1_3` (`G/global.c:68`, `G/duke3d.h:123`) has none either. Both go, each with its
+  `extern`. The other names have readers: `BYTEVERSION_27`, `28`, `116`, `117` are read by
+  `G/config.c:573-577` (the list of saved games) and `G/menues.c:196`, `261`, `558` use
+  `BYTEVERSION` for the stamp of a save; `G/game.c:616` reads `27` and `117`; `G/game.c:8550` and
+  `8599`, the reader and the writer of a demo, read `BYTEVERSION`; and `G/premap.c:1138-1143`, the
+  block of `FIX_00080`, reads `27`, `28`, `29`, `116`, `117` and `118`, which M3-31 removes,
+  together with `BYTEVERSION_29` and `BYTEVERSION_118`. `crc32lookup` is read by
+  `grpVersion2char_from_crc` (`G/game.c:416-428`), which the netplay lines `G/game.c:7970`, `7974`
+  call. The coordinator's rule: a name that is read stays with the reason `version` only where its
+  line cites the EXE address of that version, taken from the text of M3-10 or M3-11. Neither text
+  gives an address for these names: the drafting agent read both. (M4-04 gives EXE 1.4 0x22a93 and
+  EXE 1.5 0x22f03 for the compare of the version byte of a demo with 116 and 117; the line is not
+  M3-10's or M3-11's, so it is not used here.) So the hunk stays not allowed. The sentence of M3-11
+  that this contradicts is the row of its table that says `G/global.c:59-68`,
+  `BYTEVERSION_27 28 29 116 117 118 1_3` belongs to "M3-12 (their readers), M3-18 (the file)" (words
+  of M3-11 that predate this split) and the table of M3-12 that says `27`, `28`, `116`, `117` "still
+  have readers": the first reads as if the file lost the names, and four of them stay.
+
+**The class 1 hunks, and row 9.**
+
+- Rows 3 and 4: the source declares `tempbuf, packbuf` and `level_names, level_file_names` in one
+  declaration each; the tree split them. They are joined again.
+- Rows 6 and 7: the source declares `killit_flag` with `label, textptr, error, warning`, `typebuf`
+  with `display_mirror, typebuflen`, and `music_select` with `music_fn`, each line as `char`
+  (`RECON: GLOBAL.C:113`, `118`, `120`). The tree declares `killit_flag`, `display_mirror`,
+  `typebuflen` and `music_select` as `uint8_t` on lines of their own and keeps `char` for the rest
+  (AGENTS.md section 7: plain `char` is for text), so a source line is two lines. They stay, `type`.
+  `error` and `warning`, which are counts and not text, are `char` in the tree's line as they were:
+  their type is not this issue's.
+- Row 2: `RECON: GLOBAL.C:38` defines `moustat` with `spriteq`; `E/engine.c:49` defines it `uint8_t`
+  and `E/display.h:23` declares it. Defining it here too is a second definition of another type. The
+  tree's own definition, `short moustat = 0;` (`G/global.c:83`), and its `extern short int moustat;`
+  (`G/duke3d.h:511`) each stand between `#if PLATFORM_DOS` and `#endif`; no file of `Game`, `Engine`
+  or `Platform` and no `CMakeLists.txt` defines `PLATFORM_DOS`, so neither is compiled. The engine's
+  names are M3-20's: the hunk stays not allowed and is listed.
+- Row 9: the tree's own portability block: `#error` of the `PLATFORM_*` chain (`G/global.c:362`),
+  `#undef` of four byte-swap macros (`666-669`), `ApogeePath` and `shutdown_func`, which
+  `setup_homedir` and `Shutdown` use. No line of it is in `RECON:`, whose `GLOBAL.C` has no
+  function. The drafting agent allowed the hunk as `platform`; none of the seven lines is a call
+  into the platform layer and no other reason of the five fits, so it stays not allowed, for M6-13,
+  which owns the 28 functions these lines serve.
+
+**What stays** (4 hunks not allowed after this issue):
+
+- `(file) 96131e39c40f1a66`: `crc32lookup` and `BYTEVERSION_27 28 29 116 117 118` and `BYTEVERSION`
+  as variables. Owners: `BYTEVERSION_27`, `28`, `116`, `117` and `BYTEVERSION`: M6-02 to M6-04
+  (`G/config.c`, `G/menues.c`) and M10 (`G/game.c:616`); `29` and `118`: M3-31; `crc32lookup`: M10
+  (the two calls at `G/game.c:7970`, `7974`).
+- `(file) 4ef2b2c70a3e461a`: `moustat`, M3-20.
+- `(file) 2f3384fcb4b5b33b`: the seven lines of row 9, M6-13.
+- `(file) e1914482b419310b`: `myname[2048] = "XDUKE"`. No reason fits: `bug` needs an address. M3-33
+  owns it. Its facts, at `5ad4c45`, are the next four items.
+- `myname`, declarations: the source declares
+  `char myname[32],camerashitable,freezerhurtowner=0,lasermode;` (`RECON: GLOBAL.C:158`) and
+  `extern char myname[32];` (`RECON: DUKE3D.H:305`); the tree defines
+  `char  myname[2048] = "XDUKE";` (`G/global.c:210`) and declares `extern char  myname[2048];`
+  (`G/duke3d.h:365`);
+- `myname`, writers in the tree: `G/config.c:624`, `SCRIPT_GetString(...,"PlayerName",&myname[0])`
+  (`RECON: CONFIG.C:598`), and `G/config.c:627`, `if( dummy ) strcpy(myname,_argv[dummy+1]);` for a
+  switch of the command line (`RECON: CONFIG.C:601`); no other line of `Game`, `Engine` or
+  `Platform` writes it;
+- `myname`, readers in the tree: `G/game.c:7827`, `7829`, `7830` in `getnames`
+  (`RECON: GAME.C:7878`, `7880`, `7881`), which stops at 10 characters where the source's loop stops
+  at the end of the string; and `G/config.c:883`, `SCRIPT_PutString(...,"PlayerName",myname)`, which
+  `RECON: CONFIG.C` has no line for (it names `PlayerName` once, at 598); a comment at
+  `tools/trace/record.py:132` names the buffer;
+- `myname`, what the sizes mean: the source's buffer is 32 bytes, so a name of 32 characters or more
+  written by either writer runs past the end in the source and fits in the tree; the source's text
+  of the buffer is empty at start, the tree's starts with `XDUKE`, which `getnames` uses when the
+  config has no `PlayerName`. The EXE was not read.
+
+**The change**, in the order of the table. Files: `G/global.c`, `G/duke3d.h`,
+`tools/check/converge.txt`, `tools/check/global-units.txt` (new),
+`tools/check/allowlist/global.c.txt` (new), `tools/check/converge.json`: six files and no other.
+
+1. `G/global.c`: `uint8_t  tempbuf[2048], packbuf[576];` on one line (row 3);
+   `char level_names[44][33],level_file_names[44][128];` on one line (row 4);
+   `char  volume_names[4][33];` and `char  skill_names[5][33];` without initialiser, the comment
+   after the first gone with it (row 5); the line of row 8,
+   `uint8_t  networkmode = 255, movesperpacket = 1,gamequit = 0,playonten = 0,everyothertime;`, in
+   place of the four lines there: the comment `// CTW - MODIFICATION`, the commented copy of the
+   line, the line without `playonten` and the comment `// CTW END - MODIFICATION`; the definitions
+   `uint8_t  conVersion = 13;` and `int BYTEVERSION_1_3 = 1; // for 1.3 demos (Not compatible)` out,
+   each with the blank line after it.
+2. `G/duke3d.h`: `extern uint8_t  conVersion;` out with the blank line after it;
+   `extern int BYTEVERSION_1_3;` out; the line
+   `extern uint8_t  stereo,eightytwofifty,playerswhenstarted,playonten,everyothertime;` in place of
+   the four lines there (the `CTW` comment pair, the commented copy and the line without
+   `playonten`).
+3. `tools/check/global-units.txt`: one line, `(file)`, and no SPDX line: AGENTS.md section 12 gives
+   data files none. `tools/check/converge.txt`: the row of `Game/src/global.c` gets the third
+   column, `tools/check/global-units.txt`, two spaces after the second, which the header of that
+   file calls the optional file of unit names to compare. This takes the 28 functions of
+   `G/global.c` out of the comparison: a comparison loosened, which AGENTS.md section 2 rule 3
+   forbids unless the issue asks for it and says why. Why: `RECON: GLOBAL.C` holds no function, so
+   each of the 28 is compared with no text and no change of it can make it equal; what proves a
+   library that comes without source is the EXE (AGENTS.md section 3), not `converge.py`. The 28
+   stay simulation code where simulation code calls them, and every trace test still runs those a
+   play reaches. The count of `global.c` is then the distance of the file's data from
+   `RECON: GLOBAL.C`. M6-13 owns the 28 functions.
+4. `tools/check/allowlist/global.c.txt`, two lines, each a row of the table below: the hash, one
+   space, the reason, one space, the words. The hashes are those `converge.py` gives the two hunks
+   after steps 1 to 3 (the hash of a hunk changes with any change of its text).
+
+| Hash | Reason | Words |
+|---|---|---|
+| `f26ecc13d16841fc` | `type` | `RECON: GLOBAL.C:113: killit_flag, a flag, declared uint8_t apart from the char declaration of label, textptr, error and warning (AGENTS.md section 7)` |
+| `a4b00411dddd0eb3` | `type` | `RECON: GLOBAL.C:118, 120: typebuf and music_fn, text, declared char apart from the uint8_t display_mirror, typebuflen and music_select (AGENTS.md section 7)` |
+
+5. `tools/check/converge.json`: `python3 -B tools/check/converge.py --count`, run once: `global.c`
+   37 to 4, the others as they are.
+
+Not here: the bytes of `myname` (M3-33); `moustat` and the engine's names (M3-20); `BYTEVERSION_29`
+and `118` (M3-31); the 28 functions and the seven lines of row 9 (M6-13); the demo and save formats
+that read the names that stay (M6, M10); the shareware and 1.3D names of volumes and skills (M8-03,
+M9-03). No comment is added and no other line of the two C files changes.
+
+**The proof** (AGENTS.md section 5, a fix toward vanilla). No corpus line diverges before this
+change, so none can match after it: the proof is the `RECON:` line of each row of the table, which
+the pull request gives row by row beside the tree's line after the change, and `converge.py`, which
+compares the two texts. No trace the port writes changes (row 3 of the table of
+`docs/backlog/SKEPTIC.md`), and `python3 -B tools/trace/status.py --improved BASE` exits 1 with
+`status.py: no line better than in BASE`, as that file says of a status file that is the base's.
+
+**Measured.** By the drafting agent on 2026-12-20, on its commit `4927f6f` of this change on
+`06b1b36` (the same change of the two C files, `converge.txt` and the unit list; its allowlist had
+other words and a third line, for row 9): `covered.py 06b1b36 HEAD` exits 0 in 373 s: every line the
+commit changes runs in a play or is not code. By the coordinator on 2026-12-27, GCC 16.2.1, on
+`5ad4c45` and on the change of this text carried onto it (a local commit, never pushed), with
+`LC_ALL=C`, an empty `TMPDIR` for each run and `build` up to date at each start, while an author
+regenerated reference traces on the machine:
+
+- The acceptance command on `5ad4c45`: exit 1 in 1 s, at its first `grep -x`:
+  `converge.py Game/src/global.c` ends with `Game/src/global.c: 37 not allowed, 0 allowed` there,
+  and a failing `grep -x` prints nothing.
+- On the change, run twice: exit 0 in 167 s and 165 s; each prints
+  `Game/src/global.c: 4 not allowed, 2 allowed`, `4`,
+  `converge.py: the counts of tools/check/converge.json hold` and `100% tests passed out of 177`;
+  `TMPDIR` was empty and `git status --porcelain` printed nothing after each.
+- `converge.json`: `global.c` 37 to 4; no other count moves.
+- `python3 -B tools/trace/script.py 1.5` on the change: `equal: 20 tables`, exit 0.
+- `baseline.py --check 5ad4c45`: `baseline: not worse than 5ad4c45`, exit 0.
+  `style.py --check 5ad4c45`: `style: not worse than` and the full hash, exit 0. `licences.py`:
+  `licences: no finding in 379 files`, exit 0. `layers.py`: `layers: no finding in 114 files`, exit
+  0. `status.py --improved 5ad4c45`: `status.py: no line better than in 5ad4c45`, exit 1.
+  `status.py --all-equal`: exit 0.
+
+**The warnings** (AGENTS.md section 6). `baseline.py --print` gives `Game/src/global.c warnings 34`
+and `total long functions 123` on `5ad4c45` and on the change alike; no file gains a warning.
+
+**Tested by the acceptance command**, each thing singly. The parts of the command are: A the first
+`grep -x` (the count line of `converge.py`), B the second command (the four hashes of "What stays",
+counted, `grep -x 4`), C `converge.py --check`, D `status.py --check`, E the build and the 177
+tests. Each break is one change made alone on the coordinator's commit of this change and undone, on
+2026-12-27, with a control before the first and after the last; "prints" is the last line of
+`converge.py Game/src/global.c`, and for B the number `grep -c` prints.
+
+- The joined declaration of `tempbuf` and `packbuf` (row 3): split in two lines again, A fails and
+  `converge.py` prints `Game/src/global.c: 5 not allowed, 2 allowed`.
+- The joined declaration of `level_names` and `level_file_names` (row 4): split again, A fails, same
+  line.
+- The initialisers of `volume_names` and `skill_names` are gone (row 5): `= {0}` put after
+  `volume_names[4][33]` makes A fail with the same line; `= {0}` after `skill_names[5][33]`
+  likewise.
+- `playonten` is in the `networkmode` line (row 8): taken out, A passes (`4 not allowed, 2 allowed`)
+  and B fails: `grep -c` prints 3.
+- `conVersion` is gone (row 1): `uint8_t  conVersion = 13;` put back on the line before
+  `int BYTEVERSION_27 = 27;`, A passes and B fails (`grep -c` prints 3). `BYTEVERSION_1_3` is gone:
+  `int BYTEVERSION_1_3 = 1;` put back on the line before `int BYTEVERSION = 117;`, the same. A
+  second `int BYTEVERSION_29 = 29;` put on that line, the same. This is why B is there: A alone does
+  not see text put into a hunk that is already not allowed.
+- The two allowlist lines: each removed in turn (the line of `killit_flag`, the line of `typebuf`),
+  A fails and prints `Game/src/global.c: 5 not allowed, 1 allowed`; B prints 4.
+- A line equal to the source stays equal: `respawnactortime=768` changed to `767`, A fails and
+  prints `5 not allowed, 2 allowed`.
+- The hunk of `moustat` (row 2): `uint8_t moustat;` added on the line after
+  `short spriteq[1024],spriteqloc,spriteqamount=64;`, A passes and B fails (`grep -c` prints 3).
+- The hunk of `myname` (row 8): `"XDUKE"` changed to `"XDUKF"`, A passes and B fails (`grep -c`
+  prints 3).
+- The hunk of row 9: `ApogeePath[256]` changed to `ApogeePath[257]`, A passes and B fails (`grep -c`
+  prints 3).
+- The unit list: the third column of the `global.c` row of `converge.txt` taken out, A fails and
+  prints `Game/src/global.c: 32 not allowed, 2 allowed`.
+- The committed count: `converge.json` with `global.c` 5 for 4, C fails and prints
+  `Game/src/global.c: 4 not allowed, committed 5`, exit 1.
+- The names the program reads are still defined, E (`cmake --build build -j8`, exit 2,
+  `collect2: error: ld returned 1 exit status`): the line `uint8_t  tempbuf[2048], packbuf[576];`
+  taken out of `G/global.c` gives 15 lines `undefined reference to` for `tempbuf` and 7 for
+  `packbuf`; the line of `level_names` and `level_file_names` taken out gives 9 for `level_names`
+  and 5 for `level_file_names`.
+- The 177 tests: no change of this issue is read by one of them (declarations); the part E shows
+  only that the tree builds and plays as before.
+
+**Not tested by it**: the `extern` lines of `G/duke3d.h` (`conVersion`, `BYTEVERSION_1_3` out,
+`playonten` back): an `extern` with no definition and no reader compiles and links, so no part of
+the command sees one put back or left out; what a start of 1.3D shows in the menus without the
+initialisers of `volume_names` and `skill_names` (`RECON: GLOBAL.C:62-63` has none): no corpus play,
+frame test or command of the tree reads the names, and nothing starts the CON of 1.3D before M8;
+that nothing reads `playonten` (`RECON: GLOBAL.C:159`); D, `status.py --check`, does not read
+anything this issue changes. `covered.py` shows every changed line runs or is not code. The words of
+the two allowlist lines after the reason: `converge.py` reads the hash and the reason.
+
+**Decided by the coordinator**, 2026-12-27; the owner may overturn each.
+
+- Row 9 stays not allowed (the drafting agent's text allowed it as `platform`).
+- The unit list of step 3, which takes the 28 functions out of the comparison, with M6-13 as their
+  owner.
+- `status.py --check` stays in the command, as in the commands of M3-14 to M3-17, though it reads
+  nothing this issue changes.
+- M3-33 and M6-13 are filed as stubs with this text. M3-31, M3-32 and M3-18 are filed as stubs too,
+  each with its header and goal: the coordinator measures each on the tree its predecessor leaves
+  and then files its text.
+
+**Sentences elsewhere it overtakes**: the row of the table of M3-11 on `G/global.c:59-68` and the
+row of M3-12 on the `BYTEVERSION_*` variables (each has a note of this day); the stub of M3-18 that
+stood before.
+
+**Not started: waits for the coordinator's brief.** It starts on the `master` of that day.
+
+## M3-31 The weapon order is the config's, as the 1.5 source has it
+
+- Kind: fix
+- Depends: M1-16, M3-12, M3-30
+- Traces: unchanged: with one player the demo copy that goes (it runs in every corpus play) puts the ten numbers of `ud.mywchoice` into `ud.wchoice[0]`, and the code that comes reads the config into `ud.wchoice[0]` itself, the same ten numbers; the bots are in no corpus line (all are one player); every line of `tests/corpus-status.txt` stays as it is
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py Game/src/premap.c | grep -x "Game/src/premap.c: 59 not allowed, 0 allowed" && ! python3 -B tools/check/converge.py Game/src/premap.c | grep -E "^Game/src/premap.c resetpspritevars (859fa8d8db36f11c|3afd9ff076cf3133)" && ! grep -rn "mywchoice\|BYTEVERSION_29\|BYTEVERSION_118" Game/src && python3 -B tools/check/converge.py --check && python3 -B tools/trace/status.py --check && ctest --test-dir build -L "retail|replay|own|unit|selfframes" -j8 --no-tests=error --output-on-failure'`
+- Runs on: data
+
+Goal: the weapon order of the player is `ud.wchoice[0]`, read from the config and set by the switch
+`-u` as `RECON:` has it, and `resetpspritevars` copies nothing and names no bot. The count of
+`premap.c` in `tools/check/converge.json` falls from 61 to 59. The stub of M3-18 that stood before
+said that `FIX_00080` goes; this issue is that, with the edits it needs in three more files.
+
+**Not brought to standard on the tree its predecessor leaves.** The header and the goal are the
+drafting agent's, of three rounds measured on `06b1b36`; the hashes and counts of the command are
+those of that measurement. The coordinator measures the change on the tree that M3-30 leaves and
+then files the text here. It does not start before.
+
+## M3-32 The cache functions are the 1.5 source's
+
+- Kind: fix
+- Depends: M1-16, M3-31
+- Traces: unchanged: `cacheit` and `docacheit` have always been called one after the other (two places), and the fused function runs the same statements in the same order; `cachedebug` is written 0 and read by nothing in the tree; every line of `tests/corpus-status.txt` stays as it is
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py Game/src/premap.c | grep -x "Game/src/premap.c: 55 not allowed, 0 allowed" && ! python3 -B tools/check/converge.py Game/src/premap.c | grep -E "^Game/src/premap.c (docacheit |cacheit (306e9cd3715cd5e6|35222fc214d1c1df)|enterlevel (52e9db96b665fd97|de4e59af34656747))" && ! grep -rn "docacheit" Game/src && python3 -B tools/check/converge.py --check && python3 -B tools/trace/status.py --check && ctest --test-dir build -L "retail|replay|own|unit|selfframes" -j8 --no-tests=error --output-on-failure'`
+- Runs on: data
+
+Goal: `cacheit` is one function, as the 1.5 build has it, and `enterlevel` sets `cachedebug` as the
+source does. The count of `premap.c` in `tools/check/converge.json` falls from 59 to 55.
+
+**Not brought to standard on the tree its predecessor leaves.** The header and the goal are the
+drafting agent's, of three rounds measured on `06b1b36`; the hashes and counts of the command are
+those of that measurement. The coordinator measures the change on the tree that M3-31 leaves and
+then files the text here. It does not start before.
+
+## M3-33 The player name as the source declares it
+
+- Kind: fix
+- Depends: M3-30
+- Traces: unchanged: expected, not measured; the name is in no checksum of a trace line, and the draft says what the header of a recorded demo holds
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L "retail|replay|own|unit" -j8 --no-tests=error --output-on-failure'`
+- Runs on: data
+
+Not brought to standard; the command is a stand-in. M3-30 leaves the hunk `(file) e1914482b419310b`
+of `Game/src/global.c` not allowed: the tree defines `char  myname[2048] = "XDUKE";` where the
+source declares `char myname[32],camerashitable,freezerhurtowner=0,lasermode;`
+(`RECON: GLOBAL.C:158`). The declarations, the writers and the readers are listed in M3-30 under
+"What stays", with the line numbers of `5ad4c45`.
+
+What the draft needs:
+
+- what a name of 32 characters or more overwrites in the EXE: the source's buffer is 32 bytes, and
+  neither the `SCRIPT_GetString` of the config nor the `strcpy` of the command line stops there
+  (`RECON: CONFIG.C:598`, `601`); what lies after the buffer is the EXE's layout, and AGENTS.md
+  section 4, priority 4, asks for explicit code where the result is a bug;
+- the name where the config has no `PlayerName`: the source's buffer is empty at start, the tree's
+  holds `XDUKE`;
+- `getnames`: the tree stops at 10 characters (`G/game.c:7827`), the source at the end of the string
+  (`RECON: GAME.C:7878`);
+- `SCRIPT_PutString(...,"PlayerName",myname)` (`G/config.c:883`), for which `RECON: CONFIG.C` has no
+  line: M6-05 owns the config both ways;
+- `tools/trace/record.py:131-133`, a docstring that names the buffer, the 10 characters and `XDUKE`:
+  the name goes into `ud.user_name`, which the header of a demo holds (`G/game.c:8628`,
+  `RECON: GAME.C:8598`), so the demos the project records, and the check of `record.py` on a name,
+  change with it.

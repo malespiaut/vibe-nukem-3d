@@ -239,3 +239,29 @@ from the string it builds (10645, 10651). Whether the 1.5 EXE's routine is the o
 read from the EXE. CTest label `capture`: the port and the EXE under the oracle capture the same
 frame at a tic boundary, as the frame test holds it, and the two files have the same sha256. A
 capture is game data: only its checksum is committed.
+
+## M6-13 The library functions of global.c
+
+- Kind: fix
+- Depends: M3-30
+- Traces: unchanged: expected, not measured; the draft says which of the functions a corpus play runs
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L "retail|replay|own|unit" -j8 --no-tests=error --output-on-failure'`
+- Runs on: data
+
+Not brought to standard; the command is a stand-in. `RECON: GLOBAL.C` holds no function;
+`Game/src/global.c` holds 28, which M3-30 takes out of the comparison of `converge.py` with a unit
+list, and seven lines that serve them, which M3-30 leaves not allowed (the hunk
+`(file) 2f3384fcb4b5b33b`: `#error`, four `#undef`, `ApogeePath`, `shutdown_func`). M3-30 lists the
+28 under "What the tree has": 12 that the headers of the Apogee library declare
+(`RECON: MACT/UTIL_LIB.H`, `MACT/FILE_LIB.H`), `FindDistance2D` and `FindDistance3D`, which M1-08
+read in the EXE, and 14 that no header of `RECON: MACT/` names.
+
+What the draft needs:
+
+- for each of the 12, the routine in the 1.5 EXE (the library comes without source: AGENTS.md
+  section 3) and what the tree's function does that the routine does not;
+- for each of the 14, who calls it (15 of the 28 are named in no `.c` file but `global.c`; M3-30
+  says which) and, where nothing does, that it goes;
+- where the functions that stay belong: `global.c` equals `RECON: GLOBAL.C` only when it holds no
+  function, so they move with the seven lines to a file of their own, and the hunk and the unit list
+  of M3-30 go.
