@@ -21,7 +21,8 @@ static u64 clock_start_ns;
 static u64 clock_last_ns;
 static u64 clock_given;
 
-// DN3D_UNTIMED=1: each sample gives one tic and reads no host clock. Any other value is as none.
+// DN3D_UNTIMED=1: each sample gives one tic, or none while a frame is held, and reads no host
+// clock. Any other value is as none.
 static b32 untimed(void)
 {
     const char *value = getenv("DN3D_UNTIMED");

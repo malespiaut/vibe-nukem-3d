@@ -78,8 +78,9 @@ def read_status(text=None):
 
 
 def play(name, exe):
-    """(statuses, status): {TIC: STATUS} of the frames of name, or None and port.py's exit
-    status after printing what it printed."""
+    """(statuses, 0): {TIC: STATUS} of the frames of name. Where tools/trace/port.py does not exit
+    0: (None, its exit status), after printing what it printed. Where the port wrote no line for a
+    tic: (None, 1), after one line on stderr."""
     tics = port.listed()[name]
     ref = port.exe_lines(name, tics)
     status, out, err, got = port.play(name, tics, exe)

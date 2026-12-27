@@ -8,7 +8,7 @@
 #include <plat_types.h>
 #include <trace.h>
 
-// The game state trace.c reads. trace_tic() is not called here.
+// The game state trace.c reads or writes. trace_tic() is not called here.
 struct user_defs ud;
 struct player_struct ps[MAXPLAYERS];
 spritetype sprite[MAXSPRITES];

@@ -199,7 +199,7 @@ class Port(unittest.TestCase):
             env["DN3D_KEEP_TRACES"] = keep
         env.pop("DN3D_UNTIMED", None)  # test_untimed shows port.py sets it itself
         env.pop("DN3D_TRACE_TICS", None)  # and test_trace_tics this one
-        env.pop("DN3D_FRAME_TICS", None)  # and test_frame_keys this one
+        env.pop("DN3D_FRAME_TICS", None)  # test_frame_keys puts it back with frame_tics=
         if frame_tics is not None:
             env["DN3D_FRAME_TICS"] = frame_tics
         port = os.path.join(self.tree, "tools", "trace", "port.py")

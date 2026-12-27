@@ -8,7 +8,8 @@ Usage: port.py NAME [--exe PATH] [--demo-file FILE] [--equal-tics N] [--columns 
 Runs the port, build/duke3d of the tree or the PATH of --exe read from the directory port.py
 was started in, with DN3D_TRACE, with DN3D_TRACE_TICS set to the corpus line's TICS, so that the
 port exits by itself once it has written that many lines, and with DN3D_UNTIMED=1: each call of
-the port's sampletimer then adds one tic to its clock and reads no host clock. It runs in a
+the port's sampletimer then adds one tic to its clock, or none while the port holds a frame
+(DN3D_FRAME_TICS), and reads no host clock. It runs in a
 temporary directory that holds links to the GRP, to the demo and to each of DEFS.CON, GAME.CON and
 USER.CON that the install has, $DN3D_GAMEFILES/1.5/c-drive/DUKE3D, and a copy of
 tools/oracle/duke3d.cfg. For a replay, a line whose name has an @, the demo there is a copy, not a

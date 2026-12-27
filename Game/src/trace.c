@@ -415,7 +415,8 @@ void trace_tic(void)
         return;
     }
 
-    // The frame lines count the tics of a demo that have begun, with or without DN3D_TRACE.
+    // plat_frame_tic gets the count of the tics of a demo that have begun, plat_frame_hold the
+    // number of this tic from 0, as a trace line gives it; both with or without DN3D_TRACE.
     i32 this_tic = tic;
     tic++;
     plat_frame_tic(tic);
