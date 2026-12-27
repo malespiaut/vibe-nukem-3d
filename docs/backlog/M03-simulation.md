@@ -3802,8 +3802,10 @@ changes none of these files).
   `numsprites` on keeps what it held.
 - No statement of the 1.5 build names the field. The source's two stores to a `filler`,
   `RECON: GAMEDEF.C:3707` (a sector's) and `3856` (a sprite's), lie in the block `#if
-  (APPVER_DN3DREV >= AV_DR_EDK20021)` of `GAMEDEF.C:372-4240`, which 1.5 does not compile. The
-  declarations are `RECON: BUILD.H:61` and `110`. `EGS` (`RECON: GAME.C:3209-3287`) sets the
+  (APPVER_DN3DREV >= AV_DR_EDK20021)` of `GAMEDEF.C:372-4240`, which 1.5 does not compile; that
+  block lies under `#ifdef WW2` (`GAMEDEF.C:370-4935`), which the 1.5 build does not define
+  (`RECON: MAKEFILE:56-57`; added on 2026-12-27 from the author's report). The declarations
+  are `RECON: BUILD.H:61` and `110`. `EGS` (`RECON: GAME.C:3209-3287`) sets the
   fields of the sprite it makes one by one, and not this one.
 - So byte 19 of a sprite is what its slot held when the sprite was made: a map's byte where
   a map load has filled the slot, else what the compiler left.
