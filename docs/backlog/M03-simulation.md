@@ -8855,13 +8855,15 @@ from the table, `python3 -B tools/check/converge.py --check` prints
   `for tree in sorted(set(committed) - set(rows)):`, and in the loop
   `print(f"{tree}: committed {committed[tree]}, no row of {TABLE}")` and `status = 1`.
 - Its docstring (line 468) becomes "--check: 1 when a row's count is not the committed one, or a
-  committed count has no row, else 0."
+  committed count has no row, else 0.", on two lines, the second `else 0.`: one line would pass 100
+  columns.
 - In `self_test_in`, after `expect("--all on 0", run(root, "--all"), 0)` (line 605) and an empty
   line, a block under the comment "--check fails on a count of converge.json whose file is no row of
   converge.txt.": `run(root, "--count")` expected 0 under the name
   `"--count before a count without its row"`; the text of the counts file read and kept; the file
-  written again with a key `"gone.c": 0` put after its first line; `run(root, "--check")` expected 1
-  under the name `"--check on a count without its row"`; the kept text written back;
+  written again with a key `"gone.c": 0` put after its first line, and an empty line after the key
+  as `--count` writes one after each count; `run(root, "--check")` expected 1 under the name
+  `"--check on a count without its row"`; the kept text written back;
   `run(root, "--check")` expected 0 under the name `"--check without that count"`. The acceptance
   command looks for the second name.
 
