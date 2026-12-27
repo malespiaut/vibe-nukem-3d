@@ -2137,42 +2137,489 @@ seconds, `100% tests passed out of 175`; `git status` clean and `TMPDIR` empty a
 ## M5-20 The scuba mask lines of player.c as the source
 
 - Kind: drawing
-- Depends: M5-03
-- Traces: unchanged
-- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && python3 -B tools/frame/status.py --check && ctest --test-dir build -L "^exeframe$" --no-tests=error --output-on-failure'`
+- Depends: M5-03, M5-21
+- Traces: unchanged: the four lines are in `displaymasks`, which draws; every line of `tests/corpus-status.txt` stays as it is, and the trace tests of the command pass
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && grep -x "own/scuba 220 equal" tests/frame-status.txt && grep -x "own/scuba 250 equal" tests/frame-status.txt && sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py --check && python3 -B tools/trace/status.py --check && python3 -B tools/frame/status.py --check && ctest --test-dir build -L "retail|replay|own|unit|selfframes|exeframe" -j8 --no-tests=error --output-on-failure'`
 - Runs on: data
 
-Not brought to standard; the command is a stand-in. `displaymasks` draws the scuba mask with four
-calls of `rotatesprite` (`G/player.c:1227`, `1228`, `1232`, `1233` on `883d150`). The tree has
-`(200-8-((tiles[SCUBAMASK].dim.height)<<16))` and `(200-((tiles[SCUBAMASK].dim.height)<<16))` for
-the second argument, the source `(200-8-(tilesizy[SCUBAMASK])<<16)` and
-`(200-(tilesizy[SCUBAMASK])<<16)` (`RECON: PLAYER.C:1412-1413`, `1417-1418`, in no preprocessor
-block). In C `-` binds before `<<`: the source shifts the difference, the tree subtracts the shifted
-height, and the mask is drawn at another height. The first argument has parentheses the source has
-not, with the same value.
+Goal: `displaymasks` draws the scuba mask at the height the 1.5 source gives. Two frames of the
+EXE in which the mask is drawn, `own/scuba 220` and `own/scuba 250` (M5-21), which the port
+draws otherwise today, become equal.
 
-Measured by the coordinator on `c1107a3`, 2026-12-27, with the launcher line of M5-03 and the four
-mask lines as the source has them (a tree of its own, never pushed):
+This issue is for the author who has read AGENTS.md and this text and nothing else. Measured by
+a drafting agent on 2026-12-27 on local commits on `c2f3e3a`, never pushed: `f3ed664` (M5-22),
+`d77ceb2` (M5-21 on it) and `ddaa9dd`, this change on `d77ceb2`. GCC of the machine, the game
+files, one emulator at a time. `G/player.c` is the same on `c2f3e3a` and `d77ceb2`; its line
+numbers are theirs. `G/` is `Game/src/`; `RECON:` is `build/refs/recon` after
+`sh tools/check/fetch_refs.sh`.
 
-- No self frame of the three demos changes with the mask lines. `selfframes.py --write` gives for
-  `1.5/demo1` the bytes it gives with the launcher line alone (`cmp` exit 0), and `1.5/demo2` and
-  `1.5/demo3` are `identical`. The drafting agent of M3-15 saw the same on 2026-12-20: `43<<16`
-  written `44<<16` in the first mask line passes every frame test.
-- `converge.py Game/src/player.c` prints `10 not allowed, 20 allowed`, as with the launcher line
-  alone: the two hunks of `displaymasks` stay not allowed, with the source's parentheses, for
-  `tiles[].dim.height` (M3-20).
-- `baseline.py --print`: `Game/src/player.c warnings 204`, four more than M5-03 leaves; the drafting
-  agent of M3-15 read them as `-Wparentheses`, for `-` inside `<<`.
+**What the tree has**, at `d77ceb2`.
 
-What the draft needs: a play that draws the mask, at a tic `tests/frames.txt` can name. Either a
-line of `tests/corpus.txt` in which the player the screen shows has `scuba_on` set (there is none:
-see below), or a demo of the project that takes the scuba gear and dives, made as the `own/` demos
-are; then the EXE's frame at that tic (`tools/oracle/regen.sh --frames`), whose status is not
-`equal` before the change and `equal` after. The frame comes first, in a pull request of its own (an
-issue of its own if a demo is needed), then the four lines.
+- `displaymasks` (`G/player.c:1214`) draws the mask when `ps[snum].scuba_on`
+  (`G/player.c:1223`), with four calls of `rotatesprite`: `G/player.c:1227` and `1228` when
+  `ud.screen_size > 4` (1225), `1232` and `1233` else. Their second argument is
+  `(200-8-((tiles[SCUBAMASK].dim.height)<<16))` (1227, 1228) and
+  `(200-((tiles[SCUBAMASK].dim.height)<<16))` (1232, 1233); their first argument is
+  `(43<<16)` (1227, 1232) and `((320-43)<<16)` (1228, 1233).
+- `tests/frame-status.txt` has `own/scuba 220 indexes` and `own/scuba 250 indexes`: at those
+  tics of `own/scuba` the mask is on (`scuba_on` is 1 from the entry of tic 212, M5-21) and the
+  port's picture is not the EXE's.
+- `converge.py Game/src/player.c` prints `Game/src/player.c: 10 not allowed, 20 allowed`; two of
+  the ten are the two hunks of `displaymasks` (ids `8c896ba17e9b8368` and `0ff381be773a6ed6`,
+  read on `8aeb277` in round one).
+- `baseline.py --print`: `Game/src/player.c warnings 200` (round one, `8aeb277`; `--check
+  d77ceb2` on `ddaa9dd` below gives the same 200).
 
-Measured by the coordinator on 2026-12-27, from the coverage data that `tools/check/covered.py` left
-after its 127 plays on a tree whose `G/player.c` is that of `883d150` (`gcov` on the file):
-`displaymasks` ran 126169 times, and the line `if(ps[snum].scuba_on)` (`G/player.c:1223`) was never
-true; the four mask lines ran 0 times. No play of the corpus draws the mask, so the frame needs a
-demo of the project.
+**What the original does.** `RECON: PLAYER.C:1412-1413` are
+`rotatesprite(43<<16,(200-8-(tilesizy[SCUBAMASK])<<16),...` and
+`rotatesprite((320-43)<<16,(200-8-(tilesizy[SCUBAMASK])<<16),...`, and `1417-1418` the same
+with `(200-(tilesizy[SCUBAMASK])<<16)`; the rest of each line is the tree's. They lie in no
+preprocessor block (the `#ifdef WW2` before them ends at line 1396). In C `-` binds before
+`<<`: the source shifts `200-8-height` (or `200-height`), the tree subtracts the shifted height
+from 192 (or 200), which puts the mask at about minus its height in screen rows. The first
+argument has the same value both ways. The source decides (AGENTS.md section 3); the EXE's word
+is its two frames, which M5-21 committed.
+
+**The change.** Files: `G/player.c`, `tests/frame-status.txt`. No other file.
+
+1. `G/player.c:1227`, `1228`, `1232`, `1233`: each line becomes the source's line with
+   `tiles[SCUBAMASK].dim.height` kept for `tilesizy[SCUBAMASK]` (M3-20 owns that name), the
+   leading white space kept: `rotatesprite(43<<16,(200-8-(tiles[SCUBAMASK].dim.height)<<16),`
+   for 1227, `rotatesprite((320-43)<<16,(200-8-(tiles[SCUBAMASK].dim.height)<<16),` for 1228,
+   `rotatesprite(43<<16,(200-(tiles[SCUBAMASK].dim.height)<<16),` for 1232 and
+   `rotatesprite((320-43)<<16,(200-(tiles[SCUBAMASK].dim.height)<<16),` for 1233, each followed
+   by the rest of the line as it is. No other line of the file changes.
+2. `tests/frame-status.txt`: the lines `own/scuba 220 indexes` and `own/scuba 250 indexes`
+   become `own/scuba 220 equal` and `own/scuba 250 equal`; no other line changes.
+   (`python3 -B tools/frame/status.py --write --exe build/duke3d` writes the same file; the
+   drafting agent wrote the two lines by hand and checked them with `exeframe_own/scuba`.)
+3. Not changed: `tools/check/converge.json` (the count of `player.c` stays 10: the two hunks of
+   `displaymasks` stay not allowed, with new ids, for `tiles[].dim.height`); no self frame
+   (`tests/selfframes/`: the three shipped demos never set `scuba_on`, and their tests pass).
+
+**The proof** (AGENTS.md section 5, drawing code: the frame test on the frames named). The frames
+are `own/scuba 220` and `own/scuba 250`. The pull request shows, with output and exit status:
+the acceptance command on its base (it fails) and on its head;
+`python3 -B tools/frame/status.py --improved BASE`: no output, exit 0;
+`python3 -B tools/trace/status.py --improved BASE`: `status.py: no line better than in BASE`,
+exit 1; `RECON: PLAYER.C:1412-1413`, `1417-1418` beside the changed lines.
+
+**The warnings** (AGENTS.md section 6: a line made equal to the 1.5 source text may bring its
+warnings). `baseline.py --print` gave `Game/src/player.c warnings 200` on `8aeb277` and 204 on
+`fa94e07` in round one; `baseline.py --check d77ceb2` on `ddaa9dd` gives 200 -> 204. The four
+are `-Wparentheses`, `suggest parentheses around '-' inside '<<'`, at
+`G/player.c:1227:39`, `1228:45`, `1232:37` and `1233:43` (round one). `baseline.py --check BASE`
+prints `Game/src/player.c: warnings 200 -> 204` and `baseline: worse than BASE`, exit 1. The
+count of long functions stayed 123 (round one).
+
+**Measured by the drafting agent**, 2026-12-27.
+
+- Before the change, on `8aeb277` (round one): `tools/frame/port.py own/scuba 220 --exe
+  build/duke3d` and `250`: `differs: indexes`, exit 1 each. With the four lines (a scratch build
+  of `1a4ddce` with only them): `own/scuba 220: equal`, `own/scuba 250: equal`, exit 0.
+- The command on `d77ceb2`, `build` made: exit 1 in 2 s at its first `grep -x` (the line says
+  `indexes`).
+- The command on `ddaa9dd`: exit 0 in 179 s; `own/scuba 220 equal`, `own/scuba 250 equal`,
+  `converge.py: the counts of tools/check/converge.json hold`, `100% tests passed out of 188`
+  (`exeframe` 4 tests, `selfframes` 3, `own` 11, `retail` 7, `replay` 120, `unit` 43).
+- On `ddaa9dd`: `tools/frame/status.py --improved d77ceb2` no output, exit 0;
+  `tools/trace/status.py --improved d77ceb2` `status.py: no line better than in d77ceb2`, exit 1;
+  `sh tools/oracle/regen.sh --check --only own/scuba` `own/scuba: identical: 258 tics`, exit 0,
+  49 s; `converge.py Game/src/player.c` `Game/src/player.c: 10 not allowed, 20 allowed`;
+  `style.py --check d77ceb2` exit 0; `baseline.py --check d77ceb2` the two lines of "The
+  warnings", exit 1; `licences.py` (390 files), `layers.py` exit 0.
+- `python3 -B tools/check/covered.py d77ceb2 HEAD` on `ddaa9dd`: exit 1 in 294 s, 128 plays
+  `identical`; it lists `Game/src/player.c:1232` and `Game/src/player.c:1233` and no other line:
+  1227 and 1228 run in a play of the corpus, 1232 and 1233 in none. AGENTS.md section 5 asks the
+  frame test of drawing code, not coverage; the two lines are under "Not tested by it".
+
+**Tested by the acceptance command**, each broken alone on `ddaa9dd` by the drafting agent,
+judged by the whole command, and undone:
+
+- Line 1227 as `d77ceb2` has it, alone: `exeframe_own/scuba` fails with
+  `status.py: tests/frame-status.txt has equal for own/scuba 220, the port gives indexes`,
+  `99% tests passed, 1 tests failed out of 188`, exit 8 in 191 s.
+- Line 1228 as `d77ceb2` has it, alone (the mirrored half): the same failure and lines, exit 8
+  in 181 s.
+- `own/scuba 220 equal` written `indexes`: the first `grep -x` exits 1, in 3 s;
+  `own/scuba 250 equal` written `indexes`: the second, in 2 s.
+- Lines 1232 and 1233 as `d77ceb2` has them: exit 0 in 181 s, nothing fails. This is what
+  "Not tested by it" says.
+- Controls: the command on `ddaa9dd` before the first break, exit 0 in 179 s, and after the last,
+  exit 0 in 201 s.
+
+**Not tested by it**:
+
+- Lines 1232 and 1233: no corpus line plays with `screen_size` 4 or less, so no frame draws them
+  (M5-21, "Not tested by it"). They are changed on the source's word alone,
+  `RECON: PLAYER.C:1417-1418`, in the same statement as 1412-1413 under the same
+  `if(ps[snum].scuba_on)`. What would show them: a corpus line that plays with a screen size of 4
+  or less and `scuba_on` set, with a frame of the EXE while it is set; no issue brings one.
+- The warnings: `baseline.py` is not in the command ("The warnings").
+- `build-clang`, `build-uchar`, `build-mingw`: not run by the drafting agent.
+
+**Not started.** The numbers above are the drafting agent's. Before an author starts, the
+coordinator carries `ddaa9dd` onto the `master` that holds M5-21, runs the command there and adds
+here what it saw and the line numbers of that `master`.
+
+**Not here**: `tiles[].dim.height` for `tilesizy[]` and the other hunks of `player.c` (M3-20);
+a corpus line with the other screen size.
+
+## M5-21 A corpus line that dives with the scuba gear, and two frames of it
+
+- Kind: non-simulation
+- Depends: M5-02, M5-22
+- Traces: unchanged: no committed trace changes; one is added, `tests/traces/own/scuba.trace` (258 lines, made by the EXE), and `tests/corpus-status.txt` gets `own/scuba equal`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && python3 -B tools/trace/status.py own/scuba && sh tools/oracle/regen.sh --check --frames --only own/scuba && ctest --test-dir build -R "^exeframe_own/scuba$" --no-tests=error --output-on-failure && python3 -B tools/trace/status.py --check && python3 -B tools/frame/status.py --check && ctest --test-dir build -L "retail|replay|own|unit|exeframe" -j8 --no-tests=error --output-on-failure'`
+- Runs on: data
+
+Goal: one line of the corpus in which the player the screen shows has `scuba_on` set, and two
+frames of the EXE taken while it is set, so that M5-20 (the four mask lines of `displaymasks`)
+is proved by frames that differ before its change and are equal after it (AGENTS.md section 5,
+drawing code), not by `RECON:` lines alone. The kind is that of M3-27, which added a corpus line
+the same way: a demo of the project, its trace from the EXE and its tests; no C file changes.
+
+This issue is for the author who has read AGENTS.md and this text and nothing else. Measured by
+a drafting agent on 2026-12-27 on local commits never pushed: `f3ed664`, the change of M5-22 on
+`c2f3e3a`, and `d77ceb2`, this change on it (round one measured the same files on `1a4ddce`,
+where they are the same: `tests/` and `G/player.c` did not change from `1a4ddce` to `c2f3e3a`).
+GCC of the machine, the game files, one emulator at a time, other agents building and running
+emulators on the machine. No byte of a game file is in this text: the demo is made from a script
+of the project, a map is named by its file name, and the trace and frame lines are checksums.
+Line numbers are those of `f3ed664`.
+
+**What the tree has**, at `f3ed664`.
+
+- `tests/demos/scuba.txt`, the script of the line (23 lines, sha256
+  `27f0611432ee719e17cb66915153ff4ee8312fdde53484dd779653bf25885924`), and the test
+  `record_whole_scuba` that records it whole: both brought by M5-22, which this issue waits for.
+  Without M5-22 the test `record_bytes_own/scuba` that this line gets fails with
+  `first difference at offset 0` (the port recorded 113 of the 258 tics; M5-22 measures why).
+- `displaymasks` (`G/player.c:1214`) draws the mask only when `ps[snum].scuba_on`
+  (`G/player.c:1223`, `RECON: PLAYER.C:1408`); with `ud.screen_size > 4` (`G/player.c:1225`)
+  lines 1227-1228, else 1232-1233. `screen_size` is 8 (`G/config.c:236`, `RECON: CONFIG.C:284`)
+  and `tools/oracle/duke3d.cfg` has no `ScreenSize`, so a corpus line draws 1227-1228 only.
+  It is called from `G/game.c:2791` (`RECON: GAME.C:2502`).
+- `scuba_on` becomes 1 at `G/player.c:2159-2164` (`RECON: PLAYER.C:2869-2873`): the player's
+  sector has lotag 2 and `scuba_amount` is above 0, which only taking the scuba gear gives in a
+  demo. It becomes 0 at `G/player.c:2179-2185`, `2770-2771` and `2784-2785`.
+- M5-20 says, from `gcov` after the 127 plays of `tools/check/covered.py` on `883d150`: the line
+  `if(ps[snum].scuba_on)` was never true, the four mask lines ran 0 times.
+- The own lines are `own/walk`, `own/holo`, `own/crane`, `own/holster`
+  (`tests/corpus.txt:133-136`). The loop over own lines of `CMakeLists.txt` (lines 401-414) gives
+  each `trace_NAME` and `record_bytes_NAME`; only the loop over the other 1.5 lines (347-369)
+  gives `exeframe_NAME`, when `tests/frames/NAME.txt` exists, and `frames_NAME` (the self
+  frames). So an own line can have frames in `tests/frames.txt` and `tests/frames/`
+  (`regen.sh --frames` takes them, `tools/frame/port.py` and `status.py` play them) but no CTest
+  test of them.
+
+**The change.** Files: `CMakeLists.txt`, `tests/corpus.txt`, `tests/traces/own/scuba.trace`,
+`tests/corpus-status.txt`, `tests/frames.txt`, `tests/frames/own/scuba.txt`,
+`tests/frame-status.txt`. No other file.
+
+1. `tests/corpus.txt`, after `own/holster`: `own/scuba 1.5 SCUBA.DMO E3L3 258`.
+2. `tests/traces/own/scuba.trace`: `sh tools/oracle/regen.sh --only own/scuba` (one emulator,
+   59 s on `8aeb277` in round one, exit 0, `own/scuba: written`); 258 lines, sha256
+   `bf616ab15ed999ffb3e36bcc60e37f4f58f466dfb01822c630b98e87807db4af`.
+3. `tests/corpus-status.txt`, after `own/holster equal`: `own/scuba equal`.
+4. `tests/frames.txt`, at the end: `own/scuba 220` and `own/scuba 250`.
+5. `tests/frames/own/scuba.txt`: `sh tools/oracle/regen.sh --frames --only own/scuba`. Its two
+   lines: `220 fe8c688a 19964dff` and `250 fd1f12a5 19964dff` (sha256 of the file
+   `7904dcecc63b6246d3046f94adabfc140062346ffe1f8a8270cff98041c2fbb4`).
+6. `tests/frame-status.txt`, at the end: `own/scuba 220 indexes` and `own/scuba 250 indexes`
+   (what `tools/frame/port.py own/scuba TIC` gives on this change; M5-20 turns both to `equal`).
+7. `CMakeLists.txt`, in the loop over own lines, after `set_tests_properties(record_bytes_...)`
+   (line 413) and before its `endforeach()`, the comment
+   `# Its frames against the EXE's, as for a 1.5 line above, when tests/frames/ has its file.`
+   and the six lines of the `if(EXISTS ${CMAKE_SOURCE_DIR}/tests/frames/${NAME}.txt)` block of the
+   1.5 loop (lines 358-363), unchanged, indented as they are there. Nothing else of the file: no
+   `frames_NAME` for an own line (no own line has a file in `tests/selfframes/`).
+   The block has no `if(NOT CMAKE_CROSSCOMPILING)`, as the one of the 1.5 loop has none: a cross
+   build registers `exeframe_own/scuba` with `${DUKE3D_EXE}` its `duke3d-wine`, as it registers
+   `exeframe_1.5/demoN` and, since M5-19, `frames_1.5/demoN`. No cross build was run.
+
+**Measured by the drafting agent**, 2026-12-27.
+
+- The play, in a scratch build of `1a4ddce` that prints `ps[0]` at the entry of each
+  `domovethings` (round one, never committed): the gear is taken by tic 36 (`scuba_amount`
+  6400), the player enters sector 141 (lotag 1, holding the transport sprite 271) at tic 177 and
+  falls; the transport moves it at tic 211 into sector 138 (lotag 2), by its fall speed
+  (`poszv > 2048`, `G/actors.c` `movetransports`), and `scuba_on` is 1 at the entry of tic 212
+  to the end. Health stays 100. The door (sector 182, lotag 20) must be opened: with it shut
+  nothing is taken.
+- The command on `f3ed664`: exit 2 after 5 s, at `status.py own/scuba`:
+  `port.py: no line of tests/corpus.txt: own/scuba`.
+- The command on `d77ceb2`: exit 0 in 222 s. It prints `own/scuba equal`,
+  `own/scuba: identical: 258 tics`, `own/scuba: frames identical: 2` (one emulator),
+  `exeframe_own/scuba ... Passed`, then `100% tests passed out of 185` (`own` 11 tests with
+  `trace_own/scuba` and `record_bytes_own/scuba`, `exeframe` 4, `retail` 7 with
+  `record_whole_scuba`).
+- On `d77ceb2`: `style.py --check f3ed664` `style: not worse than f3ed664...`, exit 0;
+  `baseline.py --check f3ed664` `baseline: not worse than f3ed664`, exit 0; `licences.py`
+  (390 files) and `layers.py` (117 files) `no finding`, exit 0; `converge.py --check` exit 0;
+  `tools/frame/status.py --improved f3ed664` `status.py: no frame better than in f3ed664` and
+  `tools/trace/status.py --improved f3ed664` `status.py: no line better than in f3ed664`,
+  exit 1 each (lines added, none better).
+
+**Tested by the acceptance command**, each broken alone by the drafting agent and undone. The
+breaks of the parts before the last were judged on `8aeb277` in round one with the command up to
+and with `tools/frame/status.py --check`, the emulator part only where named; the break of the
+last part on `d77ceb2` with the whole command. Controls before the first break and after the
+last: exit 0.
+
+- The corpus line (step 1) taken away: `port.py: no line of tests/corpus.txt: own/scuba`, exit 2.
+- The status line (step 3) written `own/scuba 100`: `status.py: tests/corpus-status.txt has
+  own/scuba 100`, exit 1.
+- The script, `avel=-128` written `avel=-127`: `status.py own/scuba` prints `own/scuba 6`,
+  exit 1.
+- The trace (step 2), one hex digit of the seed of its line 150: `own/scuba 149`, exit 1
+  (`status.py` stops it before the emulator).
+- The EXE's frame line (step 5), one hex digit of the INDEXES of tic 220, with the emulator:
+  `own/scuba: frames: first difference at frame 0, tic 220: indexes`, exit 1, in 53 s.
+- The frame status (step 6), `own/scuba 220 indexes` written `equal`: `exeframe_own/scuba` fails,
+  `status.py: tests/frame-status.txt has equal for own/scuba 220, the port gives indexes`; the
+  same for 250; the line of 250 taken away: `... has no line for own/scuba 250, the port gives
+  indexes`.
+- The block of step 7 taken away: `No tests were found!!!`, exit 8.
+- The last part, on `d77ceb2`: the guard M5-22 adds to `faketimerhandler` taken away (its
+  seven lines from `if (plat_script_on())`): every part before the last passes (one emulator),
+  then `99% tests passed, 2 tests failed out of 185`, `record_whole_scuba` and
+  `record_bytes_own/scuba`, each `first difference at offset 0`; exit 8 in 236 s. Control after
+  it: exit 0 in 252 s.
+
+**Not tested by it**:
+
+- Lines 1232-1233 of `displaymasks`: the line plays with `screen_size` 8. A line with
+  `ScreenSize = 4` needs a `tests/demos/NAME.cfg`, which `tools/trace/test_mkdemo.py` (class
+  `Config`) refuses unless it is the oracle's file plus `Messages = 0`.
+- That the INDEXES differ at 220 and 250 for the mask and nothing else: the status says which
+  checksum differs, not where. M5-20 shows both become `equal` with the four lines alone.
+- A cross build (`build-mingw`), `build-clang`, `build-uchar`: not run.
+
+**Not started.** The numbers above are the drafting agent's. Before an author starts, the
+coordinator carries `d77ceb2` onto the `master` that holds M5-22, runs the command there and adds
+here what it saw and the line numbers of that `master`. M3-37 changes `test_committed` of
+`tools/trace/test_mkdemo.py` (a table `TAIL` of the lines a committed configuration has at its end):
+the sentence on a `tests/demos/NAME.cfg` under "Not tested by it" is read again then.
+
+**Not here**: the four lines (M5-20); the recording (M5-22); a line with the other screen size.
+A frame before the dive is not in `tests/frames.txt`: at tic 100 (no mask) the EXE gave
+`100 e7680514 82addd76` (round one, on `1a4ddce`), and the port gives `differs: indexes` there
+with and without the four lines of M5-20; no issue owns that cause yet. On `c2f3e3a` 59 of the 94
+lines of `tests/frame-status.txt` are `indexes`.
+
+## M5-22 A recording keeps every record of its script, whatever a frame costs
+
+- Kind: non-simulation
+- Depends: M3-11
+- Traces: unchanged: playback reads no script, and the change acts only with `DN3D_INPUT`; measured byte for byte on the whole corpus, see below
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -R "^record_whole_scuba$" --no-tests=error --output-on-failure && python3 -B tools/trace/status.py --check && python3 -B tools/frame/status.py --check && ctest --test-dir build -L "retail|replay|own|unit|selfframes|exeframe" -j8 --no-tests=error --output-on-failure'`
+- Runs on: data
+
+Goal: `tools/trace/record.py` makes the port record every record of a script of
+`tools/trace/mkdemo.py`, however many times one frame samples the clock, so that a new own line
+of the corpus (M5-21) passes its `record_bytes_` test. The change is in the project's test hook
+alone; what the port does without `DN3D_INPUT` does not change (AGENTS.md section 2, rule 2).
+
+This issue is for the author who has read AGENTS.md and this text and nothing else. Measured by
+a drafting agent on 2026-12-27 on `c2f3e3a` and on a local commit on it, `f3ed664`, never
+pushed; GCC of the machine, the game files of 1.5, other agents building and running emulators
+on the machine. No byte of a game file is in this text; a map is named by its file name.
+
+**The defect, measured.** A scratch build of `c2f3e3a` (never committed, deleted) printed to
+stderr, at each record `plat_script_next` gave in `faketimerhandler` and at each move
+`domovethings` took (`G/game.c:9499`, `movefifoplc++`), the record's number,
+`movefifoend[myconnectindex]`, `movefifoplc`, `totalclock` and the record's bits. Recorded the way
+`record.py` records, `DN3D_UNTIMED=1`, SDL's dummy drivers:
+
+- `tests/demos/scuba.txt` (258 tics, brought by this issue): records 0 to 112 are read from clock
+  12 to 472, while the level is entered; `domovethings` takes moves 0 to 112 at clock 472. Record
+  113 is read at clock 476 into slot 113. Until `domovethings` takes move 113, at clock 1520, 259
+  records are read in one pass of the main loop (`movefifoend` 113 to 372). The script ends at
+  record 258 (clock 1056); from there `plat_script_next` gives the quit record
+  (`Platform/src/plat_script.c:85-89`). Record 369, a quit record, is written at clock 1500 with
+  `movefifoend` 369 and `movefifoplc` 113: slot 369 & 255 = 113, the slot of record 113, which
+  `domovethings` had not taken. Move 113 then carries the quit bit, `domovethings` ends the
+  recording (`G/game.c:9506-9510`), the port exits 0. 456 records read, 114 moves taken, a demo
+  of 757 bytes where `mkdemo.py` makes 794; `record.py --same`: `first difference at offset 0`.
+  87 records were written over a move not taken; the most moves waiting at a read was 341.
+- `tests/demos/holster.txt`, which records whole: 131 records before the first move, the most
+  moves waiting at a read 208, none written over one not taken; 424 records read, 261 moves.
+- Why one pass reads so many: with `DN3D_UNTIMED=1` each `sampletimer` adds one tic to the clock
+  (`Platform/src/plat_clock.c:58-60`); `getpackets` calls `sampletimer` (`G/game.c:441`), and
+  `faketimerhandler` calls `getpackets` once the clock is a tic ahead (`G/game.c:775-783`), then
+  reads a record (`G/game.c:794-806`). So each call of `faketimerhandler` while a frame is drawn
+  (`E/tiles.c:149`, `160`, `165` for each tile loaded, 27 calls in `E/engine.c`) adds a move.
+  The queue `inputfifo` holds `MOVEFIFOSIZ` 256 (`G/duke3d.h:125`, `RECON: DUKE3D.H:77`).
+
+**What is the original's, what is the test mode's.**
+
+- `RECON: GAME.C:708-997`, `faketimerhandler`, under no preprocessor block: it returns unless
+  `totalclock >= ototalclock+TICSPERFRAME` and `ready2send` (line 720), adds `TICSPERFRAME` to
+  `ototalclock` (721), calls `getpackets` and returns if its output circle holds 16 (723),
+  returns if another player lags 200 moves (725-727), calls `getinput` (729) and writes one
+  move. `getinput` (`RECON: PLAYER.C:2490`) fills `loc` and touches no queue index. `getpackets`
+  (`RECON: GAME.C:432-706`) returns at once with one player (445); its block
+  `#if (APPVER_DN3DREV < AV_DR_DN3D15)` (450-455) is not in 1.5. `moveloop` (8803-8821) takes
+  every waiting move with one player (`bufferjitter` 0). `totalclock` is raised by
+  `timerhandler` (174-177), which `inittimer` schedules `TICRATE` (120) times a second (179-183).
+- So in the DOS game one move is added for each 4 units of a clock that runs in real time, 30 a
+  second, and nothing in the source bounds the moves waiting against `MOVEFIFOSIZ`: a frame of
+  more than 256/30 s would overwrite there too. That is the original's, with a real clock, and
+  stays (AGENTS.md section 2, rule 2). The port with a real clock samples the host's clock
+  (`Platform/src/plat_clock.c:61-76`) and keeps it.
+- The tree's own: `sampletimer` in `getpackets` (`G/game.c:441`, from the xDuke import
+  `ebe36c1`; the source has no `sampletimer`); the untimed clock, `DN3D_UNTIMED=1`, "each sample
+  gives one tic, or none while a frame is held" (`Platform/src/plat_clock.c:24-25`), added by
+  pull request 163 (M1-11, closes issue 11) and moved into the platform layer by pull request 183
+  (M2-07, closes issue 23); the hook that reads `DN3D_INPUT` (`G/game.c:794-806`,
+  `Platform/src/plat_script.c`), added by pull request 213 (M3-11, closes issue 39). Under the
+  untimed clock a move costs no time, so the number of moves a frame adds is the number of
+  times it calls `faketimerhandler`: this exists only in the project's test mode.
+- Playback (`tools/trace/port.py`, `regen.sh`, the frame tests) is not touched: `ready2send` is 0
+  there, `faketimerhandler` returns at line 775 before it reads input.
+
+**Where to mend it.** Three places were weighed by the drafting agent.
+
+1. The untimed clock: it gives a tic for each sample, and it sees neither the queue nor whether
+   a script is read. To bound it, it would have to give at most some number of tics between two
+   frames shown: a constant below 256 chosen by hand, a change to the playback of every corpus
+   line (which runs on the same clock), and loops that wait on the clock without showing a frame
+   (`G/game.c:384`, `9842`; `G/menues.c:4649` shows a frame each 10 units) would stop at the
+   bound if they came after it. Not taken.
+2. `tools/trace/record.py`: it cannot see the queue or the cost of a frame; it could only make
+   scripts shorter or wait at their start, which moves the loss (round one: 80 tics of standing
+   more moved it from tic 113 to tic 154). Not taken.
+3. The hook in `faketimerhandler` (`G/game.c:794-806`, the project's lines, not the source's): it
+   sees both indexes. With a script, it reads no record and adds no move while
+   `movefifoend[myconnectindex]-movefifoplc` is `MOVEFIFOSIZ`; the clock goes on, the main loop
+   draws the frame, `moveloop` takes the 256 moves, the next call reads the next record. It needs
+   to know a script is read before it reads one: a function of `Platform/src/plat_script.c`.
+   Without `DN3D_INPUT` the function gives 0 and the hook does what it does today. Taken.
+
+`faketimerhandler` is not simulation code by AGENTS.md section 5 (`domovethings` does not run
+it); `Game/src/game.c` is not compared by `tools/check/converge.py` (`tools/check/converge.txt`).
+
+**The change.** Files: `Platform/src/plat_script.h`, `Platform/src/plat_script.c`,
+`Game/src/game.c`, `tests/unit/test_plat_script.c`, `tests/demos/scuba.txt`, `CMakeLists.txt`.
+No other file.
+
+1. `Platform/src/plat_script.h`, after the declaration of `plat_script_next` and an empty line:
+   `// 0 without DN3D_INPUT, else 1: before, during and after the records of FILE. Reads the` /
+   `// variable, and opens FILE, as plat_script_next does at its first call.` /
+   `b32 plat_script_on(void);` and an empty line.
+2. `Platform/src/plat_script.c`, after `plat_script_next`: `b32 plat_script_on(void)` whose body
+   is `if (state == SCRIPT_UNREAD) { open_file(); }` (braces on their own lines in the file's
+   style) and `return state != SCRIPT_NONE;`.
+3. `Game/src/game.c`, in `faketimerhandler`, inside `if( !CONSOLE_IsActive())` and before the
+   comment `// DN3D_INPUT: the next record of the file, in place of getinput`, indented 8:
+   `// DN3D_INPUT: no record while the queue holds MOVEFIFOSIZ moves, or it would be written` /
+   `// over the move domovethings takes next. Under DN3D_UNTIMED=1 each sample of the clock` /
+   `// is a tic, and one frame can sample it more often than that.` /
+   `if (plat_script_on())`, `{`, `if (movefifoend[myconnectindex]-movefifoplc >= MOVEFIFOSIZ)`,
+   `{`, `return;`, `}`, `}` (braces on their own lines as the hook's), and an empty line. Eleven
+   lines; nothing else of the file.
+4. `tests/unit/test_plat_script.c`: its second line becomes
+   `// plat_script_next, plat_script_key and plat_script_on. Usage: test_plat_script FILE | none`;
+   `assert(plat_script_on() == 1);` after `setenv` in `main` and at the end of `after_the_end`;
+   `assert(plat_script_on() == 0);` after `unsetenv` in `none` and at its end.
+5. `tests/demos/scuba.txt`: the script of M5-21, step 1 of its text, word for word (23 lines,
+   sha256 `27f0611432ee719e17cb66915153ff4ee8312fdde53484dd779653bf25885924`). M5-21 then adds
+   its corpus line and does not bring the file.
+6. `CMakeLists.txt`, after the `endforeach()` of the loop over the 1.5 replays and an empty line:
+   `# A script the port records whole whatever a frame costs: one of its frames samples the clock`
+   / `# more often than the queue of moves holds (M5-22).` /
+   `add_test(NAME record_whole_scuba` /
+   `         COMMAND python3 tools/trace/record.py tests/demos/scuba.txt --same --exe ${DUKE3D_EXE}`
+   / `         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})` /
+   `set_tests_properties(record_whole_scuba PROPERTIES LABELS retail)` and an empty line.
+
+The test plays `tests/demos/scuba.txt` and not a smaller script: what overruns is the first
+frame drawn after the 113 records read while the level is entered, at the place the script has
+reached by then; a shorter script must hold the same first 80 tics and a stand past tic 113
+(round one: the first six tic lines and 150 tics of standing lose records, the first five do
+not), so it would be the same file cut, a second script of the same map. With the corpus line
+of M5-21, `record_bytes_own/scuba` runs the same recording; this test is then one of two, and
+stays until an issue says otherwise (AGENTS.md section 2, rule 3).
+
+**Measured by the drafting agent**, 2026-12-27.
+
+- On `c2f3e3a` with steps 5 and 6 alone (the test, no C change): `ctest -R
+  "^record_whole_scuba$"` prints `first difference at offset 0`, `0% tests passed, 1 tests failed
+  out of 1`, exit 8.
+- On `f3ed664`: `record.py --same` of each script of `tests/demos/`, exit 0: `scuba` `the same
+  bytes: 794`, `walk` 845, `holo` 762, `crane` 817, `holster` 771.
+- The scratch build of `f3ed664`, same prints and a print where the hook returns: on `scuba.txt`
+  the hook returns 3 times (clock 1500, 1504, 1512, `movefifoend` 369, `movefifoplc` 113), no
+  record is written over a move not taken, the most moves waiting at a read 255, 453 records
+  read, 259 moves taken (258 and the quit), 794 bytes. On `holster.txt` the hook never returns
+  and the lines printed are those of `c2f3e3a`, byte for byte.
+- The traces: `ctest -L "retail|replay|own|unit"` on `c2f3e3a` and
+  `ctest -L "retail|replay|own|unit|selfframes|exeframe"` on `f3ed664`, each with
+  `DN3D_KEEP_TRACES` set to a directory of its own: 127 trace files each, `diff -r` of the two
+  prints nothing, exit 0. On `f3ed664` the run passes 185 of 185 in 174 s (unit 43, selfframes
+  3, exeframe 3, `record_whole_scuba` among the retail 7). On `c2f3e3a` it passed 177 of 178:
+  `regen_test` failed because the drafting agent's `TMPDIR` held `..`, and passes alone with the
+  same path written without it.
+- The checks on `f3ed664`: `style.py --check c2f3e3a` `style: not worse than c2f3e3a...`,
+  `licences.py` `no finding in 388 files`, `layers.py` `no finding in 117 files`,
+  `converge.py --check` `the counts of tools/check/converge.json hold`, `tools/trace/status.py
+  --check` and `tools/frame/status.py --check`: exit 0 each; `baseline.py --check c2f3e3a`
+  `baseline: not worse than c2f3e3a`, exit 0.
+- The acceptance command on `c2f3e3a`: exit 8 in 3 s, `No tests were found!!!` at its first
+  `ctest`. On `f3ed664`: exit 0 in 180 s, `100% tests passed out of 1`, then
+  `100% tests passed out of 185`.
+
+**Tested by the acceptance command**, each broken alone on `f3ed664` by the drafting agent and
+undone, judged by the whole command; controls before the first and after the last: exit 0.
+
+- The guard of step 3 taken away: `record_whole_scuba` prints `first difference at offset 0`,
+  exit 8 in 5 s.
+- `>= MOVEFIFOSIZ` written `> MOVEFIFOSIZ` (one move more, written over the next one): the same,
+  exit 8 in 5 s.
+- `plat_script_on` of step 2 returning `state == SCRIPT_RECORDS` (no guard once the quit record
+  is given, which is what overwrote slot 113): the same, exit 8 in 4 s.
+- `plat_script_on` returning 1 without `DN3D_INPUT`: `plat_script_none (Subprocess aborted)`,
+  `test_plat_script.c:109: assertion failed: plat_script_on() == 0`, 184 of 185 pass, exit 8 in
+  185 s.
+- The test of step 6 taken away: `No tests were found!!!`, exit 8 in 3 s.
+- `tests/demos/scuba.txt` taken away: `record.py: tests/demos/scuba.txt: No such file or
+  directory`, exit 8 in 3 s.
+- Control after the last: exit 0 in 186 s.
+
+**Not tested by it**:
+
+- A script under a real clock (`DN3D_INPUT` without `DN3D_UNTIMED=1`): `record.py` always sets
+  both; the hook acts the same there, no test runs it.
+- A frame that calls `faketimerhandler` more than twice 256 times: the hook waits as often as
+  needed; the longest wait measured is the 3 returns above.
+- `build-clang`, `build-uchar`, `build-mingw`: not run.
+
+**Measured by the coordinator**, 2026-12-27, `LC_ALL=C`, `nice -n 19`, other agents building and
+playing. The six files of "The change" and the files this text cites have the same bytes on
+`c2f3e3a` and on `5496703`, so the line numbers above are those of `5496703`; each cited line of the
+tree and of `RECON:` was read there. `f3ed664` carried onto `5496703` (a commit of its own, not
+pushed): the acceptance command exits 8 in 95 s on `5496703`, from a tree not yet built, with
+`No tests were found!!!`; on the change it exits 0 in 240 s with `100% tests passed out of 1` and
+`100% tests passed out of 185`; `tests/demos/scuba.txt` has the sha256 above;
+`style.py --check 5496703`, `layers.py` and `licences.py` exit 0; `TMPDIR` empty and the tree clean
+after it. The number of tests is the tree's, and other merges move it.
+
+**Decided by the coordinator**, 2026-12-27; the owner may overturn each.
+
+- The guard is in the hook, the third place weighed: the untimed clock and `record.py` stay as they
+  are.
+- It acts whenever `DN3D_INPUT` is set, under a real clock too: `DN3D_INPUT` is the project's test
+  hook, and what the port does without it does not change (AGENTS.md section 2, rule 2).
+- `plat_script_on` is visible to `G/game.c`, which calls it (AGENTS.md section 8 asks in the issue
+  before visibility widens): granted. It is declared in `Platform/src/plat_script.h` beside the two
+  functions the game calls already.
+- `record_whole_scuba` and, after M5-21, `record_bytes_own/scuba` run the same recording, and both
+  stay (AGENTS.md section 2, rule 3).
+- The issue is in M5 because the line it serves, M5-21, is there for a frame.
+
+**Started on the `master` that first holds this paragraph**, 2026-12-27; its files outside `docs/`
+are those of `956e69b`.
+
+**Not here**: the corpus line of the script (M5-21); the four mask lines (M5-20); any change to
+the untimed clock, to playback or to what the port does without `DN3D_INPUT`.
