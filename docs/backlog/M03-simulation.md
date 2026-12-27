@@ -9432,6 +9432,14 @@ each.
   CR LF is the line too. Step 14 says "one of its lines": both are that, and it is no departure from
   this text. The trial was not run in `build-mingw`; the author ran the answer there, with the three
   tests `record_name_` among its 182. Outside that line the answer is the trial, byte for byte.
+- Since `9d01e3a` `master` holds M5-21, whose line `own/scuba equal` comes after the line this
+  change turns in `tests/corpus-status.txt`: the two did not merge by themselves, and the branch
+  gained a merge of `origin/master` (`59dd8ee`, parents `1642911` and `9d01e3a`). It differs from
+  what git merges by itself in that file alone, whose last two lines are `own/name36 equal` and
+  `own/scuba equal`. The numbers of this text are those of the commits it names. On `59dd8ee`, by
+  the author's runs: the label run has 194 tests, `Game/src/game.c` has 346 warnings before and 344
+  after, there are 122 long functions, and the seven lines `covered.py` lists are `Game/src/game.c`
+  7862, 7945, 7950, 7951, 7956, 7962 and 7963.
 
 **Not here**: a config value of 81 characters or more and a value without quotes, which the EXE
 stops on (EXE 1.5 0xa34a1, 0xa347a) and the tree reads otherwise: M6-05's (the `SCRIPT_PutString`
