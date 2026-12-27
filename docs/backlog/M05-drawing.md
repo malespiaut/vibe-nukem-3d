@@ -2509,8 +2509,10 @@ No other file.
    `// variable, and opens FILE, as plat_script_next does at its first call.` /
    `b32 plat_script_on(void);` and an empty line.
 2. `Platform/src/plat_script.c`, after `plat_script_next`: `b32 plat_script_on(void)` whose body
-   is `if (state == SCRIPT_UNREAD) { open_file(); }` (braces on their own lines in the file's
-   style) and `return state != SCRIPT_NONE;`.
+is `if (state == SCRIPT_UNREAD) {`, `open_file();`, `}` (the opening brace on the line of the `if`,
+   as the file has it: this text first said "braces on their own lines", which the file does not
+   have; corrected on 2026-12-27 after the author's report, before the review) and
+   `return state != SCRIPT_NONE;`.
 3. `Game/src/game.c`, in `faketimerhandler`, inside `if( !CONSOLE_IsActive())` and before the
    comment `// DN3D_INPUT: the next record of the file, in place of getinput`, indented 8:
    `// DN3D_INPUT: no record while the queue holds MOVEFIFOSIZ moves, or it would be written` /
@@ -2523,9 +2525,38 @@ No other file.
    `// plat_script_next, plat_script_key and plat_script_on. Usage: test_plat_script FILE | none`;
    `assert(plat_script_on() == 1);` after `setenv` in `main` and at the end of `after_the_end`;
    `assert(plat_script_on() == 0);` after `unsetenv` in `none` and at its end.
-5. `tests/demos/scuba.txt`: the script of M5-21, step 1 of its text, word for word (23 lines,
-   sha256 `27f0611432ee719e17cb66915153ff4ee8312fdde53484dd779653bf25885924`). M5-21 then adds
-   its corpus line and does not bring the file.
+5. `tests/demos/scuba.txt`: the script, 23 lines, a line of the file to a row below, the comment of
+   each `tic` line starting at column 41 (sha256
+   `27f0611432ee719e17cb66915153ff4ee8312fdde53484dd779653bf25885924`). This text first pointed at a
+   step of M5-21, whose text no longer holds the script: corrected on 2026-12-27 after the author's
+   report, before the review. M5-21 then adds its corpus line and does not bring the file.
+
+   | Line | Text |
+   |---|---|
+   | 1 | `# One player on E3L3, 258 tics: turns, opens the door behind the start, takes the scuba gear` |
+   | 2 | `# (sprite 178), runs to the water of sector 141 and falls into it; the transport of sprite 271` |
+   | 3 | `# puts the player under water, where scuba_on is 1 from tic 212. fvel and svel are the velocity` |
+   | 4 | `# on the map's x and y axes.` |
+   | 5 | `volume 2` |
+   | 6 | `level 2` |
+   | 7 | `skill 2` |
+   | 8 | `name DUKE` |
+   | 9 | `# ud.m_ffire starts as 1 (RECON: CONFIG.C:292) and the port has no switch for it, so a` |
+   | 10 | `# recording says 1.` |
+   | 11 | `ffire 1` |
+   | 12 | empty |
+   | 13 | `tic 5                                   # stand` |
+   | 14 | `tic 4 avel=-128                         # turn to the door, angle 503` |
+   | 15 | `tic 12 svel=1280                        # step back to the door` |
+   | 16 | `tic 1 bits=0x20000000                   # open, bit 29` |
+   | 17 | `tic 18                                  # stand: the gear is taken` |
+   | 18 | `tic 40 svel=-2560                       # run north` |
+   | 19 | `tic 20 fvel=-1000 svel=-2357            # run past the pillar of sector 217` |
+   | 20 | `tic 30 svel=-2560                       # run north` |
+   | 21 | `tic 30 fvel=2560                        # run east` |
+   | 22 | `tic 18 svel=-2560                       # run into sector 141` |
+   | 23 | `tic 80                                  # fall into the water, then stay under it` |
+
 6. `CMakeLists.txt`, after the `endforeach()` of the loop over the 1.5 replays and an empty line:
    `# A script the port records whole whatever a frame costs: one of its frames samples the clock`
    / `# more often than the queue of moves holds (M5-22).` /
