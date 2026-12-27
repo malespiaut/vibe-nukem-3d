@@ -75,8 +75,6 @@ Prepared for public release: 03/21/2003 - Charlie Wiederhold, 3D Realms
 #include "function.h"
 #include "version.h"
 
-extern uint8_t  conVersion;
-
 
 #define RANCID_ID 1
 #define	XDUKE_ID  2
@@ -120,7 +118,6 @@ extern int BYTEVERSION_29; // really needed???
 extern int BYTEVERSION_116;
 extern int BYTEVERSION_117; 
 extern int BYTEVERSION_118; 
-extern int BYTEVERSION_1_3;
 
 
 #define NUMPAGES 1
@@ -683,10 +680,7 @@ extern uint8_t  syncstat, syncval[MAXPLAYERS][MOVEFIFOSIZ];
 extern int8_t multiwho, multipos, multiwhat, multiflag;
 extern int32_t syncvalhead[MAXPLAYERS], syncvaltail, syncvaltottail;
 extern int32_t numfreezebounces,rpgblastradius,pipebombblastradius,tripbombblastradius,shrinkerblastradius,morterblastradius,bouncemineblastradius,seenineblastradius;
-// CTW - MODIFICATION
-// extern uint8_t  stereo,eightytwofifty,playerswhenstarted,playonten,everyothertime;
-extern uint8_t  stereo,eightytwofifty,playerswhenstarted,everyothertime;
-// CTW END - MODIFICATION
+extern uint8_t  stereo,eightytwofifty,playerswhenstarted,playonten,everyothertime;
 extern int32_t myminlag[MAXPLAYERS], mymaxlag, otherminlag, bufferjitter;
 
 extern int32_t numinterpolations, startofdynamicinterpolations;
