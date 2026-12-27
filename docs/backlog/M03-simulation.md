@@ -11043,33 +11043,284 @@ and `TMPDIR` empty after it.
 
 - Kind: fix
 - Depends: M3-38
-- Traces: unchanged: braces and two renamed names in `inside` and `updatesector`, and in `cansee` a test that gives the source's result whenever `bot > 0`, which the line before it ensures
-- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
+- Traces: unchanged: a local and a parameter take the source's names, four pairs of braces go, and in `cansee` two tests give the result of the tree's tests on every value that reaches them (`bot > 0`, ensured by the line before); 129 traces of the port identical before and after on a spike
+- Acceptance: `sh -c 'sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py Engine/src/engine.c >/dev/null && ! python3 -B tools/check/converge.py Engine/src/engine.c | grep -E "81db25b6641a2702|518793ea01fafc6b|36d150a1340c6000|ee8186f4bc9ed521|f6daf133241a7ad6|6bf15880addd5b54|bfe9257c8bb055e4|784618b25c85d686|c49e11019dcef194|a249f280dc643fb7|00545b99a937196c" && python3 -B tools/check/converge.py --check && cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L "retail|replay|own|unit|selfframes|exeframe" -j8 --no-tests=error --output-on-failure'`
 - Runs on: data
 
-Known, by the drafting agent of M3-20 on `131c786` (`25b3909`), 12 hunks:
+Goal: 12 of the 53 hunks of `Engine/src/engine.c` that M3-38 leaves not allowed go from the
+tool's list. Eleven go with nothing in their place: in `inside` the local the tree calls
+`wallCrossed` and the braces of an `if` and `else`; in `updatesector` the parameter the tree calls
+`lastKnownSector` in the body and the braces of a `return` and a `for`; in `cansee` two tests
+written as a later engine writes them. The twelfth, the definition line of `updatesector`, takes
+the source's parameter name and stays not allowed with a new hash: its source holds `return;`, so
+the line stays `void` (M3-38, "For the owner"). The count falls from 53 to 42.
 
-- `inside` (`E/engine.c:4538`, `REF:4578`): the local `cnt` named `wallCrossed`
-  (81db25b6641a2702, 518793ea01fafc6b, ee8186f4bc9ed521) and braces about the two assignments of
-  an `if` and `else` (36d150a1340c6000).
-- `updatesector` (`E/engine.c:7343`, `REF:7801`): the parameter `sectnum` named
-  `lastKnownSector` and `void` (f6daf133241a7ad6), the name in the body (6bf15880addd5b54,
-  bfe9257c8bb055e4) and braces about a `return` and a `for` (784618b25c85d686,
-  c49e11019dcef194, a249f280dc643fb7).
-- `cansee` 00545b99a937196c, twice (`E/engine.c:6113`, `6116`): `(uint32_t)t >= (uint32_t)bot`,
-  the text of `REF:6746-6747` under `#else` of `#if (LIBVER_BUILDREV < 19970602L)`; the 1.5 text
-  is `(t < 0) || (t >= bot)` (`REF:6743-6744`). Both follow `if (bot <= 0) continue;`
-  (`REF:6741`). With the two lines of the source the count line said 65 for 67 (a break of
-  M3-20's command). The two lines ran 21066887 and 4185182 times in the corpus (gcov, 129
-  plays).
+This issue is for the author who has read AGENTS.md and this text and nothing else. A drafting agent
+measured on 2026-12-28 on `cc5638a`, a local commit, never pushed, that held the change of M3-38
+before its merge. `d7fefc1`, the `master` that holds M3-38 (pull request 292), has the same files
+outside `docs/`: `git diff cc5638a d7fefc1` names files of `docs/` alone (coordinator). The
+coordinator ran the change again on `cc5638a` ("Measured by the coordinator"). `E/` is
+`Engine/src/`, `REF` is `build/refs/recon-build/ENGINE.C` after `sh tools/check/fetch_refs.sh`. Line
+numbers are those of `d7fefc1`, by `grep -n`; the change takes four lines out of `inside` and four
+out of `updatesector`, so a line of `E/engine.c` after 4568 is 4 less after the change, after 7344 6
+less, after 7373 8 less.
 
-`updatesector`'s source leaves it with `return;` (`REF:7806`, `7819`, `7830`): `int updatesector(`
-does not compile under C17 (M3-38, "For the owner"). Its definition line stays `void` and not
-allowed, with a new hash once the parameter has the source's name, unless the owner allows it; the
-other eleven go. Expected count: 53 to 42, or 41 with that line allowed (not measured).
+**What the tree has**, by the drafting agent.
+`python3 -B tools/check/converge.py Engine/src/engine.c` exits 0 and ends
+`Engine/src/engine.c: 53 not allowed, 32 allowed`, and prints each of the 12 hashes of the table
+under its unit (00545b99a937196c twice). `converge.py` predefines `LIBVER_BUILDREV` 19961112
+(`tools/check/converge.py:27-33`): in `inside` it compares the `#else` branches of `REF:4582-4588`,
+`4601-4613` and `4617-4623` (`unsigned long cnt;` at 4587, 4612, `return(cnt>>31);` at 4622), and
+in `cansee` the first branch of `#if (LIBVER_BUILDREV < 19970602L)` (`REF:6742-6748`), 6743-6744.
+`updatesector` (`REF:7801-7834`) holds no directive.
 
-Missing: the measured count; whether `style.py` counts the statements without braces the source
-has (`brace` rows of `tools/check/style-allow.txt`, as M3-19 had for `game.c`).
+| Unit | Hash | `E/engine.c` | The tree has | `REF` | Outcome |
+|---|---|---|---|---|---|
+| inside | 81db25b6641a2702 | 4533 | `uint32_t  wallCrossed;` | 4587 `unsigned long cnt;` | goes: `cnt` |
+| inside | 518793ea01fafc6b | 4538 | `wallCrossed = 0;` | 4592 | goes: `cnt` |
+| inside | 36d150a1340c6000 | 4555-4568 | `if` and `else` each with braces (4556, 4560, 4562, 4568) about `wallCrossed ^= ...` (4559, 4567) | 4612, one line, no braces | goes: `cnt`, braces out |
+| inside | ee8186f4bc9ed521 | 4578 | `return(wallCrossed>>31);` | 4622 | goes: `cnt` |
+| updatesector | f6daf133241a7ad6 | 7334 | `void updatesector(int32_t x, int32_t y, short *lastKnownSector)` | 7801, `return;` at 7806, 7819, 7830 | becomes 9a06489936d93b2e, stays: `void` against implicit int |
+| updatesector | 6bf15880addd5b54 | 7340-7350 | `lastKnownSector` at 7340, 7347, 7349, 7350; braces 7341, 7344 about `return;` | 7806-7811 | goes |
+| updatesector | bfe9257c8bb055e4 | 7357 | `*lastKnownSector = i;` | 7818 | goes |
+| updatesector | 784618b25c85d686 | 7366-7370 | braces 7367 (and 7373) about the `if` of the `for`; `*lastKnownSector = i;` at 7370 | 7826-7829 | goes |
+| updatesector | c49e11019dcef194 | none | the source's `*sectnum = -1;`, printed as deleted | 7833 | goes |
+| updatesector | a249f280dc643fb7 | 7373-7376 | `*lastKnownSector = -1;` (7375) and a `}`, printed as added | 7833-7834 | goes |
+| cansee | 00545b99a937196c | 6104 | `if ((uint32_t)t >= (uint32_t)bot)` | 6743, the test of the earlier engine (under `cansee` below) | goes |
+| cansee | 00545b99a937196c | 6107 | `if ((uint32_t)t >= (uint32_t)bot)` | 6744, the same test | goes |
+
+The last two hunks of `updatesector` are one difference: the tool lines up the `}` of 7373 with
+the source's closing brace, prints the source's `*sectnum = -1;` as a deletion
+(c49e11019dcef194) and the tree's 7375 with the function's last `}` as an insertion
+(a249f280dc643fb7). The tool prints no other hunk of the three functions: no token differs beyond
+these (the definition lines of `inside` and `cansee` are allowed `type` hunks of M3-20,
+f53c87e8f4f01f7b and 62f045d76d5e5625).
+
+
+**`inside`** (`E/engine.c:4529-4579`, `REF:4578-4624`), by the drafting agent. The local is named
+on 4533, 4538, 4559, 4567 and 4578 and nowhere else (`grep -n wallCrossed` over `E/`, `G/` and
+`Platform/`: those five lines). The function has no other local, parameter or macro named `cnt`
+(locals `wal`, `i`, `x1`, `y1`, `x2`, `y2`; parameters `x`, `y`, `sectnum`; `grep -rn` of
+`#define cnt` over the three directories: none). `uint32_t` is what `converge.py` writes `u32` for
+`unsigned long` too, so the declaration's type stays. The comments of the function stay where they
+are; one block lies after the `if` and one after the `else`, before the statement, which C allows.
+
+**`updatesector`** (`E/engine.c:7334-7376`, `REF:7801-7834`), by the drafting agent. The parameter
+is named on 7334, 7340, 7347, 7349, 7350, 7357, 7370 and 7375, and in the comment above the
+function at 7324 (`grep -n lastKnownSector`: those nine lines, all in `E/engine.c`). The prototype
+`E/engine.h:45` is `void updatesector(int32_t x, int32_t y, int16_t *sectnum);` already: it does
+not change. The callers: 44 calls in `E/engine.c` (5), `G/actors.c`, `G/game.c`, `G/gamedef.c`,
+`G/player.c`, `G/premap.c` and `G/sector.c` (`grep -rn "updatesector *("` over `E/` and
+`G/`: 46 lines, less the definition and the prototype), each a statement passing a `short *`; none
+changes, and the change touches no file but `E/engine.c` and two files of `tools/check/`.
+`REF:7806` `if (inside(x,y,*sectnum) == 1) return;` and `REF:7819`, `7830` `return;` in a function
+of implicit int: under C17 6.8.6.4 paragraph 1 the line cannot become `int` (M3-38, "Not here"),
+and it stays `void`. After the rename the tool prints for it
+`Engine/src/engine.c updatesector 9a06489936d93b2e`, with
+`- updatesector ( i32 x , i32 y , i16 * sectnum ) {` against
+`+ void updatesector ( i32 x , i32 y , i16 * sectnum ) {`.
+
+**`cansee`** (`E/engine.c:6070-6136`, `REF:6720-6790`), by the drafting agent. The source has
+both texts: `REF:6743-6744` `if ((t < 0) || (t >= bot)) continue;` under
+`#if (LIBVER_BUILDREV < 19970602L)`, and `REF:6746-6747`
+`if ((unsigned)t >= (unsigned)bot) continue;` under its `#else`. The tree's 6104 and 6107 are
+the `#else` text with `uint32_t`; no comment of the tree speaks of it (no comment lies in the
+function). `t` and `bot` are `long` in
+the source (`REF:6725`, 32 bits under Watcom) and `int32_t` in the tree (6076). Each test follows
+`if (bot <= 0) continue;` (`REF:6741`; the tree's 6100-6101) with no store to `bot` between, so
+`bot` lies in 1 to 2^31-1 where they run.
+
+The argument. With `bot` in 1 to 2^31-1, a `t` below 0 converts to a `uint32_t` of 2^31 or more,
+above `bot`, so both tests are true; a `t` of 0 or more converts to itself, and both tests are
+`t >= bot`. `t` is a 32-bit two's-complement value (`int32_t`, the build's `-fwrapv`), and the
+tests change no value: what follows reads the same `t` and `bot`. A script of the drafting agent
+held the two tests on 424847 pairs (the edges of both ranges and random values): no difference.
+That is no proof; the two sentences are.
+
+**The change.** `Engine/src/engine.c`, `tools/check/style-allow.txt`, `tools/check/converge.json`.
+No other file. Each line is given as `cc5638a` has it, then as it becomes, word for word.
+
+1. `E/engine.c:4533` `    uint32_t  wallCrossed;` becomes `    uint32_t  cnt;`.
+2. `E/engine.c:4538` `    wallCrossed = 0;` becomes `    cnt = 0;`.
+3. `E/engine.c:4556`, `4560`, `4562` and `4568`, each `            {` or `            }`, go.
+4. `E/engine.c:4559` `                wallCrossed ^= x1;` becomes `                cnt ^= x1;`;
+   `4567` `                wallCrossed ^= (x1*y2-x2*y1)^y2;` becomes
+   `                cnt ^= (x1*y2-x2*y1)^y2;`. The comments of 4554, 4557-4558 and 4563-4566 stay.
+5. `E/engine.c:4578` `    return(wallCrossed>>31);` becomes `    return(cnt>>31);`.
+6. `E/engine.c:6104` and `6107`, each `            if ((uint32_t)t >= (uint32_t)bot)`, become
+   `            if ((t < 0) || (t >= bot))`. The `continue;` lines 6105 and 6108 stay.
+7. `E/engine.c:7324`, in the comment above `updatesector`: the word `lastKnownSector` at its start
+   becomes `sectnum`; the rest of the line stays. The comment names the parameter,
+   and its lines 7326-7328 call it `sectnum` already.
+8. `E/engine.c:7334` becomes `void updatesector(int32_t x, int32_t y, short *sectnum)`.
+9. `E/engine.c:7340` becomes `    if (inside(x,y,*sectnum) == 1)`; `7341` `    {` and `7344` `    }`
+   go; the comment 7342 and `7343` `        return;` stay.
+10. `E/engine.c:7347` becomes `    if ((*sectnum >= 0) && (*sectnum < numsectors))`; `7349`
+    `        wal = &wall[sector[*sectnum].wallptr];`; `7350`
+    `        j = sector[*sectnum].wallnum;`; `7357` `                    *sectnum = i;`.
+11. `E/engine.c:7367` `    {` and `7373` `    }` go; the `if` block 7368-7372 keeps its indent.
+    `7370` becomes `            *sectnum = i;`.
+12. `E/engine.c:7375` becomes `    *sectnum = -1;`.
+13. `E/engine.h`: nothing. Its line 45 has the source's name.
+14. `tools/check/converge.json`: what `python3 -B tools/check/converge.py --count` writes,
+    `"Engine/src/engine.c": 42`; no other count moves.
+15. `tools/check/style-allow.txt`. `style.py --print` counts for `E/engine.c` `brace 1025` and
+    `type 1210` on `cc5638a`, `brace 1029` and `type 1206` after the change: four statements
+    without braces come (the `if` and the `else` of `REF:4612`, the `if` of 7806, the `for` of
+    7826), and four `uint32_t` go with the casts of `cansee`. The file has no `brace` row, so
+    `style.py --check cc5638a` exits 1 with `Engine/src/engine.c brace 1029 was 1025`. The first
+    row becomes the first below; the second comes after the row `Engine/src/engine.c column 296`,
+    word for word:
+
+    | Row of `tools/check/style-allow.txt` |
+    |---|
+    | `Engine/src/engine.c type 1206 casts of the strict build, and the return type int of build/refs/recon-build/ENGINE.C:3103, 4652, 6506, 7221 and 7836, which the source leaves to implicit int` |
+    | `Engine/src/engine.c brace 1029 one-line if, else and for of build/refs/recon-build/ENGINE.C:4612, 7806 and 7826` |
+
+**The warnings.** `python3 -B tools/check/baseline.py --print`, by the drafting agent: 271 for
+`Engine/src/engine.c` on `cc5638a` and on the spike, the long functions of the file 32 and 32,
+the totals 1964 and 122 on the spike. By kind, the compiler's lines as `baseline.py` takes them
+(249 in the file and 22 in `E/platform.h` and `E/fixedPoint_math.h`): the same messages in both
+commits, line numbers aside (a sorted list without them, `diff` exit 0). The lines of the three
+functions keep theirs: three `-Wsign-conversion` in `inside` (the two `cnt ^=` and the `return`,
+as with `wallCrossed`) and the `-Wconversion` of 6129 and of the two `*sectnum = i;`. The two
+tests of `cansee` bring none. `baseline.py --check cc5638a` on the spike: exit 0,
+`baseline: not worse than cc5638a`.
+
+**The proof** (AGENTS.md section 5, a fix toward vanilla). No corpus line diverges before the
+change: a name, braces and a test with the same result change no value any play reads. The pull
+request shows, for each of the 12 hunks, the `REF` line beside the tree's line after the change,
+the argument of `cansee` above, and the runs below.
+
+- `python3 -B tools/check/covered.py BASE HEAD`: exits 0 with no `FILE:LINE` printed. `--reached`
+  on the changed lines of the spike (129 plays, each `identical`; the line numbers of the spike):
+  4538 41583109, 4558 8715182, 4564 767594, 4574 41583109 (`inside`); 6100 21066887, 6103 4185182
+  (`cansee`); 7330 1835039, 7336 1835039, 7341 281077, 7343 279354,
+  7344 279354, 7351 24914, 7363 246484, 7367 9679 (`updatesector`). The declaration 4533 and the
+  comment 7320 are no lines gcov counts.
+- The traces of the port on BASE and on HEAD, kept by `DN3D_KEEP_TRACES=DIR` in the environment
+  of the `ctest` run, then `diff -r` of the two directories: nothing.
+
+**Measured by the drafting agent**, 2026-12-28, `LC_ALL=C`, `nice -n 19`, GCC 16.2.1, the game
+files, `TMPDIR` a plain absolute path under the agent's directory, other agents building and
+playing (load average 7 to 11). The spike is the local commit `1a6aa4b` on `cc5638a`, never
+pushed: the change above, three files, 19 insertions, 26 deletions.
+
+- The acceptance command on `cc5638a`: exit 1 in 0 s at its `grep`, which prints 12 lines, the
+  last `Engine/src/engine.c updatesector a249f280dc643fb7`. On the spike: exit 0 in 191 s,
+  `converge.py: the counts of tools/check/converge.json hold`, `100% tests passed out of 194`.
+- On `cc5638a` the build and the six labels: `ctest` exit 0 in 198 s,
+  `100% tests passed out of 194`.
+- On the spike: `converge.py Engine/src/engine.c` exit 0,
+  `Engine/src/engine.c: 42 not allowed, 32 allowed`; the 42 hashes are the 53 of `cc5638a`
+  without the 12 and with 9a06489936d93b2e (sorted lists, `diff`). `converge.py --check`,
+  `--self-test` (`converge.py: self-test passed`), `layers.py`
+  (`layers: no finding in 118 files`), `licences.py`
+  (`licences: no finding in 404 files`), `tools/backlog/check.py`, `tools/trace/status.py --check`,
+  `tools/frame/status.py --check` and `style.py --check cc5638a` (`style: not worse than` and the
+  hash of its base): each exit 0 in under 2 s. `baseline.py --print` and `--check cc5638a`: exit
+  0 in 2 s each.
+- `covered.py cc5638a HEAD`: exit 0 in 313 s, 129 plays `identical`. The `--reached` run above:
+  exit 0 in 273 s.
+- Clang 23 (`cmake -B build-clang -S . -DCMAKE_C_COMPILER=clang`): configure exit 0 in 25 s,
+  build exit 0 in 4 s; `ctest -L "unit|retail|replay|own" -j8 --no-tests=error` exit 0 in 143 s,
+  `100% tests passed out of 187`. `-funsigned-char` (`build-uchar`): configure exit 0 in 21 s,
+  build exit 0 in 8 s, the same labels exit 0 in 200 s, the same line. No `build-mingw`: its
+  tests run under Wine; the author and the review make it.
+- The traces: `ctest` of the six labels with `DN3D_KEEP_TRACES` on `cc5638a` and on the spike, 129
+  files each, `diff -r` exit 0 with no output. Both directories were deleted.
+
+**Measured by the coordinator**, 2026-12-28, GCC 16.2.1, the game files, `LC_ALL=C`, `nice -n 19`,
+`TMPDIR` a plain path, three agents building and playing beside, on `cc5638a` and on the drafting
+agent's change put on it as a patch, three files.
+
+- The command on `cc5638a`: exit 1 in 6 s, the fetch of the sources included, at its `grep`, which
+  prints the 12 lines of the table; `converge.py Engine/src/engine.c` ends
+  `Engine/src/engine.c: 53 not allowed, 32 allowed`.
+- With the change: `git diff --numstat` gives `Engine/src/engine.c` 16 and 24,
+  `tools/check/converge.json` 1 and 1, `tools/check/style-allow.txt` 2 and 1.
+  `converge.py Engine/src/engine.c` ends `Engine/src/engine.c: 42 not allowed, 32 allowed` and
+  prints `Engine/src/engine.c updatesector 9a06489936d93b2e` over the two lines given under
+  `updatesector`. The command: exit 0 in 223 s,
+  `converge.py: the counts of tools/check/converge.json hold`, `100% tests passed out of 194`;
+  `TMPDIR` empty after it.
+- `style.py --check cc5638a`: exit 0, `style: not worse than` and the hash; `style.py --print` gives
+  `Engine/src/engine.c brace 1029` and `Engine/src/engine.c type 1206`, and 32 long functions for
+  the file. `baseline.py --check cc5638a`: exit 0, `baseline: not worse than cc5638a`;
+  `baseline.py --print` gives `Engine/src/engine.c warnings 271`.
+- The drafting agent's logs, read: the lines of its breaks and of its two controls, the 14 counts of
+  `--reached` and the 129 plays `identical` of `covered.py` are as this text gives them.
+- Not run by the coordinator: `covered.py`, the kept traces, the breaks, `build-clang`,
+  `build-uchar`, `build-mingw`.
+
+**Tested by the acceptance command**, each break alone on the spike by the drafting agent, judged
+by the command's part from `converge.py Engine/src/engine.c >/dev/null` to `converge.py --check`
+run alone (the build and tests are not run for a break the part already fails), with its exit
+status and last line; a control before the first and after the last exits 0 with
+`converge.py: the counts of tools/check/converge.json hold`:
+
+- `wallCrossed` back on the five lines of `inside`: exit 1, three lines, the last
+  `Engine/src/engine.c inside ee8186f4bc9ed521` (with 81db25b6641a2702 and 518793ea01fafc6b).
+- The four braces back in `inside`: exit 1, `Engine/src/engine.c: 43 not allowed, committed 42`.
+- `lastKnownSector` back on the definition line alone: exit 1,
+  `Engine/src/engine.c updatesector f6daf133241a7ad6` (the build would stop; the part judges it).
+- `lastKnownSector` back on the definition line and the seven lines of the body: exit 1, three
+  lines, `Engine/src/engine.c updatesector f6daf133241a7ad6` then
+  `Engine/src/engine.c updatesector bfe9257c8bb055e4` twice.
+- The braces back about `return;` in `updatesector`: exit 1,
+  `Engine/src/engine.c: 43 not allowed, committed 42`.
+- The braces back about the `if` of the `for`: exit 1,
+  `Engine/src/engine.c: 44 not allowed, committed 42`.
+- The first test of `cansee` back to `(uint32_t)t >= (uint32_t)bot`: exit 1,
+  `Engine/src/engine.c cansee 00545b99a937196c`; the second alone: the same line.
+- The committed count, 43 for 42: exit 1, `Engine/src/engine.c: 42 not allowed, committed 43`.
+
+**Not tested by it.** The prototype `E/engine.h:45` with `lastKnownSector` for `sectnum`: the part
+exits 0 (tried); a header is no compared file. The comment of 7324 and every other comment: read
+in the diff. The two rows of `style-allow.txt`: `style.py --check BASE` judges them, outside the
+command (without the `brace` row it exits 1, tried). The warnings: `baseline.py`, outside the
+command. The tests of the command show that the tree plays as before; no test tells this change
+from its base, and no break of the `ctest` part was tried.
+
+**Not here.**
+
+- The definition line of `updatesector`, 9a06489936d93b2e after this change: it stays `void` and
+  not allowed until the owner answers M3-38's "For the owner". If the owner allows such lines, its
+  line of `tools/check/allowlist/engine.c.txt` would be the one below, word for word; with it
+  `converge.py Engine/src/engine.c` ends `Engine/src/engine.c: 41 not allowed, 33 allowed`
+  (tried on the spike and undone; `--check` then needs `--count`). Not added here.
+
+  | Line of `tools/check/allowlist/engine.c.txt`, not added |
+  |---|
+  | `9a06489936d93b2e type build/refs/recon-build/ENGINE.C:7801: void for the implicit int of the source, whose return; C17 6.8.6.4 refuses in a function returning int` |
+
+- M3-40: the tile arrays; none of the three functions names `tiles[` (tree) or a tile array (`REF`).
+  M3-41: `loadboard` and `loadtables`, above every line this issue changes. Their stubs cite no
+  line of `E/engine.c` below 4556: only the line numbers of a reader of `cc5638a` move. Neither
+  touches a hash the command pins, and each commits a lower count with `--count`, which keeps
+  `--check` passing.
+- The comments of the three functions, which are not the source's: a comment is no token
+  `converge.py` compares.
+
+**Decided by the coordinator**, 2026-12-28; the owner may overturn each:
+
+- The comments of `inside` and `updatesector` stay where they stand, between an `if` or `else` and
+  its statement: a comment is no token the tool compares, and moving one is no part of this change.
+- The comment at `E/engine.c:7324` takes `sectnum` for `lastKnownSector`: it names the parameter,
+  which has that name no more.
+- The row `Engine/src/engine.c type` falls from 1210 to 1206 with the count: a row is a ceiling, and
+  it allows what the file has and no more.
+- The new `brace` row comes after `Engine/src/engine.c column 296` and cites the line where each
+  statement opens (`REF:4612` holds the `if` and the `else`).
+- The command pins the ten hashes of the eleven hunks that go and f6daf133241a7ad6, and no count, as
+  M3-20's and M3-38's do; it does not pin 9a06489936d93b2e, which the owner may allow later.
+
+**For the owner**, the question of M3-38: may the `void` definition line of `updatesector`
+(9a06489936d93b2e after this change) be allowed as `type`, with the line "Not here" gives? Until
+then it stays not allowed and the count is 42.
+
+Started on the `master` that first holds this paragraph, 2026-12-28; its files outside `docs/` are
+those of `d7fefc1`.
 
 ## M3-40 The engine's tile arrays under the source's names
 
