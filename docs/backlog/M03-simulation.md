@@ -4877,6 +4877,38 @@ patch applies. The counts of tests are the tree's: M5-02, in work, adds three.
   when it matches. The last line, `14 not allowed, 3 allowed`, is seen by running the tool
   alone on that tree.
 
+**Seen by its review** (pull request 242 on the head `05b7944`, accepted and merged as
+`6eb369b`), 2026-12-20: nothing against the change. The command by the coordinator on `master`
+at `64ba2a0` (the code of `6eb369b`): exit 0 once, in 191 seconds, with `Game/src/sector.c:
+0 not allowed, 8 allowed`, `converge.py: the counts of tools/check/converge.json hold` and
+`100% tests passed out of 174`; `git status` clean and `TMPDIR` empty after it.
+
+- 29 breaks, none survives: one for each line of each thing under "Tested by the acceptance
+  command", each of the 8 allowlist lines among them. The 127 traces the port writes are the
+  same bytes on the base and on the head. `build-clang` and `build-uchar` 174 of 174,
+  `build-mingw` under Wine 166 of 166.
+- The review read the EXEs at every address the diff cites, and each holds what the comment
+  or the allowlist line says: the three comparisons of 1.5 and of 1.4 and the one of 1.3D
+  for hunk 2 (the shareware 1.3D EXE has the same at 0x53140), the read and the two jumps of
+  hunk 3, the read of hunk 16.
+- The comment of step 5 says "EXE 1.4 0x5ddc8 and EXE 1.5 0x5e248 test curr_weapon and
+  kickback_pic too". The instruction at each of the two addresses compares `curr_weapon`;
+  `kickback_pic` is compared ten bytes on, at 0x5ddd2 and 0x5e252, as point 1 of this text
+  says. The sentence is true of the code from that address and not of the one instruction:
+  a note by the bound of row 13. The words were this text's. The issue that next changes
+  that line of `G/sector.c` writes both addresses of each version.
+- "The proof" asks for the disassembly of hunk 2 "and no more of the EXEs than that"; the
+  pull request also shows four instructions of 1.5 for hunks 3 and 16, at addresses this
+  text names. Row 11 was not seen in it; this text did not say whether they may be shown.
+- Beyond the list: `#include "global.h"` taken out leaves `0 not allowed, 8 allowed` (the
+  tool compares no `#include`) and stops the build, as "Not tested by it" says of
+  `FindDistance3D`.
+- Pull request 241 was merged between the verdict and the merge: the merged tree was made
+  again on `1ed0224` and the command run in it, exit 0 in 230 seconds.
+- Not checked by the review: the base in the three other build directories; the corpus
+  lines of 1.4 and 1.3D; at run time, what "Not tested by it" lists (hunk 2 in any version,
+  the previous-weapon key that leaves `j` at 0xffffffff, `SPRITE_AT` with `i` of -1).
+
 ## M3-17 Converge gamedef.c
 
 - Kind: fix

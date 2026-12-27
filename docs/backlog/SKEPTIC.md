@@ -541,6 +541,14 @@ Notes: <observations that are not on the list>
   checked" with the issue that read it. Where a thing under "Tested by the acceptance
   command" names no single change ("the build"), the skeptic picks one and says which.
   (Pull request 241.)
+- `converge.py FILE` prints the hunks that are not allowed and no other: to hold an allowlist
+  against the hunks the tool counts as allowed, a script of the skeptic calls
+  `converge.compare`. The compiler's lines as `baseline.py` takes them need
+  `build/compile_commands.json`, which the tool's own configure writes: `baseline.py --print`
+  runs in a tree before its warnings are read. The checkers are run with `python3 -B`, so
+  that no `__pycache__` is left in `head`. Where one break per line meets a line that does
+  not compile alone, the parts of the command that need no build judge it. (Pull request
+  242.)
 - The rules do not change under a running skeptic: it reads them at the commit it was given.
   One case did happen: the coordinator found a sentence of the issue false while the review
   ran, corrected it and sent the skeptic the new rules commit with the sentence. The skeptic
