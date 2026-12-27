@@ -1377,13 +1377,210 @@ otherwise. Both go with the menu.
 
 - Kind: drawing
 - Depends: M5-02
-- Traces: unchanged
-- Acceptance: `sh -c 'python3 tools/frame/status.py --check && ! grep -n pixelsAllowed Engine/src/*.c'`
+- Traces: unchanged: the lines are in the drawing routines of `Engine/src/draw.c` and in `drawrooms`, which draw; every line of `tests/corpus-status.txt` stays as it is, and the trace tests of the command pass
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ! grep -rnE "pixelsAllowed|pixelRenderable|MAX_PIXEL_RENDERERED" Engine Game Platform && python3 -B tools/trace/status.py --check && python3 -B tools/frame/status.py --check && ctest --test-dir build -L "retail|replay|own|unit|selfframes|exeframe" -j8 --no-tests=error --output-on-failure'`
 - Runs on: data
 
-`E/draw.c:13`: every pixel drawn decrements `pixelsAllowed`, refilled only by `drawrooms()`
-(`E/engine.c:2811`), so a screen with no 3D view goes black after about 22,000 frames. Not in Ken's
-source. Remove it.
+Goal: the drawing routines write every pixel they compute, as the engine's do. The tree counts the
+pixels it writes and stops writing when a count runs out; the count and everything that serves it
+alone go. No frame of the corpus changes.
+
+This issue is for the author who has read AGENTS.md and this text and nothing else. `E/` is
+`Engine/src/`. Line numbers are those of `45031b1`.
+
+**What the tree has**, at `45031b1`.
+
+- `E/draw.c:13` is `int32_t pixelsAllowed = 10000000000;`. The value does not fit in 32 bits; GCC
+  stores its low 32 bits, 1410065408.
+- 18 lines of `E/draw.c` are `if (pixelsAllowed-- > 0)`, each before the write of a pixel to the
+  frame: 77, 131, 183, 223, 250, 283, 337, 348, 359, 386, 425, 462, 534, 594, 674, 746, 800, 906. At
+  183 and 359 the guard has braces round two statements (184-187, 360-364); at 359 the second of
+  them writes a second pixel and `pixelsAllowed--;` (363) counts it. The other sixteen guard one
+  statement, the next line.
+- `E/draw.c:452-453`: `mvlineasm4` returns when `pixelsAllowed <= 0`.
+- `E/draw.h:79` is `#define MAX_PIXEL_RENDERERED ((1600*1200)+20000 )` and `80` is
+  `extern int32_t pixelsAllowed;`. The `#if` of `E/draw.h:88` ends with the term
+  `&& MAX_PIXEL_RENDERERED!=0`; with it true, as today, `CLEAR_FRAMEBUFFER` is 0 (89), else 1 (91),
+  and `drawrooms` then calls `clear2dscreen()` first (`E/engine.c:2794-2795`).
+- `E/engine.c:2777` is `int pixelRenderable = 0;`. `drawrooms` (`E/engine.c:2784`) adds 100 to it
+  and sets it to 0 at `MAX_PIXEL_RENDERERED` or more (2807-2809), and nothing reads it but those
+  lines; `2811` and `2813` are comments that name the counter; `2812` is
+  `pixelsAllowed = 100000000;`, the only refill.
+- No other line under `Engine`, `Game` and `Platform` holds one of the three names: the `grep` of
+  the command prints 31 lines there, 21 of `E/draw.c`, 3 of `E/draw.h` and 7 of `E/engine.c`.
+  `tools/tracespike/port-trace.patch` names `pixelsAllowed`; it is a patch of an older tree that no
+  test applies, and it is not touched.
+
+| Guard at `E/draw.c` | In (defined at) |
+|---|---|
+| 77 | `hlineasm4` (57) |
+| 131 | `rhlineasm4` (105) |
+| 183 | `rmhlineasm4` (155) |
+| 223 | `prevlineasm1` (210) |
+| 250 | `vlineasm1` (236) |
+| 283 | `tvlineasm1` (261) |
+| 337, 348, 359 | `tvlineasm2` (308) |
+| 386 | `mvlineasm1` (375) |
+| 425 | `vlineasm4` (403) |
+| 462 | `mvlineasm4` (443) |
+| 534 | `spritevline` (517) |
+| 594 | `mspritevline` (574) |
+| 674 | `DrawSpriteVerticalLine` (638) |
+| 746 | `mhlineskipmodify` (733) |
+| 800 | `thlineskipmodify` (783) |
+| 906 | `slopevlin` (851) |
+
+**What it does.** Each guarded write takes 1 from the counter. A call of `drawrooms` sets it to
+100000000. While nothing calls `drawrooms`, which is every screen with no 3D view, the counter only
+falls, and once it is 0 or less the 18 writes are not made and `mvlineasm4` returns: after 100000000
+guarded writes since the last call, or after 1410065408 when there was none yet. Evidence 1c met it:
+the frame of the main menu with no demo "came out black whenever the machine was busy", the title
+loop having drawn enough frames (`docs/evidence/README.md:406-407`; also `53-55`, which counts about
+22,000 full frames of 320x200 for the start value). No test of the tree shows it: each frame of
+`tests/frames.txt` is a tic of a demo, drawn after a call of `drawrooms`.
+
+**What the original does.** No reference holds one of the three names:
+`grep -rIlE "pixelsAllowed|pixelRenderable|MAX_PIXEL_RENDERERED"` finds no file under
+`build/refs/ken`, `build/refs/recon-build`, `build/refs/recon` and `build/refs/2003` (the
+coordinator, 2026-12-27, after `sh tools/check/fetch_refs.sh`). The first statement of `drawrooms`
+in the engine's source is `beforedrawrooms = 0;` (`build/refs/recon-build/ENGINE.C:547`, the
+function at 541; `KEN: ENGINE.C:424`, the function at 418), which the tree has at `E/engine.c:2815`,
+after the lines that go. The counter is the tree's own addition and goes (AGENTS.md section 2, rule
+2: what the original does is not changed; section 3: this tree proves nothing).
+
+**The change.** Files: `Engine/src/draw.c`, `Engine/src/draw.h`, `Engine/src/engine.c`. No other
+file. `git diff --numstat` of the coordinator's trial: 19 added and 47 deleted in `draw.c`, 1 and 4
+in `draw.h`, 0 and 9 in `engine.c`.
+
+1. `E/draw.c:13-14`: the definition and the blank line after it go.
+2. Each of the 18 guard lines goes. The statement it guarded stays and gets the white space the
+   guard line had before `if`, byte for byte (tabs and spaces as they are there); nothing else of
+   the statement changes. At 386 the statement (387) already has that white space and its line stays
+   as it is. At 183 and 359 the two brace lines go as well and each statement between them gets the
+   guard's white space; `pixelsAllowed--;` (363) goes.
+3. `E/draw.c:452-454`: the `if`, its `return;` and the blank line after them go.
+4. `E/draw.h:79-81`: the `#define`, the `extern` and the blank line after them go. Line 88 loses its
+   last term, the 28 characters ` && MAX_PIXEL_RENDERERED!=0` from the space on, and then ends
+   `&& RENDER_SLOPPED_CEILING_AND_FLOOR`; nothing else of it changes. With the `#define` gone and
+   the term left, the name is not defined, the preprocessor reads it as 0, the `#if` is false and
+   `CLEAR_FRAMEBUFFER` becomes 1: the build passes and `drawrooms` clears the frame at each call.
+5. `E/engine.c:2777` goes. `E/engine.c:2807-2814` go: the three lines of `pixelRenderable`, the
+   blank line, the comment, the refill, the comment and the blank line after it.
+   `beforedrawrooms = 0;` then follows the blank line that 2806 is.
+6. Not changed: the five switches of `E/draw.h:82-86`, the lines that test them and
+   `CLEAR_FRAMEBUFFER` ("Not here"); every file under `tests/`; `tools/`.
+
+**The proof** (AGENTS.md section 5, drawing code: the frame test on the frames named). The frames
+are all those of `tests/frames.txt`: each keeps its line of `tests/frame-status.txt` (the tests
+`exeframe_*`) and its line under `tests/selfframes/` (the tests `frames_*`, the port's own
+checksums), and `git diff --stat BASE -- tests` prints nothing. The pull request shows, with output
+and exit status: the acceptance command on its base (it fails) and on its head;
+`python3 -B tools/frame/status.py --improved BASE` and
+`python3 -B tools/trace/status.py --improved BASE`, each with its exit status 1 and not called
+passed (no line gets better: the change shows in no frame of the corpus);
+`python3 -B tools/check/baseline.py --check BASE` and
+`python3 -B tools/check/style.py --check BASE`; the two lines of the engine's source beside the
+lines of `drawrooms`; the tests of `build-clang`, `build-uchar` and `build-mingw`, once each on the
+head.
+
+**Measured by the coordinator**, 2026-12-27, GCC of the machine, the game files, no emulator,
+`LC_ALL=C`, `nice -n 19`, other agents building and playing, on a local commit that is never pushed:
+`eca9637`, this change on `45031b1`.
+
+- The command on `45031b1`, `build` made: exit 1 in 5 s; its `grep` prints the 31 lines.
+- The command on `eca9637`: exit 0 in 204 s, `100% tests passed out of 194`; again after the breaks,
+  exit 0 in 192 s. `git diff --stat 45031b1 -- tests` prints nothing.
+- On `eca9637`: `tools/frame/status.py --improved 45031b1` prints
+  `status.py: no frame better than in 45031b1`, exit 1; `tools/trace/status.py --improved 45031b1`
+  prints `status.py: no line better than in 45031b1`, exit 1; `style.py --check 45031b1`
+  (`style: not worse than` and the commit), `baseline.py --check 45031b1`
+  (`baseline: not worse than 45031b1`), `layers.py` (118 files), `licences.py` (402 files) and
+  `converge.py --check` exit 0.
+- `python3 -B tools/check/covered.py 45031b1 HEAD` on `eca9637`: exit 0 in 295 s, 129 plays
+  `identical`, and it lists no changed line (the lines of `E/engine.c`, a file of
+  `tools/check/simfiles.txt`, are deletions, and `E/draw.c` is no file of that list).
+- A first trial took the `#define` out and left the `#if` of `E/draw.h` as it is (step 4): the build
+  passed, and the seven frame tests passed with `CLEAR_FRAMEBUFFER` 1
+  (`ctest -L "selfframes|exeframe"`, exit 0 in 20 s). The command stopped at its `grep`.
+- Not run by the coordinator: `build-clang`, `build-uchar`, `build-mingw`.
+
+**Tested by the acceptance command**, each broken alone on `eca9637`, judged by the whole command,
+and undone; the command passed before the first and after the last:
+
+- A name left: with the definition (`E/draw.c:13`) and the guard of `hlineasm4` (77) put back, exit
+  1 in 4 s; the `grep` prints `Engine/src/draw.c:13:int32_t pixelsAllowed = 10000000000;` and
+  `Engine/src/draw.c:77:` with the guard line.
+- The term of the `#if` left with the `#define` gone (the first trial): exit 1 in 5 s; the `grep`
+  prints the `#if` line, `Engine/src/draw.h:85:` before it.
+- A write gone with its guard: the statement of `E/draw.c:78` made `;`: exit 8 in 196 s,
+  `96% tests passed, 7 tests failed out of 194`. The four `exeframe_` tests print
+  `status.py: tests/frame-status.txt has equal for 1.5/demo1 180, the port gives indexes` and the
+  same for `1.5/demo2 200`, `1.5/demo3 2200` and `own/scuba 220`; the three `frames_` tests print
+  `1.5/demo1: first difference at frame 7, tic 24: indexes`,
+  `1.5/demo2: first difference at frame 1, tic 6: indexes` and
+  `1.5/demo3: first difference at frame 0, tic 3: indexes`.
+- Each of the 18 writes gone with its guard, in turn (both statements where the guard has braces),
+  judged by the seven frame tests alone, `ctest -L "selfframes|exeframe"`: the table. Fourteen are
+  seen, four are not.
+- The `return;` of `mvlineasm4` left without its `if`: all of the seven frame tests fail.
+
+| Guard at `E/draw.c` | In | Frame tests that fail, of 7 |
+|---|---|---|
+| 77 | `hlineasm4` | 7 |
+| 131 | `rhlineasm4` | 0 |
+| 183 | `rmhlineasm4` | 0 |
+| 223 | `prevlineasm1` | 7 |
+| 250 | `vlineasm1` | 7 |
+| 283 | `tvlineasm1` | 5 (not `exeframe_1.5/demo2`, `exeframe_own/scuba`) |
+| 337 | `tvlineasm2` | 6 |
+| 348 | `tvlineasm2` | 6 |
+| 359 | `tvlineasm2` | 6 |
+| 386 | `mvlineasm1` | 7 |
+| 425 | `vlineasm4` | 7 |
+| 462 | `mvlineasm4` | 7 |
+| 534 | `spritevline` | 0 |
+| 594 | `mspritevline` | 0 |
+| 674 | `DrawSpriteVerticalLine` | 3 (the three `frames_`) |
+| 746 | `mhlineskipmodify` | 6 |
+| 800 | `thlineskipmodify` | 1 (`frames_1.5/demo3`) |
+| 906 | `slopevlin` | 6 |
+
+**Not tested by it**:
+
+- The writes of `rhlineasm4` (`E/draw.c:132`), `rmhlineasm4` (185-186), `spritevline` (535) and
+  `mspritevline` (595): gone, the seven frame tests pass. No frame of `tests/frames.txt` is drawn
+  through them; their edit is the edit of the fourteen others and is read in the diff.
+- `CLEAR_FRAMEBUFFER`: at 1 it changes no frame of the corpus (the first trial); the `grep` alone
+  holds the term of the `#if`.
+- What a screen with no 3D view shows once the counter has run out, before and after: no test draws
+  one ("Decided by the coordinator").
+- The white space of the statements that moved: no test reads it; the diff shows it.
+
+**Not here**:
+
+- The renderer switches: `RENDER_DRAW_WALL_BORDERS`, `RENDER_DRAW_WALL_INSIDE`,
+  `RENDER_DRAW_CEILING_AND_FLOOR`, `RENDER_DRAW_TOP_AND_BOTTOM_COLUMN` and
+  `RENDER_SLOPPED_CEILING_AND_FLOOR` (`E/draw.h:82-86`, each 1), the early returns that test them
+  (`E/draw.c:68`, `216`, `240`, `406`, `862`), `CLEAR_FRAMEBUFFER` (`E/draw.h:88-92`,
+  `E/engine.c:2794-2795`, a comment at `E/display.c:662`) and the two comment lines above them
+  (`E/draw.h:76-77`). No reference holds these names either; M5-11 has the note.
+- The three drawing routines that differ from the assembly: M5-04, M5-05, M5-06. They change the
+  same functions; this issue merges first, and their line numbers are read again after it.
+- `docs/evidence/` and `docs/DIRECTION.md`, which describe the tree of their day.
+- A frame of a screen with no 3D view: M5-17 (the EXE's side) and M5-13.
+
+**Decided by the coordinator**:
+
+- A statement that loses its guard moves to the guard's column. Left where it is, it would stand one
+  level deeper than the code round it for no reason a reader can see.
+- `MAX_PIXEL_RENDERERED` goes with the counter: nothing else reads it but the lines of
+  `pixelRenderable` and the `#if`, where it is a constant that is never 0.
+- No new test. What would show the fault is a screen with no 3D view held for 100000000 guarded
+  writes, about 1,560 frames of 320x200; no harness of the tree draws such a screen yet.
+
+Started on the `master` that first holds this paragraph, 2026-12-27; its files outside `docs/` are
+those of `45031b1`.
+
 
 ## M5-11 Converge the drawing and menu code
 
@@ -1406,6 +1603,17 @@ standard: mode setting is not the engine's (`getvalidvesamodes` sets `vidoption 
 no early return for an unchanged mode, `KEN: ENGINE.C:2080-2081`); `printext256` shows a frame in
 the middle of drawing (`_updateScreenRect`, `E/engine.c:7725`, where `KEN: ENGINE.C:6165-6192`
 has no such call).
+
+Known since M5-10 was brought to standard (2026-12-27), not looked into; line numbers are those of
+`45031b1`, and M5-10 takes 3 lines out of `E/draw.h` before 82, 2 out of `E/draw.c` before 68 and
+more after it, and 1 out of `E/engine.c` before 2794. The tree has five renderer switches,
+`RENDER_DRAW_WALL_BORDERS`, `RENDER_DRAW_WALL_INSIDE`, `RENDER_DRAW_CEILING_AND_FLOOR`,
+`RENDER_DRAW_TOP_AND_BOTTOM_COLUMN` and `RENDER_SLOPPED_CEILING_AND_FLOOR` (`E/draw.h:82-86`), each
+defined 1. A drawing routine returns at once when its switch is 0 (`E/draw.c:68`, `216`, `240`,
+`406`, `862`), and `CLEAR_FRAMEBUFFER` (`E/draw.h:88-92`) is 1 when one of them is 0: `drawrooms`
+then calls `clear2dscreen()` first (`E/engine.c:2794-2795`). No reference holds one of the six names
+(`grep -rIl` under `build/refs/ken`, `recon-build`, `recon` and `2003`: no file). With the five at 1
+none of it runs; whether they go, and with which proof, is for the issue that owns `E/draw.c`.
 
 Known since M3-19 was brought to standard (2026-12-27), not looked into. Counts are those of
 `converge.py` on `3ce7cdc` with a row that has no list: 351 hunks in 74 units, of which the 26 units
