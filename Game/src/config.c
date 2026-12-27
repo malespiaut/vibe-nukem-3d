@@ -621,10 +621,18 @@ void CONFIG_ReadSetup( void )
 
 
 
-   SCRIPT_GetString( scripthandle, "Comm Setup","PlayerName",&myname[0]);
+   {
+       // SCRIPT_Load reads lines of 127 characters at most (G/scriplib.c, curline[128]).
+       // Without the key name keeps what myname holds, as the EXE's buffer (EXE 1.5 0xa346f).
+       char name[128] = {0};
+
+       memcpy(name, myname, sizeof(myname));
+       SCRIPT_GetString( scripthandle, "Comm Setup","PlayerName",name);
+       myname_copy(name);
+   }
 
    dummy = CheckParm("NAME");
-   if( dummy ) strcpy(myname,_argv[dummy+1]);
+   if( dummy ) myname_copy(_argv[dummy+1]);
    dummy = CheckParm("MAP");
 
 
@@ -880,7 +888,6 @@ void CONFIG_WriteSetup( void )
 
    SCRIPT_PutNumber( scripthandle, "Controls","ControllerType",ControllerType,false,false);
 
-   SCRIPT_PutString( scripthandle, "Comm Setup","PlayerName",myname);
    SCRIPT_PutString( scripthandle, "Comm Setup","RTSName",ud.rtsname);
 
    for(dummy = 0;dummy < 10;dummy++)

@@ -141,10 +141,7 @@ class Record(unittest.TestCase):
                             "ffire 2: the port records 1")
 
     def test_name_refused(self):
-        self.assert_refused("ffire 1\ntic 5\n", "no name: the port records XDUKE")
         self.assert_refused("ffire 1\nname DUKe\ntic 5\n", "name DUKe: a lower-case letter")
-        self.assert_refused("ffire 1\nname DUKENUKEM3D\ntic 5\n",
-                            "name DUKENUKEM3D: 11 characters, more than 10")
         self.assert_refused('ffire 1\nname DU"KE\ntic 5\n', 'name DU"KE: a "')
 
     def test_usage(self):

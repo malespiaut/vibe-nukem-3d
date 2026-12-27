@@ -7771,10 +7771,10 @@ void Startup(void)
 
    KB_Startup();
 
+   compilecons();
+
    CONFIG_GetSetupFilename();
    CONFIG_ReadSetup();
-
-   compilecons();
 
 #ifdef AUSTRALIA
   ud.lockout = 1;
@@ -7847,15 +7847,81 @@ void sendscore(char  *s)
 }
 
 
+// One byte of variables the EXE lays out one after the other, by its offset from the first.
+typedef struct { u8 *at; u32 size; } dos_span;
+
+static u8 *dos_byte(const dos_span *spans, u32 count, u32 i)
+{
+    for (u32 k = 0; k < count; k++) {
+        if (i < spans[k].size) {
+            return spans[k].at + i;
+        }
+        i -= spans[k].size;
+    }
+    // What the EXE holds after the last variable of the span was not read: the port stops.
+    assert(!"past the last variable of the span");
+    return NULL;
+}
+
+// EXE 1.5 0x15e308 myname[32], 0x15e328 max_ammo_amount[12], 0x15e358 MusicPtr: the copies
+// of RECON: CONFIG.C:598 and 601 have no bound, so a longer name runs on into the next two.
+static u8 *myname_byte(u32 i)
+{
+    const dos_span spans[] = {
+        { (u8 *)myname, sizeof(myname) },
+        { (u8 *)max_ammo_amount, sizeof(max_ammo_amount) },
+        { MusicPtr, sizeof(MusicPtr) },
+    };
+
+    return dos_byte(spans, (u32)countof(spans), i);
+}
+
+// EXE 1.5 0x13f088 buf[80], 0x13f0d8 playerquitflag[16], 0x13f0e8 script: getnames writes
+// buf[l+2] with no bound (RECON: GAME.C:7881, EXE 1.5 0x22394).
+static u8 *buf_byte(u32 i)
+{
+    const dos_span spans[] = {
+        { (u8 *)buf, sizeof(buf) },
+        { playerquitflag, sizeof(playerquitflag) },
+        { (u8 *)script, sizeof(script) },
+    };
+
+    return dos_byte(spans, (u32)countof(spans), i);
+}
+
+// EXE 1.5 0x2237f writes ud.user_name (0x189408) at myconnectindex*32+l with no bound;
+// ud.ridecule follows it (0x189608).
+static u8 *user_name_byte(u32 i)
+{
+    const dos_span spans[] = {
+        { (u8 *)ud.user_name, sizeof(ud.user_name) },
+        { (u8 *)ud.ridecule, sizeof(ud.ridecule) },
+    };
+
+    return dos_byte(spans, (u32)countof(spans), i);
+}
+
+// strcpy(myname,s) of RECON: CONFIG.C:601, and the copy of SCRIPT_GetString (EXE 1.5
+// 0xa34ba-0xa34ce): every byte of s and its NUL, past the 32 of myname as on DOS.
+void myname_copy(const char *s)
+{
+    u32 i = 0;
+
+    while (s[i] != 0) {
+        *myname_byte(i) = (u8)s[i];
+        i++;
+    }
+    *myname_byte(i) = 0;
+}
+
 void getnames(void)
 {
     short i,j,l;
 
-	// FIX_00031: Names now limited to 10 chars max that is the fragbar field limit.
-    for(l=0; l<=9 && myname[l];l++)
+    for(l=0;*myname_byte((u32)l);l++)
     {
-        ud.user_name[myconnectindex][l] = toupper(myname[l]);
-        buf[l+2] = toupper(myname[l]);
+        *user_name_byte((u32)(myconnectindex*32+l)) = (u8)toupper(*myname_byte((u32)l));
+        *buf_byte((u32)(l+2)) = (u8)toupper(*myname_byte((u32)l));
     }
 
 #ifdef CHECK_XDUKE_REV // must not be under "if(numplayers > 1)" so it runs in any case
@@ -7876,18 +7942,25 @@ void getnames(void)
         buf[0] = 6;
         buf[1] = game_version;
 
-        buf[l+2] = 0;
+        *buf_byte((u32)(l+2)) = 0;
         l += 3;
+
+        // sendpacket reads l bytes from buf on, past buf what the EXE lays out after it.
+        static u8 packet[sizeof(buf) + sizeof(playerquitflag) + sizeof(script)];
+        for (u32 k = 0; k < (u32)l; k++) {
+            packet[k] = *buf_byte(k);
+        }
 
         for(i=connecthead;i>=0;i=connectpoint2[i])
             if( i != myconnectindex )
-                sendpacket(i,(uint8_t*)buf,l);
+                sendpacket(i,packet,l);
 
 		if(nHostForceDisableAutoaim==2) // user doesn't want AA off.
 			for(i=connecthead;i>=0;i=connectpoint2[i])
 			{
 				buf[0] = 133; // request to stop the game.
-				sendpacket(i,(uint8_t*)buf,l);
+				packet[0] = 133;
+				sendpacket(i,packet,l);
 			}
 
 

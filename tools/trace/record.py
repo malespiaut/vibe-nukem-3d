@@ -7,8 +7,8 @@ Usage: record.py SCRIPT OUT [--exe PATH] | record.py SCRIPT --same [--exe PATH]
 Reads SCRIPT with mkdemo.parse_script and writes the records of its tic lines, 10 bytes each,
 to a file in a temporary directory that also holds links to the GRP and to each of DEFS.CON,
 GAME.CON and USER.CON that the install has, $DN3D_GAMEFILES/1.5/c-drive/DUKE3D, and a copy of
-tools/oracle/duke3d.cfg with PlayerName = "NAME", RunMode and GameMouseAiming of the script's
-name, auto_run and aim_mode. Runs the port there, build/duke3d of the tree or the PATH of
+tools/oracle/duke3d.cfg with RunMode and GameMouseAiming of the script's auto_run and aim_mode
+and its name, if any, as PlayerName. Runs the port there, build/duke3d of the tree or the PATH of
 --exe, with /vN /lN (volume and level from 1), /sN and /r, with DN3D_INPUT naming that file,
 DN3D_UNTIMED=1 and SDL's dummy drivers. The port ends the recording at the quit record that
 follows the last record of the file and writes demo1.dmo. A relative DN3D_GAMEFILES is read
@@ -22,9 +22,8 @@ port records another header (it reads /sN modulo 5 and records respawn_monsters 
 4, and reads /lN less 1 modulo 11); an ffire other than 1; coop, monsters_off,
 respawn_monsters, respawn_items, respawn_inventory or playerai other than 0 (players other than
 1 mkdemo.parse_script refuses); a script whose tics are a multiple of 2520, of which the port's
-file keeps the count 0; a script with no name, of which the port records XDUKE, or whose name
-has a lower-case letter, more than 10 characters or a `"`, which the port does not record as it
-stands.
+file keeps the count 0; a script whose name has a lower-case letter or a `"`, which the port
+does not record as it stands.
 
 Exit 0. Exit 2 with one line on stderr on a usage error, a script that cannot be read or is
 refused, DN3D_GAMEFILES not set or the port missing. Exit 1 with one line when the port exits
@@ -56,7 +55,6 @@ TIMEOUT_S = 120
 POLL_S = 0.05
 DEMO_FILE = "demo1.dmo"  # RECON: GAME.C:8571
 INPUT_FILE = "input.bin"
-NAME_MAX = 10  # the port keeps 10 characters of the name
 SKILL_MAX = 3
 LEVEL_MAX = 10
 # The values the port records for these fields. A script must have these values.
@@ -128,21 +126,19 @@ def read_script(path):
 
 
 def check_name(path, name):
-    """A usage error for a name the port does not record as it stands (G/game.c, the copy of
-    myname into ud.user_name: upper case, 10 characters; myname is XDUKE, G/global.c, where
-    the configuration has no PlayerName)."""
+    """A usage error for a name the port does not record as it stands (G/game.c, getnames:
+    myname in upper case to its end, RECON: GAME.C:7878-7881; none, as mkdemo.py writes for a
+    script without one, where the configuration has no PlayerName, RECON: GLOBAL.C:158)."""
     if name is None:
-        usage_error("%s: no name: the port records XDUKE" % path)
+        return
     if name != name.upper():
         usage_error("%s: name %s: a lower-case letter, the port records upper case" % (path, name))
-    if len(name) > NAME_MAX:
-        usage_error("%s: name %s: %d characters, more than %d" % (path, name, len(name), NAME_MAX))
     if '"' in name:
         usage_error('%s: name %s: a ", which PlayerName = "NAME" cannot hold' % (path, name))
 
 
 def config(fields):
-    """The text of duke3d.cfg: the oracle's, with the name, the run mode and the aim mode."""
+    """The text of duke3d.cfg: the oracle's, with the run mode, the aim mode and the name if any."""
     with open(os.path.join(ROOT, "tools", "oracle", "duke3d.cfg")) as f:
         text = f.read()
     aim = "[Controls]\nGameMouseAiming = %d\n" % fields.get("aim_mode", 0)
