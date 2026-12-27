@@ -9907,6 +9907,10 @@ compare the file, not what the port prints.
   a closed stream, which the EXE knows by its list.
 - `showtwoscreens` is called as the source calls it; the function itself is not a unit `converge.py`
   compares and does not change.
+- Asked by the author with pull request 276: this text gives 0xaa228-0xaa22f for the return of -1,
+  the two comments 0xaa224-0xaa22f and two allowlist lines 0xaa21b-0xaa22f. All three stand: 0xaa21b
+  is the first instruction of `fclose`, 0xaa224 the test for the end of the list, 0xaa228 where -1
+  is loaded, and each range ends at the `ret` of 0xaa22f.
 
 **Not here:** `binscreen` and the text screen (M5); the two hunks of `domovethings` and the one of
 `spawn`; `showtwoscreens`; the readers and the menu line of `ud.showcinematics` (`G/game.c:7560`,
