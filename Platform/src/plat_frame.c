@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include <plat_frame.h>
+#include <plat_rand.h>
 #include <plat_types.h>
 
 enum {
@@ -151,7 +152,7 @@ void plat_frame_show(const u8 *indexes, i32 pitch)
     }
 
     // With DN3D_FRAME_TICS only the second redraw of a held tic is a frame; the first only
-    // passes.
+    // passes, and the state of rand() is 1 after it, as the EXE has it.
     i32 tic = frame_tic;
     if (wanted_count == 0 && tic == 0) {
         return;
@@ -162,6 +163,7 @@ void plat_frame_show(const u8 *indexes, i32 pitch)
         }
         if (hold == HOLD_SETTLE) {
             hold = HOLD_FRAME;
+            plat_rand_set(1);
             return;
         }
         hold = HOLD_NONE;

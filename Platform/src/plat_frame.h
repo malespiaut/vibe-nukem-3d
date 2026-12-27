@@ -29,7 +29,8 @@ b32 plat_frame_holding(void);
 // apart from indexes, and the CRC32 of blue, green and red of the 256 entries kept. Exits the
 // game when FILE cannot be opened or written. Without the variable it does nothing.
 // With DN3D_FRAME_TICS it writes a line for a held tic only, at its second redraw, with the
-// number plat_frame_hold took: the first redraw writes nothing.
+// number plat_frame_hold took: the first redraw writes nothing and sets the state of plat_rand
+// to 1.
 void plat_frame_show(const u8 *indexes, i32 pitch);
 
 #endif

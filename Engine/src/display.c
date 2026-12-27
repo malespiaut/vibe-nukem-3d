@@ -288,9 +288,6 @@ uint8_t  _readlastkeyhit(void)
 
 void _platform_init(int argc, char  **argv, const char  *title, const char  *iconName)
 {
-	// FIX_00061: "ERROR: Two players have the same random ID" too frequent cuz of internet windows times
-	srand(plat_clock_ms());
-
 	(void)argc;
 	(void)argv;
 	(void)iconName;
