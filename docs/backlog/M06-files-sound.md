@@ -116,6 +116,15 @@ the defaults. This issue makes the defaults the source's, takes `frame_config`, 
 and its paragraph of the module docstring out, and writes `tests/selfframes/` again: the
 committed self frames were drawn with the port's defaults.
 
+Known since M3-31 was brought to standard (2026-12-27): the switch `-u` without digits. After
+`puts("Using default weapon orders.");` the source sets `ud.wchoice[0][0]` to `[9]` to 3, 4, 5, 7,
+8, 6, 0, 2, 9, 1 (`RECON: GAME.C:7524-7533`: the `#else` of `#ifdef EDUKE`, which the 1.5 build does
+not define), so that `CONFIG_ReadSetup`, which runs later and reads the keys `WeaponChoice0` to `9`
+only where the first two numbers are 0 (`RECON: CONFIG.C:636-654`), leaves the order of the config
+unread. The tree has the `puts` and no assignment (`G/game.c:7464` on the tree M3-30 leaves): with
+`-u` alone it reads the config's order. This issue puts the ten lines back, with a test that starts
+the port with `-u` and a config.
+
 ## M6-06 Sound calls of the EXE, per tic
 
 - Kind: non-simulation

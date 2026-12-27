@@ -3743,6 +3743,12 @@ merges `origin/master` before it runs the command.
 variables names M3-18; the file is M3-30's and the two names without a reader are M3-30's and
 M3-31's, as the note at the end of M3-11 says.
 
+**Settled when M3-31 was brought to standard**, 2026-12-27: the row of the table of "What stays" on
+`G/premap.c:1140-1145` gives the block of `FIX_00080` to M3-18, and so do "Not here" and the second
+item of "Decided by the coordinator". M3-31 removes the block and the bot names of
+`resetpspritevars`, and with them the last reader of `ud.playing_demo_rev`; the store of
+`fakeplayer` in `resetplayerstats` and the two `FTA` of autoaim stay M3-18's.
+
 ## M3-13 Map load leaves memory as the original does
 
 - Kind: fix
@@ -5589,7 +5595,8 @@ here changes, and what the port does then is explicit code that cites the addres
 Known since M3-12 was brought to standard (line numbers of `master` with pull request 213
 merged), not looked into:
 
-- Once M3-18 has removed its last reader, the field `ud.playing_demo_rev` goes here with
+- Once M3-31 (M3-18, when this line was written) has removed its last reader, the field
+  `ud.playing_demo_rev` goes here with
   its store and its two clears (`G/game.c:8545`, `8851`, `8856`, `G/duke3d.h:399`); the line
   of `G/config.c:256` is M6-05's.
 - The field `fakeplayer` (`G/duke3d.h:497`, `G/game.c:1152`) goes here. That changes the 920
@@ -7810,18 +7817,201 @@ exit 0 once, in 251 seconds, with `Game/src/global.c: 4 not allowed, 2 allowed`,
 - Kind: fix
 - Depends: M1-16, M3-12, M3-30
 - Traces: unchanged: with one player the demo copy that goes (it runs in every corpus play) puts the ten numbers of `ud.mywchoice` into `ud.wchoice[0]`, and the code that comes reads the config into `ud.wchoice[0]` itself, the same ten numbers; the bots are in no corpus line (all are one player); every line of `tests/corpus-status.txt` stays as it is
-- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py Game/src/premap.c | grep -x "Game/src/premap.c: 59 not allowed, 0 allowed" && ! python3 -B tools/check/converge.py Game/src/premap.c | grep -E "^Game/src/premap.c resetpspritevars (859fa8d8db36f11c|3afd9ff076cf3133)" && ! grep -rn "mywchoice\|BYTEVERSION_29\|BYTEVERSION_118" Game/src && python3 -B tools/check/converge.py --check && python3 -B tools/trace/status.py --check && ctest --test-dir build -L "retail|replay|own|unit|selfframes" -j8 --no-tests=error --output-on-failure'`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py Game/src/premap.c | grep -x "Game/src/premap.c: 59 not allowed, 0 allowed" && ! python3 -B tools/check/converge.py Game/src/premap.c | grep -E "^Game/src/premap.c resetpspritevars (859fa8d8db36f11c|3afd9ff076cf3133)" && ! grep -rn "mywchoice\|BYTEVERSION_29\|BYTEVERSION_118" Game/src && python3 -B tools/check/converge.py --check && python3 -B tools/trace/status.py --check && ctest --test-dir build -L "retail|replay|own|unit|selfframes|exeframe" -j8 --no-tests=error --output-on-failure'`
 - Runs on: data
 
-Goal: the weapon order of the player is `ud.wchoice[0]`, read from the config and set by the switch
-`-u` as `RECON:` has it, and `resetpspritevars` copies nothing and names no bot. The count of
-`premap.c` in `tools/check/converge.json` falls from 61 to 59. The stub of M3-18 that stood before
-said that `FIX_00080` goes; this issue is that, with the edits it needs in three more files.
+Goal: the weapon order of the player is `ud.wchoice[0]`, read from the config and set by the digits
+of the switch `-u` as `RECON:` has it, and `resetpspritevars` copies nothing and names no bot. The
+count of `premap.c` in `tools/check/converge.json` falls from 61 to 59. The stub of M3-18 that stood
+before M3-30 said that `FIX_00080` goes; this issue is that, with the edits it needs in four more
+files.
 
-**Not brought to standard on the tree its predecessor leaves.** The header and the goal are the
-drafting agent's, of three rounds measured on `06b1b36`; the hashes and counts of the command are
-those of that measurement. The coordinator measures the change on the tree that M3-30 leaves and
-then files the text here. It does not start before.
+This issue is for the author who has read AGENTS.md and this text and nothing else.
+
+**What the tree has**, at `266194d`, the `master` of 2026-12-27 with M3-30 (pull request 251)
+merged. The drafting agent measured on 2026-12-20 on `06b1b36` (GCC 16.2.1); the coordinator carried
+its change onto `266194d` and measured again ("Measured"), and the line numbers of `G/` here are
+those of `266194d`. `G/` is `Game/src/`; `RECON:` is `build/refs/recon` after
+`sh tools/check/fetch_refs.sh`. Each `RECON:` line cited was read with the preprocessor lines above
+it. None lies under `WW2`, `EDUKE` or `NAM`, apart from `RECON: GAME.C:7524-7533`, cited under "Not
+here": they are the `#else` (7523) of `#ifdef EDUKE` (7512) inside `#if 1` (7510), and the 1.5 build
+defines none of the three names (`RECON: MAKEFILE:56-57`), so it compiles them.
+
+- `converge.py Game/src/premap.c` prints `61 not allowed, 0 allowed`; `converge.json` holds 61 for
+  `premap.c`.
+- `G/duke3d.h:384` declares the fields `mywchoice[MAX_WEAPONS]`, `wchoice[MAXPLAYERS][MAX_WEAPONS]`
+  and `playerai` on one line; `RECON: DUKE3D.H:327` has
+  `int32 wchoice[MAXPLAYERS][MAX_WEAPONS],playerai;`. The tree's field `mywchoice` holds the order
+  of the config: it is read and written in `G/config.c:678-694`, `872`, set by `-u` in
+  `G/game.c:7448-7457` and copied by `getnames` (`G/game.c:7890-7891`). The source reads and writes
+  `ud.wchoice[0]` in each place: `RECON: CONFIG.C:636-652`, `754` (the writer takes
+  `ud.wchoice[myconnectindex]`), `RECON: GAME.C:7490-7499`, `7905-7906`.
+- `G/premap.c:1077-1100` (`BOT_MAX_NAME`, `bot_used`, `bot_names`) and `1134-1165` (`FIX_00080`,
+  `FIX_00076`) are in `resetpspritevars`; `RECON: PREMAP.C:1161-1164` has `resetplayerstats(0);` and
+  the `memcpy` of `ps[0]` into the other players, and nothing of either block.
+- The block reads `ud.playing_demo_rev` and the names `BYTEVERSION_27`, `_28`, `_29`, `_116`, `_117`
+  and `_118`. After this change nothing reads `ud.playing_demo_rev`:
+  `grep -rn playing_demo_rev Game/src` finds the store `G/game.c:8556`, the two clears `8862`,
+  `8867`, the clear `G/config.c:256` and the field, which M3-19 and M6-05 own (the table of M3-12).
+  And nothing reads `BYTEVERSION_29` or `BYTEVERSION_118`, which `G/global.c:63-64` define and
+  `G/duke3d.h:117`, `120` declare. The other four names keep their readers (`G/config.c:574-577`,
+  `G/game.c:616`).
+- `converge.py` hashes: `resetpspritevars 859fa8d8db36f11c` (the bot names) and
+  `resetpspritevars 3afd9ff076cf3133` (the two blocks).
+
+**What the original does**, hunk by hunk. Class as in M3-30.
+
+| # | Unit | Hash | G/ | What differs | Class | End | RECON: |
+|---|---|---|---|---|---|---|---|
+| 1 | resetpspritevars | 859fa8d8db36f11c | 1077-1100 | table of 20 bot names, `bot_used` | 4 | goes | 1126-1160: none |
+| 2 | resetpspritevars | 3afd9ff076cf3133 | 1134-1165 | `memcpy` of `ud.mywchoice` (`FIX_00080`), the demo test on `BYTEVERSION_*`, bot names by `rand()` and `fakeplayer` (`FIX_00076`) | 4 | goes | 1161-1164 |
+
+- Row 2 reads `ud.mywchoice` (the config order), writes `ud.wchoice[0]` and `ud.wchoice[i]` for
+  every player of a demo, and calls `rand()` for each bot: the source's text has none of it.
+  `RECON: ACTORS.C:236` reads `ud.wchoice[snum][i]`, so the order is simulation state:
+  `checkavailweapon` takes the next weapon by it. AGENTS.md section 7 has `rand()` called exactly
+  where the EXE calls it (M5-18 makes it the EXE's generator): a call the source does not make
+  changes the sequence a later `rand()` sees.
+- Reached, measured by the drafting agent on `06b1b36` with a coverage build of that commit, whose
+  `premap.c` is the one of `266194d` (`covered.py` played the three shipped demos, the 120 replays
+  and the own demos; the figures are gcov's counts over 127 plays): the test
+  `if(numplayers<2 && !(g&MODE_DEMO))` (`G/premap.c:1135`) ran 127 times and its `memcpy` (1136)
+  never: every corpus play is a demo. The test on `ud.playing_demo_rev` (1138-1143) ran 127 times
+  and its `for` (1144) 254 times: **the copy for a demo ran in every corpus play**, 127 times
+  (1145). So this change is proved by the corpus for one player: the ten numbers `wchoice[0]` holds
+  after the change are the ones the copy put there before, and all 124 lines of
+  `tests/corpus-status.txt` stay `equal`. The bot block (1148-1163) ran its test 127 times and
+  nothing inside it: no play has a second player.
+
+**What stays**: nothing of `premap.c` in this issue; 59 hunks are left in the file for M3-32 and
+M3-18.
+
+**The change**, in the order of the table. Files: `G/premap.c`, `G/config.c`, `G/game.c`,
+`G/duke3d.h`, `G/global.c`, `tools/check/converge.json`.
+
+1. `G/premap.c`: lines 1077-1100 (`#define BOT_MAX_NAME 20`, the line of `bot_used`, the 20 lines of
+   `bot_names` and the two blank lines after them) and 1134-1165 (the comment `// FIX_00080: ...`,
+   the `if` with its `memcpy`, the `if` on `ud.playing_demo_rev` with its `for`, the comment
+   `// FIX_00076: ...`, the `if` with its `for`, and the blank line after it) out; nothing else of
+   the file changes.
+2. `G/config.c`: `ud.mywchoice[` becomes `ud.wchoice[0][` on the 12 lines of 678-694 that have it,
+   and the writer at 872 takes `ud.wchoice[myconnectindex][dummy]` as `RECON: CONFIG.C:754`.
+   `G/game.c`: `ud.mywchoice[` becomes `ud.wchoice[0][` at 7448, 7455, 7457, 7890 and 7891.
+   `G/duke3d.h:384`: `mywchoice[MAX_WEAPONS],` out. No other change in these files.
+3. `G/global.c:63-64` (`BYTEVERSION_29`, `BYTEVERSION_118`) with the blank line after them, and
+   `G/duke3d.h:117`, `120` (their `extern`) out.
+4. `tools/check/converge.json`: `python3 -B tools/check/converge.py --count`, run once: `premap.c`
+   61 to 59.
+
+Not here: `ud.playing_demo_rev` and the writers of it (M3-19, M6-05); the other four `BYTEVERSION_*`
+(M6-02 to M6-04, M10); the netplay packet 9 that sends the order (M10); the cache functions (M3-32);
+the rest of `premap.c` (M3-18). And the switch `-u` without digits: after
+`puts("Using default weapon orders.");` the source sets `ud.wchoice[0][0]` to `[9]` to 3, 4, 5, 7,
+8, 6, 0, 2, 9, 1 (`RECON: GAME.C:7524-7533`), so that `CONFIG_ReadSetup`, which runs later
+(`RECON: GAME.C:8238`, `8290`, `7804`) and reads the keys `WeaponChoice0` to `9` only where the
+first two numbers are 0 (`RECON: CONFIG.C:636-654`), leaves the order of the config unread. The tree
+has the `puts` and no assignment (`G/game.c:7464`), so with `-u` alone it reads the config's order.
+That is M6-05's, which reads the config both ways and has a note of this day: no test of this issue
+starts the port with `-u`.
+
+**The proof.** As in M3-30: no corpus line diverges before, so none can match after; the proof is
+the `RECON:` line of each row and `converge.py`. `status.py --improved` with the base of the branch
+exits 1 with `no line better than`.
+
+**Measured** by the coordinator on 2026-12-27, GCC 16.2.1, on the drafting agent's change carried
+onto `266194d` (a commit of the coordinator's, not pushed), with other agents building and playing
+on the machine. The runs were made while pull request 251 was in review, on a local merge of its
+head with the `master` of then: outside `docs/` that merge holds the files of `266194d`, byte for
+byte (`git diff --stat`). The drafting agent's first version of the second part of the command ended
+with a space after the closing parenthesis, which no line of `converge.py` has, so the part could
+not fail; the command of this text is the fixed one, and every figure here was taken with it.
+
+- The acceptance command on `266194d`: exit 1 in 6 s, at its first `grep -x` (`converge.py` prints
+  `Game/src/premap.c: 61 not allowed, 0 allowed` on that commit; a failing `grep -x` prints nothing
+  itself).
+- On the change, run twice, the second time on what the first left: exit 0 in 240 s and 270 s; both
+  print `Game/src/premap.c: 59 not allowed, 0 allowed`,
+  `converge.py: the counts of tools/check/converge.json hold` and `100% tests passed out of 183`;
+  entries left in the empty `TMPDIR` 0 and `git status` lines 0 after each. The number of tests is
+  the tree's, and other merges move it.
+- `converge.json`: `premap.c` 61 to 59.
+- `baseline.py --check 266194d`: not worse, exit 0. `style.py --check 266194d`: exit 0.
+  `licences.py` and `layers.py`: no finding, exit 0. `status.py --check`: exit 0.
+  `status.py --improved 266194d`: `no line better than in 266194d`, exit 1. `converge.py --check`:
+  counts hold, exit 0.
+- `covered.py`, run by the drafting agent on its own commit of this change over `06b1b36` (the five
+  files are the same there but for line numbers of `global.c` and `duke3d.h`): exit 1 in 359 s,
+  listing five lines, which are under "Not tested". The coordinator did not run it again.
+
+**The warnings** (`baseline.py --print`). `Game/src/premap.c` 23 before, 21 after (the bot-name
+block). `config.c` 13, `game.c` 337 and `global.c` 34 as before; the count of long functions 123 and
+123.
+
+**Tested by the acceptance command**, each thing singly. The parts: A the count line of
+`converge.py Game/src/premap.c` (`grep -x`), B the `!` `grep -E` of the two hashes of
+`resetpspritevars`, C the `! grep -rn` of the three names, D `converge.py --check`, E
+`status.py --check`, F the build and the tests. Each break is one change made alone on the change
+and undone; the coordinator made each on 2026-12-27.
+
+- The bot names are gone (row 1): the 24 lines put back where they stood, before the call of `EGS`
+  in `resetpspritevars`. A fails and prints `Game/src/premap.c: 60 not allowed, 0 allowed`; B fails
+  too and prints `Game/src/premap.c resetpspritevars 859fa8d8db36f11c`.
+- The blocks of `FIX_00080` and `FIX_00076` are gone (row 2): the 32 lines put back where they
+  stood, before `if(ud.recstat != 2) for(i=0;i<MAXPLAYERS;i++)`. A fails and prints
+  `Game/src/premap.c: 60 not allowed, 0 allowed`; B fails too and prints
+  `Game/src/premap.c resetpspritevars 3afd9ff076cf3133`, and C prints the three lines of the block
+  that hold a name.
+- Both rows together, the `premap.c` of `266194d`: A prints
+  `Game/src/premap.c: 61 not allowed, 0 allowed` and B prints both hashes.
+- `mywchoice` is not a field: `mywchoice[MAX_WEAPONS],` put back in `G/duke3d.h` before `wchoice`, C
+  fails and prints the line of the three fields, `Game/src/duke3d.h:382:` before it.
+- `BYTEVERSION_29` and `BYTEVERSION_118` are gone, one break per place. `extern int BYTEVERSION_29;`
+  put back in `G/duke3d.h` on the line before `extern int BYTEVERSION_116;`: C fails and prints
+  `Game/src/duke3d.h:117:extern int BYTEVERSION_29;`. `extern int BYTEVERSION_118;` put back there:
+  C prints `Game/src/duke3d.h:117:extern int BYTEVERSION_118;`. `int BYTEVERSION_29 = 29;` put back
+  in `G/global.c` on the line before `int BYTEVERSION = 117;`: C prints
+  `Game/src/global.c:63:int BYTEVERSION_29 = 29;`. `int BYTEVERSION_118 = 118;` put back there: C
+  prints `Game/src/global.c:63:int BYTEVERSION_118 = 118;`.
+- The config and the command line use `ud.wchoice[0]`, one break per place, F
+  (`cmake --build build -j8`, exit 2). `ud.mywchoice[0] = 3;` for `ud.wchoice[0][0] = 3;` in the
+  reader gives a line that starts with
+  `config.c:680:11: error: 'struct user_defs' has no member named 'mywchoice'`;
+  `ud.mywchoice[dummy]` in the writer gives `config.c:872:54: error:` with the same words;
+  `ud.mywchoice[j]` for `ud.wchoice[0][j]` on the line with `*c-'0'` of the switch `-u` gives
+  `game.c:7448:36: error:` with the same words; `ud.mywchoice[i]` for `ud.wchoice[0][i]` on the line
+  of `buf[l]` in `getnames` gives `game.c:7891:36: error:` with the same words.
+- The default weapon order is the config's, F (the tests): `ud.wchoice[0][2] = 5;` changed to `= 1;`
+  in the default order of `G/config.c`: `ctest` with the label list of the command exits 8 in 194 s,
+  `97% tests passed, 6 tests failed out of 183`: `exeframe_1.5/demo3`, `frames_1.5/demo3`,
+  `trace_1.5/demo3`, `trace_1.5/demo1@E4L5`, `trace_1.5/demo2@E4L4` and `trace_1.5/demo2@E4L6` fail.
+- The committed count: `converge.json` with `premap.c` 60 for 59, D fails and prints
+  `Game/src/premap.c: 59 not allowed, committed 60`, exit 1.
+
+**Not tested by it**, the five lines `covered.py` lists (the line numbers are those of the change on
+`266194d` too), no play reaches them: `G/game.c:7448`, `7455`, `7457`, the switch `-u` of the
+command line (`RECON: GAME.C:7490-7499`), and `7890`, `7891`, the weapon order `getnames` copies for
+the netplay packet 9 (`RECON: GAME.C:7905-7906`). The break of `getnames` above is the build's only.
+That a second player and the bots of `FIX_00076` are gone from `resetpspritevars`: no play has a
+second player (`RECON: PREMAP.C:1161-1164`). That the config writer saves
+`ud.wchoice[myconnectindex]` (`RECON: CONFIG.C:754`): the writer runs at the exit of a game, which
+no test plays. E, `status.py --check`, does not read anything this issue changes.
+
+**Decided by the coordinator**, 2026-12-27; the owner may overturn each.
+
+- The ten lines of the switch `-u` without digits are not put back here but in M6-05, where a test
+  can start the port with a config and read the order back.
+- `status.py --check` stays in the command, as in M3-30.
+- The label `exeframe` is in the label list of the command: the frame tests exist since M5-02 (pull
+  request 243), and the weapon a player holds is drawn.
+- `docs/evidence/1a-departures.md`, which names `FIX_00080` at `G/premap.c:1136`, is the record of
+  what was measured then and does not change.
+
+**Sentences elsewhere it overtakes**: the rows of the table of M3-12 that give the block of
+`FIX_00080` and the `BYTEVERSION_*` variables to M3-18, and the sentence of M3-19 that waits for
+M3-18 to remove the last reader of `ud.playing_demo_rev` (each has a note of this day): it is this
+issue that removes it.
+
+**Not started: waits for the coordinator's brief.** It starts on the `master` of that day.
 
 ## M3-32 The cache functions are the 1.5 source's
 
