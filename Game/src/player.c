@@ -52,6 +52,7 @@ void setpal(struct player_struct *p)
 void incur_damage( struct player_struct *p )
 {
     int32_t  damage = 0L, shield_damage = 0L;
+    short i, damage_source;
 
     sprite[p->i].extra -= p->extra_extra8>>8;
 
@@ -1212,7 +1213,7 @@ int32_t lastvisinc;
 
 void displaymasks(short snum)
 {
-    short p;
+    short i, p;
 
     if(sprite[ps[snum].i].pal == 1)
         p = 1;
@@ -1290,7 +1291,7 @@ short fistsign;
 void displayweapon(short snum)
 {
     int32_t gun_pos, looking_arc, cw;
-    int32_t weapon_xoffset, i, j;
+    int32_t weapon_xoffset, i, j, x1, y1, x2;
     uint8_t  o,pal;
     int8_t gs;
     struct player_struct *p;
@@ -1367,12 +1368,7 @@ void displayweapon(short snum)
              looking_arc+200+(klabs(sintable[(fistsign)&2047]>>8)),
              FIST,gs,o|4);
     }
-    else 
-	{	
-		// FIX_00026: Weapon can now be hidden (on your screen only).
-		if(!ud.hideweapon || cw==KNEE_WEAPON || cw == HANDREMOTE_WEAPON)
-		{
-			switch(cw)
+    else switch(cw)
 			{
 				case KNEE_WEAPON:
 					if( (*kb) > 0 )
@@ -1768,8 +1764,6 @@ void displayweapon(short snum)
 					}
 					break;
 			}
-		}
-	}
 
     displayloogie(snum);
 
@@ -1799,18 +1793,10 @@ void getinput(short snum)
     int32 momx,momy;
     struct player_struct *p;
 
-	// FIX_00038: Improved Mouse accuracy (losses of integer computation)    
-	static fixed previousInfoDyaw = 0;
-	static fixed previousInfoDpitch = 0;
-	static fixed previousInfoDyawSvel = 0;
-
     momx = momy = 0;
     p = &ps[snum];
 
     CONTROL_GetInput( &info );
-
-	// FIX_00021: Duke was moving when moving the mouse up/down. Y axis move is disabled.
-	info.dz = 0; // remove y axis
 
     if( (p->gm&MODE_MENU) || (p->gm&MODE_TYPE) || (ud.pause_on && !KB_KeyPressed(sc_Pause)) )
     {
@@ -1876,8 +1862,6 @@ void getinput(short snum)
     if (ACTION(gamefunc_Next_Weapon))
         j = 12;
 
-    if (!VOLUMEONE)
-	{
 		if (ACTION(gamefunc_Weapon_7))
 	        j = 7;
 	    if (ACTION(gamefunc_Weapon_8))
@@ -1886,30 +1870,15 @@ void getinput(short snum)
 	       j = 9;
 	    if (ACTION(gamefunc_Weapon_10))
 	       j = 10;
-	}
 
     loc.bits |=   j<<8;
     loc.bits |=   ACTION(gamefunc_Steroids)<<12;
     loc.bits |=   ACTION(gamefunc_Look_Up)<<13;
     loc.bits |=   ACTION(gamefunc_Look_Down)<<14;
     loc.bits |=   ACTION(gamefunc_NightVision)<<15;
-	if(ud.gitdat_mdk)
-	{
-		if(sprite[ps[myconnectindex].i].extra < max_player_health && ps[myconnectindex].firstaid_amount) // avoid medkit overloading controls
-			loc.bits |=   ACTION(gamefunc_MedKit)<<16; 
-	}
-	else
-	{
-		loc.bits |=   ACTION(gamefunc_MedKit)<<16; 
-	}
+    loc.bits |=   ACTION(gamefunc_MedKit)<<16;
     loc.bits |=   ACTION(gamefunc_Center_View)<<18;
 	loc.bits |=   ACTION(gamefunc_Holster_Weapon)<<19;
-    if(ACTION(gamefunc_Hide_Weapon))
-	{
-		ud.hideweapon = !ud.hideweapon;
-		vscrn(); // FIX_00056: Refresh issue w/FPS, small Weapon and custom FTA, when screen resized down
-		CONTROL_ClearAction(gamefunc_Hide_Weapon);
-	}
 	loc.bits |=   ACTION(gamefunc_Inventory_Left)<<20;
     loc.bits |=   KB_KeyPressed(sc_Pause)<<21;
     loc.bits |=   ACTION(gamefunc_Quick_Kick)<<22;
@@ -1927,75 +1896,23 @@ void getinput(short snum)
     svel = vel = angvel = horiz = 0;
 
     if( CONTROL_JoystickEnabled )
-	{
-        if ( running ) 
-		{
-			info.dz *= 2;
-		}
-	}
+        if ( running ) info.dz *= 2;
 
     if( ACTION(gamefunc_Strafe) )
-	{
-		svel = -(info.dyaw+previousInfoDyawSvel)/8;
-	}
-    else
-	{ 
-		angvel = (info.dyaw+previousInfoDyaw)/64; 
-	}
+       svel = -info.dyaw/8;
+    else angvel = info.dyaw/64;
 
-	previousInfoDyaw = (previousInfoDyaw+info.dyaw)%64; // % xduke: dont waste mouse tics
-	previousInfoDyawSvel = (previousInfoDyawSvel+info.dyaw)%8;
+    if( myaimmode )
+    {
+        if(ud.mouseflip)
+            horiz -= info.dz/(314-128);
+        else horiz += info.dz/(314-128);
 
-	// svel -= info.dx;
-	svel = -info.dx>>6; // This helps the analog feel a bit.
+        info.dz = 0;
+    }
 
+    svel -= info.dx;
     vel = -info.dz>>6;
-
-	// Account for which mode we're in. (1, 2 or 7)
-	switch(ControllerType)
-	{
-		case controltype_keyboardandjoystick:
-
-		case controltype_joystickandmouse:
-
-			if(CONTROL_JoystickEnabled)
-			{
-				if(ud.mouseflip)
-				{
-					horiz = -(info.dpitch+previousInfoDpitch)/(314-128);
-				}
-				else
-				{
-					horiz = (info.dpitch+previousInfoDpitch)/(314-128);
-				}
-				horiz = (horiz>=0)?horiz+1:horiz; // xduke: fix assymetry (speed of 2 is like -1)
-				previousInfoDpitch = (previousInfoDpitch+info.dpitch)%(314-128);
-				info.dpitch = 0;
-			}
-			break;
-
-		default:
-			// If Mouse aim active
-			if( myaimmode )
-			{        
-				//
-				//
-				if(ud.mouseflip)
-				{
-					horiz = -(info.dpitch+previousInfoDpitch)/(314-128);
-				}
-				else
-				{
-					horiz = (info.dpitch+previousInfoDpitch)/(314-128);
-				}
-				horiz = (horiz>=0)?horiz+1:horiz; // xduke: fix assymetry (speed of 2 is like -1)
-				previousInfoDpitch = (previousInfoDpitch+info.dpitch)%(314-128);
-				info.dpitch = 0;         
-			}
-			break;
-	}
-
-
 
     if (running)
     {
@@ -2052,16 +1969,10 @@ void getinput(short snum)
     }
 
     if ( ACTION( gamefunc_Strafe_Left ) )
-        {
         svel += keymove;
-        angvel = (info.dyaw+previousInfoDyaw)/64;
-        }
 
     if ( ACTION( gamefunc_Strafe_Right ) )
-        {
         svel += -keymove;
-        angvel = (info.dyaw+previousInfoDyaw)/64;
-        }
 
     if ( ACTION(gamefunc_Move_Forward) )
         vel += keymove;
@@ -2113,7 +2024,7 @@ void getinput(short snum)
 
 uint8_t  doincrements(struct player_struct *p)
 {
-    int32_t snum;
+    int32_t i,snum;
 
     snum = sprite[p->i].yvel;
 //    j = sync[snum].avel;
@@ -2303,7 +2214,7 @@ short weapon_sprites[MAX_WEAPONS] = { KNEE, FIRSTGUNSPRITE, SHOTGUNSPRITE,
 
 void checkweapons(struct player_struct *p)
 {
-    short cw;
+    short j,cw;
 
     cw = p->curr_weapon;
 
@@ -2331,7 +2242,6 @@ void processinput(short snum)
     short psect, psectlotag,*kb, tempsect, pi;
     struct player_struct *p;
     spritetype *s;
-    char text[512];
 
     p = &ps[snum];
     pi = p->i;
@@ -2579,8 +2489,7 @@ void processinput(short snum)
                             sprintf(&fta_quotes[115][0],"KILLED BY %s",&ud.user_name[p->frag_ps][0]);
                             FTA(115,p);
                         }
-                        else if(screenpeek == p->frag_ps)
-						// FIX_00076: Added default names for bots + fixed a "killed <name>" bug in Fakeplayers with AI
+                        else
                         {
                             sprintf(&fta_quotes[116][0],"KILLED %s",&ud.user_name[snum][0]);
                             FTA(116,&ps[p->frag_ps]);
@@ -2593,7 +2502,7 @@ void processinput(short snum)
                             sprintf(&fta_quotes[115][0],"KILLED BY PLAYER %d",1+p->frag_ps);
                             FTA(115,p);
                         }
-                        else if(screenpeek == p->frag_ps)
+                        else
                         {
                             sprintf(&fta_quotes[116][0],"KILLED PLAYER %d",1+snum);
                             FTA(116,&ps[p->frag_ps]);
@@ -2604,8 +2513,8 @@ void processinput(short snum)
 
                 if(myconnectindex == connecthead)
                 {
-                    sprintf(text,"frag %d killed %d\n",p->frag_ps+1,snum+1);
-                    sendscore(text);
+                    sprintf(tempbuf,"frag %d killed %d\n",p->frag_ps+1,snum+1);
+                    sendscore(tempbuf);
 //                    printf(tempbuf);
                 }
 
@@ -3098,8 +3007,8 @@ void processinput(short snum)
 
         tempang = sync[snum].avel<<1;
 
-        if( psectlotag == 2 ) p->angvel =(tempang-(tempang>>3))*ksgn(doubvel);
-        else p->angvel = tempang*ksgn(doubvel);
+        if( psectlotag == 2 ) p->angvel =(tempang-(tempang>>3))*sgn(doubvel);
+        else p->angvel = tempang*sgn(doubvel);
 
         p->ang += p->angvel;
         p->ang &= 2047;
@@ -3201,7 +3110,6 @@ void processinput(short snum)
         k = sintable[p->bobcounter&2047]>>12;
 
         if(truefdist < PHEIGHT+(8<<8) )
-        {
             if( k == 1 || k == 3 )
         {
             if(p->spritebridge == 0 && p->walking_snd_toggle == 0 && p->on_ground)
@@ -3231,14 +3139,9 @@ void processinput(short snum)
                 }
             }
         }
-        else{
-            if(p->walking_snd_toggle > 0)
-            {
-              p->walking_snd_toggle --;
-            }
-        }
-        }
-        
+        else if(p->walking_snd_toggle > 0)
+            p->walking_snd_toggle --;
+
         if(p->jetpack_on == 0 && p->steroids_amount > 0 && p->steroids_amount < 400)
             doubvel <<= 1;
 
@@ -3565,7 +3468,6 @@ void processinput(short snum)
                 break;
 
             case TRIPBOMB_WEAPON:
-				if (VOLUMEONE) break;
                 if ( p->ammo_amount[TRIPBOMB_WEAPON] > 0 )
                 {
                     int32_t sx,sy,sz;
@@ -3608,7 +3510,6 @@ void processinput(short snum)
 
             case SHRINKER_WEAPON:
             case GROW_WEAPON:
-				if (VOLUMEONE) break;
                 if( p->curr_weapon == GROW_WEAPON )
                 {
                     if( p->ammo_amount[GROW_WEAPON] > 0 )
@@ -3625,7 +3526,6 @@ void processinput(short snum)
                 break;
 
             case FREEZE_WEAPON:
-				if (VOLUMEONE) break;
                 if( p->ammo_amount[FREEZE_WEAPON] > 0 )
                 {
                     (*kb) = 1;
@@ -3633,7 +3533,6 @@ void processinput(short snum)
                 }
                 break;
             case DEVISTATOR_WEAPON:
-				if (VOLUMEONE) break;
 				if( p->ammo_amount[DEVISTATOR_WEAPON] > 0 )
                 {
                     (*kb) = 1;
@@ -3644,11 +3543,16 @@ void processinput(short snum)
 
             case RPG_WEAPON:
                 if ( p->ammo_amount[RPG_WEAPON] > 0)
+				{
                     (*kb) = 1;
+				}
                 break;
 
             case KNEE_WEAPON:
-                if(p->quick_kick == 0) (*kb) = 1;
+                if(p->quick_kick == 0)
+				{
+					(*kb) = 1;
+				}
                 break;
         }
     }
@@ -3877,8 +3781,10 @@ void processinput(short snum)
                         p->ammo_amount[GROW_WEAPON]--;
                         shoot(pi,GROWSPARK);
 
+						{
                         p->visibility = 0;
                         lastvisinc = totalclock+32;
+						}
                         checkavailweapon(p);
                     }
                     else (*kb)++;
@@ -3907,8 +3813,10 @@ void processinput(short snum)
 
                     if( (*kb) & 1 )
                     {
+						{
                         p->visibility = 0;
                         lastvisinc = totalclock+32;
+						}
                         shoot(pi,RPG);
                         p->ammo_amount[DEVISTATOR_WEAPON]--;
                         checkavailweapon(p);
@@ -3994,7 +3902,7 @@ void processinput(short snum)
 
 
 //UPDATE THIS FILE OVER THE OLD GETSPRITESCORE/COMPUTERGETINPUT FUNCTIONS
-static int getspritescore(int32_t snum, int32_t dapicnum)
+int32_t getspritescore(int32_t snum, int32_t dapicnum)
 {
     switch(dapicnum)
     {
@@ -4036,18 +3944,18 @@ static int getspritescore(int32_t snum, int32_t dapicnum)
 static int32_t fdmatrix[12][12] =
 {
  //KNEE PIST SHOT CHAIN RPG PIPE SHRI DEVI WALL FREE HAND EXPA
-   {  128,  -1,  -1,  -1, 128,  -1,  -1,  -1, 128,  -1, 128,  -1 },   //KNEE
-   { 1024,1024,1024,1024,2560, 128,2560,2560,1024,2560,2560,2560 },   //PIST
-   {  512, 512, 512, 512,2560, 128,2560,2560,1024,2560,2560,2560 },   //SHOT
-   {  512, 512, 512, 512,2560, 128,2560,2560,1024,2560,2560,2560 },   //CHAIN
-   { 2560,2560,2560,2560,2560,2560,2560,2560,2560,2560,2560,2560 },   //RPG
-   {  512, 512, 512, 512,2048, 512,2560,2560, 512,2560,2560,2560 },   //PIPE
-   {  128, 128, 128, 128,2560, 128,2560,2560, 128, 128, 128, 128 },   //SHRI
-   { 1536,1536,1536,1536,2560,1536,1536,1536,1536,1536,1536,1536 },   //DEVI
-   {   -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1 },   //WALL
-   {  128, 128, 128, 128,2560, 128,2560,2560, 128, 128, 128, 128 },   //FREE
-   { 2560,2560,2560,2560,2560,2560,2560,2560,2560,2560,2560,2560 },   //HAND
-   {  128, 128, 128, 128,2560, 128,2560,2560, 128, 128, 128, 128 }    //EXPA
+     128,  -1,  -1,  -1, 128,  -1,  -1,  -1, 128,  -1, 128,  -1,   //KNEE
+    1024,1024,1024,1024,2560, 128,2560,2560,1024,2560,2560,2560,   //PIST
+     512, 512, 512, 512,2560, 128,2560,2560,1024,2560,2560,2560,   //SHOT
+     512, 512, 512, 512,2560, 128,2560,2560,1024,2560,2560,2560,   //CHAIN
+    2560,2560,2560,2560,2560,2560,2560,2560,2560,2560,2560,2560,   //RPG
+     512, 512, 512, 512,2048, 512,2560,2560, 512,2560,2560,2560,   //PIPE
+     128, 128, 128, 128,2560, 128,2560,2560, 128, 128, 128, 128,   //SHRI
+    1536,1536,1536,1536,2560,1536,1536,1536,1536,1536,1536,1536,   //DEVI
+      -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,   //WALL
+     128, 128, 128, 128,2560, 128,2560,2560, 128, 128, 128, 128,   //FREE
+    2560,2560,2560,2560,2560,2560,2560,2560,2560,2560,2560,2560,   //HAND
+     128, 128, 128, 128,2560, 128,2560,2560, 128, 128, 128, 128,   //EXPA
 };
 
 static int32_t goalx[MAXPLAYERS], goaly[MAXPLAYERS], goalz[MAXPLAYERS];
@@ -4113,7 +4021,7 @@ void computergetinput(int32_t snum, input *syn)
     z2 = sprite[ps[goalplayer[snum]].i].z;
 
     if (p->dead_flag) syn->bits |= (1<<29);
-    if ((p->firstaid_amount > 0) && (p->last_extra < max_player_health))
+    if ((p->firstaid_amount > 0) && (p->last_extra < 100))
         syn->bits |= (1<<16);
 
     for(j=headspritestat[4];j>=0;j=nextspritestat[j])

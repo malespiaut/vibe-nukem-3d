@@ -1,3 +1,5 @@
 Engine/src/engine.c type 1206 casts of the strict build
 Engine/src/engine.c column 296 casts of the strict build
 Game/src/game.c brace 838 one-line if of RECON: GAME.C:6986
+Game/src/player.c brace 461 one-line if and else of RECON: PLAYER.C:1565, 2609-2627, 3965
+Game/src/player.c type 117 the local short i, damage_source; of RECON: PLAYER.C:63
