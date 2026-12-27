@@ -231,9 +231,11 @@ commit of the coordinator's on `97763d7` (not pushed).
 - `python3 -B tools/check/covered.py` with the base and the change (no row of SKEPTIC.md for this
   kind; `G/game.c` is a file of `tools/check/simfiles.txt`): exit 1 in 300 s, 127 plays `identical`,
   and it lists 14 lines of `Game/src/game.c`: the 13 executable lines the change adds to
-  `findGRPToUse` after its first loop, and the line of the call of `Error`. No play of the corpus is
-  without a GRP in its working directory. The test `start` runs them, and the pull request names
-  them as the changed lines no demo covers (AGENTS.md section 13).
+  `findGRPToUse` after its first loop, and the line of the call of `Error`. With the line of
+  `program` cut in two (the correction of 2026-12-27) it lists 15, 14 of them in `findGRPToUse`: the
+  author's run on `c000ea5`, exit 1 in 595 s, lines 8104-8108, 8110-8113, 8115-8118, 8121 and 8182.
+  No play of the corpus is without a GRP in its working directory. The test `start` runs them, and
+  the pull request names them as the changed lines no demo covers (AGENTS.md section 13).
 - The cross build as SKEPTIC.md step 4 makes it. The test `start` alone under Wine, on the change:
   exit 0; there the second scanning line names a directory that starts with a drive letter and ends
   in `bin` and a backslash, and the GRP beside the program is named with that directory before it.
