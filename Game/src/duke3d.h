@@ -114,10 +114,8 @@ extern int BYTEVERSION;
 
 extern int BYTEVERSION_27;
 extern int BYTEVERSION_28;
-extern int BYTEVERSION_29; // really needed???
 extern int BYTEVERSION_116;
 extern int BYTEVERSION_117; 
-extern int BYTEVERSION_118; 
 
 
 #define NUMPAGES 1
@@ -386,7 +384,7 @@ struct user_defs
 
     int32 entered_name,screen_tilting,shadows,fta_on,executions,auto_run;
     int32 coords,tickrate,m_coop,coop,screen_size,extended_screen_size,lockout,crosshair,showweapons;
-    int32 mywchoice[MAX_WEAPONS],wchoice[MAXPLAYERS][MAX_WEAPONS],playerai;
+    int32 wchoice[MAXPLAYERS][MAX_WEAPONS],playerai;
 
     int32 respawn_monsters,respawn_items,respawn_inventory,recstat,monsters_off,brightness;
     int32 m_respawn_items,m_respawn_monsters,m_respawn_inventory,m_recstat,m_monsters_off,detail;

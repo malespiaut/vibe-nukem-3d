@@ -60,9 +60,6 @@ int BYTEVERSION_116 = 116; // 1.4 Plutonium. Not supported anymore
 int BYTEVERSION_28 = 28; // 1.3 under 1.5 engine
 int BYTEVERSION_117 = 117; // 1.5 Atomic
 
-int BYTEVERSION_29 = 29; // 1.3 under xDuke v19.6.
-int BYTEVERSION_118 = 118; // 1.5 Atomic under xDuke v19.6.
-
 int BYTEVERSION = 117; // RECON: DUKE3D.H:69
 
 short global_random;
