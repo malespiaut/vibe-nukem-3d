@@ -8026,6 +8026,34 @@ said to stop at a hunk of that unit the table does not hold; the author went on 
 was right: the three are not this issue's); the five lines part C prints for the break of row 2,
 where the first text said three; and what `covered.py` does not measure.
 
+**Seen by its review** (pull request 254 on the head `6d0ba78`, accepted and merged as `883d150`),
+2026-12-27: nothing against the change. The command by the coordinator on `master` at `883d150`:
+exit 0 once, in 185 seconds, with `Game/src/premap.c: 59 not allowed, 0 allowed`,
+`converge.py: the counts of tools/check/converge.json hold` and `100% tests passed out of 184`;
+`git status` clean and `TMPDIR` empty after it.
+
+- 14 breaks, none survives, each seen by the part and with the line this text gives. The break of
+  row 2 does not compile once the field is gone, so the whole command stops at its build: the parts
+  A, B and C run alone judge it, as this text words it.
+- The 127 traces the port writes are the same bytes on the base and on the head. `covered.py` lists
+  the five lines of "Not tested by it" and no other. `build-clang` and `build-uchar` 177 of 177,
+  `build-mingw` under Wine 168 of 168, `exeframe` 3 of 3 in each. Pull request 252 (M5-18) was
+  merged under the review: in the merged tree the command passes with 184 tests.
+- The source, read by the review with every `#if`, `#else` and `#endif` from line 1: no block is
+  open at the lines this text cites, and each of the 18 changed lines of `config.c` and `game.c` is
+  its source line, white space out, but for the older cast `(uint8_t )` of `G/game.c:7891` where
+  `GAME.C:7906` has `(char)`.
+- Two faults of this text, neither touching the change. It says `GAME.C:7905-7906` lie after "the
+  `#endif` (7898)": that `#endif` is line 7899, the block `#if (APPVER_DN3DREV < AV_DR_DN3D15)` is
+  7896-7899. The paragraph "Settled after the author's report" says its three sentences are "each
+  marked above": no mark stands in the text.
+- Three sentences of the pull request's text are inexact (the line number above, a range of
+  `PREMAP.C` narrower than the row's, a quotation of this text from before it was settled): notes,
+  by the bound under the table of `docs/backlog/SKEPTIC.md`.
+- Not checked by the review: `build-clang` on the base; the other build directories in the merged
+  tree; the port started with `-u`, with a second player, or to the exit of a game ("Not tested by
+  it").
+
 ## M3-32 The cache functions are the 1.5 source's
 
 - Kind: fix
