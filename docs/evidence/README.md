@@ -194,9 +194,9 @@ on frame rate on DOS too:
 The demo camera row was found the hard way: a slower DOS run skipped one frame between two tics and the trace diverged at DEMO2
 tic 1467. Any earlier match on that field was timing luck.
 
-The sprite `filler` byte is not masked since M3-13. No statement of the 1.5 source writes it, so on DOS and in the port a sprite
-keeps the byte its slot held: a map's byte where a map load has filled the slot, else what the CON compiler left, which keeps its
-label text in `sprite[]` (`RECON: GAME.C:7776`).
+The sprite `filler` byte is not masked since M3-13. No statement that the 1.5 build compiles names it, so on DOS and in the port
+a sprite keeps the byte its slot held: a map's byte where a map load has filled the slot, a saved game's where the load of a game
+has (`RECON: MENUES.C:368`), else what the CON compiler left, which keeps its label text in `sprite[]` (`RECON: GAME.C:7776`).
 
 Oracle checks:
 

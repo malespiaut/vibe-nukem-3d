@@ -13,7 +13,7 @@ def changed(a, b):
     return {i for i in range(len(a)) if a[i] != b[i]}
 
 class Masks(unittest.TestCase):
-    """Every mask of the issue's table, each condition tried on both sides, bytes stated here."""
+    """Every mask of docs/trace-format.md, each condition tried on both sides, bytes stated here."""
 
     def test_ps15(self):
         # all-ones record: each masked byte changes; the bytes are stated here
@@ -468,7 +468,7 @@ class EveryByte(unittest.TestCase):
         self.check(st, 'spr', self.sprite_records(st), 44, set())
 
     def test_sprite_player(self):
-        # picnum 1405: yoffset is masked too; flipping the picnum bytes themselves still shows
+        # picnum 1405: yoffset is masked; flipping the picnum bytes themselves still shows
         st = self.base(picnum=1405)
         self.check(st, 'spr', self.sprite_records(st), 44, {23})
 
