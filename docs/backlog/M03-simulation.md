@@ -9660,63 +9660,258 @@ tree clean and `TMPDIR` empty after it. Line numbers below are those of `6b41bfa
 
 - Kind: fix
 - Depends: M3-35
-- Traces: unchanged: neither function runs in a corpus play, and the trace ends before `gameexit`
-- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py Game/src/game.c | grep -x "Game/src/game.c: 5 not allowed, 30 allowed" && python3 -B tools/check/converge.py --check && python3 -B tools/trace/status.py --check && ctest --test-dir build -L "retail|replay|own|unit|selfframes|exeframe" -j8 --no-tests=error --output-on-failure'`
+- Traces: unchanged: no play of a demo runs either function, `tools/trace/port.py` ends the port from the trace hook (`exit`, `G/trace.c:451`); a recording runs both after its last tic, and its file is compared by the tests `record_`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py Game/src/game.c | grep -x "Game/src/game.c: 4 not allowed, 31 allowed" && python3 -B tools/check/converge.py --check && python3 -B tools/trace/status.py --check && ctest --test-dir build -L "retail|replay|own|unit|selfframes|exeframe" -j8 --no-tests=error --output-on-failure'`
 - Runs on: data
 
-Cut out of M3-19 on 2026-12-27 and not brought to standard: every number here is the drafting
-agent's, on a commit of its own over M3-35's (`8c031f1`, never pushed), and is measured again on the
-`master` that holds M3-35 before an author starts.
+Goal: `gameexit` becomes the text of `RECON: GAME.C:2147-2203` built as 1.5 and `closedemowrite`
+that of `8626-8640`, but for the five hunks the allowlist names and one that stays; the second close
+of a recording becomes explicit code. Of the 14 hunks of `Game/src/game.c` that are not allowed, 11
+are in these two functions: five go with nothing in their place, three become an allowed hunk with a
+new hash, two are allowed with the hash they have, and one becomes a smaller hunk that stays. Four
+stay: that one, two of `domovethings` and one of `spawn`.
 
-Goal: `gameexit` as `RECON: GAME.C:2147-2202` built as 1.5 (2169-2170 and 2175-2177 are not
-compiled), and the second close of a recording made explicit. The count of `Game/src/game.c` falls
-from 14 to 5 (the numbers of this text follow M3-35 as filed on 2026-12-27, where the two `kread`
-hunks are allowed).
+**What the tree has**, at `6b41bfa` (the code of the `master` this text starts from):
+`python3 -B tools/check/converge.py Game/src/game.c` prints
+`Game/src/game.c: 14 not allowed, 26 allowed`. The 11 hunks, by the hash the tool prints for each,
+with the lines of `G/game.c` at `6b41bfa` and the lines of the source, each read there by the
+coordinator:
 
-The second close, as M3-11 left it (2026-12-20). A recording whose
-tics are a multiple of 2520 ends with `ud.reccnt` 0, so `closedemowrite` leaves `ud.recstat` 1
-and the count of the file 0 (`RECON: GAME.C:8630-8637`), and `gameexit` calls it a second
-time. The original then closes a stream that is closed; the tree, which sets `frecfilep` to
-NULL after the first close (`G/game.c:8703-8704`), ends with SIGSEGV. What the C library of
-the 1.5 EXE does with a closed stream is in no source: it is read in the EXE before a line
-here changes, and what the port does then is explicit code that cites the address.
-`tools/trace/record.py` refuses such a script until then.
+| Hash | Unit | `G/game.c` | The tree has | Outcome | `RECON: GAME.C` |
+|---|---|---|---|---|---|
+| d6b5220870cb4bab | `gameexit` | 2441-2445 | the parameter `msg`, its copy `char  t[256];`, and no `short i;` | becomes 4bb774a8be409b52, `bug`: the parameter is `t`, `short i;` comes, the copy is `copy` | 2147-2149, 2192 |
+| baa5e569dfff86f4 | `gameexit` | 2449-2450 | `allowtimetocorrecterrorswhenquitting();` alone, without braces | goes: the block comes | 2153-2157 |
+| d2190f4de4e55cbb | `gameexit` | 2452-2459 | `if(frecfilep != NULL)` for the source's `else if(ud.recstat == 2)`, `frecfilep = NULL;` in its braces | becomes 0e93d7784bca41d4, `bug` | 2159-2160 |
+| 56da861d027503bc | `gameexit` | 2464-2465 | `ud.m_recstat != 2 && ud.last_level >= 0 &&` (the comment `FIX_00089`) | goes | 2165 |
+| 1bd9ce2a4f821d10 | `gameexit` | 2468-2472 | five comment lines (`FIX_00028`) and no `setgamemode` | goes: the line comes | 2171 |
+| 011ba39b86182c54 | `gameexit` | 2475-2484 | `uninitmultiplayers();` under `if(playerswhenstarted > 1)`; `true` for `playonten == 0`; `if(ud.showcinematics)` (`FIX_00029`) | goes | 2179-2180 |
+| f10a626cb6ef95ed | `gameexit` | 2493-2501 | no `binscreen();`, `if(true)` for `if(playonten == 0)` | becomes 8613924157010e65, which stays: `binscreen();` alone | 2189-2190 |
+| f14f4544b8dbbc31 | `gameexit` | 2504-2508 | `printf("\n%s\n",t);` under `#else` of `#if PLATFORM_DOS` | goes | 2193-2194 |
+| 9582eb3f1d0c0bf2 | `gameexit` | 2515-2517 | `plat_unlink("duke3d.tmp");` and `Error(EXIT_SUCCESS, "");` | stays, `platform` | 2200, 2202 |
+| 46c335341695e630 | `closedemowrite` | 8698-8699 | `plat_fseek` and `plat_fwrite` | stays, `platform` | 8634-8635 |
+| 51cc9b1a3cb182ff | `closedemowrite` | 8702-8703 | `plat_fclose(frecfilep);` and `frecfilep = NULL;` | becomes 5faee7945d24da18, `bug` | 8638 |
 
-Read in the 1.5 EXE by the drafting agent (the C library has no source): `closedemowrite` (0x23440)
-calls `fclose` (0xaa21b) at 0x234bf whatever the count is; `gameexit` (0x16020) calls
-`closedemowrite` at 0x16071 when `ud.recstat` is 1 and `fclose` of `frecfilep` at 0x16082 when it is
-2. `fclose` walks its list of open streams (the pointer at 0x327844); for a stream that is not in
-it, it returns -1 (0xaa224-0xaa22f) and writes and frees nothing. So the second close of a closed
-stream changes nothing, and `gameexit` goes on to its end. Not read: whether a later `fopen` could
-get the freed node; none runs on the way out.
+`RECON: GAME.C:2168-2172` is an `#if` on the version: the 1.5 build compiles 2171. `2174-2177` lies
+under `#ifdef ONELEVELDEMO`, which no build defines (`RECON: DUKE3D.H:46` is a comment). The source
+holds no `showcinematics`. `playonten` is the variable of `G/global.c:203`, which no line of the
+tree writes: `playonten == 0` is true where `true` stood. The three hunks that this change leaves
+alone: 23b44eeb1b5f1827 and a022a6ef1ae89691 of `domovethings`, dc183aea2a05c3f8 of `spawn`.
 
-The change the drafting agent made: in `closedemowrite` and in the `ud.recstat == 2` branch of
-`gameexit`, the close under `if (frecfilep != NULL)` with a comment that cites those addresses, and
-`frecfilep = NULL;` after it; `gameexit` otherwise as the source: the tree's FIX_00089 (the test
-before `dobonus`), FIX_00028 (`setgamemode` after it), FIX_00029 (`ud.showcinematics`) and the
-`true` in place of `playonten == 0` go. Four hunks go on the allowlist: `closedemowrite`
-46c335341695e630 `platform` (`RECON: GAME.C:8634-8635`) and 5faee7945d24da18 `bug` (EXE 1.5 0x234bf,
-0xaa21b-0xaa22f); `gameexit` 0e93d7784bca41d4 `bug` (EXE 1.5 0x16082, 0xaa21b-0xaa22f) and
-9582eb3f1d0c0bf2 `platform` (`unlink` through `plat_unlink`, `exit` through `Error`,
-`RECON: GAME.C:2200, 2202`). The warnings of `game.c` rise from 344 to 345 and the long functions
-fall from 123 to 122.
+**Read in the 1.5 EXE** by the coordinator on 2026-12-27 (`dis` of `tools/tracespike/ledis.py`), for
+what no source shows: the C library's `fclose`, and where the source writes into a string.
+`gameexit` is 0x16020-0x1615a and is the source line for line: `ud.recstat` (0x189ceb) is read at
+0x16066; 1 calls `closedemowrite` at 0x16071, 2 calls `fclose` (0xaa21b) of `frecfilep` (0xd7f5c) at
+0x16082; `dobonus` is called at 0x160b9 and `setgamemode` at 0x160cf; `showtwoscreens` (0x15ef0) at
+0x160ef under `playonten` (0xd8368) 0; `binscreen` (0x15fe0) at 0x16105; and at 0x1611f, where the
+message is one blank, a zero byte is written at the address the caller passed
+(`RECON: GAME.C:2192`). The callers pass literals and `tempbuf`: the DOS program can write its
+literals and the host cannot, and after that write the function only prints the string and ends the
+program. A copy gives the same output: reason `bug`, as the literal of `opendemoread`
+(c2ace23a8ed92d05). The longest literal a caller passes has 164 characters, and the six messages
+built in `tempbuf` are a format of under 100 characters with one or two numbers, or
+`Map %s not found!` with a name of at most 127 characters: 255 hold each.
 
-Two hunks of `gameexit` stay. d6b5220870cb4bab: the tree copies the message, where the EXE writes a
-zero into the caller's string (0x1611f), and the callers pass literals. Decided by the coordinator,
-the owner may overturn it: when this issue is brought to standard that address is read again, and if
-it holds the hunk goes on the allowlist as `bug`, with a comment at the copy that cites it; the
-count is then 4 and 31. 8613924157010e65 (its hash once the `true` beside it is gone; on the
-`master` of M3-19 the line stands in the hunk f10a626cb6ef95ed, as the review of pull request 270
-found): `binscreen()`, which reads a file of the game into the text screen (0xb8000, EXE 1.5
-0x15ef0); the host has none, and the hunk waits for the issue of M5 that draws the original's text
-screen.
+`closedemowrite` is 0x23440-0x234c9: with `ud.recstat` 1 and `ud.reccnt` (0x1899a3) above 0 it
+writes the rest, seeks and writes the count and sets `ud.recstat` and `ud.m_recstat` to 0; with
+`ud.reccnt` 0 it does none of that; in both cases it calls `fclose` of `frecfilep` at 0x234bf. So a
+recording that ends with `ud.reccnt` 0 (its tics a multiple of 2520, `RECON: GAME.C:8618-8622`)
+leaves `ud.recstat` 1 and the count of the file 0, and the next call, that of `gameexit` at 0x16071,
+closes the stream a second time. `fclose` (0xaa21b-0xaa249) walks the list of open streams (its head
+at 0x327844): for a stream the list does not hold it returns -1 at 0xaa228-0xaa22f and calls
+nothing. The close of an open stream ends in 0xad4b0-0xad4e8, which takes the stream's node off that
+list (0xad4d6) and puts it on the list at 0x327790. So the second `fclose` of a stream, and the
+`fclose` of a pointer that was never opened (`frecfilep` starts as NULL, `RECON: GAME.C:163`),
+return -1 and change nothing, as long as no `fopen` ran between: the tree marks a closed stream with
+NULL and skips the call. The pull request shows the disassembly of 0x16066-0x16087, 0x16114-0x16121,
+0x23445-0x23456 with 0x234ba-0x234c4, 0xaa21b-0xaa249 and 0xad4b0-0xad4e8, and no more of the EXE.
 
-Breaks the drafting agent ran, each alone: the allowlist line 5faee7945d24da18 taken out:
-`8 not allowed, 27 allowed`; FIX_00029 put back: `8 not allowed, 28 allowed` (on its own commit: two
-less not allowed and two more allowed on M3-35 as filed). Not tested by the command: all of
-`gameexit` and `closedemowrite`, which no play reaches. A recording of 2520 tics made by the port
-and played by the EXE (M3-23's way) would show the second close, and `tools/trace/record.py` can
-then stop refusing such a script: a test of its own.
+**The change.** `Game/src/game.c`, `tools/check/allowlist/game.c.txt`, `tools/check/converge.json`
+and `tools/check/style-allow.txt`. No other file.
+
+1. `gameexit`, from its first line to the line before `    if(*t != 0) ps[myconnectindex].palette`:
+   the ten lines of the first table below, word for word (the fifth is empty), in place of lines
+   2441-2445 and the empty line 2446 stays after them. The body reads `t` as before.
+2. `gameexit`, the rest: each row of the table above that says "goes" becomes the source's lines,
+   token for token, in the indentation of the source's line, and every comment line of `CTW`,
+   `FIX_00089`, `FIX_00028` and `FIX_00029` in the function goes. The lines that come, as the tree
+   has them after the change: `    if(numplayers > 1)`, `    {`,
+   `        allowtimetocorrecterrorswhenquitting();`, `        uninitmultiplayers();`, `    }`;
+   `    if(ud.recstat == 1) closedemowrite();` on one line, then the eleven lines of the second
+   table; `    if(playerswhenstarted > 1 && ud.coop != 1 && *t == ' ')`;
+   `        setgamemode(ScreenMode,ScreenWidth,ScreenHeight);` after `dobonus(1);`;
+   `    if( *t != 0 && *(t+1) != 'V' && *(t+1) != 'Y' && playonten == 0 )` and
+   `        showtwoscreens();`; after `        setvmode(0x3);` the lines
+   `        if(playonten == 0)`, `        {`, `            if(*t == ' ' && *(t+1) == 0) *t = 0;`,
+   the `printf` of 22 `\n` of `RECON: GAME.C:2193`, `            printf("%s%s","\n",t);` and
+   `        }`. `plat_unlink("duke3d.tmp");` and `Error(EXIT_SUCCESS, "");` stay as they are, and no
+   `binscreen();` comes.
+3. `closedemowrite`: lines 8702-8703 become the nine lines of the third table. Nothing else of the
+   function.
+4. `opendemoread`: the two comment lines of the fourth table above `    char  d[] = "demo_.dmo";`
+   (line 8580), which the review of pull request 273 found missing (AGENTS.md section 7).
+5. Nothing else of `Game/src/game.c`: no rename, no reformatting, no other comment.
+
+   | `gameexit`, its head, word for word |
+   |---|
+   | `void gameexit(char  *t)` |
+   | `{` |
+   | `    short i;` |
+   | `    char  copy[256];` |
+   | (an empty line) |
+   | `    // RECON: GAME.C:2192, EXE 1.5 0x1611f: a zero is written into the caller's string, which is` |
+   | `    // a literal at most callers. The host cannot write a literal: t becomes a copy, which holds` |
+   | `    // every message a caller passes.` |
+   | `    strncpy(copy,t,256); copy[255] = 0;` |
+   | `    t = copy;` |
+
+   | `gameexit`, after `    if(ud.recstat == 1) closedemowrite();`, word for word |
+   |---|
+   | `    else if(ud.recstat == 2)` |
+   | `    {` |
+   | `        // EXE 1.5 0x16082: fclose (0xaa21b) of frecfilep. For a stream that is not open (none was` |
+   | `        // opened, or closedemowrite closed it) it returns -1 and does nothing else` |
+   | `        // (0xaa224-0xaa22f).` |
+   | `        if (frecfilep != NULL)` |
+   | `        {` |
+   | `            plat_fclose(frecfilep);` |
+   | `        }` |
+   | `        frecfilep = NULL;` |
+   | `    }` |
+
+   | `closedemowrite`, after the `}` of `if (ud.reccnt > 0)`, word for word |
+   |---|
+   | `        // A call with ud.reccnt 0 closes the stream and leaves ud.recstat 1, so a later call` |
+   | `        // closes it a second time (EXE 1.5 0x234bf). fclose (0xaa21b) returns -1 for a stream` |
+   | `        // that its list of open streams does not hold and does nothing else (0xaa224-0xaa22f).` |
+   | `        // NULL marks the closed stream for the host.` |
+   | `        if (frecfilep != NULL)` |
+   | `        {` |
+   | `            plat_fclose(frecfilep);` |
+   | `        }` |
+   | `        frecfilep = NULL;` |
+
+   | `opendemoread`, above `    char  d[] = "demo_.dmo";`, word for word |
+   |---|
+   | `    // RECON: GAME.C:8512, 8517, 8519: d points at the literal "demo_.dmo", whose fifth character` |
+   | `    // is written in place (EXE 1.5 0x22e69, 0x22e72, 0x22e80). The host cannot write a literal.` |
+
+6. `tools/check/allowlist/game.c.txt`: five lines after its 26, in this order:
+
+   | Line of `tools/check/allowlist/game.c.txt`, word for word |
+   |---|
+   | `46c335341695e630 platform RECON: GAME.C:8634-8635: fseek and fwrite of closedemowrite through plat_fseek and plat_fwrite` |
+   | `5faee7945d24da18 bug EXE 1.5 0x234bf, 0xaa21b-0xaa22f: the second fclose of the stream returns -1 and changes nothing` |
+   | `4bb774a8be409b52 bug RECON: GAME.C:2192, EXE 1.5 0x1611f: the zero written into the caller's string, a literal at most callers, goes into a copy` |
+   | `0e93d7784bca41d4 bug EXE 1.5 0x16082, 0xaa21b-0xaa22f: fclose of a stream that is not open returns -1 and changes nothing` |
+   | `9582eb3f1d0c0bf2 platform RECON: GAME.C:2200, 2202: unlink through plat_unlink, exit through Error, which closes the host video` |
+
+7. `tools/check/converge.json`: what `python3 -B tools/check/converge.py --count` writes:
+   `"Game/src/game.c": 4`, the other six as they are.
+8. `tools/check/style-allow.txt`: the two rows of `Game/src/game.c` become the two below, word for
+   word. Three statements without braces go (845 to 842) and `short i;` comes (488 to 489).
+
+   | Row of `tools/check/style-allow.txt`, word for word |
+   |---|
+   | `Game/src/game.c brace 842 one-line if, for and while of RECON: GAME.C:6986, 8525, 8528, 8652, 8679, 8686, 8740, 8799 and 8808` |
+   | `Game/src/game.c type 489 the return type of RECON: GAME.C:417, which the source leaves to implicit int, and the locals short i; of RECON: GAME.C:2149 and short p; of RECON: GAME.C:8649` |
+
+**The warnings** (AGENTS.md section 6, the exception for a line an issue makes equal to the 1.5
+source text). `Game/src/game.c` has 344 before and 346 after: `short i;` is unused, as in the
+source, and `setgamemode(ScreenMode,ScreenWidth,ScreenHeight);` passes an `int32` where the
+prototype of `E/engine.h:39` has `uint8_t`. `python3 -B tools/check/baseline.py --check BASE` then
+prints `Game/src/game.c: warnings 344 -> 346` and exits 1: the pull request shows it with its exit
+status as it is and does not call the check passed. On a `master` that holds M3-33, which takes two
+warnings off the file, the two numbers are 342 and 344. The long functions fall from 123 to 122.
+
+**The proof** (AGENTS.md section 5, a fix toward vanilla). No corpus line diverges before this
+change and none plays these lines, so the pull request shows, for each row of the table that says
+"goes" or "becomes", the `RECON:` line beside the tree's line after the change, and for the three
+`bug` hunks the disassembly named above, a line of words beside each instruction that matters.
+`python3 -B tools/trace/status.py --improved BASE` exits 1 with `no line better than`: it is shown
+as it is.
+
+**Measured by the coordinator**, 2026-12-27, GCC, `LC_ALL=C`, `nice -n 19`, two authors building and
+playing beside it. The trial is the local commit `485d303` on `92a1a72`, never pushed: the drafting
+agent's `8c031f1` carried there (`Game/src/game.c` merged by itself, the three files of
+`tools/check/` by hand), then the head of `gameexit`, the comments, the allowlist line of the copy
+and the two rows as this text gives them. The acceptance command on `92a1a72`: exit 1 in 4 s at the
+`grep -x`; the count line there is `Game/src/game.c: 14 not allowed, 26 allowed`. On the trial: exit
+0 in 248 s with `Game/src/game.c: 4 not allowed, 31 allowed`,
+`converge.py: the counts of tools/check/converge.json hold` and `100% tests passed out of 188`; the
+tree clean and `TMPDIR` empty after it. `style.py --check 92a1a72`, `licences.py` (397 files),
+`layers.py` (118 files) and `tools/frame/status.py --check`: exit 0 each.
+`baseline.py --check 92a1a72`: `Game/src/game.c: warnings 344 -> 346` and
+`baseline: worse than 92a1a72`, exit 1. `tools/trace/status.py --improved 92a1a72`:
+`status.py: no line better than in 92a1a72`, exit 1. `git diff --stat 92a1a72 485d303 -- tests`
+prints nothing.
+
+`python3 -B tools/check/covered.py 92a1a72 485d303`: exit 1 in 275 s, its 127 plays `identical` (the
+lines of 1.5 and of `own/` that `tests/corpus-status.txt` calls equal), and 15 lines of `G/game.c`
+on the trial that no play runs, which are all the lines of the change that hold a statement: 2441,
+2449, 2450, 2457, 2460, 2461, 2466, 2468, 2476, 2479, 2482, 2483, 2492, 8695 and 8697.
+
+The second close, by hand: a script of 2520 tics (`volume 0`, `level 0`, `skill 2`, `name DUKE`,
+`ffire 1`, `tic 2520`) given to `python3 -B tools/trace/record.py SCRIPT OUT`, with the refusal of
+`tools/trace/record.py:123` lifted in the scratch tree for the run and put back after it. On
+`92a1a72`: `record.py: the port exited with status -11`, exit 1. On the trial: exit 0 and a file of
+1043 bytes whose count, its first four bytes, is 0, as `closedemowrite` leaves it with `ud.reccnt`
+0. The file is deleted.
+
+**Tested by the acceptance command**, each thing singly, by the coordinator on `485d303`, each
+undone at once and judged by `python3 -B tools/check/converge.py Game/src/game.c` and
+`python3 -B tools/check/converge.py --check` run alone, not by the whole command. For all but the
+last the `grep -x` of the count line is the part that fails; the last line the tool prints:
+
+- Each of the five allowlist lines taken out, in turn: `Game/src/game.c: 5 not allowed, 30 allowed`.
+- `uninitmultiplayers();` taken out of the block of `numplayers > 1`: `5 not allowed, 31 allowed`.
+- `else if(ud.recstat == 2)` taken out, its block left: `5 not allowed, 30 allowed`.
+- The two tests of `FIX_00089` put back, `ud.m_recstat != 2 && ud.last_level >= 0 &&`:
+  `5 not allowed, 31 allowed`.
+- `setgamemode(ScreenMode,ScreenWidth,ScreenHeight);` taken out: `5 not allowed, 31 allowed`.
+- `if(ud.showcinematics)` put back above `showtwoscreens();`: `5 not allowed, 31 allowed`.
+- The two `printf` replaced by `printf("\n%s\n",t);`: `5 not allowed, 31 allowed`.
+- The guard of `closedemowrite` taken out, `plat_fclose(frecfilep);` alone before
+  `frecfilep = NULL;`: `5 not allowed, 30 allowed`.
+- `short i;` taken out: `5 not allowed, 30 allowed`.
+- The committed count, 5 for 4 in `converge.json`: the count line stays, and `converge.py --check`
+  prints `Game/src/game.c: 4 not allowed, committed 5` and exits 1 there.
+
+**Not tested by it.** The comments, the words of the five allowlist lines and the rows of
+`style-allow.txt` (`style.py --check BASE` judges the rows): read in the diff. The second close:
+`tools/trace/record.py` refuses a script whose tics are a multiple of 2520, so no test records one;
+the coordinator's run above is by hand. The branch of `ud.recstat` 2, `dobonus` with `setgamemode`,
+and `uninitmultiplayers`: no test quits while a demo plays or has more than one player. The
+recording tests end the port through `gameexit(" ")` (`G/game.c:9484`, after `closedemowrite` wrote
+the count): by the coordinator's reading, not by a count of `covered.py`, which plays demos only,
+they run the head of the function, `showtwoscreens`, the two `printf` and the last three calls; they
+compare the file, not what the port prints.
+
+**Decided by the coordinator**, 2026-12-27; the owner may overturn each.
+
+- The copy of the message goes on the allowlist as `bug`, as the first text of this issue said it
+  would if 0x1611f held. The parameter keeps the source's name and `t = copy;` makes the body the
+  source's: the hunk is four added lines, and `short i;` comes back as `short p;` did in M3-35.
+- The 22 line feeds and `printf("%s%s","\n",t);` come with the source's lines: on DOS they move the
+  cursor below the screen `binscreen` loads. `binscreen();` itself stays out (8613924157010e65): it
+  reads a file of the game into the text screen at 0xb8000, which the host has not, and waits for
+  the issue of M5 that draws the original's text screen. The first text gave 0x15ef0 for it: that is
+  `showtwoscreens`; `binscreen` is 0x15fe0.
+- `frecfilep = NULL;` after each close stays inside the two `bug` hunks: NULL is how the host knows
+  a closed stream, which the EXE knows by its list.
+- `showtwoscreens` is called as the source calls it; the function itself is not a unit `converge.py`
+  compares and does not change.
+
+**Not here:** `binscreen` and the text screen (M5); the two hunks of `domovethings` and the one of
+`spawn`; `showtwoscreens`; the readers and the menu line of `ud.showcinematics` (`G/game.c:7560`,
+`G/menues.c`, `G/config.c`); a recording that goes on after its stream was closed with `ud.recstat`
+left at 1 (`record` then writes to a closed stream, and a later `fopen` of the EXE can take the
+freed stream from the list at 0x327790: not read, and the tree's `dfwrite` would get NULL); the
+refusal of `tools/trace/record.py` and a test that records 2520 tics, which needs
+`tools/trace/mkdemo.py` to write the count 0 (an issue of its own).
+
+**Started on the `master` that first holds this paragraph**, 2026-12-27; its files outside `docs/`
+are those of `6b41bfa`.
+
 ## M3-37 A corpus line with a long player name
 
 - Kind: non-simulation
