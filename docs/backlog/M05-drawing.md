@@ -2286,28 +2286,30 @@ where they are the same: `tests/` and `G/player.c` did not change from `1a4ddce`
 GCC of the machine, the game files, one emulator at a time, other agents building and running
 emulators on the machine. No byte of a game file is in this text: the demo is made from a script
 of the project, a map is named by its file name, and the trace and frame lines are checksums.
-Line numbers are those of `f3ed664`.
+Line numbers are those of `6b41bfa`, the `master` that holds M5-22 and M3-35: the coordinator moved
+them there on 2026-12-27. Of the files cited, `G/game.c`, `CMakeLists.txt` and `tests/corpus.txt`
+had changed since `f3ed664`; a script held each cited line against the same line of `f3ed664`.
 
-**What the tree has**, at `f3ed664`.
+**What the tree has**, at `6b41bfa`.
 
 - `tests/demos/scuba.txt`, the script of the line (23 lines, sha256
   `27f0611432ee719e17cb66915153ff4ee8312fdde53484dd779653bf25885924`), and the test
-  `record_whole_scuba` that records it whole: both brought by M5-22, which this issue waits for.
+  `record_whole_scuba` that records it whole: both brought by M5-22, merged as `3e1ffc1`.
   Without M5-22 the test `record_bytes_own/scuba` that this line gets fails with
   `first difference at offset 0` (the port recorded 113 of the 258 tics; M5-22 measures why).
 - `displaymasks` (`G/player.c:1214`) draws the mask only when `ps[snum].scuba_on`
   (`G/player.c:1223`, `RECON: PLAYER.C:1408`); with `ud.screen_size > 4` (`G/player.c:1225`)
   lines 1227-1228, else 1232-1233. `screen_size` is 8 (`G/config.c:236`, `RECON: CONFIG.C:284`)
   and `tools/oracle/duke3d.cfg` has no `ScreenSize`, so a corpus line draws 1227-1228 only.
-  It is called from `G/game.c:2791` (`RECON: GAME.C:2502`).
+  It is called from `G/game.c:2793` (`RECON: GAME.C:2502`).
 - `scuba_on` becomes 1 at `G/player.c:2159-2164` (`RECON: PLAYER.C:2869-2873`): the player's
   sector has lotag 2 and `scuba_amount` is above 0, which only taking the scuba gear gives in a
   demo. It becomes 0 at `G/player.c:2179-2185`, `2770-2771` and `2784-2785`.
 - M5-20 says, from `gcov` after the 127 plays of `tools/check/covered.py` on `883d150`: the line
   `if(ps[snum].scuba_on)` was never true, the four mask lines ran 0 times.
-- The own lines are `own/walk`, `own/holo`, `own/crane`, `own/holster`
-  (`tests/corpus.txt:133-136`). The loop over own lines of `CMakeLists.txt` (lines 401-414) gives
-  each `trace_NAME` and `record_bytes_NAME`; only the loop over the other 1.5 lines (347-369)
+- The own lines are `own/walk`, `own/holo`, `own/crane`, `own/holster` and `own/name36`
+  (`tests/corpus.txt:133-137`). The loop over own lines of `CMakeLists.txt` (lines 414-427) gives
+  each `trace_NAME` and `record_bytes_NAME`; only the loop over the other 1.5 lines (360-382)
   gives `exeframe_NAME`, when `tests/frames/NAME.txt` exists, and `frames_NAME` (the self
   frames). So an own line can have frames in `tests/frames.txt` and `tests/frames/`
   (`regen.sh --frames` takes them, `tools/frame/port.py` and `status.py` play them) but no CTest
@@ -2317,11 +2319,11 @@ Line numbers are those of `f3ed664`.
 `tests/corpus-status.txt`, `tests/frames.txt`, `tests/frames/own/scuba.txt`,
 `tests/frame-status.txt`. No other file.
 
-1. `tests/corpus.txt`, after `own/holster`: `own/scuba 1.5 SCUBA.DMO E3L3 258`.
+1. `tests/corpus.txt`, at its end, after `own/name36`: `own/scuba 1.5 SCUBA.DMO E3L3 258`.
 2. `tests/traces/own/scuba.trace`: `sh tools/oracle/regen.sh --only own/scuba` (one emulator,
    59 s on `8aeb277` in round one, exit 0, `own/scuba: written`); 258 lines, sha256
    `bf616ab15ed999ffb3e36bcc60e37f4f58f466dfb01822c630b98e87807db4af`.
-3. `tests/corpus-status.txt`, after `own/holster equal`: `own/scuba equal`.
+3. `tests/corpus-status.txt`, at its end, after the line of `own/name36`: `own/scuba equal`.
 4. `tests/frames.txt`, at the end: `own/scuba 220` and `own/scuba 250`.
 5. `tests/frames/own/scuba.txt`: `sh tools/oracle/regen.sh --frames --only own/scuba`. Its two
    lines: `220 fe8c688a 19964dff` and `250 fd1f12a5 19964dff` (sha256 of the file
@@ -2329,10 +2331,10 @@ Line numbers are those of `f3ed664`.
 6. `tests/frame-status.txt`, at the end: `own/scuba 220 indexes` and `own/scuba 250 indexes`
    (what `tools/frame/port.py own/scuba TIC` gives on this change; M5-20 turns both to `equal`).
 7. `CMakeLists.txt`, in the loop over own lines, after `set_tests_properties(record_bytes_...)`
-   (line 413) and before its `endforeach()`, the comment
+   (line 426) and before its `endforeach()`, the comment
    `# Its frames against the EXE's, as for a 1.5 line above, when tests/frames/ has its file.`
    and the six lines of the `if(EXISTS ${CMAKE_SOURCE_DIR}/tests/frames/${NAME}.txt)` block of the
-   1.5 loop (lines 358-363), unchanged, indented as they are there. Nothing else of the file: no
+   1.5 loop (lines 371-376), unchanged, indented as they are there. Nothing else of the file: no
    `frames_NAME` for an own line (no own line has a file in `tests/selfframes/`).
    The block has no `if(NOT CMAKE_CROSSCOMPILING)`, as the one of the 1.5 loop has none: a cross
    build registers `exeframe_own/scuba` with `${DUKE3D_EXE}` its `duke3d-wine`, as it registers
@@ -2390,17 +2392,46 @@ last: exit 0.
 **Not tested by it**:
 
 - Lines 1232-1233 of `displaymasks`: the line plays with `screen_size` 8. A line with
-  `ScreenSize = 4` needs a `tests/demos/NAME.cfg`, which `tools/trace/test_mkdemo.py` (class
-  `Config`) refuses unless it is the oracle's file plus `Messages = 0`.
+  `ScreenSize = 4` needs a `tests/demos/NAME.cfg`, which `test_committed` of
+  `tools/trace/test_mkdemo.py` refuses unless it is the oracle's file plus `Messages = 0` and the
+  lines its table `TAIL` has under that name (M3-37): such a line is an issue of its own.
 - That the INDEXES differ at 220 and 250 for the mask and nothing else: the status says which
   checksum differs, not where. M5-20 shows both become `equal` with the four lines alone.
 - A cross build (`build-mingw`), `build-clang`, `build-uchar`: not run.
 
-**Not started.** The numbers above are the drafting agent's. Before an author starts, the
-coordinator carries `d77ceb2` onto the `master` that holds M5-22, runs the command there and adds
-here what it saw and the line numbers of that `master`. M3-37 changes `test_committed` of
-`tools/trace/test_mkdemo.py` (a table `TAIL` of the lines a committed configuration has at its end):
-the sentence on a `tests/demos/NAME.cfg` under "Not tested by it" is read again then.
+**Measured by the coordinator**, 2026-12-27, GCC, `LC_ALL=C`, `nice -n 19`, one emulator at a time,
+other runs on the machine. `d77ceb2` carried onto `3e1ffc1`, the `master` that holds M5-22 (the
+local commit `514b821`, not pushed): the two corpus files met the line of `own/name36`, which M3-37
+added in the same place; both lines are kept, this one last. The command on `3e1ffc1`: exit 2 in 28
+s, `port.py: no line of tests/corpus.txt: own/scuba`. On the change: exit 0 in 265 s with
+`own/scuba equal`, `own/scuba: identical: 258 tics`, `own/scuba: frames identical: 2`,
+`100% tests passed out of 1` and `100% tests passed out of 188`: `retail` 7, `replay` 120, `own` 13,
+`unit` 44, `exeframe` 4 (the tree has three tests of `selfframes` more, which the list of the
+command does not name). The tree clean, `TMPDIR` empty and no emulator left after it. The sha256 of
+the trace, of the file of frame lines and of the script are those this text gives.
+`style.py --check 3e1ffc1`, `baseline.py --check 3e1ffc1`, `licences.py` (399 files), `layers.py`
+(118 files) and `converge.py --check`: exit 0 each; `tools/frame/status.py --improved 3e1ffc1` and
+`tools/trace/status.py --improved 3e1ffc1`: exit 1 each, with the lines above.
+
+Each break of the list above made again on `514b821`, alone and undone at once, each judged by the
+one part of the command that fails: `status.py own/scuba` for the first four,
+`regen.sh --check --frames --only own/scuba` for the EXE's frame line,
+`ctest -R "^exeframe_own/scuba$"` for the frame status and, after `cmake -B build -S .`, for the
+block; the last by the whole command. The lines and the exit statuses are those the list gives. A
+break of the script or of the trace also prints
+`status.py: tests/corpus-status.txt has own/scuba equal`. The break of the frame line, with the
+emulator: exit 1 in 48 s. The last: exit 8 in 217 s, `99% tests passed, 2 tests failed out of 188`,
+the two tests the list names, each with `first difference at offset 0`; the control after it: exit 0
+in 242 s. The 185 of the list is the count of `d77ceb2`.
+
+Then the same change carried onto `6b41bfa`, which holds M3-35 (the local commit `0ee20cc`, not
+pushed; no conflict): M3-35 changes `G/game.c` from line 8593 on and three files of `tools/check/`,
+no test and no file of this change. The command on `6b41bfa`: exit 2 in 4 s with the same line. On
+the change: exit 0 in 219 s with the same five lines; the checkers and the two `--improved` as
+above, against `6b41bfa`. The breaks were not made again there.
+
+**Started on the `master` that first holds this paragraph**, 2026-12-27; its files outside `docs/`
+are those of `6b41bfa`.
 
 **Not here**: the four lines (M5-20); the recording (M5-22); a line with the other screen size.
 A frame before the dive is not in `tests/frames.txt`: at tic 100 (no mask) the EXE gave
