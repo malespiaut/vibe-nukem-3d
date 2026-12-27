@@ -9271,8 +9271,9 @@ before the first and after the last.
 - `myname` without its old initialiser (step 1): `= "XDUKE"` put after `myname[32]`: A fails and
   prints the two lines of the hunk; B fails, `Game/src/global.c: 4 not allowed, committed 3`;
   `record_name_none` fails, `first difference at offset 30`.
-- The allowlist line (step 10): its hash changed by one digit, A fails with the same two lines and
-  B with the same line.
+- The allowlist line (step 10): its hash changed by one digit, A fails and prints the hunk as it
+  then stands, the first line of the break above and `+ u8 myname [ 32 ] ;`, and B fails with the
+  same line as above ("the same two lines" until the first review).
 - `getnames` to the end of the name (step 4): `l<=9 &&` put back in its loop, `record_name_long`
   fails with `first difference at offset 40` and `record_name_spill` with
   `first difference at offset 10 of ud.user_name`.
@@ -9346,9 +9347,90 @@ command" are the drafting agent's on `c0374ab` and were not made again on the ca
 **Started on the `master` that first holds this paragraph**, 2026-12-27; its files outside `docs/`
 are those of `6b41bfa`.
 
+**After the first review** (pull request 274 at `b792a5c`: REJECT, row 13, rules `83f74fd`). The
+reason: the module docstring of `tools/trace/record.py` says the copy of the configuration has
+`PlayerName = "NAME"`, which the change makes false for a script without a name, and step 6 gave no
+words for that sentence: the issue shared the cause. The first note of the review: with a PlayerName
+of 32 characters or more `myname` holds no zero, and the tree's own line of `CONFIG_WriteSetup` that
+writes PlayerName at exit (`G/config.c:883` on `6b41bfa`, 891 on the branch) reads it as a string,
+past its 32 bytes, to the first zero of the host's layout: the port rewrote the user's `duke3d.cfg`
+with the name cut at 32 characters, where the base left it whole (AGENTS.md section 4, priorities 2
+and 4). `RECON: CONFIG.C:722-766`, `CONFIG_WriteSetup` of the source, writes no PlayerName: the line
+is the tree's own and goes, and the file keeps the line it was read with. Four steps more, in the
+same thirteen files:
+
+12. `tools/trace/record.py`: two lines of the module docstring and the docstring of `config` become
+    the rows of the table below, word for word. Nothing else of the file.
+13. `G/config.c`, `CONFIG_WriteSetup`: the line
+    `   SCRIPT_PutString( scripthandle, "Comm Setup","PlayerName",myname);` goes, with nothing in
+    its place. It was the last reader of `myname` as a string: after it `myname` is read by the
+    `memcpy` of 32 bytes in `CONFIG_ReadSetup` and through `myname_byte`, and by nothing else.
+14. `tools/trace/name_spill.py`: inside the `with` of its temporary directory, after the port ended,
+    it reads `duke3d.cfg` there as bytes and holds whether one of its lines is `PlayerName = "` with
+    the 80 letters as given and `"`. After the comparison of `ud.user_name`, which stays first with
+    its message, a file without that line prints `duke3d.cfg: another PlayerName` and exits 1.
+    `next` gets the length of the bytes read as its default, so that a file too short for the 512
+    bytes prints an offset. The sentence of the docstring from `where the 512 bytes` on becomes the
+    rows of the table.
+15. The text of the pull request describes the branch as it is, without the history of its review.
+    Its list of the code references to 0x15e328 has six instructions: the one at 0x1f4cd, the same
+    instruction as at 0x1efc4, was missing. It gives `RECON: GAME.C:7885-7894` beside the tree's
+    lines under `numplayers > 1` in `getnames`. Under "Changed lines no demo covers" it names what
+    `covered.py` lists on the new head.
+
+| File | Line, word for word |
+|---|---|
+| `record.py`, module, line 10 | `tools/oracle/duke3d.cfg with RunMode and GameMouseAiming of the script's auto_run and aim_mode` |
+| `record.py`, module, line 11 | `and its name, if any, as PlayerName. Runs the port there, build/duke3d of the tree or the PATH of` |
+| `record.py`, `config` | `"""The text of duke3d.cfg: the oracle's, with the run mode, the aim mode and the name if any."""` |
+| `name_spill.py`, docstring | `where the 512 bytes of ud.user_name in the header hold the name in upper case, then zero bytes,` |
+| `name_spill.py`, docstring | `and the duke3d.cfg the port leaves has the PlayerName line it was given (CONFIG_WriteSetup writes` |
+| `name_spill.py`, docstring | `none, RECON: CONFIG.C:722-766); else prints the offset of the first byte that differs or` |
+| `name_spill.py`, docstring | `` `duke3d.cfg: another PlayerName`, or on stderr why the port failed, and exits 1. Exit 2 on a `` |
+| `name_spill.py`, docstring | `usage error.` |
+
+**Tested by the acceptance command**, one thing more, by the coordinator on the trial: the line of
+step 13 put back before the line of `RTSName`: `record_name_spill` fails and prints
+`duke3d.cfg: another PlayerName`; part C exits 8 with `67% tests passed, 1 tests failed out of 3`,
+and the whole command exits 8 there, in 5 s. The control after it: exit 0 in 158 s.
+
+**Measured by the coordinator** on the answer, 2026-12-27: the trial is the local commit `13feffc`
+on `6912067` (the change of pull request 274 on `6b41bfa`), never pushed. Before step 13, the port
+of `6912067` given a PlayerName of 31, 32, 36 and 80 letters (5 tics recorded as `record.record`
+does, then the PlayerName line of the `duke3d.cfg` it left): 31 and 32 as given, 36 and 80 cut to 32
+characters. With step 13: 0, 31, 32, 36 and 80 letters as given. `name_spill.py` of step 14 on a
+port that still has the line: `duke3d.cfg: another PlayerName`, exit 1; without the line
+`80 characters`, exit 0. The acceptance command on `4ac9a8a`, which is `13feffc` with other words in
+the two docstrings of `record.py`: exit 0 in 183 s,
+`converge.py: the counts of tools/check/converge.json hold`, `own/name36 equal`,
+`100% tests passed out of 3` and `100% tests passed out of 191`;
+`tools/trace/status.py --improved 6b41bfa` exit 0, no output; `style.py --check 6b41bfa`,
+`baseline.py --check 6b41bfa` (`config.c` 13, `game.c` 342, `global.c` 34, long functions 123),
+`licences.py` (400 files), `layers.py` (118 files) and `tools/frame/status.py --check`: exit 0 each.
+On `13feffc`: the three `record_name_` tests and `trace_tools` pass, `style.py --check` and
+`licences.py` exit 0; the whole command was not run again there, nor `covered.py`, nor the other
+build directories. `master` holds M3-36 since `ce8b3d5` (`Game/src/game.c` in `gameexit`,
+`closedemowrite` and `opendemoread`, before and after the lines of this change): the branch merges
+with it by itself (`git merge-tree`), and `Game/src/game.c` then has 346 warnings before and 344
+after.
+
+**Decided by the coordinator** on the notes of the first review, 2026-12-27; the owner may overturn
+each.
+
+- The line of `CONFIG_WriteSetup` goes here and not in M6-05: this change is what makes it read past
+  an array. A name given with the switch is then not written to the file, as in the source.
+- `name_spill.py` with a `--exe` that does not exist ends with a traceback and exit 1, and a `TERM`
+  while the port runs leaves its directory under `TMPDIR`: it is a test, the tests give it a port
+  that exists, and it stays.
+- The loop of `myname_copy` has no bound of its own but the assertion of `dos_byte` at the end of
+  the last variable, and the five new functions hold one assertion between them (AGENTS.md section
+  9): they stay as step 3 gives them. The owner is told.
+- The comment and the assertion of `dos_byte` say "the last variable of the span" where `dos_span`
+  is one variable: the words stay.
+
 **Not here**: a config value of 81 characters or more and a value without quotes, which the EXE
-stops on (EXE 1.5 0xa34a1, 0xa347a) and the tree reads otherwise: M6-05's, with `SCRIPT_PutString`
-of PlayerName (`G/config.c:883`), which `RECON: CONFIG.C` has no line for. `getnames` where 1.4
+stops on (EXE 1.5 0xa34a1, 0xa347a) and the tree reads otherwise: M6-05's (the `SCRIPT_PutString`
+of PlayerName was listed here until the first review: step 13). `getnames` where 1.4
 calls it, and its other xDuke lines (`game_version`, packet 133, `CHECK_XDUKE_REV`): M5-14 and
 M10; the receiving side of packet 6, which the tree cuts at 10 characters (`G/game.c:613-615`;
 `RECON: GAME.C:603-605` has no bound): M10; the console's name command (`G/cvar_defs.c:192-198`):
