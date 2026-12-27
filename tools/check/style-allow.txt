@@ -1,5 +1,6 @@
-Engine/src/engine.c type 1206 casts of the strict build
+Engine/src/engine.c type 1210 casts of the strict build, and the return type int of build/refs/recon-build/ENGINE.C:3103, 4652, 6506, 7221 and 7836, which the source leaves to implicit int
 Engine/src/engine.c column 296 casts of the strict build
+Engine/src/engine.h type 314 the return type int of the prototypes of initspritelists, rotatepoint and dragpoint, which build/refs/recon-build/ENGINE.C:6506, 7836 and 7221 leave to implicit int
 Game/src/game.c brace 842 one-line if, for and while of RECON: GAME.C:6986, 8525, 8528, 8652, 8679, 8686, 8740, 8799 and 8808
 Game/src/game.c type 489 the return type of RECON: GAME.C:417, which the source leaves to implicit int, and the locals short i; of RECON: GAME.C:2149 and short p; of RECON: GAME.C:8649
 Game/src/player.c brace 461 one-line if and else of RECON: PLAYER.C:1565, 2609-2627, 3965
