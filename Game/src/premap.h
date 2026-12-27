@@ -11,7 +11,6 @@
 
 
 void resetmys(void);
-void docacheit(void);
 void clearfifo(void);
 
 #endif

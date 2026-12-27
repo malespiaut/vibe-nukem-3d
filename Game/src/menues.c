@@ -449,7 +449,6 @@ int loadplayer(int8_t spot)
      clearbufbyte(gotpic,sizeof(gotpic),0L);
      clearsoundlocks();
          cacheit();
-     docacheit();
 
      if(music_changed == 0)
         music_select = (ud.volume_number*11) + ud.level_number;

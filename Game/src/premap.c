@@ -317,12 +317,6 @@ void cacheit(void)
         }
     }
 
-}
-
-void docacheit(void)
-{
-    int32_t i,j;
-
     j = 0;
 
     for(i=0;i<MAXTILES;i++)
@@ -336,8 +330,6 @@ void docacheit(void)
     clearbufbyte(gotpic,sizeof(gotpic),0L);
 
 }
-
-
 
 void xyzmirror(short i,short tileId)
 {
@@ -1489,12 +1481,12 @@ if (!VOLUMEONE)
 #endif
 
 
+    cachedebug = 0;
     automapping = 0;
 
     if(ud.recstat != 2) MUSIC_StopSong();
 
     cacheit();
-    docacheit();
 
     if(ud.recstat != 2)
     {
