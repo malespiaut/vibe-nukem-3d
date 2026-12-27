@@ -8,9 +8,11 @@ Records 5 tics as record.py does, with PlayerName set to 80 lower-case letters, 
 the 1.5 EXE's SCRIPT_GetString takes (EXE 1.5 0xa349c). Past the 32 bytes of myname the name
 runs on into max_ammo_amount, which the CON has set before (RECON: GAME.C:7801-7804), and
 getnames reads it back from there (RECON: GAME.C:7878-7881). Prints `80 characters` and exits 0
-where the 512 bytes of ud.user_name in the header hold the name in upper case, then zero bytes;
-else prints the offset of the first byte that differs, or on stderr why the port failed, and
-exits 1. Exit 2 on a usage error.
+where the 512 bytes of ud.user_name in the header hold the name in upper case, then zero bytes,
+and the duke3d.cfg the port leaves has the PlayerName line it was given (CONFIG_WriteSetup writes
+none, RECON: CONFIG.C:722-766); else prints the offset of the first byte that differs or
+`duke3d.cfg: another PlayerName`, or on stderr why the port failed, and exits 1. Exit 2 on a
+usage error.
 """
 import argparse
 import os
@@ -45,14 +47,19 @@ def main(argv):
         except record.Failed as e:
             print("name_spill.py: %s" % e, file=sys.stderr)
             return 1
+        with open(os.path.join(tmp, "duke3d.cfg"), "rb") as f:
+            kept = b'PlayerName = "%s"' % name.encode("ascii") in f.read().splitlines()
     want = name.upper().encode("ascii").ljust(NAMES_SIZE, b"\0")
     names = got[NAMES_AT:NAMES_AT + NAMES_SIZE]
-    if names == want:
-        print("%d characters" % LENGTH)
-        return 0
-    k = next(i for i, (x, y) in enumerate(zip(names, want)) if x != y)
-    print("first difference at offset %d of ud.user_name" % k)
-    return 1
+    if names != want:
+        k = next((i for i, (x, y) in enumerate(zip(names, want)) if x != y), len(names))
+        print("first difference at offset %d of ud.user_name" % k)
+        return 1
+    if not kept:
+        print("duke3d.cfg: another PlayerName")
+        return 1
+    print("%d characters" % LENGTH)
+    return 0
 
 
 if __name__ == "__main__":

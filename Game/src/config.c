@@ -888,7 +888,6 @@ void CONFIG_WriteSetup( void )
 
    SCRIPT_PutNumber( scripthandle, "Controls","ControllerType",ControllerType,false,false);
 
-   SCRIPT_PutString( scripthandle, "Comm Setup","PlayerName",myname);
    SCRIPT_PutString( scripthandle, "Comm Setup","RTSName",ud.rtsname);
 
    for(dummy = 0;dummy < 10;dummy++)

@@ -7,8 +7,8 @@ Usage: record.py SCRIPT OUT [--exe PATH] | record.py SCRIPT --same [--exe PATH]
 Reads SCRIPT with mkdemo.parse_script and writes the records of its tic lines, 10 bytes each,
 to a file in a temporary directory that also holds links to the GRP and to each of DEFS.CON,
 GAME.CON and USER.CON that the install has, $DN3D_GAMEFILES/1.5/c-drive/DUKE3D, and a copy of
-tools/oracle/duke3d.cfg with PlayerName = "NAME", RunMode and GameMouseAiming of the script's
-name, auto_run and aim_mode. Runs the port there, build/duke3d of the tree or the PATH of
+tools/oracle/duke3d.cfg with RunMode and GameMouseAiming of the script's auto_run and aim_mode
+and its name, if any, as PlayerName. Runs the port there, build/duke3d of the tree or the PATH of
 --exe, with /vN /lN (volume and level from 1), /sN and /r, with DN3D_INPUT naming that file,
 DN3D_UNTIMED=1 and SDL's dummy drivers. The port ends the recording at the quit record that
 follows the last record of the file and writes demo1.dmo. A relative DN3D_GAMEFILES is read
@@ -138,7 +138,7 @@ def check_name(path, name):
 
 
 def config(fields):
-    """The text of duke3d.cfg: the oracle's, with the name, the run mode and the aim mode."""
+    """The text of duke3d.cfg: the oracle's, with the run mode, the aim mode and the name if any."""
     with open(os.path.join(ROOT, "tools", "oracle", "duke3d.cfg")) as f:
         text = f.read()
     aim = "[Controls]\nGameMouseAiming = %d\n" % fields.get("aim_mode", 0)
