@@ -50,6 +50,11 @@ their host casts. A number of a CON file that lies in the range of the addresses
 oracle's run and not in the port's, or the other way, gives a file that differs (M3-09, "The
 base"): none is in the 1.5 CON files.
 
+Known since M3-13 was brought to standard: M3-13 takes the clearing of `FIX_00058` out of
+`loadboard`, so `saveplayer` reads `actorscrptr[PN]` for slots of `sprite[]` that hold the CON
+compiler's label text (`G/menues.c:688`, `714`), as on DOS (`RECON: MENUES.C:773`, `799`). No
+test saves a game yet. This issue says what the EXE reads when `PN` lies beyond
+`actorscrptr[]` and reproduces it by explicit code that cites the address.
 
 ## M6-03 The port loads a DOS savegame
 

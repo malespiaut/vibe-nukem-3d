@@ -3736,16 +3736,215 @@ merges `origin/master` before it runs the command.
 ## M3-13 Map load leaves memory as the original does
 
 - Kind: fix
-- Depends: M1-27
-- Traces: may change: the sprite `filler` byte stops being masked and must equal DOS
-- Acceptance: `sh -c 'sh tools/oracle/regen.sh --check && ctest --test-dir build -L "retail|replay" --output-on-failure'`
+- Depends: M1-27, M3-25, M3-27
+- Traces: may change: the mask of sprite byte 19 goes, so the checksum `spr` of a tic (in a short trace, the line of the tic) changes wherever a live sprite holds a nonzero byte 19: 43 reference traces are written again by the EXE of their version (36 of 1.5, 4 of 1.4, 2 of 1.3D, `own/walk`), and the port's traces of the 37 it plays change the same way; no other checksum changes and no line of `tests/corpus-status.txt` moves
+- Acceptance: `sh -c 'python3 -B tools/trace/test_tracelib.py -k test_sprite_filler_kept && ! grep -E "memset\((sprite|sector|wall)," Engine/src/engine.c && cmake -B build -S . && cmake --build build -j8 && sh tools/oracle/regen.sh --check --only own/walk && ctest --test-dir build -L "retail|replay|own|unit" -j8 --no-tests=error --output-on-failure'`
 - Runs on: data
 
-The tree clears `sprite[]`, `sector[]` and `wall[]` before loading a map (`FIX_00058`,
-`E/engine.c:3194`); Ken's `loadboard` does not, and the CON compiler parks label text in `sprite[]`
-(2003: `GAME.C:7108-7109`), which is what the unused `filler` byte holds on DOS. Remove the
-clearing, reproduce the parking, drop the `filler` mask from `docs/trace-format.md`, the library
-and `trace.c`, and regenerate the reference traces. A stronger check, not a weaker one.
+Goal: the trace compares byte 19 (`filler`) of every live sprite, and `loadboard` leaves
+`sprite[]`, `sector[]` and `wall[]` as the EXE leaves them, so that the port's byte equals the
+EXE's without a mask. A stronger check, not a weaker one. This text replaces the paragraph
+written before anything was measured.
+
+This issue is for the author who has read AGENTS.md and this text and nothing else. Measured by
+a drafting agent on 2026-12-20 on `50294ad`, and by the coordinator on 2026-12-20 on the code of
+`77e2d78` and on 2026-12-27 on `master` at `5ae91a2` (the code of `6eb369b`: pull requests 239,
+241 and 242 are merged), GCC 16.2.1, Python 3.14.10, with the game files and the EXEs under the
+emulator. No byte of a game file is in this text: a value named here is a count, a tic, an
+address, a line number or a status.
+
+**What the tree has**, at `5ae91a2`, and the same at `5ad4c45` (pull request 244, merged since,
+changes none of these files).
+
+- `E/engine.c:3194-3205`, at the top of `loadboard`: an empty line, eight comment lines that
+  start `// FIX_00058:`, and three statements, `memset(sprite, 0, sizeof(sprite));`,
+  `memset(sector, 0, sizeof(sector));` and `memset(wall, 0, sizeof(wall));`. No other `memset`
+  of the three arrays stands in `E/` or `G/`.
+- `G/trace.c:105`, in the fields of a sprite: `X(filler, 1, 1, M)`. `M` is `FIELD_MASKED` and
+  `K` is `FIELD_KEPT` (`G/trace.c:53-54`): the port leaves byte 19 of a sprite out of `spr`.
+- `tools/trace/tracelib.py:42-50`, `canon_sprite`: two lines of the docstring on `filler (19)`
+  (44-45) and the statement `b[19] = 0` (50): the same mask on the EXE's side.
+- `tools/trace/test_tracelib.py`: `test_sprite_filler_always` (45-48), and the sets of changed
+  bytes that hold 19 (lines 54, 63, 468 and 473).
+- `docs/trace-format.md:31` and `43`, `docs/evidence/README.md:190` and `198-199`: the mask
+  and the reason given for it.
+- `G/game.c:7721-7723` (`compilecons`) sets `mymembuf`, `labelcode` and `label` to `hittype`,
+  `sector` and `sprite`, as the source does. No line of `G/` or `E/` stores to the `filler` of
+  a sprite but the map reader (`E/engine.c:3289`).
+
+**What the original does.**
+
+- The CON compiler keeps its tables in the game's arrays: `RECON: GAME.C:7774-7776` (2003:
+  `GAME.C:7107-7109`) sets `mymembuf` to `hittype[]`, `labelcode` to `sector[]` and `label` to
+  `sprite[]`. `getlabel` writes the text of label `labelcnt` at `label[labelcnt<<6]`, 64 bytes
+  apart from `sprite[0]` on (`RECON: GAMEDEF.C:5100`, `5102`; `labelcnt` starts at 0, `8879`),
+  and `loadefs` reads the CON file to `mymembuf` (`RECON: GAME.C:7782`, `GAMEDEF.C:8859`,
+  `8864`).
+- `loadboard` (`build/refs/recon-build/ENGINE.C:3012-3054`) clears the three `show2d` arrays
+  (3027-3029) and none of `sprite[]`, `sector[]` and `wall[]`: it reads `numsectors`,
+  `numwalls` and `numsprites` records over the start of each (3037-3044). A slot from
+  `numsprites` on keeps what it held.
+- No statement of the 1.5 build names the field. The source's two stores to a `filler`,
+  `RECON: GAMEDEF.C:3707` (a sector's) and `3856` (a sprite's), lie in the block `#if
+  (APPVER_DN3DREV >= AV_DR_EDK20021)` of `GAMEDEF.C:372-4240`, which 1.5 does not compile. The
+  declarations are `RECON: BUILD.H:61` and `110`. `EGS` (`RECON: GAME.C:3209-3287`) sets the
+  fields of the sprite it makes one by one, and not this one.
+- So byte 19 of a sprite is what its slot held when the sprite was made: a map's byte where
+  a map load has filled the slot, else what the compiler left.
+- `saveplayer` reads `actorscrptr[PN]` for every `i` below `MAXSPRITES`, live or not (`RECON:
+  MENUES.C:773`, `799`; `G/menues.c:688`, `714`). That read is the reason `FIX_00058` gives
+  for the clearing. No demo reaches it.
+
+**Measured by the drafting agent**, 2026-12-20, on `50294ad`, from dumps of the arrays of the
+port and of the EXE under the emulator, which lay in its scratch directory and are deleted;
+the coordinator did not measure these again.
+
+- Before the first `loadboard`, `sprite[]` of the EXE and of the port are the same 180224
+  bytes and `wall[]` is all 0 in both. `sector[]` differs in 960 bytes, all in the first
+  7180: words of `labelcode`, addresses of DOS in the EXE and indexes in the port.
+- EXE, at `loadboard`, at `prelevel` and at nine tics of `own/walk` (two runs), `1.5/demo1`,
+  `1.5/demo2` on E3L5 and `own/crane`: every slot the map filled holds the map's byte, and
+  byte 19 of every other slot is the byte it held before the load, for all 4096 slots at
+  every stop. The two runs of `own/walk` give the same three arrays at every stop.
+
+**Measured by the coordinator.**
+
+- 2026-12-20, steps 1 to 6 on the code of `77e2d78`: `sh tools/oracle/regen.sh`, whole, four
+  emulators at a time (`JOBS` of `tools/oracle/regen.py`), under a load of 30 to 50: exit 0 in
+  5683 seconds, 135 runs. 43 files under `tests/traces/` change, 50742 lines in all, and `git
+  status` names no other file:
+  - 1.5, full traces: `demo1` (1163 of 2706 lines, the first at tic 85) and `demo3` (1552 of
+    3237, tic 213). `demo2` stays.
+  - 1.5, short traces, 34 replays: `demo1` on E1L1, E1L7, E1L8, E2L10, E3L4, E3L5, E3L6,
+    E3L9, E3L10, E4L2, E4L6, E4L7; `demo2` on E1L8, E2L5, E2L9, E3L4, E3L5, E3L6, E3L9,
+    E3L11, E4L2, E4L6, E4L7, E4L9; `demo3` on E1L1, E1L7, E2L10, E3L3, E3L5, E3L9, E3L10,
+    E3L11, E4L6, E4L9.
+  - 1.4: `demo1` and its `+grpcon` line (3216 of 3808, tic 164), `demo3` and its `+grpcon`
+    line (307 of 1657, tic 184).
+  - 1.3D: `demo1` (4324 of 7031, tic 2235) and `demo2` (the same 4324 lines: see "Found on
+    the way").
+  - `own/walk`: 388 of 600, tics 212 to 599.
+
+  In the nine full traces the changed lines differ in `spr` and in nothing else. The 92 other
+  files are the committed bytes. On that tree `ctest -L "retail|replay|own|unit" -j8` passes,
+  174 of 174: without the mask the port's trace equals the EXE's on each of the 127 lines it
+  plays (123 of 1.5 and the 4 of `own/`).
+- 2026-12-27, the same change and the same 43 files carried onto `5ae91a2`, where they apply
+  as they are. With the 43 files and steps 2 to 6 but without step 1, `python3 -B
+  tools/trace/port.py NAME` exits 1 with `first divergence at tic 212: spr differ` for
+  `own/walk`, `at tic 85` for `1.5/demo1` and `at tic 213` for `1.5/demo3`, and exits 0 with
+  `identical: 572 tics` for `own/crane`. That is the failing state: the port diverges from
+  DOS where the mask hid it.
+- The command: on `5ae91a2` and on `5ad4c45` exit 5 at once, at its first part, which prints
+  `NO TESTS RAN`: the test it names does not exist yet. With the change exit 0 twice, in
+  232 and 211 seconds, each with `own/walk: identical: 600 tics` from `regen.sh --check` and
+  `100% tests passed out of 174`; `git status` clean, `TMPDIR` empty and no emulator left
+  after each. Carried onto `5ad4c45`, where the change and the 43 files apply as they are:
+  exit 0 once more, in 222 seconds.
+- The breaks, each alone in a tree of its own, with a control before and after in which every
+  part passes: under "Tested by the acceptance command".
+
+**The change.** One pull request: 6 files, and the 43 trace files the EXE writes anew.
+
+1. `E/engine.c`: lines 3194-3205 of `loadboard` go: the empty line, the eight comment lines
+   and the three `memset`s. No comment is added: the function then clears what the source's
+   clears.
+2. `G/trace.c:105`: `X(filler, 1, 1, M)` becomes `X(filler, 1, 1, K)`.
+3. `tools/trace/tracelib.py`: lines 44-45 of the docstring of `canon_sprite` (the two lines
+   on `filler (19)`) and line 50, `b[19] = 0`, go. Nothing is added.
+4. `tools/trace/test_tracelib.py`: `test_sprite_filler_always` becomes
+   `test_sprite_filler_kept` and its assertion `self.assertEqual(T.canon_sprite(s, 0)[19],
+   0xaa)`; line 54 expects `{23} if zeroed else set()`; line 63 `<= {34, 35}`; line 468
+   `set()`; line 473 `{23}`.
+5. `docs/trace-format.md`: line 31 loses the words `` `filler` 19, `` and the row of line 43
+   goes.
+6. `docs/evidence/README.md`: the row of line 190 goes, and lines 198-199 become this
+   paragraph, word for word; its line breaks are yours (the file has no fixed width, so the
+   counts of your diff for this file can differ from the trial's 3 added and 3 removed; the
+   trial's whole diff of the six files is 11 added and 27 removed):
+   ``The sprite `filler` byte is not masked since M3-13. No statement of the 1.5 source
+   writes it, so on DOS and in the port a sprite keeps the byte its slot held: a map's byte
+   where a map load has filled the slot, else what the CON compiler left, which keeps its
+   label text in `sprite[]` (`RECON: GAME.C:7776`).``
+7. The traces: `sh tools/oracle/regen.sh`, whole, once, on the tree of steps 1 to 6 (about 95
+   minutes; it starts four emulators at a time itself). It rewrites the files whose bytes
+   differ: the 43 named above and no other. Commit them. The coordinator holds them against
+   its own 43 before the review starts.
+
+Do not rename, do not reformat. `docs/evidence/1a-departures.md` stays: it is the audit of its
+day.
+
+**The proof** (AGENTS.md section 5, a fix toward vanilla). The mask hid the divergence, so no
+corpus line diverged while it stood. The pull request shows the failing state first: steps 2
+to 7 without step 1, and `python3 -B tools/trace/port.py own/walk` with its `first divergence
+at tic 212: spr differ` and exit status 1; then the same with step 1, `identical: 600 tics`
+and exit status 0. It shows `git status` after the whole `regen.sh` (the 43 files), the lines
+of "What the original does" beside the tree's lines, and the command twice. `python3 -B
+tools/trace/status.py --improved BASE` exits 1 with `status.py: no line better than in`: every
+line of the status file says `equal` before and after, because the mask hid the divergence.
+That is not a line made worse; the pull request shows it with its exit status.
+
+**Tested by the acceptance command**, each thing with the single change that breaks it and
+what then fails (the coordinator's runs on `5ae91a2` with the change):
+
+- The EXE's side keeps the byte: `b[19] = 0` put back into `canon_sprite`: the first part
+  exits 1, `AssertionError: 0 != 170`. (The whole `test_tracelib.py` then has five failures.)
+- `loadboard` clears none of the three: `memset(sprite, 0, sizeof(sprite));` put back, or the
+  one of `sector`, or the one of `wall`: the second part prints the line and the command
+  stops, exit 1.
+- The port's side keeps the byte: `K` written `M` again at `G/trace.c:105`: after the build,
+  `ctest` ends with `37 tests failed out of 174`, exit 8: the `trace_` tests of the 37
+  changed lines the port plays; `1.5/demo1` says `first divergence at tic 85: spr differ`
+  and `1.5/demo3` the same at tic 213.
+- The port's bytes are the EXE's: the `memset` of `sprite` put back, with the second part
+  left out of the command: after the build, `ctest` fails the same 37 of 174, exit 8.
+- The committed reference of `own/walk` is the EXE's: one digit of `spr` at tic 300 changed
+  in `tests/traces/own/walk.trace`: `sh tools/oracle/regen.sh --check --only own/walk`
+  exits 1 with `own/walk: first divergence at tic 300: spr differ`.
+
+**Not tested by it**:
+
+- The 42 other changed references against the EXE: the command plays `own/walk` alone under
+  the emulator. The author's whole `regen.sh` writes them, the coordinator holds them against
+  its own, and the skeptic runs `sh tools/oracle/regen.sh --check`, whole, once.
+- The `memset`s of `sector` and of `wall` beyond the `grep`: with both put back and the
+  second part left out, `ctest` ends with `100% tests passed out of 174`, exit 0: no corpus
+  line reads what they clear. The 960 bytes of `sector[]` that differ between the EXE and
+  the port (above) are not compared: `sec` covers `numsectors` records.
+- The lines of 1.4 and of 1.3D in the port: it does not play them yet (M4, M8). Their new
+  references are what the EXE of their version gives. Where the 1.3D EXE keeps its labels was
+  not read in it, and nothing of this change depends on it.
+- `saveplayer`: with the clearing gone, `actorscrptr[PN]` is read for slots that hold label
+  text (`G/menues.c:688`, `714`), as on DOS. No test saves a game. The drafting agent saw
+  `saveplayer` end in a fault with and without the clearing; the coordinator did not run it.
+  M6-02 owns the function.
+- The two documentation files: no test reads them.
+
+**Not here**:
+
+- The mask of `hittype[].ang` while `extra` is below 0, which is of the same family: its own
+  issue, not written.
+- The docstring of `canon_hit` in `tools/trace/tracelib.py`, where it speaks of label text.
+- Any 1.3D or 1.4 branch.
+
+**Decided by the coordinator.**
+
+- The command plays one line under the emulator, `own/walk` (three minutes), where the whole
+  `regen.sh --check` takes an hour and a half. The whole regeneration is run three times in
+  all: by the coordinator (done), by the author (step 7) and by the skeptic.
+- No comment replaces `FIX_00058`: the code is the source's text, and this text holds the
+  reasons.
+
+**Found on the way**, and not part of this issue: the committed `tests/traces/1.3d/demo2.trace`
+equals `tests/traces/1.3d/demo1.trace` on its first 7031 lines in every checksum but `sec` and
+`wal`: the 1.3D EXE plays `DEMO1.DMO` in both runs. M8-12 owns it. Step 7 writes the file again
+as the oracle gives it today.
+
+**Sentences elsewhere that this text overtakes**, records of their day that stay as written:
+the row of the sprite's byte 19 in the mask table of M1-01 (`docs/backlog/M01-oracle.md`),
+`FIX_00058` in `docs/evidence/1a-departures.md`, and the old text of this issue.
+
+**Not started: waits for the coordinator's brief.** It starts on the `master` of that day.
 
 ## M3-14 Converge actors.c as far as the rules go
 

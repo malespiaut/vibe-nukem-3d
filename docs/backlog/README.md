@@ -314,8 +314,9 @@ one fresh skeptic per round.
 - A review runs an acceptance command at least four times: on `base`, twice on `head`, in
   `merged`. One that takes hours is not run. M1-12's regenerated every trace, 2 hours 20 minutes
   once the replays are in: it now checks one replay, and the issue says who runs the whole once
-  by hand. The commands of M3-13, M4-02 and M8-01 still run the whole of `regen.sh --check`;
-  they change when their milestone is brought to standard.
+  by hand. M3-13's plays `own/walk` alone since it was brought to standard, and says who runs
+  the whole. The commands of M4-02 and M8-01 still run the whole of `regen.sh --check`; they
+  change when their milestone is brought to standard.
 - `ctest -L LABEL` exits 0 when no test has the label. An acceptance command that rests on a
   label calls `ctest` with `--no-tests=error`, or it passes before the change: M1-10's did.
 - Many short runs go to CTest, one test each, under `-j8`: M1-27 has 120 and no tool of its
