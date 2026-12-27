@@ -11016,6 +11016,29 @@ value.
 Started on the `master` that first holds this paragraph, 2026-12-27; its files outside `docs/` are
 those of `36d1981`.
 
+**Seen by its review** (pull request 292 on the head `1e13f1e`, accepted and merged as `d7fefc1`),
+2026-12-28: nothing against the change. The command by the coordinator on `master` at `d7fefc1`:
+exit 0 in 179 seconds, `converge.py: the counts of tools/check/converge.json hold` and
+`100% tests passed out of 194`, `Engine/src/engine.c: 53 not allowed, 32 allowed`, the tree clean
+and `TMPDIR` empty after it.
+
+- "The build itself (`-std=c17 -Wpedantic`, no `-Wall`) prints none of them" holds for GCC. The
+  build of `build-clang` prints for `E/engine.c`, with the build's own flags, the five
+  `-Wreturn-type` (3470, 3499, 5872, 6739, 7389) and the three `-Wstrict-prototypes` (3454, 3473,
+  5843): 23 warnings for the file on the base, 31 on the head. `baseline.py` counts with GCC and
+  sees none of them; no checker counts Clang's.
+- "None of the `REF` lines lies inside an `#if`" holds for the 17 lines of the 14 hunks. Of the
+  `return;` lines cited for the four functions that stay `void`, `REF:11190` lies in the branch
+  `#if (LIBVER_BUILDREV < 19960427L)`, which the 1.5 build leaves out; the `return;` of
+  `alignflorslope` in the 1.5 build is `REF:11204`, in its `#else`, and `REF:11139` lies in an
+  `#else` of the same test.
+- `tools/tracespike/port-evalorder.patch` has `void dragpoint(...)` of `E/engine.h:94` as a context
+  line and no longer applies. No tool or test applies it, and `port-trace.patch`, which it is
+  applied after, applied on neither tree: the harness is the throwaway one of AGENTS.md section 5,
+  and no issue keeps its patches applying.
+- The row of `Engine/src/engine.h` in `tools/check/style-allow.txt` allows 314 type names and its
+  words name three: the other 311 had no row on the base.
+
 ## M3-39 inside, updatesector and cansee as the 1996 text
 
 - Kind: fix

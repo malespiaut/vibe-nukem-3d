@@ -725,5 +725,13 @@ Notes: <observations that are not on the list>
   `git checkout --` between them: one git command per shell call is a rule for the shell call, not
   for a script. A control is the whole acceptance command unless the issue names a part. (Pull
   request 290.)
+- Row 2 in `build-clang`, `build-uchar` and `build-mingw`: where every test passes there on `head`,
+  `base` is not built there; a test that passes on `head` cannot be one that got worse. A sentence
+  of an issue on what the build prints is held against the compiler it names; where it names none
+  and holds for GCC alone, that is a note: Clang prints, with the build's own flags, warnings that
+  `baseline.py`, which counts with GCC, does not see. A sentence on "the `REF` lines" of a table is
+  held against the lines of the hunks; where another cited line lies in a branch the 1.5 build
+  leaves out, that is a note when the claim holds on the line the build compiles. (Pull request
+  292.)
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.
