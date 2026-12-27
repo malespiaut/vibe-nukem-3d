@@ -86,8 +86,9 @@ citation contradicts is row 13; the others are ignored.
      command or the issue needs it.
    - The checkers are the ones named here. The test of a tool (`bincmp.sh --self-test`,
      `gitenv_test.sh`, `regen_test.sh`, `tools/oracle/selftest.sh`, `tools/trace/test_*.py`) is
-     run when the diff touches that tool or a file it runs. `CMakeLists.txt` is such a file for
-     no tool.
+     run when the diff touches that tool or a file it runs. `CMakeLists.txt` is such a file for no
+     tool; a diff that makes a build hold something of its commit is one for `bincmp.sh` ("Limits",
+     pull request 260).
    - Once the list of step 2 is written, the diff may be read while a long run goes on. The
      text of step 7 may be read once the breaks of row 10 are chosen and started.
    - A scratch tree keeps what a break built. After a break is undone, build again before the
@@ -631,5 +632,12 @@ Notes: <observations that are not on the list>
   of `head`: the runs on `head` ask the network, the breaks do not. A line over 100 columns that a
   diff adds to an older file is the note step 4 makes of it, whatever a brief says. (Pull request
   263.)
+- A diff that makes a build hold something of its commit (its id, a date, a path of its tree) is
+  held against `bincmp.sh`, which builds two commits and wants their objects equal:
+  `sh tools/check/bincmp.sh HEAD TWIN` exits 0 with `bincmp: N objects equal`, for TWIN a second
+  commit of the tree of `head` (`git commit-tree -p HEAD`, kept local: no push and no change of
+  history). Where the diff changes `bincmp.sh` itself, `sh tools/check/bincmp.sh --self-test` is run
+  whole on `head` (21 builds, about 20 minutes) and `sh tools/check/gitenv_test.sh` after it, never
+  both at once. (Pull request 260.)
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.
