@@ -56,6 +56,11 @@ compiler's label text (`G/menues.c:688`, `714`), as on DOS (`RECON: MENUES.C:773
 test saves a game yet. This issue says what the EXE reads when `PN` lies beyond
 `actorscrptr[]` and reproduces it by explicit code that cites the address.
 
+Known since M3-19 was brought to standard (2026-12-27), not looked into: `domovethings` has a block
+the 1.5 source does not have, the `savetemp` copy under FIX_00058 (hunk a022a6ef1ae89691 of
+`G/game.c`, left not allowed). Without it `saveplayer` writes tile data that was never drawn. This
+issue says whether the original has that state and what the port writes there.
+
 ## M6-03 The port loads a DOS savegame
 
 - Kind: fix

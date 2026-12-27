@@ -101,6 +101,11 @@ that corrupts one client's state on purpose sees the message. A scripted hostile
 numbers outside the window, wrong player counts, replayed packets) makes a client leave with a
 message; it never faults and never waits for ever.
 
+Known since M3-19 was brought to standard (2026-12-27): against `RECON: GAME.C`, `getpackets` has 12
+hunks and `faketimerhandler` 6 on `3ce7cdc`, and both are off the list of
+`tools/check/game-sim.txt`. This issue replaces the first and says what becomes of the second, which
+builds the local input.
+
 ## M10-07 Loss, resend and clock sync
 
 - Kind: non-simulation

@@ -1388,7 +1388,7 @@ source. Remove it.
 ## M5-11 Converge the drawing and menu code
 
 - Kind: drawing
-- Depends: M5-09, M5-10, M3-19
+- Depends: M5-09, M5-10, M3-36
 - Traces: unchanged
 - Acceptance: `sh -c 'python3 tools/check/converge.py Game/src/game.c Game/src/menues.c --zero && python3 tools/frame/status.py --check && ctest --test-dir build -L "retail|replay|own" --output-on-failure'`
 - Runs on: data
@@ -1406,6 +1406,33 @@ standard: mode setting is not the engine's (`getvalidvesamodes` sets `vidoption 
 no early return for an unchanged mode, `KEN: ENGINE.C:2080-2081`); `printext256` shows a frame in
 the middle of drawing (`_updateScreenRect`, `E/engine.c:7725`, where `KEN: ENGINE.C:6165-6192`
 has no such call).
+
+Known since M3-19 was brought to standard (2026-12-27), not looked into. Counts are those of
+`converge.py` on `3ce7cdc` with a row that has no list: 351 hunks in 74 units, of which the 26 units
+of `tools/check/game-sim.txt` hold 66.
+
+- `cheats` has 28 hunks. It changes simulation state from the keyboard outside the tic and no demo
+  runs it: this issue says which proof those hunks get, or gives them an issue of their own.
+- The `(file)` unit has 10 hunks, declarations of drawing, network and menu code; `checksync`,
+  `weapon_amounts`, `nonsharedkeys`, `main`, `Startup`, `checkcommandline`, `Logo`, `getnames` and
+  `dobonus` are off the list too. `getpackets` (12) and `faketimerhandler` (6) are M10-06's.
+- The field `fakeplayer` (`G/duke3d.h:487`) is read by `dispVersion` (`G/game.c:1152`) alone and
+  goes with that reader; with it the 920 of the size check after `struct player_struct` changes.
+- `binscreen()`: M3-36 leaves its hunk of `gameexit` not allowed until the original's text screen is
+  drawn. `animatesprites` (`G/game.c:6097-6098`) has the pair of cases `FRAMEEFFECT1` and
+  `FRAMEEFFECT1_13CON` that M8-08 has a note on.
+
+Moved here from M3-19, where M3-18 left it (2026-12-27), not looked into. Line numbers are those of
+`c05ebc6`; M3-18 adds 29 lines to `G/game.c` after line 1888, and the numbers beyond it move by 29.
+Neither `CHECK_XDUKE_REV` nor `_DEBUG_NETWORKING_` is defined in the tree (`git grep`), so the
+compiler does not see the blocks under them: in `getpackets` the `printf` of `G/game.c:457-459` and
+the `case 131` of `722-726`; in `getnames` the blocks that start at `G/game.c:7833`, `7866` and
+`7935`; in `G/duke3d.h:405-407` the field `rev`. M3-18 takes the two such blocks of `G/premap.c`
+out, and with the lines round them the packet 132 that `enterlevel` sent and the only store of
+`ud.mapCRC[myconnectindex]`. What the compiler still sees after it: the `case 132` of `getpackets`
+stores `ud.mapCRC[other]` (`G/game.c:728-730`), and `G/game.c:1155` and `1202` read `ud.mapCRC`.
+`RECON: GAME.C`, `PREMAP.C` and `DUKE3D.H` hold none of the names `mapCRC`, `CHECK_XDUKE_REV`,
+`_DEBUG_NETWORKING_` and `ud.rev` (`grep -c`: 0 in each).
 
 ## M5-12 Start-up palettes and fades
 

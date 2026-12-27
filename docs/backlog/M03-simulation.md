@@ -6072,58 +6072,222 @@ exit 0 once, in 249 seconds, with `Game/src/premap.c: 24 not allowed, 3 allowed`
   directories in the merged tree, but for the self frames under Clang; the 33 changed lines no play
   runs, which rest on the reading against `RECON: PREMAP.C` alone.
 
-## M3-19 Converge the simulation half of game.c
+## M3-19 Converge the tic group of game.c on the 1.5 source
 
 - Kind: fix
 - Depends: M1-16, M3-11, M3-13, M3-18, M3-34
-- Traces: may change: only where a line the tree had altered runs; each is listed with its RECON line
-- Acceptance: `sh -c 'python3 tools/check/converge.py Game/src/game.c --zero && ctest --test-dir build -L "retail|replay|own" --output-on-failure'`
+- Traces: unchanged: of the lines that change only `G/game.c:4236` runs in a corpus play, and it becomes `krand()` where the tree has `TRAND`, which `G/duke3d.h:257` defines as `krand()`; every line of `tests/corpus-status.txt` stays as it is
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py Game/src/game.c | grep -x "Game/src/game.c: 42 not allowed, 20 allowed" && python3 -B tools/check/converge.py --check && python3 -B tools/trace/status.py --check && ctest --test-dir build -L "retail|replay|own|unit|selfframes|exeframe" -j8 --no-tests=error --output-on-failure'`
 - Runs on: data
 
-As M3-14, for the functions of `Game/src/game.c` that `domovethings()` reaches plus demo reading and
-writing: list them in `tools/check/game-sim.txt` (`spawn`, `domovethings`, `moveloop`, `playback`,
-`opendemoread`, `record` and the rest) and add the row `Game/src/game.c build/refs/recon/GAME.C
-tools/check/game-sim.txt` to `tools/check/converge.txt` (M1-16), with its count in
-`tools/check/converge.json`. The drawing and menu functions of the file converge in M5.
+Goal: `Game/src/game.c` becomes a row of `tools/check/converge.txt`, compared on the 26 units of a
+new `tools/check/game-sim.txt`: the functions of the file that `domovethings()` runs or that the
+converged files call, and those that read and write a demo (AGENTS.md section 5). Five hunks of the
+tic group go, 20 go on a new allowlist and 42 stay not allowed, the count
+`tools/check/converge.json` then holds. M3-35 (the demo functions) and M3-36 (`gameexit` and
+`closedemowrite`) lower it to 16 and to 7; each of the seven that stay has an owner ("What stays").
+The drawing and menu functions of the file are M5-11's, where the row loses its list.
 
-A count of `converge.json` whose file is no row of `converge.txt` is M3-34, which comes first.
+This issue is for the author who has read AGENTS.md and this text and nothing else. A drafting agent
+measured on `3ce7cdc` on 2026-12-27 and wrote the change as a commit of its own (`1ca3ea5`, never
+pushed); the coordinator carried that commit onto `0f2b091` and ran the command again ("Measured").
+The files this issue changes have the same bytes on `3ce7cdc`, `0f2b091` and `956e69b`. `G/` is
+`Game/src/`. Line numbers are those of `956e69b`. Pull request 260 (M7-01), if it is merged first,
+moves the lines of `game.c` after 29 and touches no unit of the list: find a line by its text.
 
-Known since M3-11 was brought to standard (2026-12-20), not looked into. A recording whose
-tics are a multiple of 2520 ends with `ud.reccnt` 0, so `closedemowrite` leaves `ud.recstat` 1
-and the count of the file 0 (`RECON: GAME.C:8630-8637`), and `gameexit` calls it a second
-time. The original then closes a stream that is closed; the tree, which sets `frecfilep` to
-NULL after the first close (`G/game.c:8703-8704`), ends with SIGSEGV. What the C library of
-the 1.5 EXE does with a closed stream is in no source: it is read in the EXE before a line
-here changes, and what the port does then is explicit code that cites the address.
-`tools/trace/record.py` refuses such a script until then.
+**What the tree has**, at `956e69b`:
 
-Known since M3-12 was brought to standard (line numbers of `master` with pull request 213
-merged), not looked into:
+- `game.c` is no row of `converge.txt`: `python3 -B tools/check/converge.py Game/src/game.c` prints
+  `converge.py: Game/src/game.c is not a row of tools/check/converge.txt`.
+- With the row and the list and nothing else changed: `Game/src/game.c: 66 not allowed, 0 allowed`
+  (the drafting agent). Without a list the file has 351 hunks in 74 units (the coordinator).
+- `G/game.c:402` `static void adduserquote(char  *daquote)`.
+- `G/game.c:3498` (`EGS`): the message of `gameexit` has sentences the source does not have.
+- `G/game.c:3626` (`spawn`): `char text[512];`, which the three `sprintf` and `gameexit` of lines
+  5204-5205, 5221-5222 and 5253-5254 use in place of `tempbuf`.
+- `G/game.c:4236` (`spawn`): `sp->cstat = 16+(TRAND&12);`.
+- `G/game.c:8910-8915` (`moveloop`): the `while` of `fakedomovethings` in braces, under the `if` of
+  8909.
+- `G/duke3d.h:596` (`sprite_m1`): `spritetype s;`, filled whole by the `memcpy` under it.
 
-- Once M3-31 (M3-18, when this line was written) has removed its last reader, the field
-  `ud.playing_demo_rev` goes here with
-  its store and its two clears (`G/game.c:8545`, `8851`, `8856`, `G/duke3d.h:399`); the line
-  of `G/config.c:256` is M6-05's.
-- The field `fakeplayer` (`G/duke3d.h:497`, `G/game.c:1152`) goes here. That changes the 920
-  of the size check M3-12 puts after `struct player_struct`.
-- A game the port records, traced by a local change of `trace.c` that was never committed,
-  differs from the play of its file at tic 0 in `ps` and `spr`, before M3-12 and after.
+**What the original does**: `RECON: GAME.C:417` `adduserquote(char *daquote)`, implicit int and not
+static; `3217` `gameexit(" Too many sprites spawned.");`; `3956` `sp->cstat = 16+(krand()&12);`;
+`4929`, `4946` and `4978` `sprintf(tempbuf,...)` with `%ld`, each followed by `gameexit(tempbuf);`,
+and no `text`; `8807-8808` `if (numplayers > 1)` and the `while` with its call on one line. None of
+these lines is under an `#if` (the coordinator read each).
 
-Known since the review of pull request 221 (M3-07): `sprite_m1` of `Game/src/duke3d.h`
-declares `spritetype s;` and fills it whole with `memcpy`. AGENTS.md section 8 asks for the
-zero-initialisation first. One line, in this issue, which changes that file.
+**The change**, in this order:
 
-Known since M3-18 was brought to standard (2026-12-27), not looked into. Line numbers are those of
-`c05ebc6`; M3-18 adds 29 lines to `G/game.c` after line 1888, and the numbers beyond it move by 29.
-Neither `CHECK_XDUKE_REV` nor `_DEBUG_NETWORKING_` is defined in the tree (`git grep`), so the
-compiler does not see the blocks under them: in `getpackets` the `printf` of `G/game.c:457-459` and
-the `case 131` of `722-726`; in `getnames` the blocks that start at `G/game.c:7833`, `7866` and
-`7935`; in `G/duke3d.h:405-407` the field `rev`. M3-18 takes the two such blocks of `G/premap.c`
-out, and with the lines round them the packet 132 that `enterlevel` sent and the only store of
-`ud.mapCRC[myconnectindex]`. What the compiler still sees after it: the `case 132` of `getpackets`
-stores `ud.mapCRC[other]` (`G/game.c:728-730`), and `G/game.c:1155` and `1202` read `ud.mapCRC`.
-`RECON: GAME.C`, `PREMAP.C` and `DUKE3D.H` hold none of the names `mapCRC`, `CHECK_XDUKE_REV`,
-`_DEBUG_NETWORKING_` and `ud.rev` (`grep -c`: 0 in each).
+1. The first commit of the branch, alone: `G/duke3d.h:596` becomes `spritetype s = {0};` (AGENTS.md
+   section 8; known since the review of pull request 221). No comment. Its proof is of the
+   rename-only kind: `sh tools/check/bincmp.sh BASE COMMIT`, for BASE the commit the branch starts
+   from and COMMIT this one, exits 0 with a line `bincmp: N objects equal` (the drafting agent, for
+   that line alone on `3ce7cdc`: 383).
+2. `tools/check/converge.txt`: the row
+   `Game/src/game.c     build/refs/recon/GAME.C    tools/check/game-sim.txt`, as the last row.
+3. `tools/check/game-sim.txt`, new, a data file with no SPDX line and no comment: 26 names, one per
+   line, in this order: `EGS`, `FTA`, `LocateTheLocator`, `adduserquote`, `badguy`, `badguypic`,
+   `ceilingglass`, `check_fta_sounds`, `closedemowrite`, `domovethings`, `fakedomovethings`,
+   `fakedomovethingscorrect`, `gameexit`, `inventory`, `lotsofcolourglass`, `lotsofglass`,
+   `moveloop`, `opendemoread`, `opendemowrite`, `playback`, `record`, `sendscore`, `spawn`,
+   `spriteglass`, `vglass`, `wallswitchcheck`.
+4. `G/game.c:402` becomes `int32_t adduserquote(char  *daquote)`. `G/game.c:3498` becomes
+   `        gameexit(" Too many sprites spawned.");`. `G/game.c:3626` goes; lines 5204, 5221 and
+   5253 write `tempbuf` where they wrote `text` and keep the tree's `%d`; lines 5205, 5222 and 5254
+   become `gameexit(tempbuf);`. `G/game.c:4236` becomes
+   `                sp->cstat = 16+(krand()&12);`. `G/game.c:8910-8915` become the one line
+   `        while (fakemovefifoplc < movefifoend[myconnectindex]) fakedomovethings();`. No comment
+   is added.
+5. `tools/check/allowlist/game.c.txt`, new: the 20 lines of the table below, in its order, each the
+   hash `converge.py` prints for the hunk, the reason and the citation with its words.
+6. `tools/check/converge.json`: `"Game/src/game.c": 42`, written by `converge.py --count`; no other
+   count moves.
+7. `tools/check/style-allow.txt`: the two rows of "The braces and the type".
+
+| Unit | Line of the file |
+|---|---|
+| EGS | `ad04f0ea0fa9801d bug EXE 1.5 0x18924: sprite[s_ow].picnum with s_ow -1 reads the end of palette[] (SPRITE_AT, M3-07)` |
+| EGS | `1810c7ebd22343f6 bug EXE 1.5 0x18990, 0x1899c: hittype[-1].floorz and ceilingz read animategoal[51] and [52] (HITTYPE_M1, M3-07)` |
+| spawn | `e65f22bb8d719396 bug EXE 1.5 0x1b148: sprite[-1].statnum of WATERDRIP read through sprite_m1 (M3-07)` |
+| spawn | `5531eebc856c473b bug EXE 1.5 0x1b162: sprite[-1].pal of WATERDRIP read through sprite_m1 (M3-07)` |
+| spawn | `2cdf2bda948d4862 type RECON: GAME.C:4929: %ld of a 32-bit value printed %d` |
+| spawn | `867432b67d42bd62 type RECON: GAME.C:4946: %ld of a 32-bit value printed %d` |
+| spawn | `72321e0cbaefa09b type RECON: GAME.C:4978: %ld of a 32-bit value printed %d` |
+| adduserquote | `53f2638bf8a9aced type RECON: GAME.C:417: the return type the source leaves to implicit int` |
+| lotsofglass | `ccfa6be62f666b24 bug EXE 1.5 0x27148, 0x27165, 0x27172: krand calls of lotsofglass in the EXE's order` |
+| lotsofglass | `255f4a110fb8b7d5 bug EXE 1.5 0x27278, 0x272de, 0x27302, 0x2730f: krand calls of lotsofglass in the EXE's order` |
+| lotsofglass | `0e70261ba2f1c303 bug EXE 1.5 0x27358: closing brace of the block of the krand locals of lotsofglass` |
+| lotsofcolourglass | `44504b4c6863746e bug EXE 1.5 0x2759b, 0x275b2, 0x275bf, 0x275f4: krand calls of lotsofcolourglass in the EXE's order` |
+| lotsofcolourglass | `dfb88269ea4044c6 bug EXE 1.5 0x276bf, 0x27725, 0x27749, 0x27756: krand calls of lotsofcolourglass in the EXE's order` |
+| spriteglass | `620fb2b81c37bde2 bug EXE 1.5 0x27390, 0x27397, 0x273b6, 0x273c3, 0x273e3: krand calls of spriteglass in the EXE's order` |
+| vglass | `4f9240538a8e7eb1 bug EXE 1.5 0x27074, 0x2708e, 0x270a1, 0x270c3: krand calls of vglass in the EXE's order` |
+| vglass | `1637fe9009f916ce bug EXE 1.5 0x270d7: closing brace of the block of the krand locals of vglass` |
+| domovethings | `6039cd64347e0ae8 type RECON: GAME.C:9314-9315: fta_quotes[122] where the source passes &fta_quotes[122], a pointer to the array` |
+| domovethings | `5cff79a57f347a5f type RECON: GAME.C:9320: fta_quotes[122] where the source passes &fta_quotes[122], a pointer to the array` |
+| domovethings | `a9c3f9a9cd4d444d type RECON: GAME.C:9337-9338: fta_quotes[122] where the source passes &fta_quotes[122], a pointer to the array` |
+| domovethings | `2dfd693061938365 type RECON: GAME.C:9343: fta_quotes[122] where the source passes &fta_quotes[122], a pointer to the array` |
+
+The citations of the table. The four lines of `EGS` and of `WATERDRIP` are those of M3-07, which put
+the explicit reads there. The `krand` lines: each address is a call of `krand` (0x76455) before the
+call of `EGS` (0x18850) of its block, read in the 1.5 EXE by the drafting agent; the coordinator
+read `vglass` again (calls at 0x27074, 0x2708e, 0x270a1 and 0x270c3, then `EGS` at 0x270d7), and the
+order is that of the tree's locals. `ceilingglass` has one `krand` to an argument list and no hunk.
+
+**What stays** not allowed after the three issues, seven hunks, each with the owner the coordinator
+gives it:
+
+- `domovethings` 23b44eeb1b5f1827, `script_dump(); trace_tic();`, the project's own trace: none of
+  the five reasons of AGENTS.md section 5 fits it, and a sixth is the owner's to give. Until then
+  the count holds it.
+- `domovethings` a022a6ef1ae89691, the `savetemp` block of FIX_00058: M6-02, which writes the
+  savegame, says whether the original has it.
+- `opendemoread` c858005994efb754 and 8bf73d8fc56280ec, `kread` with a fourth argument the source
+  passes and the tree's prototype refuses: M3-35.
+- `gameexit` d6b5220870cb4bab (the copy of the message) and 8613924157010e65 (`binscreen`): M3-36.
+- `spawn` dc183aea2a05c3f8, `case FRAMEEFFECT1_13CON:`. The 1.5 EXE compares the picnum of `spawn`
+  with 4095 (0x19130) and with 3999 nowhere in its code; the 1.3D EXE with 3999 (0x17f26) and
+  nowhere with 4095 (the drafting agent, by a scan of every `cmp`; `R13: game.c:3232` beside it).
+  The tree has both cases for every version. The case stays: the branch on the version comes after
+  convergence (AGENTS.md section 5), in M8-08.
+
+In this issue the other 35 of the 42 are the hunks M3-35 and M3-36 take.
+
+**The warnings** (AGENTS.md section 6, the exception for a line an issue makes equal to the 1.5
+source text). `Game/src/game.c` has 337 before and 343 after: six `-Wpointer-sign`, `tempbuf` being
+a `uint8_t[2048]` passed to `sprintf` and to `gameexit` at the three places the source has.
+`python3 -B tools/check/baseline.py --check BASE` then prints `Game/src/game.c: warnings 337 -> 343`
+and exits 1: the pull request shows it with its exit status as it is and does not call the check
+passed. The long functions are 123 and 123.
+
+**The braces and the type.** `style.py --check` counts in `game.c` the statements without braces,
+which rise by two (the `if` and the `while` of `RECON: GAME.C:8807-8808`), and the type names
+section 8 does not give, which rise by one (the `int32_t` of `adduserquote`). The lines take the
+source's text, as M3-18 decided for `premap.c`, and two rows of `tools/check/style-allow.txt` allow
+the counts the change has and no more. The row
+`Game/src/game.c brace 838 one-line if of RECON: GAME.C:6986` becomes the first, and the second is
+new, after it:
+
+| Row |
+|---|
+| `Game/src/game.c brace 840 one-line if and while of RECON: GAME.C:6986 and 8808` |
+| `Game/src/game.c type 487 the return type of RECON: GAME.C:417, which the source leaves to implicit int` |
+
+**The proof** (AGENTS.md section 5, a fix toward vanilla). No corpus line diverges before this
+change, so none can match after it: the proof is the `RECON:` line of each changed line of `game.c`,
+which the pull request gives beside the tree's line after the change, and `converge.py`, which
+compares the two texts. For step 1 it is the run of `bincmp.sh`. No trace the port writes changes,
+and `python3 -B tools/trace/status.py --improved BASE`, for BASE the commit the branch starts from,
+exits 1 with `status.py: no line better than in BASE`.
+
+**Measured.** By the drafting agent, 2026-12-27, GCC 16.2.1 and Clang, on `3ce7cdc` and on
+`1ca3ea5`: both compilers build both; the six labels pass, 184 of 184; `status.py --check`,
+`converge.py --check`, `licences.py`, `layers.py` and `tools/frame/status.py --check` exit 0;
+`style.py --check 3ce7cdc` exits 0 with the two rows; `baseline.py --print` gives
+`Game/src/game.c warnings 337` and 343; the acceptance command exits 1 in 3 s on `3ce7cdc` and 0 in
+205 s and in 171 s on `1ca3ea5`, before its breaks and after. `covered.py` on `3ce7cdc`:
+`G/game.c:4236` runs 2407 times in the corpus, and no other line that changes runs.
+
+By the coordinator, 2026-12-27, `LC_ALL=C`, `nice -n 19`, other agents building and playing, on
+`0f2b091` and on `1ca3ea5` carried there (a commit of its own, not pushed): the acceptance command
+exits 1 in 37 s on `0f2b091`, from a tree not yet built, with
+`converge.py: Game/src/game.c is not a row of tools/check/converge.txt`; on the change it exits 0 in
+226 s with `Game/src/game.c: 42 not allowed, 20 allowed`,
+`converge.py: the counts of tools/check/converge.json hold` and `100% tests passed out of 184`. The
+number of tests is the tree's, and other merges move it. On `956e69b` with the change, where M3-34
+has changed `converge.py`, the count line and `converge.py --check` print the same two lines.
+
+**Tested by the acceptance command**, each break alone on `1ca3ea5`, by the drafting agent; each
+makes the command exit 1, at the `grep -x` unless said, and the count line is what `converge.py`
+printed then:
+
+- Each allowlist line is the hunk it names: the first line taken out: `43 not allowed, 19 allowed`.
+- The message of `EGS` is the source's: the line of `3ce7cdc` put back:
+  `43 not allowed, 20 allowed`.
+- `spawn` calls `krand()`: `TRAND&12` put back: `43 not allowed, 20 allowed`. A line neither text
+  has, `16+(krand()&8)`: the same count line.
+- `adduserquote` has the source's line: `static void adduserquote` put back:
+  `43 not allowed, 19 allowed`.
+- The row: taken out of `converge.txt`:
+  `converge.py: Game/src/game.c is not a row of tools/check/converge.txt`.
+- The list holds `spawn`: its name taken off `game-sim.txt`: `41 not allowed, 15 allowed`.
+- The committed count: 43 for 42 in `converge.json`: `converge.py --check` prints
+  `Game/src/game.c: 42 not allowed, committed 43`, exit 1 there.
+
+**Not tested by it.** A name taken off `game-sim.txt` whose unit has no hunk (`badguy`: the count
+stays 42): the list is read in the diff against step 3. The rows of `style-allow.txt` and the line
+of step 1 are no part of the command: `style.py --check BASE` and `bincmp.sh` judge them. The
+`tempbuf` of the three messages and the `while` of `moveloop`: no corpus play runs them, and the
+count line alone sees them. The tests of the command show that the tree plays as before; no test
+tells this change from its base.
+
+**Decided by the coordinator**, 2026-12-27; the owner may overturn each.
+
+- The file is cut in three issues by function group, and the row comes with the first: the count
+  falls 66, 42, 16, 7.
+- `adduserquote` loses `static` and gets `int32_t`, with the words of the precedent of `player.c`
+  (M3-15, `getspritescore`) and of `premap.c` (M3-18, `tloadtile`): section 5 goes before section 8.
+  Its four callers are statements; no value is read.
+- The units off the list: `getpackets` and `faketimerhandler` are M10-06's; every other one,
+  `cheats` and the `(file)` unit among them, is M5-11's, where the row loses its list.
+- The owners of the seven hunks of "What stays".
+- Step 1 rides with this issue as its first commit: a pull request of its own would cost a review
+  for one line.
+
+**Seen while drafting**, the question the first text of this issue left open: a game the port
+records differs at tic 0 from the play of its file in two things. `ps[0].gm` is 4 against 0: the
+recording enters the level with `MODE_GAME`, the play with `MODE_DEMO`, which leaves `gm` as it was
+(`RECON: PREMAP.C:1520-1526`). Five sprites of the effector with lotag 27 have cstat 0 against
+0x8000 and repeats 64 against 0: `spawn` sets them under `if(ud.recstat == 1)`
+(`RECON: GAME.C:4664-4668`, the same text in the tree, no hunk). Both are what the source does when
+it records (the drafting agent, `own/walk` recorded and played by the port with a local change of
+`trace.c`, never committed).
+
+**Not here:** the demo functions (M3-35); `gameexit` and `closedemowrite` (M3-36); every unit off
+the list; the fields `playing_demo_rev`, `fakeplayer`, `mapCRC` and `rev` of `G/duke3d.h`, whose
+readers lie off the list or in M3-35.
+
+**Started on the `master` that first holds this paragraph**, 2026-12-27; its files outside `docs/`
+are those of `956e69b`.
 
 ## M3-20 Engine simulation functions against the 1996-11-12 engine
 
@@ -8913,3 +9077,108 @@ exit 0 in 1 second with the two lines, and `git status` clean after it.
   with no row prints its line and exits 2, not the 1 of the docstring: `counts()` stops there, as on
   the base in every state; the docstring speaks of a tree that has its references. The key of the
   third thing goes anywhere in the file: the review put it last.
+
+## M3-35 Converge the demo functions of game.c
+
+- Kind: fix
+- Depends: M3-19
+- Traces: unchanged: `opendemoread` and `playback` run in every corpus play, and the lines that change there give the source's result with no game directory and `loadfromgrouponly` 0; the other lines are menus, the console and a field nothing reads
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py Game/src/game.c | grep -x "Game/src/game.c: 16 not allowed, 24 allowed" && ! grep -n playing_demo_rev Game/src/game.c && python3 -B tools/check/converge.py --check && python3 -B tools/trace/status.py --check && ctest --test-dir build -L "retail|replay|own|unit|selfframes|exeframe" -j8 --no-tests=error --output-on-failure'`
+- Runs on: data
+
+Cut out of M3-19 on 2026-12-27 and not brought to standard: every number here is the drafting
+agent's, on a commit of its own over M3-19's (`159fe9d`, never pushed, on `3ce7cdc`), and is
+measured again on the `master` that holds M3-19 before an author starts.
+
+Goal: `opendemoread`, `opendemowrite` and `playback` become the text of `RECON: GAME.C:8510-8800`
+built as 1.5 (`8784-8787` is under `#ifdef VOLUMEONE`). The count of `Game/src/game.c` falls from 42
+to 16.
+
+What goes, by the drafting agent's reading: `TCkopen4load(...,0)` for the two `kopen4load` with
+`loadfromgrouponly` (`RECON: GAME.C:8523-8528`); the store and the two clears of
+`ud.playing_demo_rev` (the field of `G/duke3d.h:400` and the line of `G/config.c:256` stay: M6-05);
+the path of a game directory in `opendemowrite` (`getGameDir`, `fullpathdemofilename`); in
+`playback` the test of `ud.multimode_bot`, the calls of `CONSOLE_`, a `printf`, the `BETAVERSION`
+drawn under `if (VOLUMEONE)`, and braces; `playback` gains `short p;` and the `sc_Escape` block of
+`RECON: GAME.C:8742-8750`. `RECON: GAME.C` holds none of `playing_demo_rev`, `getGameDir`,
+`CONSOLE_` and `multimode_bot`.
+
+Four hunks go on the allowlist: `opendemoread` c2ace23a8ed92d05, `bug`, EXE 1.5 0x22e69, 0x22e72,
+0x22e80 (the literal `"demo_.dmo"` written in place, kept in a writable array); `opendemowrite`
+052529a75f75d3c5, `platform` (`fopen` and `fwrite` through `plat_fopen` and `plat_fwrite`,
+`RECON: GAME.C:8583, 8585-8603`); `playback` 8b65a463e59253ee and 14d448076fee056e, `platform`
+(`BUTTON` and `CONTROL_ClearButton` of MACT through `ACTION` and `CONTROL_ClearAction`,
+`RECON: GAME.C:8765, 8767`). The warnings of `game.c` rise from 343 to 344 (`short p;`, unused, as
+in the source); the rows of `tools/check/style-allow.txt` move with the one-line statements the
+source has.
+
+The two `kread` hunks of `opendemoread` (c858005994efb754, 8bf73d8fc56280ec): the source passes a
+fourth argument to a function of three, and the tree's prototype refuses the call. The drafting
+agent read in the 1.5 EXE that the value goes into `ecx` (0x22ff6, 0x23071) and that `kread`
+(0x80616) saves `ecx` and writes it at 0x80653 before it reads it: no effect. Decided by the
+coordinator, the owner may overturn it: when this issue is brought to standard that reading is made
+again, and if it holds the two hunks go on the allowlist as `bug` with those addresses and a comment
+at each call; the count is then 14 and 26.
+
+Breaks the drafting agent ran, each alone: `ud.multimode_bot<2` put back in `playback`, and
+`TCkopen4load(d,0)` put back in `opendemoread`: `17 not allowed, 24 allowed` each. Not tested by the
+command: the `sc_Escape` block (no corpus play presses a key), `opendemowrite` (no corpus play
+records), a file of a game directory.
+
+## M3-36 Converge gameexit and closedemowrite
+
+- Kind: fix
+- Depends: M3-35
+- Traces: unchanged: neither function runs in a corpus play, and the trace ends before `gameexit`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py Game/src/game.c | grep -x "Game/src/game.c: 7 not allowed, 28 allowed" && python3 -B tools/check/converge.py --check && python3 -B tools/trace/status.py --check && ctest --test-dir build -L "retail|replay|own|unit|selfframes|exeframe" -j8 --no-tests=error --output-on-failure'`
+- Runs on: data
+
+Cut out of M3-19 on 2026-12-27 and not brought to standard: every number here is the drafting
+agent's, on a commit of its own over M3-35's (`8c031f1`, never pushed), and is measured again on the
+`master` that holds M3-35 before an author starts.
+
+Goal: `gameexit` as `RECON: GAME.C:2147-2202` built as 1.5 (2169-2170 and 2175-2177 are not
+compiled), and the second close of a recording made explicit. The count of `Game/src/game.c` falls
+from 16 to 7.
+
+The second close, as M3-11 left it (2026-12-20). A recording whose
+tics are a multiple of 2520 ends with `ud.reccnt` 0, so `closedemowrite` leaves `ud.recstat` 1
+and the count of the file 0 (`RECON: GAME.C:8630-8637`), and `gameexit` calls it a second
+time. The original then closes a stream that is closed; the tree, which sets `frecfilep` to
+NULL after the first close (`G/game.c:8703-8704`), ends with SIGSEGV. What the C library of
+the 1.5 EXE does with a closed stream is in no source: it is read in the EXE before a line
+here changes, and what the port does then is explicit code that cites the address.
+`tools/trace/record.py` refuses such a script until then.
+
+Read in the 1.5 EXE by the drafting agent (the C library has no source): `closedemowrite` (0x23440)
+calls `fclose` (0xaa21b) at 0x234bf whatever the count is; `gameexit` (0x16020) calls
+`closedemowrite` at 0x16071 when `ud.recstat` is 1 and `fclose` of `frecfilep` at 0x16082 when it is
+2. `fclose` walks its list of open streams (the pointer at 0x327844); for a stream that is not in
+it, it returns -1 (0xaa224-0xaa22f) and writes and frees nothing. So the second close of a closed
+stream changes nothing, and `gameexit` goes on to its end. Not read: whether a later `fopen` could
+get the freed node; none runs on the way out.
+
+The change the drafting agent made: in `closedemowrite` and in the `ud.recstat == 2` branch of
+`gameexit`, the close under `if (frecfilep != NULL)` with a comment that cites those addresses, and
+`frecfilep = NULL;` after it; `gameexit` otherwise as the source: the tree's FIX_00089 (the test
+before `dobonus`), FIX_00028 (`setgamemode` after it), FIX_00029 (`ud.showcinematics`) and the
+`true` in place of `playonten == 0` go. Four hunks go on the allowlist: `closedemowrite`
+46c335341695e630 `platform` (`RECON: GAME.C:8634-8635`) and 5faee7945d24da18 `bug` (EXE 1.5 0x234bf,
+0xaa21b-0xaa22f); `gameexit` 0e93d7784bca41d4 `bug` (EXE 1.5 0x16082, 0xaa21b-0xaa22f) and
+9582eb3f1d0c0bf2 `platform` (`unlink` through `plat_unlink`, `exit` through `Error`,
+`RECON: GAME.C:2200, 2202`). The warnings of `game.c` rise from 344 to 345 and the long functions
+fall from 123 to 122.
+
+Two hunks of `gameexit` stay. d6b5220870cb4bab: the tree copies the message, where the EXE writes a
+zero into the caller's string (0x1611f), and the callers pass literals. Decided by the coordinator,
+the owner may overturn it: when this issue is brought to standard that address is read again, and if
+it holds the hunk goes on the allowlist as `bug`, with a comment at the copy that cites it; the
+count is then 6 and 29. 8613924157010e65: `binscreen()`, which reads a file of the game into the
+text screen (0xb8000, EXE 1.5 0x15ef0); the host has none, and the hunk waits for the issue of M5
+that draws the original's text screen.
+
+Breaks the drafting agent ran, each alone: the allowlist line 5faee7945d24da18 taken out:
+`8 not allowed, 27 allowed`; FIX_00029 put back: `8 not allowed, 28 allowed`. Not tested by the
+command: all of `gameexit` and `closedemowrite`, which no play reaches. A recording of 2520 tics
+made by the port and played by the EXE (M3-23's way) would show the second close, and
+`tools/trace/record.py` can then stop refusing such a script: a test of its own.
