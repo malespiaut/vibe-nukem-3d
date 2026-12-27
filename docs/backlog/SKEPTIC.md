@@ -565,6 +565,16 @@ Notes: <observations that are not on the list>
   named in the verdict with its commit. A docstring's "removed on every way out" is held
   for a tool that ends by itself; a signal the tool does not handle is a note. (Pull request
   243.)
+- A resumed round on an answer that changes comments and docstrings alone: the skeptic shows that it
+  is one (each C file the same bytes with comments out, `gcc -fpreprocessed -dD -E -P` and `cmp`;
+  each Python file the same syntax tree with docstrings out) and says which compiled bytes differ
+  all the same (the line numbers assertions print). Then step 4 of the first round stands: the other
+  build directories and the kept traces are not run again, and the verdict says so under "What
+  stands". Steps 3 and 7 are run on the new head. An answer that changes one token of code is not
+  such an answer. A skeptic that rejects keeps its notes and its logs, and in the notes the sha256
+  list of the base's traces: the traces are deleted, and a resumed round holds row 3 against that
+  list. The break by hand from a clean tree is made once in a resumed round, for one file the answer
+  changes. (Pull request 243, second round.)
 - The rules do not change under a running skeptic: it reads them at the commit it was given.
   One case did happen: the coordinator found a sentence of the issue false while the review
   ran, corrected it and sent the skeptic the new rules commit with the sentence. The skeptic

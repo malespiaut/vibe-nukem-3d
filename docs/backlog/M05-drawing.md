@@ -969,9 +969,11 @@ docstrings of `listed`, `exe_lines` and `difference` (`tools/frame/port.py`), of
 `test_frame_keys`, the comment over `FRAME_CFG_FILE`, and the one in `play` of
 `tools/frame/port.py` on TERM.
 
-Not tested: no test reads a comment. The new lines move the line numbers the assertions of
-`Platform/src/plat_clock.c` and `Game/src/trace.c` print, so the compiled code is not the
-same bytes; the command is run again, twice, on the new head.
+Not tested: no test reads a comment. The new lines move the line numbers the two assertions of
+`Platform/src/plat_clock.c` print (lines 36 and 71 became 37 and 72), so its compiled code is not
+the same bytes; the command is run again, twice, on the new head. (Corrected after the second
+review: this sentence named `Game/src/trace.c` too, which has `_Static_assert` alone and compiles to
+the same bytes on both heads.)
 
 The head `3a55536` merges without conflict into `master` at `582a770`, which has pull
 requests 241, 242 and 244 since the base of the review, and the command passes in that merge
@@ -996,6 +998,15 @@ Notes of that review that stay notes, for the issue that next changes the line:
 - `RECON: GAME.C:3183` names the `if`; the store that settles `visibility` is line 3188.
 - `exe_lines` returns every line of the EXE's file; a NAME of `tests/frames.txt` without a
   file `tests/frames/NAME.txt` would end in a traceback. The tree has no such NAME.
+- `tools/frame/status.py NAME` with a wrong argument prints its usage lines as `port.py: ...`: the
+  parser is `tools/frame/port.py`'s.
+- The list of functions this text gives for `tools/frame/port.py` leaves out `usage_error` and
+  `Parser`, which the file has.
+- `tools/trace/port.py` copies the configuration as text, not as bytes; the two configuration files
+  of the tree come out with the same bytes.
+- `Platform/src/plat_clock.h:12`, a line the change does not touch: "Samples give 0 until the next
+  start." With `DN3D_UNTIMED=1` a sample after `plat_clock_stop` gives 4, on the base too (the
+  second review, a probe linked with `build/libplat.a`).
 
 **How a later issue changes a line of `tests/frame-status.txt`**: it makes a frame equal, then
 `python3 -B tools/frame/status.py --write --exe build/duke3d` plays the three demos (about 40
@@ -1020,6 +1031,34 @@ two, run again):
 A pull request that claims a frame shows the `--improved` output with its exit status, the
 changed lines of the file, the traces unchanged, and `status.py NAME` exit 0 for each demo it
 touches (the file and the play agree).
+
+**Seen by its second review** (pull request 243 on the head `6d97e16`, accepted and merged as
+`ccf65f0`), 2026-12-27: nothing against the change. The command by the coordinator on `master` at
+`ccf65f0`: exit 0 once, in 255 seconds, with `100% tests passed out of` 2, 2, 3, 177 and 3;
+`git status` clean and `TMPDIR` empty after it.
+
+- The answer changed comments and docstrings alone, in the eight files of "After the first review":
+  the five C files are the same bytes on both heads with comments out, the three Python files the
+  same syntax tree with docstrings out. Each of the 20 lines of the table stands in its file word
+  for word.
+- The six sentences, each held against a run: a probe linked with `build/libplat.a` and a host clock
+  that counts its reads (with `DN3D_UNTIMED=1`, `DN3D_FRAME` and `DN3D_FRAME_TICS=0` a sample gives
+  4, then 0 while the frame is held, 4 after its second redraw, and the host clock is read 0 times;
+  without `DN3D_UNTIMED` 0 before a start, 120 after one second, 0 while held, 120 after, 0 after a
+  stop); `play` of `tools/frame/status.py` with `port.play` replaced, its three cases; the one place
+  that passes `frame_tics=`; the order of the two calls in `trace_tic`; the names under the comment
+  of `tests/unit/test_trace.c`.
+- Run by the review on `6d97e16`: the command twice (327 and 271 seconds) and in the merge with
+  `master` (329 seconds), each exit 0 with 2, 2, 3, 177 and 3; the 127 traces the port writes, the
+  same sha256 list as the base's; `build-clang` 177 of 177 and `exeframe` 3 of 3, `selfframes`
+  stopping at frame 163 of `1.5/demo1` as on the base (M5-03); `build-uchar` 177 of 177, 3 of 3 and
+  3 of 3; `build-mingw` under Wine 168 of 168 and 3 of 3. Four breaks made again, one for each file
+  a break of round one changed and the answer changes (`Game/src/trace.c`,
+  `Platform/src/plat_clock.c`, `tools/trace/port.py`, `tools/frame/status.py`): none survives. The
+  six runs of "How a later issue changes a line", again: exits 1, 0, 1, 1, 2, 1.
+- Not checked by the review: the real-port runs for the two module docstrings of `tools/frame/`, the
+  tic-list probe and `status.py --write` were not made again, the code being the same; the frames of
+  `1.5/demo1` after frame 163 with Clang; the EXE and its emulator; the lines of 1.4 and 1.3D.
 
 ## M5-03 Weapon and mask lines of player.c as the source
 
