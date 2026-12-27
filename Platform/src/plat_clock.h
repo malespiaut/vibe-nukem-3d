@@ -11,8 +11,9 @@
 void plat_clock_start(i32 rate);
 // Samples give 0 until the next start.
 void plat_clock_stop(void);
-// The whole units since the start, less those that earlier samples gave. 0 before a start.
-// With DN3D_UNTIMED=1 in the environment: 4, started or not, and no read of the host.
+// 0 while a frame is held (plat_frame_holding of plat_frame.h). Else, with DN3D_UNTIMED=1 in the
+// environment: 4, started or not, and no read of the host. Else the whole units since the start,
+// less those that earlier samples gave, and 0 before a start.
 i32 plat_clock_sample(void);
 // The host's clock in milliseconds.
 u32 plat_clock_ms(void);

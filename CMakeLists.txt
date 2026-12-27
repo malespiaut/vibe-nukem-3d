@@ -116,6 +116,9 @@ set_target_properties(test_plat_frame PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTION
 target_link_libraries(test_plat_frame PRIVATE plat)
 add_test(NAME plat_frame COMMAND test_plat_frame ${CMAKE_BINARY_DIR}/plat_frame.txt)
 set_tests_properties(plat_frame PROPERTIES LABELS unit)
+add_test(NAME plat_frame_held COMMAND test_plat_frame ${CMAKE_BINARY_DIR}/plat_frame_held.txt held)
+add_test(NAME plat_frame_off COMMAND test_plat_frame ${CMAKE_BINARY_DIR}/plat_frame_off.txt off)
+set_tests_properties(plat_frame_held plat_frame_off PROPERTIES LABELS unit)
 
 # DN3D_INPUT: a file of records the test makes, then no variable.
 add_executable(test_plat_script tests/unit/test_plat_script.c)
@@ -305,6 +308,9 @@ add_test(NAME frame_tools COMMAND python3 -m unittest discover -s tools/frame -p
          WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 add_test(NAME shareware_tools COMMAND python3 -m unittest discover -s tools/shareware -p test_*.py
          WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+add_test(NAME frame_status COMMAND python3 tools/frame/status.py --check
+         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+set_tests_properties(frame_status PROPERTIES LABELS unit)
 set_tests_properties(regen_test trace_tools oracle_tools frame_tools shareware_tools
                      PROPERTIES LABELS unit)
 
@@ -339,6 +345,14 @@ foreach(LINE IN LISTS CORPUS)
              COMMAND python3 tools/trace/port.py ${NAME} --exe ${DUKE3D_EXE}
              WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
     set_tests_properties(trace_${NAME} PROPERTIES LABELS retail)
+    # The port's frames of tests/frames.txt against the lines of the EXE, tests/frames/NAME.txt,
+    # as tests/frame-status.txt says. Only a line with a file in tests/frames/ gets the test.
+    if(EXISTS ${CMAKE_SOURCE_DIR}/tests/frames/${NAME}.txt)
+        add_test(NAME exeframe_${NAME}
+                 COMMAND python3 tools/frame/status.py ${NAME} --exe ${DUKE3D_EXE}
+                 WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+        set_tests_properties(exeframe_${NAME} PROPERTIES LABELS exeframe)
+    endif()
     # The port's frames against its own, tests/selfframes/NAME.txt. Not in a cross build: the file
     # holds what a host build draws, and the rand() of another C library gives other numbers
     # (M5-02).

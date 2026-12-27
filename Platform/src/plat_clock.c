@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include <plat_clock.h>
+#include <plat_frame.h>
 #include <plat_types.h>
 
 enum { NS_PER_MS = 1000000 };
@@ -20,7 +21,8 @@ static u64 clock_start_ns;
 static u64 clock_last_ns;
 static u64 clock_given;
 
-// DN3D_UNTIMED=1: each sample gives one tic and reads no host clock. Any other value is as none.
+// DN3D_UNTIMED=1: each sample gives one tic, or none while a frame is held, and reads no host
+// clock. Any other value is as none.
 static b32 untimed(void)
 {
     const char *value = getenv("DN3D_UNTIMED");
@@ -49,6 +51,10 @@ void plat_clock_stop(void)
 
 i32 plat_clock_sample(void)
 {
+    // A frame is held: no tic is due until it is written.
+    if (plat_frame_holding()) {
+        return 0;
+    }
     if (untimed()) {
         return UNTIMED_TIC_CLOCK;
     }

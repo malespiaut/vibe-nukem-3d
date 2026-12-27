@@ -176,7 +176,7 @@ def record(exe, install, fields, runs, tmp):
         return None
     env = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy",
                DN3D_INPUT=os.path.join(tmp, INPUT_FILE), DN3D_UNTIMED="1")
-    for name in ("DN3D_TRACE", "DN3D_TRACE_TICS", "DN3D_FRAME"):
+    for name in ("DN3D_TRACE", "DN3D_TRACE_TICS", "DN3D_FRAME", "DN3D_FRAME_TICS"):
         env.pop(name, None)
     args = ["/v%d" % (fields.get("volume", 0) + 1), "/l%d" % (fields.get("level", 0) + 1),
             "/s%d" % fields.get("skill", 0), "/r"]
