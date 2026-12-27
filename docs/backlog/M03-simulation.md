@@ -9411,55 +9411,197 @@ exit 0 in 1 second with the two lines, and `git status` clean after it.
 
 - Kind: fix
 - Depends: M3-19
-- Traces: unchanged: `opendemoread` and `playback` run in every corpus play, and the lines that change there give the source's result with no game directory and `loadfromgrouponly` 0; the other lines are menus, the console and a field nothing reads
-- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py Game/src/game.c | grep -x "Game/src/game.c: 16 not allowed, 24 allowed" && ! grep -n playing_demo_rev Game/src/game.c && python3 -B tools/check/converge.py --check && python3 -B tools/trace/status.py --check && ctest --test-dir build -L "retail|replay|own|unit|selfframes|exeframe" -j8 --no-tests=error --output-on-failure'`
+- Traces: unchanged: `opendemoread` and `playback` run in every corpus play, and the lines that change there give the source's result where the game's CON files are files of the directory (`loadfromgrouponly` 0), as in every play of `tools/trace/port.py`; the other lines are menus, the console and a field nothing reads
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py Game/src/game.c | grep -x "Game/src/game.c: 14 not allowed, 26 allowed" && python3 -B tools/check/converge.py --check && python3 -B tools/trace/status.py --check && ctest --test-dir build -L "retail|replay|own|unit|selfframes|exeframe" -j8 --no-tests=error --output-on-failure'`
 - Runs on: data
 
-Cut out of M3-19 on 2026-12-27 and not brought to standard: every number here is the drafting
-agent's, on a commit of its own over M3-19's (`159fe9d`, never pushed, on `3ce7cdc`), and is
-measured again on the `master` that holds M3-19 before an author starts.
+Goal: `opendemoread`, `opendemowrite` and `playback` become the text of `RECON: GAME.C:8510-8566`,
+`8569-8607` and `8646-8801` built as 1.5, but for the six hunks the allowlist names. Of the 42 hunks
+of `Game/src/game.c` that are not allowed, 28 are in these three functions: 22 go with nothing in
+their place, one becomes an allowed hunk with a new hash, and five are allowed with the hash they
+have. 14 stay, none of them in the three functions.
 
-Goal: `opendemoread`, `opendemowrite` and `playback` become the text of `RECON: GAME.C:8510-8800`
-built as 1.5 (`8784-8787` is under `#ifdef VOLUMEONE`). The count of `Game/src/game.c` falls from 42
-to 16.
+**What the tree has**, at `99619f9`: `python3 -B tools/check/converge.py Game/src/game.c` prints
+`Game/src/game.c: 42 not allowed, 20 allowed`. The 28 hunks, by the hash the tool prints for each (a
+hash that stands twice is one text at two places), with the lines of `G/game.c` at `99619f9` and the
+lines of the source, each read there by the coordinator:
 
-What goes, by the drafting agent's reading: `TCkopen4load(...,0)` for the two `kopen4load` with
-`loadfromgrouponly` (`RECON: GAME.C:8523-8528`); the store and the two clears of
-`ud.playing_demo_rev` (the field of `G/duke3d.h:400` and the line of `G/config.c:256` stay: M6-05);
-the path of a game directory in `opendemowrite` (`getGameDir`, `fullpathdemofilename`); in
-`playback` the test of `ud.multimode_bot`, the calls of `CONSOLE_`, a `printf`, the `BETAVERSION`
-drawn under `if (VOLUMEONE)`, and braces; `playback` gains `short p;` and the `sc_Escape` block of
-`RECON: GAME.C:8742-8750`. `RECON: GAME.C` holds none of `playing_demo_rev`, `getGameDir`,
-`CONSOLE_` and `multimode_bot`.
+| Hash | Unit | `G/game.c` | The tree has | Outcome | `RECON: GAME.C` |
+|---|---|---|---|---|---|
+| c2ace23a8ed92d05 | `opendemoread` | 8550 | `char  d[] = "demo_.dmo";` for the source's pointer to a literal it writes into | stays, `bug` | 8512, 8517, 8519 |
+| efe0381a4f2caf2d | `opendemoread` | 8563-8566 | `TCkopen4load(firstdemofile,0)`, in braces | goes | 8525 |
+| 1194ba62bc85c506 | `opendemoread` | 8569-8575 | `TCkopen4load(d,0)`, in braces, and an empty line | goes | 8527-8528 |
+| 30a293f10b4e0e08 | `opendemoread` | 8584-8585 | `ud.playing_demo_rev = ver;` and an empty line | goes | none: between 8536 and 8537 |
+| c858005994efb754 | `opendemoread` | 8596 | `kread` of `ud.user_name` with three arguments | stays, `bug`, a comment above it | 8548 |
+| 8bf73d8fc56280ec | `opendemoread` | 8605-8606 | `kread` of `aim_mode` with three arguments | stays, `bug`, a comment above the call | 8558-8559 |
+| c7be1e7a4e8a28ba | `opendemowrite` | 8619 | `char  d[] = "demo1.dmo";` | goes | 8571 |
+| 3dea7c829e628fd9 | `opendemowrite` | 8623 | `char  fullpathdemofilename[16];` | goes | none |
+| 36bd200bb5421beb | `opendemowrite` | 8629-8642 | the path of a game directory (`getGameDir`), three comment lines, `plat_fopen` of that path compared with `NULL` | becomes 052529a75f75d3c5, `platform` | 8583, 8585-8603 |
+| 2393295bc873e68f | `playback` | after 8714 | no `short p;` | goes: the line comes | 8649 |
+| 888386b275273399 | `playback` | 8717-8720 | braces of `if( ready2send )` | goes | 8652 |
+| df98582d8183d8d0 | `playback` | 8738 | `&& ud.multimode_bot<2` | goes | 8665 |
+| 630704d2d22569ad, 233a6e9192280268 | `playback` | 8751-8756 | `CONSOLE_HandleInput();`, `menus();` under `if( !CONSOLE_IsActive())`, `CONSOLE_Render();` | goes | 8676 |
+| b783be8b4f2e451a | `playback` | 8759-8762 | braces of the `for` of `palto` | goes | 8679 |
+| 5c7312c2731a6e93 | `playback` | 8770-8773 | braces of `if(which_demo == 10)` | goes | 8686 |
+| 3d50180f183d2411, f3fbf6bbdf39d96d | `playback` | 8819-8822 | `nonsharedkeys();` under `if( !CONSOLE_IsActive() )` | goes | 8729 |
+| 5a8080e8d926cf33 | `playback` | 8833-8836 | a `printf` and braces at `goto RECHECK;`, and no block of `sc_Escape` after it | goes: the block comes | 8739-8750 |
+| 630704d2d22569ad, 233a6e9192280268 | `playback` | 8846-8851 | the three console lines again | goes | 8760 |
+| 3d50180f183d2411, f3fbf6bbdf39d96d | `playback` | 8855-8867 | `if( !CONSOLE_IsActive() )` and its braces around `CONTROL_GetInput` and the `if` under it, and an empty line | goes | 8764-8772 |
+| 8b65a463e59253ee | `playback` | 8858 | `ACTION(gamefunc_SendMessage)` for `BUTTON` | stays, `platform` | 8765 |
+| 14d448076fee056e | `playback` | 8861 | `CONTROL_ClearAction` for `CONTROL_ClearButton` | stays, `platform` | 8768 |
+| 122c8e828c1e39cc | `playback` | 8879-8883 | `BETAVERSION` drawn under `if (VOLUMEONE)`, an empty line, `getpackets();` after two tabs | goes | 8784-8788 |
+| c42550dced746729 | `playback` | 8890 | `ud.playing_demo_rev = 0;` | goes | none: between 8794 and 8795 |
+| 95148238bf8d7843 | `playback` | 8895-8899 | `ud.playing_demo_rev = 0;` and braces of the last `if` | goes | 8798-8799 |
 
-Four hunks go on the allowlist: `opendemoread` c2ace23a8ed92d05, `bug`, EXE 1.5 0x22e69, 0x22e72,
-0x22e80 (the literal `"demo_.dmo"` written in place, kept in a writable array); `opendemowrite`
-052529a75f75d3c5, `platform` (`fopen` and `fwrite` through `plat_fopen` and `plat_fwrite`,
-`RECON: GAME.C:8583, 8585-8603`); `playback` 8b65a463e59253ee and 14d448076fee056e, `platform`
-(`BUTTON` and `CONTROL_ClearButton` of MACT through `ACTION` and `CONTROL_ClearAction`,
-`RECON: GAME.C:8765, 8767`). The warnings of `game.c` rise from 343 to 344 (`short p;`, unused, as
-in the source); the rows of `tools/check/style-allow.txt` move with the one-line statements the
-source has.
+`RECON: GAME.C:8580-8584` is an `#if` on the version: the 1.5 build compiles 8583. `8784-8787` lies
+under `#ifdef VOLUMEONE`, which the 1.5 build does not compile (`RECON: DUKE3D.H:45`), and
+`VOLUMEONE` is the macro `(0)` of `G/duke3d.h:97` since M3-10: the test is dead, and it goes as the
+tests of `VOLUMEONE` of the files converged before went (M3-14, M3-15). `RECON: GAME.C` holds none
+of `playing_demo_rev`, `getGameDir`, `TCkopen4load`, `CONSOLE_` and `multimode_bot`.
+`ud.playing_demo_rev` has no reader: the field of `G/duke3d.h:400` and the line of `G/config.c:256`
+stay (M6-05).
 
-The two `kread` hunks of `opendemoread` (c858005994efb754, 8bf73d8fc56280ec): the source passes a
-fourth argument to a function of three, and the tree's prototype refuses the call. The drafting
-agent read in the 1.5 EXE that the value goes into `ecx` (0x22ff6, 0x23071) and that `kread`
-(0x80616) saves `ecx` and writes it at 0x80653 before it reads it: no effect. Decided by the
-coordinator, the owner may overturn it: when this issue is brought to standard that reading is made
-again, and if it holds the two hunks go on the allowlist as `bug` with those addresses and a comment
-at each call; the count is then 14 and 26.
+**The change.** `Game/src/game.c`, `tools/check/allowlist/game.c.txt`, `tools/check/converge.json`
+and `tools/check/style-allow.txt`. No other file.
 
-Breaks the drafting agent ran, each alone: `ud.multimode_bot<2` put back in `playback`, and
-`TCkopen4load(d,0)` put back in `opendemoread`: `17 not allowed, 24 allowed` each. Not tested by the
-command: the `sc_Escape` block (no corpus play presses a key), `opendemowrite` (no corpus play
-records), a file of a game directory.
+1. `Game/src/game.c`: each row of the table that says "goes" becomes the source's lines, token for
+   token, with the tree's spelling of types (`uint8_t`, `int32_t`) and in the indentation of the
+   source's line. The lines that come, as the tree has them after the change:
+   `         if ((recfilep = kopen4load(firstdemofile,loadfromgrouponly)) == -1) return(0);` in the
+   braces of the `if` above it; `     else` and
+   `         if ((recfilep = kopen4load(d,loadfromgrouponly)) == -1) return(0);`;
+   `    char  *d = "demo1.dmo";`;
+   `    if ((frecfilep = plat_fopen(d,"wb")) == (FILE *)NULL) return;`; `    short p;` after the
+   line of `int32_t i,j,k,l,t;`; `    if( ready2send ) return 0;`;
+   `    if(numplayers < 2) foundemo = opendemoread(which_demo);`; `        menus();` twice, the
+   second indented 12; `        for(t=63;t>0;t-=7) palto(0,0,0,t);`;
+   `        if(which_demo == 10) which_demo = 1;`; `            nonsharedkeys();`;
+   `            goto RECHECK;` under its `if`, an empty line and the nine lines of
+   `RECON: GAME.C:8742-8750` with an empty line after them; `CONTROL_GetInput( &noshareinfo );` and
+   the `if` of `ACTION` with its block, one level to the left; `        getpackets();`;
+   `    if(ps[myconnectindex].gm&MODE_MENU) goto RECHECK;`. Nothing else of the file: no rename, no
+   reformatting of a line the table does not name.
+2. Two comments, word for word, each on the line above its call and indented as it: above the
+   `kread` of `ud.user_name`,
+   `// EXE 1.5 0x22ff6: the source's fourth argument, 1, goes into ecx; kread never reads it.`;
+   above the `kread` of `aim_mode`, under its `for`,
+   `// EXE 1.5 0x23071: the source's fourth argument, 1, goes into ecx; kread never reads it.`. The
+   two calls keep three arguments. No other comment.
+3. `tools/check/allowlist/game.c.txt`: six lines after its 20, in this order:
+
+   | Line of `tools/check/allowlist/game.c.txt`, word for word |
+   |---|
+   | `052529a75f75d3c5 platform RECON: GAME.C:8583, 8585-8603: fopen and fwrite of opendemowrite through plat_fopen and plat_fwrite` |
+   | `8b65a463e59253ee platform RECON: GAME.C:8765: BUTTON of MACT read through ACTION of G/control.c` |
+   | `14d448076fee056e platform RECON: GAME.C:8768: CONTROL_ClearButton of MACT through CONTROL_ClearAction` |
+   | `c2ace23a8ed92d05 bug EXE 1.5 0x22e69, 0x22e72, 0x22e80: the literal "demo_.dmo" written in place, kept in a writable array` |
+   | `c858005994efb754 bug EXE 1.5 0x22ff6, 0x80616, 0x80653, 0xab870: the source's fourth argument of kread goes into ecx, which kread saves and writes before it reads it` |
+   | `8bf73d8fc56280ec bug EXE 1.5 0x23071, 0x80616, 0x80653, 0xab870: the source's fourth argument of kread goes into ecx, which kread saves and writes before it reads it` |
+
+4. `tools/check/converge.json`: what `python3 -B tools/check/converge.py --count` writes:
+   `"Game/src/game.c": 14`, the other six as they are.
+5. `tools/check/style-allow.txt`: the two rows of `Game/src/game.c` become the two below, word for
+   word. Seven one-line statements come and the two of the `VOLUMEONE` lines go: 840 and 5.
+
+   | Row of `tools/check/style-allow.txt`, word for word |
+   |---|
+   | `Game/src/game.c brace 845 one-line if, for and while of RECON: GAME.C:6986, 8525, 8528, 8652, 8679, 8686, 8740, 8799 and 8808` |
+   | `Game/src/game.c type 488 the return type of RECON: GAME.C:417, which the source leaves to implicit int, and the local short p; of RECON: GAME.C:8649` |
+
+**The two `kread` calls**, read in the 1.5 EXE by the coordinator on 2026-12-27 (`dis` of
+`tools/tracespike/ledis.py`), since the result lies in the compiled calls and no source shows it.
+`RECON: GAME.C:8548` and `8559` pass four arguments to `kread`, which `KEN: CACHE1D.C` declares with
+three; the tree's prototype refuses such a call. `opendemoread` is at 0x22e60. The value 1 is loaded
+into `ecx` at 0x22ff6: the instruction stands before the call of 0x22ffb, which reads the 4 bytes of
+`ud.playerai` (`edx` 0x189cdb, `ebx` 4), and the read of `ud.user_name` is the next call, 0x2300f
+(`edx` 0x189408, `ebx` 0x200), which `ecx` reaches unchanged. In the loop the value is loaded at
+0x23071, copied into `ebx` at 0x2307d as the length, and the call is 0x2308d. `kread` (0x80616)
+pushes `ecx` at its entry and pops it at 0x80719. For a file of a group it writes `ecx` at 0x80653
+before any read of it; for a file of the directory it calls `read` (0xab866) at 0x80649, which
+pushes `ecx` and writes it at 0xab870. So the fourth argument changes nothing, and the tree's call
+of three is the explicit form of it: reason `bug`. The pull request shows the disassembly of
+0x22fe7-0x2300f, 0x23071-0x2308d, 0x80616-0x80653, 0x80711-0x8071a and 0xab866-0xab870, and no more
+of the EXE.
+
+**The literal of `opendemoread`**, read the same way: 0x22e69 loads the address of the literal
+(0xd0ea4), 0x22e72 and 0x22e80 write its fifth byte (0xd0ea8) in place. Every call writes that byte
+before it uses the name, so an array of the function gives the same name: reason `bug`, and the pull
+request shows 0x22e60-0x22e86.
+
+**The warnings** (AGENTS.md section 6, the exception for a line an issue makes equal to the 1.5
+source text). `Game/src/game.c` has 343 before and 344 after: `short p;` is unused, as in the
+source. `python3 -B tools/check/baseline.py --check BASE` then prints
+`Game/src/game.c: warnings 343 -> 344` and exits 1: the pull request shows it with its exit status
+as it is and does not call the check passed. The long functions are 123 and 123.
+
+**The proof** (AGENTS.md section 5, a fix toward vanilla). No corpus line diverges before this
+change, so none can match after it: the proof is the `RECON:` line of each changed line of `game.c`,
+which the pull request gives beside the tree's line after the change, the disassembly named above
+for the three `bug` lines, and `converge.py`, which compares the two texts. No trace the port writes
+changes, and `python3 -B tools/trace/status.py --improved BASE`, for BASE the commit the branch
+starts from, exits 1 with `status.py: no line better than in BASE`. The pull request names the
+changed lines no corpus play runs (`python3 -B tools/check/covered.py BASE HEAD`).
+
+**Measured by the coordinator**, 2026-12-27, `LC_ALL=C`, `nice -n 19`, other agents building and
+playing, on `99619f9` and on a trial of this text (the drafting agent's commit `159fe9d` carried
+there, with the two comments and the two `kread` lines of the allowlist; commits of its own, never
+pushed). The acceptance command exits 1 in 2 s on `99619f9`, at its `grep -x`: the count line there
+is `Game/src/game.c: 42 not allowed, 20 allowed`. On the trial it exits 0 in 256 s with
+`Game/src/game.c: 14 not allowed, 26 allowed`,
+`converge.py: the counts of tools/check/converge.json hold` and `100% tests passed out of 184`; the
+number of tests is the tree's, and other merges move it. `style.py --check 99619f9` exits 0 with the
+two rows; `licences.py` and `layers.py` exit 0; `TMPDIR` empty and the tree clean after it.
+
+**Tested by the acceptance command**, each break alone on the trial, by the coordinator; each makes
+the command exit 1, at the `grep -x` unless said, and the count line is what `converge.py` printed
+then:
+
+- Each allowlist line is the hunk it names: the line of 052529a75f75d3c5 taken out:
+  `15 not allowed, 25 allowed`.
+- `playback` asks `numplayers` alone: `&& ud.multimode_bot<2` put back:
+  `15 not allowed, 26 allowed`.
+- `opendemoread` opens as the source: `TCkopen4load(d,0)` put back for
+  `kopen4load(d,loadfromgrouponly)`: `15 not allowed, 26 allowed`.
+- No store of the demo's version: `ud.playing_demo_rev = ver;` put back:
+  `15 not allowed, 26 allowed`.
+- The block of `sc_Escape`: its ten lines taken out: `15 not allowed, 26 allowed`.
+- The committed count: 15 for 14 in `converge.json`: `converge.py --check` prints the line and exits
+  1 there: `Game/src/game.c: 14 not allowed, committed 15`.
+
+**Not tested by it.** The two comments, the words of the six allowlist lines and the rows of
+`style-allow.txt` (`style.py --check BASE` judges the rows): read in the diff. The block of
+`sc_Escape`, the `menus()` of `playback` and `opendemowrite`: no corpus play presses a key or
+records through a path of a game directory, and the count line alone sees them. A directory whose
+CON files are in the group alone: `loadfromgrouponly` is then 1 and a demo is read from the group
+only, as the source does; no test has such a directory. The tests of the command show that the tree
+plays as before; no test tells this change from its base.
+
+**Decided by the coordinator**, 2026-12-27; the owner may overturn each.
+
+- The two `kread` hunks go on the allowlist as `bug`, since the reading above agrees with the
+  drafting agent's: the count is 14 and 26, not the 16 and 24 of the first text.
+- The first text's command also asked that `game.c` hold no `playing_demo_rev`: taken out. The three
+  lines are in compared units, and the count line sees each.
+- The console calls of `playback` go with this issue; the console itself is M5-11's. The test of
+  `ud.multimode_bot` and the path of `-game_dir` go as M3-17 took `TCkopen4load` out of
+  `copydefaultcons`.
+- The drafting agent's line for 14d448076fee056e cited `RECON: GAME.C:8767`, which is
+  `KB_FlushKeyboardQueue();`: the call is on 8768. Its `brace` row named 8583 and 8665, statements
+  the tree had on one line before, and left out 8740: the row above names the seven that come.
+
+**Not here:** `gameexit` and `closedemowrite` (M3-36); the five hunks M3-19 left with their owners;
+the field `ud.playing_demo_rev` and `G/config.c:256` (M6-05); `TCkopen4load` and `getGameDir` in the
+functions `converge.py` does not compare; the console (M5-11).
+
+**Started on the `master` that first holds this paragraph**, 2026-12-27; its files outside `docs/`
+are those of `99619f9`.
 
 ## M3-36 Converge gameexit and closedemowrite
 
 - Kind: fix
 - Depends: M3-35
 - Traces: unchanged: neither function runs in a corpus play, and the trace ends before `gameexit`
-- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py Game/src/game.c | grep -x "Game/src/game.c: 7 not allowed, 28 allowed" && python3 -B tools/check/converge.py --check && python3 -B tools/trace/status.py --check && ctest --test-dir build -L "retail|replay|own|unit|selfframes|exeframe" -j8 --no-tests=error --output-on-failure'`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py Game/src/game.c | grep -x "Game/src/game.c: 5 not allowed, 30 allowed" && python3 -B tools/check/converge.py --check && python3 -B tools/trace/status.py --check && ctest --test-dir build -L "retail|replay|own|unit|selfframes|exeframe" -j8 --no-tests=error --output-on-failure'`
 - Runs on: data
 
 Cut out of M3-19 on 2026-12-27 and not brought to standard: every number here is the drafting
@@ -9468,7 +9610,8 @@ agent's, on a commit of its own over M3-35's (`8c031f1`, never pushed), and is m
 
 Goal: `gameexit` as `RECON: GAME.C:2147-2202` built as 1.5 (2169-2170 and 2175-2177 are not
 compiled), and the second close of a recording made explicit. The count of `Game/src/game.c` falls
-from 16 to 7.
+from 14 to 5 (the numbers of this text follow M3-35 as filed on 2026-12-27, where the two `kread`
+hunks are allowed).
 
 The second close, as M3-11 left it (2026-12-20). A recording whose
 tics are a multiple of 2520 ends with `ud.reccnt` 0, so `closedemowrite` leaves `ud.recstat` 1
@@ -9502,18 +9645,18 @@ Two hunks of `gameexit` stay. d6b5220870cb4bab: the tree copies the message, whe
 zero into the caller's string (0x1611f), and the callers pass literals. Decided by the coordinator,
 the owner may overturn it: when this issue is brought to standard that address is read again, and if
 it holds the hunk goes on the allowlist as `bug`, with a comment at the copy that cites it; the
-count is then 6 and 29. 8613924157010e65 (its hash once the `true` beside it is gone; on the
+count is then 4 and 31. 8613924157010e65 (its hash once the `true` beside it is gone; on the
 `master` of M3-19 the line stands in the hunk f10a626cb6ef95ed, as the review of pull request 270
 found): `binscreen()`, which reads a file of the game into the text screen (0xb8000, EXE 1.5
 0x15ef0); the host has none, and the hunk waits for the issue of M5 that draws the original's text
 screen.
 
 Breaks the drafting agent ran, each alone: the allowlist line 5faee7945d24da18 taken out:
-`8 not allowed, 27 allowed`; FIX_00029 put back: `8 not allowed, 28 allowed`. Not tested by the
-command: all of `gameexit` and `closedemowrite`, which no play reaches. A recording of 2520 tics
-made by the port and played by the EXE (M3-23's way) would show the second close, and
-`tools/trace/record.py` can then stop refusing such a script: a test of its own.
-
+`8 not allowed, 27 allowed`; FIX_00029 put back: `8 not allowed, 28 allowed` (on its own commit: two
+less not allowed and two more allowed on M3-35 as filed). Not tested by the command: all of
+`gameexit` and `closedemowrite`, which no play reaches. A recording of 2520 tics made by the port
+and played by the EXE (M3-23's way) would show the second close, and `tools/trace/record.py` can
+then stop refusing such a script: a test of its own.
 ## M3-37 A corpus line with a long player name
 
 - Kind: non-simulation
