@@ -583,5 +583,14 @@ Notes: <observations that are not on the list>
   ran, corrected it and sent the skeptic the new rules commit with the sentence. The skeptic
   then reads the changed hunks of the issue, keeps its step-2 list as written, and names
   both commits in the verdict, the new one on its second line. (Pull request 241.)
+- An older sentence in a file the diff changes, which the diff makes false, is the diff's (the bound
+  of row 13); where the issue names that sentence under "Not here" and says it stays, the issue
+  holds: the sentence is a note, and the coordinator gives it an owner. `wineserver -k` exits 0 when
+  it found a server and 1 when none was left: neither is a failure. The labels `retail` and `own`
+  also hold tests that play no trace (`version_grps`, `script_1.5`, `record_bytes_*`,
+  `demo_version`). `tools/check/covered.py` can list nothing for a diff that changes no file of
+  `tools/check/simfiles.txt`: a brief does not ask for it there. A run of the trace tests under
+  `DN3D_KEEP_TRACES` is a run of step 4's trace tests in that build directory: row 3 does not cost a
+  further play of them. (Pull request 252.)
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.

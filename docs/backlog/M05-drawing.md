@@ -1750,3 +1750,57 @@ change. M3-31 (not started) removes `premap.c:1157`, which this text names as a 
 through the macro: the calls of `Game/src` are then 18 and not 19. M5-03 changes the five lines of
 `demo1.txt` that GCC and Clang draw differently; it starts after this issue is merged, and this text
 writes no line of that file. M3-21's comment above stays.
+
+**Seen by its review** (pull request 252 on the head `c49e2c4`, accepted and merged as `c1107a3`),
+2026-12-27: nothing against the change. The command by the coordinator on `master` at `c1107a3`:
+exit 0 once, in 593 seconds, with `100% tests passed out of` 1, 1, 3, 3 and 178 and
+`converge.py: the counts of tools/check/converge.json hold`; `nm build/duke3d` names `plat_rand` and
+`plat_rand_set` and neither `rand` nor `srand`; `git status` clean and `TMPDIR` empty after it.
+
+- Nine breaks, none survives. Seven are those of "Breaks", each seen by the part and with the line
+  this text gives. The last thing under "Tested by the acceptance command" names no change
+  (`docs/backlog/SKEPTIC.md`, pull request 232); the review made two for it: the constant `krand()`
+  adds, 2 for 1 (`trace_1.5/demo1` and `exeframe_1.5/demo1` fail at tic 0), and one digit of the
+  INDEXES of tic 180 in `tests/frames/1.5/demo1.txt` (`exeframe_1.5/demo1` fails).
+- The EXE, read by the review with the `capstone` of the system Python over
+  `tools/tracespike/le.py`: the three routines hold the instructions this text gives; the dword at
+  0xe25a4 is 1; the `E8` calls of 0xaa3ef are 18, at the 18 addresses of this text; from the state 1
+  the formula gives 16838, 5758, 10113, 17515 and 31051.
+- The 127 traces the port writes are the same bytes on the base and on the head. `build-clang` 178
+  of 178 and `exeframe` 3 of 3; `selfframes` there fails `demo1` at frame 163 as on the base, and
+  `demo2` and `demo3` pass with the files this change writes. `build-uchar` 178, 3 and 3.
+  `build-mingw` under Wine 169 and `exeframe` 3 of 3. The merged tree: exit 0 with 178.
+- The comment of `CMakeLists.txt:364-366` ("the rand() of another C library gives other numbers
+  (M5-02)") is not true of the tree any more: no build calls a C library's `rand()`. "Not here" says
+  it stays until the issue that moves the `frames_NAME` tests: that issue is M5-19 now, a stub.
+- Notes the review left, none a reason: "Changed lines no demo covers: all of them" in the text of
+  the pull request is true of the traces only (`plat_rand()` runs in the plays of `demo2` and
+  `demo3`); the two functions of `Platform/src/plat_rand.c` have no assertion, as this text gave
+  them (AGENTS.md section 9 asks two per function on average); `docs/evidence/README.md:384` and
+  `docs/evidence/1a-departures.md:70` describe the tree before this change and are records of their
+  day.
+- Not checked by the review: a frame that draws with `rand()` against the EXE's (no frame of the 94
+  does: the generator rests on the disassembly and the unit test, as "Not tested by it" says); the
+  frames of `1.5/demo1` after frame 163 with Clang (M5-03).
+
+## M5-19 The self frames in the cross build
+
+- Kind: non-simulation
+- Depends: M5-03, M5-18
+- Traces: unchanged
+- Acceptance: `sh -c 'cmake -B build-mingw -S . -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++ && cmake --build build-mingw -j8 && ctest --test-dir build-mingw -L "^selfframes$" --no-tests=error --output-on-failure'`
+- Runs on: data
+
+Not brought to standard; the command is a stand-in. `CMakeLists.txt` registers the tests
+`frames_NAME` (label `selfframes`) in a host build alone, under `if(NOT CMAKE_CROSSCOMPILING)`, and
+the comment above them gives the reason of M5-02's day: "the rand() of another C library gives other
+numbers (M5-02)" (`CMakeLists.txt:364-366` on `c1107a3`). Since M5-18 no build calls a C library's
+`rand()` (the review of pull request 252: `nm`), and M5-18 says under "Not here" that the self
+frames are measured equal under Wine. The change: the three tests registered in the cross build too,
+and the comment true or gone. The command is expected to fail today and was not run: the review of
+pull request 252 saw `Total Tests: 0` for the label in `build-mingw`.
+
+What the draft needs: the three tests under Wine on the `master` of the day, after M5-03 has written
+`tests/selfframes/1.5/demo1.txt` again, with their seconds; whether `tools/frame/selfframes.py`
+starts the cross-built port as the trace tests do (`CMAKE_CROSSCOMPILING_EMULATOR`); and what
+`SKEPTIC.md` step 4 and the briefs then say of the label in `build-mingw`.
