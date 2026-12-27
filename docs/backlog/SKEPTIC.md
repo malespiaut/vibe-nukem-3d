@@ -60,8 +60,9 @@ citation contradicts is row 13; the others are ignored.
    `build-mingw` by `cmake -B build-mingw -S . -DCMAKE_SYSTEM_NAME=Windows
    -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++`, as
    M2-20's command makes it, and there the same labels run under Wine with `DN3D_GAMEFILES`
-   set, the Wine prefix being the one the tree puts inside the build directory (the frame
-   tests, `demo_version` and the tests of the tools are not registered there; on a `head`
+   set, the Wine prefix being the one the tree puts inside the build directory (the tests of
+   `selfframes`, `demo_version` and the tests of the tools are not registered there, and those
+   of `exeframe` are; on a `head`
    older than M3-21 the cross build has `ctest -L unit` alone, with `DN3D_GAMEFILES` unset); a
    directory that nothing of `head` says how to make goes under "Not checked"), and every
    checker that

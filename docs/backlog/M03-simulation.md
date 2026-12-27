@@ -7859,7 +7859,10 @@ defines none of the three names (`RECON: MAKEFILE:56-57`), so it compiles them.
   `G/duke3d.h:117`, `120` declare. The other four names keep their readers (`G/config.c:574-577`,
   `G/game.c:616`).
 - `converge.py` hashes: `resetpspritevars 859fa8d8db36f11c` (the bot names) and
-  `resetpspritevars 3afd9ff076cf3133` (the two blocks).
+  `resetpspritevars 3afd9ff076cf3133` (the two blocks). The tool prints three more hunks of that
+  unit, `da82938696170075`, `cdc2d5dd633b8db1` and `ff148baaddc4aa91`: the source's `circ`,
+  `firstx` and `firsty`, which the tree has as comments. They are M3-18's, and this issue leaves
+  them as they are.
 
 **What the original does**, hunk by hunk. Class as in M3-30.
 
@@ -7961,8 +7964,8 @@ and undone; the coordinator made each on 2026-12-27.
 - The blocks of `FIX_00080` and `FIX_00076` are gone (row 2): the 32 lines put back where they
   stood, before `if(ud.recstat != 2) for(i=0;i<MAXPLAYERS;i++)`. A fails and prints
   `Game/src/premap.c: 60 not allowed, 0 allowed`; B fails too and prints
-  `Game/src/premap.c resetpspritevars 3afd9ff076cf3133`, and C prints the three lines of the block
-  that hold a name.
+  `Game/src/premap.c resetpspritevars 3afd9ff076cf3133`, and C prints the five lines of the block
+  that hold a name (three hold `mywchoice`, one `BYTEVERSION_29` and one `BYTEVERSION_118`).
 - Both rows together, the `premap.c` of `266194d`: A prints
   `Game/src/premap.c: 61 not allowed, 0 allowed` and B prints both hashes.
 - `mywchoice` is not a field: `mywchoice[MAX_WEAPONS],` put back in `G/duke3d.h` before `wchoice`, C
@@ -7996,7 +7999,9 @@ the netplay packet 9 (`RECON: GAME.C:7905-7906`). The break of `getnames` above 
 That a second player and the bots of `FIX_00076` are gone from `resetpspritevars`: no play has a
 second player (`RECON: PREMAP.C:1161-1164`). That the config writer saves
 `ud.wchoice[myconnectindex]` (`RECON: CONFIG.C:754`): the writer runs at the exit of a game, which
-no test plays. E, `status.py --check`, does not read anything this issue changes.
+no test plays. `covered.py` measures the files of `tools/check/simfiles.txt`, and `G/config.c` is
+not one: of the 13 lines of step 2 in that file it says nothing. E, `status.py --check`, does not
+read anything this issue changes.
 
 **Decided by the coordinator**, 2026-12-27; the owner may overturn each.
 
@@ -8013,7 +8018,13 @@ no test plays. E, `status.py --check`, does not read anything this issue changes
 M3-18 to remove the last reader of `ud.playing_demo_rev` (each has a note of this day): it is this
 issue that removes it.
 
-**Not started: waits for the coordinator's brief.** It starts on the `master` of that day.
+**Started on `0dfbb45`**, 2026-12-27; its files outside `docs/` are those of `266194d`.
+
+**Settled after the author's report**, 2026-12-27, three sentences of this text, each marked above:
+the three other hunks of `resetpspritevars`, which the first text did not name (the author's brief
+said to stop at a hunk of that unit the table does not hold; the author went on and said so, which
+was right: the three are not this issue's); the five lines part C prints for the break of row 2,
+where the first text said three; and what `covered.py` does not measure.
 
 ## M3-32 The cache functions are the 1.5 source's
 
