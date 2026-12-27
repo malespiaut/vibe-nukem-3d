@@ -465,13 +465,18 @@ def do_count(root):
 
 
 def do_check(root):
-    """--check: 1 when a row's count is not the committed one, else 0."""
+    """--check: 1 when a row's count is not the committed one, or a committed count has no row,
+    else 0."""
     path = os.path.join(root, COUNTS)
     committed = {}
     if os.path.exists(path):
         with open(path, encoding="utf-8") as f:
             committed = json.load(f)
     status = 0
+    rows = read_table(root)
+    for tree in sorted(set(committed) - set(rows)):
+        print(f"{tree}: committed {committed[tree]}, no row of {TABLE}")
+        status = 1
     for tree, n in counts(root).items():
         if committed.get(tree) != n:
             print(f"{tree}: {n} not allowed, committed {committed.get(tree, 'none')}")
@@ -603,6 +608,15 @@ def self_test_in(root):
     write(root, "t.c", TREE_TEXT)
     expect("--check one lower", run(root, "--check"), 1)
     expect("--all on 0", run(root, "--all"), 0)
+
+    # --check fails on a count of converge.json whose file is no row of converge.txt.
+    expect("--count before a count without its row", run(root, "--count"), 0)
+    with open(os.path.join(root, COUNTS), encoding="utf-8") as f:
+        kept = f.read()
+    write(root, COUNTS, kept.replace('{\n', '{\n "gone.c": 0,\n\n', 1))
+    expect("--check on a count without its row", run(root, "--check"), 1)
+    write(root, COUNTS, kept)
+    expect("--check without that count", run(root, "--check"), 0)
 
 
 def self_test_late(root):
