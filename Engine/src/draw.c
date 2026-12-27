@@ -10,8 +10,6 @@
 #include "build.h"
 #include "draw.h"
 
-int32_t pixelsAllowed = 10000000000;
-
 uint8_t  *transluc = NULL;
 
 static int transrev = 0;
@@ -74,8 +72,7 @@ void hlineasm4(int32_t numPixels, int32_t shade, uint32_t i4, uint32_t i5, uint8
 	    source = shld(source,i4,bits);
 	    source = texture[source];
         
-		if (pixelsAllowed-- > 0)
-			*dest = globalpalwritten[shade|source];
+		*dest = globalpalwritten[shade|source];
         
 	    dest--;
         
@@ -128,8 +125,7 @@ void rhlineasm4(int32_t i1, uint8_t* texture, int32_t i3, uint32_t i4, uint32_t 
 	    ebp &= rmach_esi;
 	    i1 = ((i1&0xffffff00)|(((uint8_t *)i3)[rmach_edx]));
 
-		if (pixelsAllowed-- > 0)
-			 ((uint8_t *)rmach6b)[numPixels] = (i1&0xff);
+		((uint8_t *)rmach6b)[numPixels] = (i1&0xff);
 
 	    texture -= ebp;
 	    numPixels--;
@@ -180,11 +176,8 @@ void rmhlineasm4(int32_t i1, intptr_t shade, int32_t colorIndex, int32_t i4, int
         
         //Check if this colorIndex is the transparent color (255).
 	    if ((colorIndex&0xff) != 255) {
-			if (pixelsAllowed-- > 0)
-			{
-				i1 = ((i1&0xffffff00)|(((uint8_t  *)colorIndex)[rmmach_edx]));
-				((uint8_t  *)rmach6b)[numPixels] = (i1&0xff);
-			}
+			i1 = ((i1&0xffffff00)|(((uint8_t  *)colorIndex)[rmmach_edx]));
+			((uint8_t  *)rmach6b)[numPixels] = (i1&0xff);
 	    }
         
 	    shade -= ebp;
@@ -220,8 +213,7 @@ int32_t prevlineasm1(int32_t i1, uint8_t* palette, int32_t i3, int32_t i4, uint8
         i4 = ((uint32_t)i4) >> mach3_al;
 	    i4 = (i4&0xffffff00) | source[i4];
 
-		if (pixelsAllowed-- > 0)
-			*dest = palette[i4];
+		*dest = palette[i4];
 
 		
 
@@ -247,8 +239,7 @@ int32_t vlineasm1(int32_t vince, uint8_t* palookupoffse, int32_t numPixels, int3
         
 	    temp = texture[temp];
       
-		if (pixelsAllowed-- > 0)
-			*dest = palookupoffse[temp];
+		*dest = palookupoffse[temp];
 	    
 		vplce += vince;
 	    dest += bytesperline;
@@ -280,8 +271,7 @@ int32_t tvlineasm1(int32_t i1, uint8_t  * texture, int32_t numPixels, int32_t i4
 			if (transrev) 
 				colorIndex = ((colorIndex>>8)|(colorIndex<<8));
             
-			if (pixelsAllowed-- > 0)
-				*dest = transluc[colorIndex];
+			*dest = transluc[colorIndex];
 		}
         
 		i4 += i1;
@@ -334,8 +324,7 @@ void tvlineasm2(uint32_t i1, uint32_t i2, uintptr_t i3, uintptr_t i4, uint32_t i
 				if (transrev) 
 					val = ((val>>8)|(val<<8));
 
-				if (pixelsAllowed-- > 0)
-					((uint8_t  *)i6)[tran2edi1] = transluc[val];
+				((uint8_t  *)i6)[tran2edi1] = transluc[val];
 			}
 		} else if (i4 == 255) { // skipdraw2
 			uint16_t val;
@@ -345,8 +334,7 @@ void tvlineasm2(uint32_t i1, uint32_t i2, uintptr_t i3, uintptr_t i4, uint32_t i
 			if (transrev) 
                 val = ((val>>8)|(val<<8));
 
-			if (pixelsAllowed-- > 0)
-				((uint8_t  *)i6)[tran2edi] = transluc[val];
+			((uint8_t  *)i6)[tran2edi] = transluc[val];
 		} else {
 			uint16_t l = ((uint8_t  *)i6)[tran2edi]<<8;
 			uint16_t r = ((uint8_t  *)i6)[tran2edi1]<<8;
@@ -356,12 +344,8 @@ void tvlineasm2(uint32_t i1, uint32_t i2, uintptr_t i3, uintptr_t i4, uint32_t i
 				l = ((l>>8)|(l<<8));
 				r = ((r>>8)|(r<<8));
 			}
-			if (pixelsAllowed-- > 0)
-			{
-				((uint8_t  *)i6)[tran2edi] = transluc[l];
-				((uint8_t  *)i6)[tran2edi1] =transluc[r];
-				pixelsAllowed--;
-			}
+			((uint8_t  *)i6)[tran2edi] = transluc[l];
+			((uint8_t  *)i6)[tran2edi1] =transluc[r];
 		}
 		i6 += bytesperline;
 	} while (i6 > i6 - bytesperline);
@@ -383,7 +367,6 @@ int32_t mvlineasm1(int32_t vince, uint8_t* palookupoffse, int32_t i3, int32_t vp
 
 	    if (temp != 255) 
 		{
-			if (pixelsAllowed-- > 0)
 			*dest = palookupoffse[temp];
 		}
 
@@ -422,8 +405,7 @@ void vlineasm4(int32_t columnIndex, intptr_t framebuffer)
         	    temp = ((uint32_t)vplce[i]) >> mach3_al;
         	    temp = (((uint8_t *)(bufplce[i]))[temp]);
                 
-				if (pixelsAllowed-- > 0)
-        			dest[index+i] = palookupoffse [i] [temp];
+				dest[index+i] = palookupoffse [i] [temp];
                 
 	            vplce[i] += vince[i];
             }
@@ -449,9 +431,6 @@ void mvlineasm4(int32_t column, intptr_t framebufferOffset)
 
     do {
 
-		if (pixelsAllowed <= 0)
-			return;
-
         for (i = 0; i < 4; i++)
         {
 			
@@ -459,8 +438,7 @@ void mvlineasm4(int32_t column, intptr_t framebufferOffset)
 	      temp = (((uint8_t *)(bufplce[i]))[temp]);
 	      if (temp != 255)
 		  {
-			  if (pixelsAllowed-- > 0)
-				dest[index+i] = palookupoffse[i][temp];
+			  dest[index+i] = palookupoffse[i][temp];
 		  }
 	      vplce[i] += vince[i];
         }
@@ -531,8 +509,7 @@ setup:
         
         i1 = (i1&0xffffff00) | (((uint8_t  *)spal_eax)[i1]&0xff);
         
-        if (pixelsAllowed-- > 0)
-            *dest = i1;
+        *dest = i1;
         
         dest += bytesperline;
 
@@ -591,8 +568,7 @@ setup:
         {
             colorIndex = (colorIndex&0xffffff00) | (((uint8_t  *)spal_eax)[colorIndex]&0xff);
             
-            if (pixelsAllowed-- > 0)
-                *dest = colorIndex;
+            *dest = colorIndex;
         }
    
         dest += bytesperline;
@@ -671,8 +647,7 @@ void DrawSpriteVerticalLine(int32_t i2, int32_t numPixels, uint32_t i4, uint8_t 
 
 				colorIndex = transluc[val];
 
-				if (pixelsAllowed-- > 0)
-					*dest = colorIndex;
+				*dest = colorIndex;
 			}
             
             //Move down one pixel on the framebuffer
@@ -743,8 +718,7 @@ void mhlineskipmodify( uint32_t i2, int32_t numPixels, int32_t i5, uint8_t* dest
 
         //Skip transparent color.
 		if ((colorIndex&0xff) != 0xff){
-            if (pixelsAllowed-- > 0)
-				*dest = mmach_asm3[colorIndex];
+            *dest = mmach_asm3[colorIndex];
         }
 	    i2 += mmach_asm1;
 	    i5 += mmach_asm2;
@@ -797,8 +771,7 @@ void thlineskipmodify(int32_t i1, uint32_t i2, uint32_t i3, int32_t i4, int32_t 
 		    if (transrev) 
 				val = ((val>>8)|(val<<8));
 
-			if (pixelsAllowed-- > 0)
-			 *i6 = transluc[val];
+			*i6 = transluc[val];
 	    }
 
 	    i2 += tmach_asm1;
@@ -903,8 +876,7 @@ void slopevlin(intptr_t i1, uint32_t i2, int32_t i3, int32_t i4, int32_t i5, int
 		    eax = ((eax&0xffffff00)|(*((uint8_t  *)(ebx+edx))));
 		    ebx = esi;
 
-			if (pixelsAllowed-- > 0)
-				*((uint8_t  *)i1) = (eax&0xff);
+			*((uint8_t  *)i1) = (eax&0xff);
 
 		    edx = edi;
 		    ecx = ((ecx&0xffffff00)|((ecx-1)&0xff));
