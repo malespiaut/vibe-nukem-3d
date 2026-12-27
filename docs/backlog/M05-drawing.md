@@ -1060,69 +1060,181 @@ touches (the file and the play agree).
   tic-list probe and `status.py --write` were not made again, the code being the same; the frames of
   `1.5/demo1` after frame 163 with Clang; the EXE and its emulator; the lines of 1.4 and 1.3D.
 
-## M5-03 Weapon and mask lines of player.c as the source
+## M5-03 The launcher line of player.c as the source
 
 - Kind: drawing
 - Depends: M5-02, M5-18
-- Traces: unchanged
-- Acceptance: `sh -c 'python3 tools/frame/port.py 1.5/demo1 1800 && python3 tools/frame/port.py 1.5/demo1 2600 && python3 tools/frame/status.py --improved origin/master'`
+- Traces: unchanged: the line is in `displayweapon`, which draws; every line of `tests/corpus-status.txt` stays as it is, and the trace tests of the command pass
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py Game/src/player.c | grep -x "Game/src/player.c: 10 not allowed, 20 allowed" && grep -x "1.5/demo1 1800 equal" tests/frame-status.txt && grep -x "1.5/demo1 2600 equal" tests/frame-status.txt && cmake -B build-clang -S . -DCMAKE_C_COMPILER=clang && cmake --build build-clang -j8 && ctest --test-dir build-clang -L "^selfframes$" --no-tests=error --output-on-failure && python3 -B tools/check/converge.py --check && python3 -B tools/trace/status.py --check && python3 -B tools/frame/status.py --check && ctest --test-dir build -L "retail|replay|own|unit|selfframes|exeframe" -j8 --no-tests=error --output-on-failure'`
 - Runs on: data
 
-Not brought to standard. Three places of `G/player.c` have parentheses the source does not
-have, and compute another number. Found by the drafting agent of M3-15; read by the
-coordinator on `8cd199a`, 2026-12-20. The text of this issue before that day said the
-reverse of the first.
+Goal: `displayweapon` reads `sintable[]` for the launcher where the 1.5 source reads it, inside the
+table. Two frames of the EXE that the port draws otherwise become equal, and the GCC build and the
+Clang build draw the same frames of `1.5/demo1`. The count of `player.c` in
+`tools/check/converge.json` falls from 11 to 10.
 
-- `displayweapon`, `case RPG_WEAPON` (`G/player.c:1428`): the tree has
-  `sintable[(768+(((*kb)<<7)&2047))]`, the source `sintable[(768+((*kb)<<7)&2047)]` (`RECON:
-  PLAYER.C:1637`; 2003: `PLAYER.C:1420`). In C `+` binds before `&`: the source's index is
-  `(768+((*kb)<<7))&2047`, inside the table. The tree's is 768 plus a number up to 2047: it
-  reads past the 2048 entries of `sintable[]` (`E/build.h:159`) when `((*kb)<<7)&2047` is 1280
-  or more. The original has no read past the table there, and nothing of the EXE is needed.
-- `displaymasks` (`G/player.c:1226`, `1227`, `1231`, `1232`): the tree has
-  `(200-8-((tiles[SCUBAMASK].dim.height)<<16))` and `(200-((tiles[SCUBAMASK].dim.height)<<16))`,
-  the source `(200-8-(tilesizy[SCUBAMASK])<<16)` and `(200-(tilesizy[SCUBAMASK])<<16)` (`RECON:
-  PLAYER.C:1412-1413`, `1417-1418`). `-` binds before `<<`: the source shifts the difference.
+This issue is for the author who has read AGENTS.md and this text and nothing else.
 
-Reported by the drafting agent of M3-15 and measured by the coordinator on `2115f3f`,
-2026-12-20, GCC 16.2.1 and Clang 23.1.7, with the first place alone as the source has it
-(`Game/src/player.c` 1428, one line, in a tree of its own, never pushed):
+**What the tree has**, at `883d150`, the commit that merged M3-31 (pull request 254); the line
+numbers of `G/` and `E/` here are those of that commit. `G/` is `Game/src/`, `E/` is `Engine/src/`;
+`RECON:` is `build/refs/recon` after `sh tools/check/fetch_refs.sh`.
 
-- `python3 -B tools/frame/selfframes.py 1.5/demo1 --exe` of the GCC build and of the Clang
-  build each print `1.5/demo1: first difference at frame 163, tic 492: indexes` and exit 1:
-  the place where the Clang build of the tree stops today.
-- `--write` from each build gives the same file of 901 lines (`cmp` exit 0). 23 lines of
-  `tests/selfframes/1.5/demo1.txt` change, at the tics 492, 495, 561, 738, 741, 1197, 1200,
-  1290, 1293, 1797, 1800, 1839, 1842, 1875, 1878, 1905, 1908, 1944, 1947, 2490, 2493, 2598
-  and 2601: the five tics at which the Clang build of the tree draws otherwise (492, 738,
-  1197, 1875 and 2490; the review of pull request 198, M3-01) are among them.
-- So what lies after `sintable[]` differs between the two builds, and the committed file
-  holds what the GCC build reads there. The pull request of this issue writes that file anew,
-  and `frames_1.5/demo1` then passes in `build-clang`.
-- Not run: `1.5/demo2`, `1.5/demo3`, the trace tests of that tree, the second place.
+- `G/player.c:1424`, in `displayweapon` (1291), under `case RPG_WEAPON:` (1418):
+  `gun_pos += sintable[(768+(((*kb)<<7)&2047))]>>11;`. `kb` is `&p->kickback_pic` (1303).
+  `((*kb)<<7)&2047` is a multiple of 128 from 0 to 1920, so the index is 768 to 2688: 2048 or more
+  when the low four bits of `*kb` are 10 or more. `sintable` has 2048 entries (`E/build.h:159`). The
+  read is then past the table: C does not define it, and its result is what the compiler and the
+  linker put after the table.
+- The GCC build and the Clang build read other numbers there. `tests/selfframes/1.5/demo1.txt` holds
+  what the GCC build draws: `frames_1.5/demo1` (label `selfframes`) passes in `build` and fails in
+  `build-clang` with `1.5/demo1: first difference at frame 163, tic 492: indexes`.
+- `tests/frames.txt` names 76 tics of `1.5/demo1`, and `tests/frames/1.5/demo1.txt` holds the EXE's
+  frame at each (M5-02). `tests/frame-status.txt` has `1.5/demo1 1800 indexes` and
+  `1.5/demo1 2600 indexes`: at those two tics the launcher is drawn and the port's picture is not
+  the EXE's. The file has 33 lines `equal` and 61 `indexes`;
+  `python3 -B tools/frame/status.py 1.5/demo1 --exe build/duke3d` prints
+  `1.5/demo1: equal 23 of 76 frames`.
+- `converge.py Game/src/player.c` prints `11 not allowed, 20 allowed`, and `converge.json` holds 11.
+  One of the 11 hunks is this line: `Game/src/player.c displayweapon 1d34e04cdde2e00e`.
 
-Measured by the drafting agent of M3-15 in its second round, 2026-12-20, GCC 16.2.1 and Clang
-23.1.7, on the spike of M3-15 with the five lines as the source has them (two local commits
-on the tree M3-25 leaves, never pushed; the draft is not in the tree):
+**What the original does.** `RECON: PLAYER.C:1637` is
+`gun_pos += sintable[(768+((*kb)<<7)&2047)]>>11;`, in no preprocessor block (`2003: PLAYER.C:1420`
+has the same line). In C `+` binds before `&`: the index is `(768+((*kb)<<7))&2047`, always inside
+the table. The line before it, `weapon_xoffset -= sintable[(768+((*kb)<<7))&2047]>>11;`
+(`RECON: PLAYER.C:1636`, `G/player.c:1423`), reads the same entry and is equal in the tree. So the
+original reads nothing after the table here. The source decides (AGENTS.md section 3): nothing of
+the EXE is read for this issue but its two frames, which the tree already holds.
 
-- The four mask lines alone, `selfframes.py` against the committed files: no frame of
-  `1.5/demo1` (901), `demo2` (1311) or `demo3` (1078) moves, on either compiler (the Clang
-  build fails `demo1` at tic 492 as it does today). No shipped demo draws the mask: `43<<16`
-  changed to `44<<16` in the first mask line passes every frame test of the tree.
-- The `sintable` line alone moves the 23 frames of `demo1` named above and none of `demo2`
-  and `demo3`; `--write` from the two builds then gives the same file.
-- With the five lines `converge.py Game/src/player.c` ends `10 not allowed, 20 allowed` where
-  M3-15 leaves `11 not allowed, 20 allowed`: row 11 goes, rows 7 and 8 keep a hunk each for
-  M3-20, with the source's parentheses.
-- `baseline.py`: `player.c` has 199 warnings after M3-15 and 204 with the five lines, five of
-  `-Wparentheses` (four for `-` inside `<<`, one for `+` in an operand of `&`).
+**The change.** Files: `G/player.c`, `tools/check/converge.json`, `tests/selfframes/1.5/demo1.txt`,
+`tests/frame-status.txt`. No other file.
 
-The change: the three places as the source has them. They are rows 7, 8 and 11 of the table
-the draft of M3-15 holds, and M3-15 leaves them; `tiles[].dim.height` for `tilesizy[]` stays
-(M3-20). Before an author starts: the frames are named (those where the launcher fires, and
-a play that wears the scuba gear: a corpus line that draws the mask, or a demo of the
-project), the acceptance command names them, and the count of `player.c` in
-`tools/check/converge.json` and its warnings (`-Wparentheses`) are measured.
+1. `G/player.c:1424`: the line becomes `gun_pos += sintable[(768+((*kb)<<7)&2047)]>>11;`, the five
+   tabs before it kept. No other line of the file changes.
+2. `tools/check/converge.json`: `python3 -B tools/check/converge.py --count`, run once: `player.c`
+   11 to 10, no other count.
+3. `tests/selfframes/1.5/demo1.txt`:
+   `python3 -B tools/frame/selfframes.py 1.5/demo1 --exe build/duke3d --write` on the GCC build of
+   the change. 23 of its 901 lines change, each in its INDEXES alone, at the tics 492, 495, 561,
+   738, 741, 1197, 1200, 1290, 1293, 1797, 1800, 1839, 1842, 1875, 1878, 1905, 1908, 1944, 1947,
+   2490, 2493, 2598 and 2601. `1.5/demo2` and `1.5/demo3` are not written: no line of theirs moves.
+4. `tests/frame-status.txt`: `python3 -B tools/frame/status.py --write --exe build/duke3d`. The
+   lines of `1.5/demo1 1800` and `1.5/demo1 2600` become `equal`, no other line changes: 35 `equal`,
+   59 `indexes`.
+
+**The proof** (AGENTS.md section 5, drawing code: the frame test on the frames named). The frames
+are `1.5/demo1 1800` and `1.5/demo1 2600`. The pull request shows, with output and exit status:
+
+- the acceptance command on its base (it fails) and on its head;
+- `python3 -B tools/frame/status.py --improved BASE`, BASE being the base of the branch: no output,
+  exit 0 (two frames better, none worse); `python3 -B tools/trace/status.py --improved BASE`:
+  `status.py: no line better than in BASE`, exit 1;
+- `python3 -B tools/frame/selfframes.py 1.5/demo1 --exe build-clang/duke3d --write` on the Clang
+  build of the change, then `git status --porcelain`: nothing, the Clang build writes the file the
+  GCC build wrote;
+- `RECON: PLAYER.C:1636-1637` beside the changed line.
+
+**The warnings** (AGENTS.md section 6: a line that an issue makes equal to the 1.5 source text may
+bring the warnings that text has). `baseline.py --print` gives `Game/src/player.c warnings 199` on
+`883d150` and 200 on the change. The one more is `-Wparentheses` on line 1424, column 65,
+`warning: suggest parentheses around '+' in operand of '&' [-Wparentheses]`.
+`baseline.py --check BASE` therefore prints `Game/src/player.c: warnings 199 -> 200` and
+`baseline: worse than BASE`, exit 1, and no other line. The count of long functions stays 123.
+
+**Measured** by the coordinator on 2026-12-27, GCC 16.2.1 and Clang 23.1.7, on the change as steps 1
+to 4 give it, a commit of its own on `883d150`, never pushed, with other agents building and playing
+on the machine.
+
+- The acceptance command on `883d150`, in a tree already built: exit 1 in 4 s, at its first
+  `grep -x` (`converge.py` prints `Game/src/player.c: 11 not allowed, 20 allowed` there).
+- On the change, run twice, the second time on what the first left: exit 0 in 207 s and 200 s. Both
+  print `Game/src/player.c: 10 not allowed, 20 allowed`, `100% tests passed out of 3` (the self
+  frames of `build-clang`), `converge.py: the counts of tools/check/converge.json hold` and
+  `100% tests passed out of 184`; entries left in the empty `TMPDIR` 0 and `git status` lines 0
+  after each. The number of tests is the tree's, and other merges move it.
+- Before step 3, on `c1107a3`, whose `player.c`, tests and frame tools are those of `883d150`:
+  `selfframes.py 1.5/demo1 --exe build/duke3d` on the GCC build of the changed line gives
+  `1.5/demo1: first difference at frame 163, tic 492: indexes`, exit 1;
+  `1.5/demo2: identical: 1311 frames` and `1.5/demo3: identical: 1078 frames`, exit 0. `--write`
+  then changes the 23 lines of step 3 and no other, and `--write` from the Clang build leaves the
+  same bytes (`cmp` exit 0).
+- On `883d150` the Clang build fails `frames_1.5/demo1` as the text above says
+  (`ctest --test-dir build-clang -L "^selfframes$"` exits 8, 1 of 3 fails); on the change
+  `build-clang` passes the three.
+- `tools/frame/status.py 1.5/demo1 --exe build/duke3d` on the change:
+  `1.5/demo1: equal 25 of 76 frames`, exit 0.
+- `tools/frame/status.py --improved 883d150`: no output, exit 0.
+  `tools/trace/status.py --improved 883d150`: `status.py: no line better than in 883d150`, exit 1.
+  `tools/trace/status.py --check`, `tools/frame/status.py --check` and `converge.py --check`: exit
+  0.
+- `baseline.py --check 883d150`: the two lines of "The warnings", exit 1.
+  `style.py --check 883d150`: exit 0. `licences.py` and `layers.py`: no finding, exit 0.
+- `covered.py 883d150` and the change: exit 0 in 296 s, its 127 plays `identical`, no line listed: a
+  play of the corpus runs line 1424.
+
+**Tested by the acceptance command**, each thing singly. The parts: A the count line of
+`converge.py Game/src/player.c` (`grep -x`), B the two `grep -x` of `tests/frame-status.txt`, C the
+Clang build and its three tests of `selfframes`, D `converge.py --check`, E
+`tools/trace/status.py --check` and `tools/frame/status.py --check`, F the build and the tests of
+`build`. Each break is one change made alone on the change and undone; the coordinator made each on
+2026-12-27.
+
+- The line reads inside the table (step 1): the tree's line put back. A fails and prints
+  `Game/src/player.c: 11 not allowed, 20 allowed`. Of F, run alone on that build: `frames_1.5/demo1`
+  fails with `1.5/demo1: first difference at frame 163, tic 492: indexes` and `exeframe_1.5/demo1`
+  with `status.py: tests/frame-status.txt has equal for 1.5/demo1 1800, the port gives indexes`. Of
+  C: `frames_1.5/demo1` fails in `build-clang` with
+  `1.5/demo1: first difference at frame 163, tic 492: indexes`.
+- The two frames are `equal` in the file (step 4), one break per line: `1.5/demo1 1800 equal`
+  written `indexes`, the first `grep -x` of B exits 1, and of F `exeframe_1.5/demo1` fails with
+  `status.py: tests/frame-status.txt has indexes for 1.5/demo1 1800, the port gives equal`;
+  `1.5/demo1 2600 equal` written `indexes`, the second `grep -x` exits 1, and `exeframe_1.5/demo1`
+  fails with
+  `status.py: tests/frame-status.txt has indexes for 1.5/demo1 2600, the port gives equal`.
+- The self frames are those of the change (step 3): `tests/selfframes/1.5/demo1.txt` as `883d150`
+  has it. Of F `frames_1.5/demo1` fails with
+  `1.5/demo1: first difference at frame 163, tic 492: indexes`, and of C the same test fails in
+  `build-clang` with `1.5/demo1: first difference at frame 163, tic 492: indexes`.
+- The committed count (step 2): `converge.json` with `player.c` 11 for 10. A passes; D fails and
+  prints `Game/src/player.c: 10 not allowed, committed 11`, exit 1.
+
+**Not tested by it**:
+
+- The frames between those the lists name: `tests/frames.txt` holds 76 tics of `1.5/demo1` against
+  the EXE, and the self frames hold every third tic against the port itself. Of the 23 self frames
+  that move, two tics have a frame of the EXE beside them (1800, and 2600 between 2598 and 2601).
+- The warning: `baseline.py` is not in the command ("The warnings").
+- E: `tools/trace/status.py --check` reads nothing this issue changes, and
+  `tools/frame/status.py --check` holds the shape of `tests/frame-status.txt`, not its statuses: it
+  passes with either line written `indexes`.
+- `build-uchar` and `build-mingw`: the command builds neither. The 8 corpus lines of 1.4 and 1.3D:
+  no tool of the tree plays them, and this text claims nothing of those EXEs.
+- That no trace moves: the trace tests of F pass before and after, and no break of this text makes
+  one fail: the line writes no state.
+- `1.5/demo2` and `1.5/demo3`: no frame of theirs moves, so their tests tell nothing of this change.
+
+**Not here**: the four lines of `displaymasks` that draw the scuba mask (`G/player.c:1227`, `1228`,
+`1232`, `1233`), which also have parentheses the source has not: M5-20, which first needs a play
+that draws the mask. `tiles[].dim.height` for `tilesizy[]` and the other hunks of `player.c`
+(M3-20). The self frames in the cross build (M5-19).
+
+**Decided by the coordinator**, 2026-12-27; the owner may overturn each.
+
+- This issue had the launcher line and the four mask lines. It keeps the first, which two frames of
+  the EXE prove; the mask lines are M5-20's, because no frame of the lists draws the mask.
+- The command reads the two status lines with `grep -x` and does not run
+  `tools/frame/status.py --improved origin/master`: that exits 1 once the change is on `master`. The
+  pull request shows `--improved` with the base of its branch.
+- The command makes `build-clang` (`cmake -B build-clang -S . -DCMAKE_C_COMPILER=clang`, as M3-01's
+  command made it): that the two compilers draw the same is half of what the change is for.
+
+**Sentences elsewhere it overtakes**: `docs/backlog/SKEPTIC.md` says that with Clang
+`frames_1.5/demo1` stops at its first difference on `master` and that a review of drawing code says
+so under "Not checked" until this issue is merged; M5-18 ("Which open work moves what this text
+names") says this issue changes five lines of `demo1.txt`: it changes 23, and the five tics at which
+the Clang build drew otherwise (492, 738, 1197, 1875, 2490) are among them.
+
+**Started on the `master` that first holds this paragraph**, 2026-12-27; its files outside `docs/`
+are those of `883d150`.
 
 ## M5-04 Floor and ceiling spans as the assembly draws them
 
@@ -1804,3 +1916,40 @@ What the draft needs: the three tests under Wine on the `master` of the day, aft
 `tests/selfframes/1.5/demo1.txt` again, with their seconds; whether `tools/frame/selfframes.py`
 starts the cross-built port as the trace tests do (`CMAKE_CROSSCOMPILING_EMULATOR`); and what
 `SKEPTIC.md` step 4 and the briefs then say of the label in `build-mingw`.
+
+## M5-20 The scuba mask lines of player.c as the source
+
+- Kind: drawing
+- Depends: M5-03
+- Traces: unchanged
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && python3 -B tools/frame/status.py --check && ctest --test-dir build -L "^exeframe$" --no-tests=error --output-on-failure'`
+- Runs on: data
+
+Not brought to standard; the command is a stand-in. `displaymasks` draws the scuba mask with four
+calls of `rotatesprite` (`G/player.c:1227`, `1228`, `1232`, `1233` on `883d150`). The tree has
+`(200-8-((tiles[SCUBAMASK].dim.height)<<16))` and `(200-((tiles[SCUBAMASK].dim.height)<<16))` for
+the second argument, the source `(200-8-(tilesizy[SCUBAMASK])<<16)` and
+`(200-(tilesizy[SCUBAMASK])<<16)` (`RECON: PLAYER.C:1412-1413`, `1417-1418`, in no preprocessor
+block). In C `-` binds before `<<`: the source shifts the difference, the tree subtracts the shifted
+height, and the mask is drawn at another height. The first argument has parentheses the source has
+not, with the same value.
+
+Measured by the coordinator on `c1107a3`, 2026-12-27, with the launcher line of M5-03 and the four
+mask lines as the source has them (a tree of its own, never pushed):
+
+- No self frame of the three demos changes with the mask lines. `selfframes.py --write` gives for
+  `1.5/demo1` the bytes it gives with the launcher line alone (`cmp` exit 0), and `1.5/demo2` and
+  `1.5/demo3` are `identical`. The drafting agent of M3-15 saw the same on 2026-12-20: `43<<16`
+  written `44<<16` in the first mask line passes every frame test.
+- `converge.py Game/src/player.c` prints `10 not allowed, 20 allowed`, as with the launcher line
+  alone: the two hunks of `displaymasks` stay not allowed, with the source's parentheses, for
+  `tiles[].dim.height` (M3-20).
+- `baseline.py --print`: `Game/src/player.c warnings 204`, four more than M5-03 leaves; the drafting
+  agent of M3-15 read them as `-Wparentheses`, for `-` inside `<<`.
+
+What the draft needs: a play that draws the mask, at a tic `tests/frames.txt` can name. Either a
+line of `tests/corpus.txt` in which the player the screen shows has `scuba_on` set (not looked for),
+or a demo of the project that takes the scuba gear and dives, made as the `own/` demos are; then the
+EXE's frame at that tic (`tools/oracle/regen.sh --frames`), whose status is not `equal` before the
+change and `equal` after. The frame comes first, in a pull request of its own (an issue of its own
+if a demo is needed), then the four lines.

@@ -4880,6 +4880,11 @@ out of 177`; `git status` clean and `TMPDIR` empty after it.
   play reaches, at run time; the frames of a game with `HideWeapon` set; the corpus lines of
   1.4 and 1.3D; the EXE (no line of the diff cites an address).
 
+**Settled when M5-03 was brought to standard**, 2026-12-27: this text gives the three drawing lines,
+rows 7, 8 and 11 of its table, to M5-03. M5-03 keeps row 11, the launcher line of `displayweapon`,
+which two frames of the EXE prove. Rows 7 and 8, the mask lines of `displaymasks`, are M5-20's,
+which first needs a play that draws the mask; they stay for M3-20 after it, as this text says.
+
 ## M3-16 Converge sector.c
 
 - Kind: fix
