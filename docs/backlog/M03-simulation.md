@@ -10005,6 +10005,23 @@ refusal of `tools/trace/record.py` and a test that records 2520 tics, which need
 **Started on the `master` that first holds this paragraph**, 2026-12-27; its files outside `docs/`
 are those of `6b41bfa`.
 
+**Seen by its review** (pull request 276 on the head `7362061`, accepted and merged as `ce8b3d5`),
+2026-12-27: nothing against the change. The command by the coordinator on `master` at `ce8b3d5`:
+exit 0 in 157 seconds, `Game/src/game.c: 4 not allowed, 31 allowed`,
+`converge.py: the counts of tools/check/converge.json hold` and `100% tests passed out of 188`, the
+tree clean and `TMPDIR` empty after it.
+
+- "(`style.py --check BASE` judges the rows)" holds for the `type` row alone: a count may lie under
+  its row, so with `brace 845` of the base put back for 842 the check passes. 842 is what
+  `style.py --print` counts on the head.
+- The reason `platform` of 9582eb3f1d0c0bf2: `Error` is a function of `G/global.c` that calls
+  `plat_video_exit()`, not one of the platform layer. The line holds by the precedent of M3-35
+  (`ACTION` of `G/control.c`, 8b65a463e59253ee), which this text does not name for it.
+- `RECON: GAME.C:163` is cited without its block: 160-164 is an `#if` on the version whose other
+  branch starts `frecfilep` at -1. The 1.5 build compiles 163.
+- The review ran the second close by hand as this text gives it: the port of the base ends with
+  status -11, the port of the head writes 1043 bytes whose count is 0.
+
 ## M3-37 A corpus line with a long player name
 
 - Kind: non-simulation

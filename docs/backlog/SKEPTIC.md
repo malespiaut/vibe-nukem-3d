@@ -671,5 +671,16 @@ Notes: <observations that are not on the list>
   folds lines the issue's reading does not name into one (the pushes of a prologue) is a note.
   `fetch_refs.sh` prints nothing once `build/refs` is there: where a break stopped is read by
   running the parts of the command alone. (Pull request 273.)
+- Where the issue asks the text for "the code references to" an address, the list is every
+  instruction of the object whose operand is the address; one left out that contradicts no claim of
+  the text is a note. An older line of a changed file that the change makes read past an object it
+  narrows has no row: it is the first note of the verdict, with the runs that show it, and the
+  coordinator settles it in the issue before the next round. (Pull request 274.)
+- `style.py --check BASE` refuses a row of `style-allow.txt` whose count lies under what the tree
+  has and passes one whose count lies over it: a row the change lowers is held against
+  `style.py --print` on `head`. Since M3-37 the port writes 128 traces (123 of 1.5, 5 of `own/`);
+  `covered.py` plays the lines that the status file calls equal, 127 at `ce8b3d5`. A script of the
+  review is not named after a module of Python's library: a `dis.py` beside it was imported for
+  `dis` when `ledis.py` loaded capstone. (Pull request 276.)
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.
