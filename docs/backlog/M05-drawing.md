@@ -1489,6 +1489,12 @@ The 1.4 code differs from 1.5 outside the simulation (`RECON:`, conditionals on 
 and others; evidence 1e). Add each as a run-time branch citing the 1.4 EXE address. Add the 1.4
 frames of the screens of M5-08, M5-09 and M5-13 and `tests/palettes/1.4.txt`.
 
+Known since M3-33 was drafted (2026-12-27), not looked into: `getnames` is called in `main` after
+`sendlogon` (`G/game.c:8273`), where the 1.4 build calls it (`RECON: GAME.C:8318-8319`); the 1.5
+build calls it at the end of `Startup` (`7859-7861`). M3-33 leaves the call where it is. The 1.4
+source has the same unbounded copies of the name and the same order of start-up as 1.5; where a name
+of 32 characters or more lands in the 1.4 EXE was not read.
+
 ## M5-15 The renderer holds no pointer in 32 bits, and -no-pie goes
 
 - Kind: drawing

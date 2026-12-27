@@ -8963,33 +8963,339 @@ exit 0 once, in 170 seconds, with `Game/src/premap.c: 55 not allowed, 0 allowed`
 ## M3-33 The player name as the source declares it
 
 - Kind: fix
-- Depends: M3-30
-- Traces: unchanged: expected, not measured; the name is in no checksum of a trace line, and the draft says what the header of a recorded demo holds
-- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L "retail|replay|own|unit" -j8 --no-tests=error --output-on-failure'`
+- Depends: M3-30, M3-37
+- Traces: may change: `own/name36` goes from `38` to `equal` in `tests/corpus-status.txt` (its 36-character PlayerName now reaches `max_ammo_amount[1]` as on DOS, and the pistol's ammunition stays); no other line of the file moves; a demo the port records without a name holds 32 zero bytes where it held `XDUKE`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && sh tools/check/fetch_refs.sh && ! python3 -B tools/check/converge.py Game/src/global.c | grep -F myname && python3 -B tools/check/converge.py --check && python3 -B tools/trace/status.py --check && grep -x "own/name36 equal" tests/corpus-status.txt && ctest --test-dir build -R "^record_name_" --no-tests=error --output-on-failure && ctest --test-dir build -L "retail|replay|own|unit|selfframes|exeframe" -j8 --no-tests=error --output-on-failure'`
 - Runs on: data
 
-Not brought to standard; the command is a stand-in. M3-30 leaves the hunk `(file) e1914482b419310b`
-of `Game/src/global.c` not allowed: the tree defines `char  myname[2048] = "XDUKE";` where the
-source declares `char myname[32],camerashitable,freezerhurtowner=0,lasermode;`
-(`RECON: GLOBAL.C:158`). The declarations, the writers and the readers are listed in M3-30 under
-"What stays", with the line numbers of `5ad4c45`.
+Goal: `myname` is the source's 32 bytes, and a name that does not fit lands where the 1.5 EXE puts
+it, by explicit code that cites the EXE: in `max_ammo_amount`, which the simulation reads. The
+hunk `(file) e1914482b419310b` of `Game/src/global.c` goes; its line gets an allowlist line,
+`type`; the count of `global.c` in `tools/check/converge.json` falls from 4 to 3. The proof is the
+corpus line `own/name36` of M3-37, which diverges from DOS before this change and matches after.
 
-What the draft needs:
+This issue is for the author who has read AGENTS.md and this text and nothing else.
 
-- what a name of 32 characters or more overwrites in the EXE: the source's buffer is 32 bytes, and
-  neither the `SCRIPT_GetString` of the config nor the `strcpy` of the command line stops there
-  (`RECON: CONFIG.C:598`, `601`); what lies after the buffer is the EXE's layout, and AGENTS.md
-  section 4, priority 4, asks for explicit code where the result is a bug;
-- the name where the config has no `PlayerName`: the source's buffer is empty at start, the tree's
-  holds `XDUKE`;
-- `getnames`: the tree stops at 10 characters (`G/game.c:7827`), the source at the end of the string
-  (`RECON: GAME.C:7878`);
-- `SCRIPT_PutString(...,"PlayerName",myname)` (`G/config.c:883`), for which `RECON: CONFIG.C` has no
-  line: M6-05 owns the config both ways;
-- `tools/trace/record.py:131-133`, a docstring that names the buffer, the 10 characters and `XDUKE`:
-  the name goes into `ud.user_name`, which the header of a demo holds (`G/game.c:8628`,
-  `RECON: GAME.C:8598`), so the demos the project records, and the check of `record.py` on a name,
-  change with it.
+**What the tree has**, measured by the drafting agent on 2026-12-27 on `c2f3e3a` (the `master` of
+that day; M3-37 is the local commit `adf7459` on it). `G/` is `Game/src/`; `RECON:` is
+`build/refs/recon` after `sh tools/check/fetch_refs.sh`. Each `RECON:` line cited was read with
+the preprocessor lines above it: `GLOBAL.C` has none, `CONFIG.C:578-712`, `GAME.C:7772-7804`,
+`7874-7894`, `GAMEDEF.C:5239-7668`, `8807-8900` and `PREMAP.C:1586` lie under none that the 1.5
+build leaves out, and `GAME.C:7861` lies under the `#if (APPVER_DN3DREV >= AV_DR_DN3D15)` of 7859.
+
+- `converge.py Game/src/global.c` prints `Game/src/global.c: 4 not allowed, 2 allowed`; the hunk
+  `(file) e1914482b419310b` is `- u8 myname [ 32 ] , camerashitable , freezerhurtowner = 0 ,
+  lasermode ;` against `+ u8 myname [ 2048 ] = "XDUKE" ;` and `+ u8 camerashitable ,
+  freezerhurtowner = 0 , lasermode ;` (converge.py spells `char` and `uint8_t` both `u8`).
+- Declarations: `char  myname[2048] = "XDUKE";` (`G/global.c:201`), `extern char  myname[2048];`
+  (`G/duke3d.h:365`). The source: `char myname[32],camerashitable,freezerhurtowner=0,lasermode;`
+  (`RECON: GLOBAL.C:158`), `extern char myname[32];` (`RECON: DUKE3D.H:305`).
+- Writers: `SCRIPT_GetString( scripthandle, "Comm Setup","PlayerName",&myname[0]);`
+  (`G/config.c:624`, `RECON: CONFIG.C:598`) and `if( dummy ) strcpy(myname,_argv[dummy+1]);`
+  (`G/config.c:627`, `RECON: CONFIG.C:601`). No other line of `Game`, `Engine` or `Platform`
+  writes `myname` (`grep -rn myname`: 8 lines in all, the 7 here and `tools/trace/record.py:132`).
+- Readers: `getnames` (`G/game.c:7851`) copies `toupper(myname[l])` into
+  `ud.user_name[myconnectindex][l]` and `buf[l+2]` for `l<=9 && myname[l]` (`G/game.c:7856-7859`,
+  under the comment `FIX_00031` of 7855); the source's loop is `for(l=0;myname[l];l++)`
+  (`RECON: GAME.C:7878-7881`). `SCRIPT_PutString( scripthandle, "Comm Setup","PlayerName",myname);`
+  (`G/config.c:883`) has no line in `RECON: CONFIG.C`.
+- The order of start-up: `Startup` calls `CONFIG_GetSetupFilename(); CONFIG_ReadSetup();` and then
+  `compilecons();` (`G/game.c:7775-7778`); the source calls `compilecons();` first
+  (`RECON: GAME.C:7801`, then `7803-7804`). The CON sets `max_ammo_amount` (`RECON:
+  GAMEDEF.C:7636-7640`, `[1]` to `[9]` and `[11]`); in the source the name is read after it, in
+  the tree before it.
+- `getnames` is called in `main` after `sendlogon` (`G/game.c:8273`), where the 1.4 build calls it
+  (`RECON: GAME.C:8318-8319`, `#if (APPVER_DN3DREV < AV_DR_DN3D15)`); 1.5 calls it at the end of
+  `Startup` (`7859-7861`). In a game of one player nothing between the two places reads what
+  `getnames` writes. Not here (M5-14 owns the 1.4 branches of `getnames`).
+- The send of `getnames` (`G/game.c:7874-7892`) runs under `if(numplayers > 1)`. The build links
+  `Engine/src/dummy_multi.c` (`CMakeLists.txt:47`, the list `E`), whose `numplayers` starts at 1
+  (`dummy_multi.c:16`); the one other write in the linked files is `numplayers--`
+  (`G/game.c:9520`). So the tree never runs those lines today.
+- `tools/trace/record.py:130-141`, `check_name`, refuses a script with no name ("the port records
+  XDUKE") and a name of more than `NAME_MAX = 10` characters (line 59), and its docstring says so
+  (131-133, and the module docstring at 25-27); `tools/trace/test_record.py:144` and `146-147` test
+  the two refusals.
+- `tests/corpus-status.txt` on `adf7459`: `own/name36 38`.
+
+**What the original does.**
+
+The source (`RECON:`, 1.5). `myname` is 32 zero bytes at start. `Startup` compiles the CON
+(`GAME.C:7801`), then `CONFIG_ReadSetup` copies PlayerName into `myname` (`CONFIG.C:598`) and, with
+the switch `NAME`, the next argument over it (`601`); neither copy has a bound. Without the key the
+buffer stays empty. `getnames` (`GAME.C:7874-7894`) copies the name in upper case to its zero into
+`ud.user_name[myconnectindex]` (`char user_name[MAXPLAYERS][32]`, `DUKE3D.H:311`, then
+`ridecule[10][40]`, `312`), with no zero after it, and to `buf[2]` on (`char buf[80]`,
+`GLOBAL.C:51`); with more than one player it adds `buf[0] = 6`, `buf[1] = BYTEVERSION`, a zero at
+`buf[l+2]` and sends `l+3` bytes (`7885-7894`). The demo header holds all 512 bytes of
+`ud.user_name` (`GAME.C:8598`). No saved game holds it, no trace line holds a field of `ud`. No
+line changes the name's case but `toupper` in `getnames`, and none cuts it.
+
+What else the order of start-up decides, by a reading of both sides. `compilecons`
+(`RECON: GAME.C:7772-7792`) and `loadefs` (`GAMEDEF.C:8807-8900`) write `hittype`, `sector`,
+`sprite` as scratch, `script`, `actorscrptr`, `actortype`, `tempbuf`, and through `parsecommand`
+the tables of names and sounds and the 30 values of `gamestartup` (`GAMEDEF.C:7591-7666`:
+`ud.const_visibility`, `impact_damage`, `max_player_health`, `max_armour_amount`, the respawn
+times, `dukefriction`, `gc`, the blast radii, `max_ammo_amount`, `camerashitable`,
+`numfreezebounces`, `freezerhurtowner`, `spriteqamount`, `lasermode`). `CONFIG_ReadSetup`
+(`CONFIG.C:578-712`, with `CONFIG_SetDefaults`, `274-293`) writes `ud.ridecule`, `myname`,
+`boardfilename`, `ud.rtsname`, the screen, sound and control settings, the `ud` fields of the
+menus (`shadows`, `pwlockout`, `detail`, `screen_tilting`, `fta_on`, `brightness`, `screen_size`,
+`lockout`, `executions`, `auto_run`, `crosshair`, `wchoice`, `mouseflip`, `m_marker`, `m_ffire`),
+`ps[0].aim_mode`, `myaimmode`, the keys, and `buf` (the `sprintf` of `WeaponChoice`). No variable
+is in both lists. The tree's `CONFIG_ReadSetup` (`G/config.c:595-797`) adds xDuke's `ud` fields
+and writes no variable of the first list either. So the order changes only where a name of 33
+characters or more ends; the label run on the change (below) plays every other line as before.
+
+The EXE (1.5), read by the drafting agent with `tools/tracespike/le.py` and capstone.
+Addresses are link-time, object 1 at 0x10000, object 3 at 0xd0000.
+
+- `myname` is 0x15e308: `CONFIG_ReadSetup` passes it to `SCRIPT_GetString` (EXE 1.5 0x61f51-
+  0x61f65, the call to 0xa3440) and to `strcpy` (0x61f89-0x61f8e, the call to 0xaa17e, after
+  `CheckParm` at 0xa17c0); `getnames` (0x22360) reads 0x15e308 plus `l`.
+- Behind it: 0x15e328, `max_ammo_amount`, 12 `long`s (`tools/oracle/addr/1.5.json`; the CON
+  compiler stores `*scriptptr` into `[11]` at 0x3afe2 and into `[j-14]` at 0x3aff4, as
+  0x15e2f0 + 4*j, `RECON: GAMEDEF.C:7638-7640`), then 0x15e358, `MusicPtr`, 72000
+  bytes (0x5ffb0-0x5ffca: `playmusic` checks a length against 72000 and reads the file there,
+  `RECON: SOUNDS.C:288-296`).
+- `SCRIPT_GetString`, 0xa3440-0xa34d5: a key that is not there leaves the buffer as it is
+  (0xa346f); a value that does not start with a quote calls `Error` (0xa347a-0xa3486); it counts
+  the characters to the closing quote and calls `Error` when the count passes 80 (0xa349c,
+  0xa34a1); then it copies the characters (0xa34b6-0xa34cb) and a zero (0xa34ce). `Error`
+  (0xa175c) runs the shutdown function, prints and calls 0xaa37d with 1, which has the shape of
+  the C library's `exit`. So the config gives 0 to 80 characters; 81 bytes with the zero.
+- `CheckParm` (0xa17c0-0xa1848) copies each argument into a local of 128 bytes and compares its
+  first token with the switch; `strcpy` of `_argv[i+1]` has no bound in the EXE. What bounds an
+  argument is the C library's start-up, which was not read, so how long a name the command line
+  can pass on DOS is not known.
+- `getnames`, 0x22368-0x223a5: `toupper` (0xaa0e7) of each byte into 0x189408 +
+  `myconnectindex`*32 + `l` (0x2237f; `ud.ridecule` follows at 0x189608) and into 0x13f08a + `l`
+  (0x22394, `buf+2+l`). Behind `buf` (0x13f088, 80 bytes): 0x13f0d8, `playerquitflag[16]` (read
+  at 0x12389 beside `movefifoend`, as `RECON: GAME.C:925`), then 0x13f0e8, `script`, whose first
+  word the compiler leaves unused (it starts at 0x13f0ec, 0x3b2af; `RECON: GAMEDEF.C:8880`).
+
+So, on DOS, a name of n characters (the table counts from 0):
+
+| n | What it writes past its buffer | Read by |
+|---|---|---|
+| 32 | the zero in byte 0 of `max_ammo_amount[0]`, which is 0 already (the CON does not set `[0]`) | nothing changes |
+| 33-79 | name byte i into byte (i-32) mod 4 of `max_ammo_amount[(i-32)/4]`, the zero after it; from n = 36 the pistol's `[1]` | `addammo` (`RECON: ACTORS.C:127-128`, `GAMEDEF.C:9777-9783`), `PLAYER.C:6197-6202`, the status bar (`GAME.C:1391-1490`): simulation state and the screen, for the whole run |
+| 33 or more | `getnames`: bytes 32 on into `ud.user_name[myconnectindex+1]` on, no zero | the demo header, the screens that draw names |
+| 79-80 | `getnames`: `buf[80]`, `buf[81]`, so `playerquitflag[0]`, `[1]` | set to 1 by `enterlevel` (`RECON: PREMAP.C:1586`) before a game's first tic; read by the network code only (`GAME.C:470-500`, `925-992`), which a game of one player does not reach |
+| 80 | the zero in `MusicPtr[0]` | nothing: each load writes it before its one reader |
+| 81 or more, config | nothing: `Error`, the game stops (0xa34a1) | |
+| 81 or more, command line | `MusicPtr` on; from 95 `script[0]`, from 99 `script[1]`, the first word of the compiled CON | not run |
+
+The trace of M3-37 shows the row of 33-79 on DOS: with a PlayerName of 36 characters the EXE
+leaves the pistol's ammunition of E4L8 where it is for 200 tics (`nspr=887` from tic 1 to 199),
+and the port of `adf7459` takes it at tic 38.
+
+**The change.** Files: `G/global.c`, `G/duke3d.h`, `G/config.c`, `G/game.c`, `CMakeLists.txt`,
+`tests/corpus-status.txt`, `tests/names/none.txt` and `tests/names/long.txt` (new),
+`tools/trace/name_spill.py` (new), `tools/trace/record.py`, `tools/trace/test_record.py`,
+`tools/check/allowlist/global.c.txt`, `tools/check/converge.json`.
+
+1. `G/global.c:201`: `char  myname[32];` in place of `char  myname[2048] = "XDUKE";`; the next
+   line, `uint8_t  camerashitable,freezerhurtowner=0,lasermode;`, stays (AGENTS.md section 7: the
+   name is text, the three are not). `G/duke3d.h:365`: `extern char  myname[32];`, and after it
+   `void myname_copy(const char *s);`.
+2. The order of start-up, a step of its own: in `Startup` (`G/game.c:7775-7778`), `compilecons();`
+   and its blank line move before `CONFIG_GetSetupFilename();`, as `RECON: GAME.C:7801`, then
+   `7803-7804`. Without it the CON's store into `max_ammo_amount[1]` comes after the name and
+   overwrites it (the breaks below).
+3. `G/game.c`, before `getnames`: a type and five functions, each with the comment of the table
+   below. `dos_byte(spans, count, i)` returns the byte at offset `i` of variables laid out one
+   after the other; past the last it stops the port with an assertion, because what the EXE holds
+   there was not read. `myname_byte(i)` over `myname`, `max_ammo_amount`, `MusicPtr`;
+   `buf_byte(i)` over `buf`, `playerquitflag`, `script`; `user_name_byte(i)` over `ud.user_name`,
+   `ud.ridecule`; each `static`. `myname_copy(s)`, the one that `G/config.c` calls, writes every
+   byte of `s` and its zero through `myname_byte`. Bytes are written through `u8 *`, which C
+   allows over any object; the hosts are little-endian (`Platform/src/plat_types.h`), as DOS.
+4. `getnames`: the comment `FIX_00031` goes; the loop is
+   `for(l=0;*myname_byte((u32)l);l++)`, its two stores
+   `*user_name_byte((u32)(myconnectindex*32+l)) = (u8)toupper(*myname_byte((u32)l));` and
+   `*buf_byte((u32)(l+2)) = (u8)toupper(*myname_byte((u32)l));`; `buf[l+2] = 0;` becomes
+   `*buf_byte((u32)(l+2)) = 0;`; after `l += 3;` a `static u8 packet[sizeof(buf) +
+   sizeof(playerquitflag) + sizeof(script)]` takes the `l` bytes `buf_byte` gives, and the two
+   `sendpacket` calls send `packet` (the second, xDuke's packet 133, with `packet[0] = 133;` after
+   its `buf[0] = 133;`), so that the port never reads past `buf`. These lines lie under
+   `numplayers > 1`, which the tree does not reach (above).
+5. `G/config.c:624`: a block with `char name[128] = {0};`, `memcpy(name, myname, sizeof(myname));`,
+   `SCRIPT_GetString` into `name` and `myname_copy(name);`, with the comment of the table.
+   `G/config.c:627`:
+   `if( dummy ) myname_copy(_argv[dummy+1]);`.
+6. `tools/trace/record.py`: `NAME_MAX` (59) goes; `check_name` returns where there is no name and
+   no longer checks the length (mkdemo.py refuses more than 31 characters, `NAME_MAX = 31`); its
+   docstring and the module docstring's sentence are the table's. `tools/trace/test_record.py`:
+   the two refusals of lines 144 and 146-147 go.
+7. `tests/names/none.txt`: a comment line, `ffire 1`, `tic 5`. `tests/names/long.txt`: a comment
+   line, `ffire 1`, `name ABCDEFGHIJKLMNOPQRSTUVWXYZ01234` (31 characters), `tic 5`. No SPDX line:
+   data files.
+8. `tools/trace/name_spill.py`: records 5 tics as `record.record` does with PlayerName set to 80
+   lower-case letters, and checks that the 512 bytes of `ud.user_name` in the header (offset 30)
+   are the name in upper case, then zeros. Prints `80 characters`, exit 0; else the first offset
+   that differs, exit 1; the port's failure on stderr, exit 1; usage, exit 2.
+9. `CMakeLists.txt`, after the loop of `record_bytes_`: `record_name_none` and `record_name_long`
+   (`record.py tests/names/NAME.txt --same --exe ${DUKE3D_EXE}`) and `record_name_spill`
+   (`name_spill.py --exe ${DUKE3D_EXE}`), label `own`, with the comment of the table.
+10. `tools/check/allowlist/global.c.txt`: the line of the table. `tools/check/converge.json`:
+    `python3 -B tools/check/converge.py --count`, once: `global.c` 4 to 3.
+11. `tests/corpus-status.txt`: `own/name36 38` becomes `own/name36 equal`.
+
+| File | Line, word for word |
+|---|---|
+| `G/game.c` | `// One byte of variables the EXE lays out one after the other, by its offset from the first.` |
+| `G/game.c` | `// What the EXE holds after the last variable of the span was not read: the port stops.` |
+| `G/game.c` | `// EXE 1.5 0x15e308 myname[32], 0x15e328 max_ammo_amount[12], 0x15e358 MusicPtr: the copies` |
+| `G/game.c` | `// of RECON: CONFIG.C:598 and 601 have no bound, so a longer name runs on into the next two.` |
+| `G/game.c` | `// EXE 1.5 0x13f088 buf[80], 0x13f0d8 playerquitflag[16], 0x13f0e8 script: getnames writes` |
+| `G/game.c` | `// buf[l+2] with no bound (RECON: GAME.C:7881, EXE 1.5 0x22394).` |
+| `G/game.c` | `// EXE 1.5 0x2237f writes ud.user_name (0x189408) at myconnectindex*32+l with no bound;` |
+| `G/game.c` | `// ud.ridecule follows it (0x189608).` |
+| `G/game.c` | `// strcpy(myname,s) of RECON: CONFIG.C:601, and the copy of SCRIPT_GetString (EXE 1.5` |
+| `G/game.c` | `// 0xa34ba-0xa34ce): every byte of s and its NUL, past the 32 of myname as on DOS.` |
+| `G/game.c` | `// sendpacket reads l bytes from buf on, past buf what the EXE lays out after it.` |
+| `G/config.c` | `// SCRIPT_Load reads lines of 127 characters at most (G/scriplib.c, curline[128]).` |
+| `G/config.c` | `// Without the key name keeps what myname holds, as the EXE's buffer (EXE 1.5 0xa346f).` |
+| `CMakeLists.txt` | `# The name the port records: none without PlayerName, and every character of a long one.` |
+| `record.py`, `check_name` | `A usage error for a name the port does not record as it stands (G/game.c, getnames: myname in upper case to its end, RECON: GAME.C:7878-7881; none, as mkdemo.py writes for a script without one, where the configuration has no PlayerName, RECON: GLOBAL.C:158).` |
+| `record.py`, module | `...; a script whose name has a lower-case letter or a `"`, which the port does not record as it stands.` |
+| `global.c.txt` | `8c4f80fef9f0ad24 type RECON: GLOBAL.C:158: myname, text, declared char apart from the uint8_t camerashitable, freezerhurtowner and lasermode (AGENTS.md section 7)` |
+
+The hash is the one `converge.py` gives the hunk after steps 1 to 5; it changes with the hunk's
+text.
+
+What the port does with a name, after the change: as the table of the original up to 80
+characters, from the config or the command line. Past that, two things. A config value of 81 to
+about 111 characters, which the EXE stops on, is taken (the tree's `SCRIPT_GetString`,
+`G/scriplib.c`, has its own parser, lines of 127 characters; M6-05). A command-line name past the
+end of `MusicPtr` (72080 bytes from `myname`), past `ud.ridecule` for player p, or of 32767
+characters or more (`l` is a `short`) stops the port with the assertion of `dos_byte`: the EXE
+was not read past those variables. The C library's start-up, which bounds an argument on DOS,
+was not read either, so whether DOS can pass such a name is not known.
+
+**The proof** (AGENTS.md section 5, a fix toward vanilla): the corpus line `own/name36` of
+M3-37, `first divergence at tic 38: ps,nspr,spr,hit differ` on `adf7459`, `identical: 200 tics`
+on the change; `status.py --improved` of the base exits 0 for it alone. With it, the `RECON:`
+lines above for the declaration, the copies, `getnames` and the order, and for the layout, which
+no source shows, the EXE addresses above with their disassembly, which the pull request gives:
+0x61f51-0x61f8e, 0xa3440-0xa34d5, 0x22360-0x223c6 and the code references to 0x15e328, 0x15e358,
+0x13f0d8 and 0x13f0e8.
+
+**Measured by the drafting agent**, 2026-12-27, GCC of the machine, on `adf7459` (M3-37 on
+`c2f3e3a`) and on its child `c0374ab` (the change of this text), both local commits, never
+pushed, `LC_ALL=C`, `TMPDIR` given by its canonical path, while other agents built and ran
+emulators on the machine. The command run here had
+`python3 -B tools/trace/status.py --improved adf7459` where this text has the `grep -x` of the
+status line ("Decided by the coordinator").
+
+- The acceptance command on `adf7459`: exit 1 in 1 s (build up to date), at `! ... grep -F
+  myname`, which prints `- u8 myname [ 32 ] , camerashitable , freezerhurtowner = 0 , lasermode ;`
+  and `+ u8 myname [ 2048 ] = "XDUKE" ;`.
+- On `c0374ab`, run twice, the second on what the first left: exit 0 in 213 s and 224 s; each
+  prints `converge.py: the counts of tools/check/converge.json hold`, `100% tests passed out of 3`
+  and `100% tests passed out of 189`; `TMPDIR` entries 0 and `git status --porcelain` lines 0
+  after them. The label list holds 186 tests on `adf7459` and the 3 `record_name_` tests more.
+- `port.py own/name36` against the EXE's trace: the port of `adf7459` prints `first divergence at
+  tic 38: ps,nspr,spr,hit differ`, the port of `c0374ab` `identical: 200 tics`.
+- `converge.py Game/src/global.c` on `c0374ab`: `Game/src/global.c: 3 not allowed, 3 allowed`;
+  before `--count`, `converge.py --check` exits 1 with `Game/src/global.c: 3 not allowed,
+  committed 4`; after it, exit 0.
+- On `c0374ab`: `baseline.py --check adf7459`, `baseline: not worse than adf7459`;
+  `style.py --check adf7459`, `style: not worse than` and the full hash; `licences.py`,
+  `licences: no finding in 393 files`; `layers.py`, `layers: no finding in 117 files`;
+  `tools/trace/status.py --check`, `tools/frame/status.py --check` and
+  `tools/trace/status.py --improved adf7459`: exit 0 each.
+- With step 2 left out, the header the port records for an 80-character config name differs
+  from byte 36 of the name on, and `own/name36` diverges (the breaks below): the CON's store into
+  `max_ammo_amount[1]` comes after the name.
+- `regen_test` fails, on the base as well, when `TMPDIR` is given as a path with `..` in it:
+  `regen_test.sh` compares the path `mktemp -d` gives with the canonical one. With a canonical
+  `TMPDIR` it passes.
+
+**Changed lines no demo covers** (`covered.py adf7459 c0374ab` on `c0374ab`: exit 1 in 302 s,
+every play `identical`, `own/name36: identical: 200 tics` among them). It names 7 lines of
+`G/game.c`, as numbered on `c0374ab`: 7863, the assertion of `dos_byte`, which no name reaches;
+7946, 7951, 7952, 7957, 7963 and 7964, the zero, the copy into `packet` and the two `sendpacket`
+calls under `numplayers > 1`, which the tree does not reach (above). `G/config.c` is not a file
+of `tools/check/simfiles.txt`; every play runs its `CONFIG_ReadSetup`, and the `NAME` switch's
+line, which none passes.
+
+**The warnings** (`baseline.py --print`, on `c0374ab`): `config.c` 13, `game.c` 335, `global.c`
+34; long functions 123. `baseline.py --check adf7459`: `baseline: not worse than adf7459`, exit 0.
+
+**Tested by the acceptance command**, each thing singly. The parts: A `! converge.py
+Game/src/global.c | grep -F myname`, B `converge.py --check`, C the three `record_name_` tests,
+D `trace_own/name36` (the label run's test of the line), E `status.py --improved adf7459`, run by
+the drafting agent where the command has `grep -x "own/name36 equal" tests/corpus-status.txt`. Each
+break is one change made alone on `c0374ab` and undone, by the drafting agent, with a control
+before the first and after the last.
+
+- The control before the first break and after the last: A prints nothing, B
+  `converge.py: the counts of tools/check/converge.json hold`, C and D pass, E exits 0.
+- `myname` without its old initialiser (step 1): `= "XDUKE"` put after `myname[32]`: A fails and
+  prints the two lines of the hunk; B fails, `Game/src/global.c: 4 not allowed, committed 3`;
+  `record_name_none` fails, `first difference at offset 30`.
+- The allowlist line (step 10): its hash changed by one digit, A fails with the same two lines and
+  B with the same line.
+- `getnames` to the end of the name (step 4): `l<=9 &&` put back in its loop, `record_name_long`
+  fails with `first difference at offset 40` and `record_name_spill` with
+  `first difference at offset 10 of ud.user_name`.
+- The order of start-up (step 2): `CONFIG_GetSetupFilename(); CONFIG_ReadSetup();` put back before
+  `compilecons();`: `record_name_spill` fails with `first difference at offset 36 of
+  ud.user_name`, and D fails.
+- The upper case (step 4): `(u8)toupper(...)` taken out of the store into `user_name_byte`,
+  `record_name_spill` fails with `first difference at offset 0 of ud.user_name`.
+- The layout behind `myname` (step 3): `max_ammo_amount` taken out of the spans of `myname_byte`,
+  so that the name runs into `MusicPtr`: D fails; A, B, C and E pass. The first round's spike
+  had no test that this break failed.
+- The copy past 32 bytes (steps 3 and 5): `myname_copy(name);` of `G/config.c` made
+  `strcpy(myname,name);` again: `record_name_spill` fails with `first difference at offset 32 of
+  ud.user_name`, and D fails.
+- The committed count (step 10): `converge.json` with `global.c` 4 for 3, B fails and prints
+  `Game/src/global.c: 3 not allowed, committed 4`.
+- `record.py` takes a script with no name (step 6): the refusal put back, `record_name_none` fails
+  and prints `record.py: tests/names/none.txt: no name: the port records XDUKE`.
+- The status line (step 11): `own/name36 38` left as M3-37 has it, D fails and E exits 1.
+- Each part was run alone on each break: the whole command stops at its first failing part.
+
+**Not tested by it**: `buf_byte` past `buf` and `user_name_byte` past `ud.user_name`: no test
+reaches either with one player and 80 characters but `playerquitflag[0]` and `[1]`, which nothing
+reads before `enterlevel`; the `packet` of a netgame, which the tree cannot run. A name from the
+command line: no test passes the switch. The `toupper` of `buf`. The comments and the allowlist's
+words.
+
+**Decided by the coordinator**, 2026-12-27; the owner may overturn each.
+
+- The command has `grep -x "own/name36 equal" tests/corpus-status.txt` where the draft had
+  `status.py --improved origin/master`, which exits 1 on `master` once this change is merged. With
+  the status line left at `38` the `grep` exits 1 by its text. The pull request shows
+  `python3 -B tools/trace/status.py --improved BASE`, for BASE the commit the branch starts from,
+  with its exit status 0 and its line, under "The proof".
+- The assertion of `dos_byte` stays. AGENTS.md section 7 lets no assertion of original code state
+  more than the EXE guarantees; this one is in new code and stops the port where what the EXE holds
+  was not read (section 16), on a name no DOS command line is known to pass. The owner is told.
+- The order of start-up is a step of this issue: without it the line of the proof does not match.
+- The `packet` of `getnames` stays, though no build reaches it: the port never reads past `buf`.
+- `myname_copy` is visible to `G/config.c`, which calls it (AGENTS.md section 8 asks in the issue
+  before visibility widens): granted. The four other functions and the type are `static`.
+- The new functions lie in `G/game.c`, before `getnames`, their one reader: no new file.
+- The demo first (M3-37), then this change. A config value of 81 characters or more is M6-05's,
+  which has a note.
+
+**Not started.** The numbers above are the drafting agent's, on `c2f3e3a`. Before an author starts,
+the coordinator carries `c0374ab` onto the `master` that holds M3-37, runs the command there and
+adds here what it saw and the line numbers of that `master`.
+
+**Not here**: a config value of 81 characters or more and a value without quotes, which the EXE
+stops on (EXE 1.5 0xa34a1, 0xa347a) and the tree reads otherwise: M6-05's, with `SCRIPT_PutString`
+of PlayerName (`G/config.c:883`), which `RECON: CONFIG.C` has no line for. `getnames` where 1.4
+calls it, and its other xDuke lines (`game_version`, packet 133, `CHECK_XDUKE_REV`): M5-14 and
+M10; the receiving side of packet 6, which the tree cuts at 10 characters (`G/game.c:611-613`;
+`RECON: GAME.C:603-605` has no bound): M10; the console's name command (`G/cvar_defs.c:192-198`):
+xDuke's, AGENTS.md section 15; `_argv[dummy+1]` when the switch is the last argument (a null
+pointer in both): not looked into. 1.4 (`RECON:` has the same copies and the same order of
+start-up; the layout of the 1.4 EXE was not read) and 1.3D (not read): notes for M4 and M8.
 
 ## M3-34 converge.py --check fails on a count with no row
 
@@ -9182,3 +9488,143 @@ Breaks the drafting agent ran, each alone: the allowlist line 5faee7945d24da18 t
 command: all of `gameexit` and `closedemowrite`, which no play reaches. A recording of 2520 tics
 made by the port and played by the EXE (M3-23's way) would show the second close, and
 `tools/trace/record.py` can then stop refusing such a script: a test of its own.
+
+## M3-37 A corpus line with a long player name
+
+- Kind: non-simulation
+- Depends: M3-27
+- Traces: unchanged: no committed trace changes; one is added, `tests/traces/own/name36.trace` (200 lines, made by the EXE), and `tests/corpus-status.txt` gets the line `own/name36 38`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && python3 -B tools/trace/status.py --check && ctest --test-dir build -R "^(trace|record_bytes)_own/name36$" --no-tests=error --output-on-failure && sh tools/oracle/regen.sh --check --only own/name36 && ctest --test-dir build -L "retail|replay|own|unit|selfframes|exeframe" -j8 --no-tests=error --output-on-failure'`
+- Runs on: data
+
+Goal: one line of the corpus plays with a PlayerName of 36 characters, in the DOS EXE and in the
+port, so that M3-33 (the player name as the source declares it) is shown by a trace that
+diverges before it and matches after (AGENTS.md section 5, a fix toward vanilla), not only by
+`RECON:` lines and EXE addresses. On DOS the zero after a 36-character name lands in byte 0 of
+`max_ammo_amount[1]`, the pistol's (EXE 1.5 0x15e308 `myname[32]`, then 0x15e328
+`max_ammo_amount`; M3-33 gives the disassembly), and the pistol's ammunition is then refused.
+
+This issue is for the author who has read AGENTS.md and this text and nothing else. Measured by
+a drafting agent on 2026-12-27 on `c2f3e3a` (the `master` of that day) with the game files and
+one emulator at a time; the spike is the local commit `adf7459` on `c2f3e3a`, never pushed. Line
+numbers are those of `c2f3e3a`. No byte of a game file is in this text: the demo is made from a
+script of the project, its configuration is the project's, and its trace is a trace file.
+
+**What the tree has**, at `c2f3e3a`.
+
+- The own lines are `tests/corpus.txt:133-136`; `own/holster` alone has a configuration,
+  `tests/demos/holster.cfg`, the file `mkdemo.config_path` gives (M3-27). `port.py`, `regen.py`
+  and `dostrace.py --cfg` play a line with it.
+- No configuration of the corpus has a PlayerName: `tools/oracle/duke3d.cfg` and `holster.cfg`
+  have no `[Comm Setup]`.
+- `tools/trace/test_mkdemo.py:275-287`, `test_committed`: every `tests/demos/*.cfg` is the
+  oracle's file with the one line `Messages = 0` added. A second file with more lines fails it.
+- The pickup: the CON command `addammo` sets `killit_flag = 2` and adds nothing when
+  `ps[g_p].ammo_amount[*insptr] >= max_ammo_amount[*insptr]` (`RECON: GAMEDEF.C:9777-9783`), so
+  the item stays. With `max_ammo_amount[1]` at 0 the pistol's ammunition is never taken.
+
+**What the drafting agent found.** The script `name36` (E4L8, 200 tics: stand 30, walk 40 at
+`fvel=-20 svel=1280`, stand 130) walks over the pistol ammunition ahead of the start. E4L8 was
+chosen as the map whose nearest item `AMMO` (`G/names.h:53`) lies straight ahead of the start, by
+a scratch reading of the maps that is not kept. With `tests/demos/name36.cfg`:
+
+- The EXE (`sh tools/oracle/regen.sh --only own/name36`, exit 0, 50 s on `c2f3e3a` with the
+  files added): `nspr=918` at tic 0, then `nspr=887` from tic 1 to 199. The item stays.
+- The port of `c2f3e3a` against it: `first divergence at tic 38: ps,nspr,spr,hit differ`; its
+  `nspr` is 887 to tic 37 and 886 from tic 38. It takes the item: its `myname` is 2048 bytes
+  (`G/global.c:201`), and the name does not reach `max_ammo_amount`.
+- The port of the M3-33 spike (`c0374ab`) against it: `identical: 200 tics`.
+- Without the emulator first (step F1 of M3-33): the traces of the port of `c2f3e3a` and of
+  `c0374ab`, `DN3D_KEEP_TRACES` set, first differ at tic 38 in `ps,nspr,spr,hit`.
+
+**The change.** Six files.
+
+1. `tests/demos/name36.txt`, the script (12 lines: three of comment, five of head, an empty one,
+   three of tics). Its comment, word for word: `# One player on E4L8, 200 tics: walks to the
+   pistol ammunition ahead of the start. The line plays` / `# with tests/demos/name36.cfg, a
+   PlayerName of 36 characters. fvel and svel are the velocity on` / `# the map's x and y axes.`
+   Head: `volume 3`, `level 7`, `skill 2`, `name DUKE`, `ffire 1`. Tics: `tic 30`, `tic 40
+   fvel=-20 svel=1280`, `tic 130`, each with a comment (`stand`, `walk: vel 40 at angle 513`,
+   `stand`).
+2. `tests/demos/name36.cfg`: `tests/demos/holster.cfg`, then an empty line, `[Comm Setup]` and
+   `PlayerName = "ABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJ"` (15 lines). The line `Messages = 0` is
+   holster's; the line was not tried without it.
+3. `tests/corpus.txt`, after `own/holster`: `own/name36 1.5 NAME36.DMO E4L8 200`.
+4. `tests/traces/own/name36.trace`: made by `sh tools/oracle/regen.sh --only own/name36`; its
+   sha256 is `f99e6afc0010b206592bcf03c0a118dac4673ae77f34cd5ef27e6d75f11df07b`. The author makes
+   it again and holds it against that sum.
+5. `tests/corpus-status.txt`, after `own/holster equal`: `own/name36 38`.
+6. `tools/trace/test_mkdemo.py`: before `class Config`, a table `TAIL` of the lines a committed
+   file has at its end beyond the oracle's, `{"name36.cfg": ["", "[Comm Setup]", 'PlayerName =
+   "' + "ABCDEFGHIJKLMNOPQRSTUVWXYZ" + "ABCDEFGHIJ" + '"']}`, under the comment `# name36.cfg: a
+   PlayerName of 36 characters, whose zero the EXE writes into max_ammo_amount[1].`;
+   `test_committed` compares with `base + TAIL.get(name, [])`, and its docstring is `Each
+   committed .cfg is the oracle's file with one line added, Messages = 0, and the lines of TAIL
+   at its end.` The comparison stays exact: a file not in `TAIL` is held to the oracle's file
+   plus `Messages = 0`, as before. AGENTS.md section 2.3: the test changes because a second
+   configuration is committed, and nothing it compared is let through.
+
+**Measured by the drafting agent**, 2026-12-27, GCC of the machine, `LC_ALL=C`, `TMPDIR` a
+canonical path, while other agents built and ran emulators on the machine.
+
+- The acceptance command on `c2f3e3a`: exit 8 in 3 s, at `ctest -R`, `No tests were found!!!`.
+- On `adf7459`, run twice, the second on what the first left: exit 0 in 238 s and 239 s; each
+  prints `100% tests passed out of 2`, `own/name36: identical: 200 tics` and `100% tests passed
+  out of 186`; `TMPDIR` entries 0 and `git status --porcelain` lines 0 after them.
+- A first trial without step 6 (the local commit `c20ca29`): exit 8 in 227 s, `trace_tools`
+  alone failed, in `test_committed`; hence step 6.
+- `status.py own/name36 --exe` the port of `c2f3e3a`: `own/name36 38`, exit 0.
+- On `adf7459`: `style.py --check c2f3e3a`, `style: not worse than` and the full hash;
+  `licences.py`, `licences: no finding in 390 files`; `layers.py`, `layers: no finding in 117
+  files`: exit 0 each. `status.py --improved c2f3e3a`: `status.py: no line better than in
+  c2f3e3a`, exit 1, as a new line that is not `equal` gives.
+- `sh tools/oracle/regen.sh --check --only own/name36`, alone, on the files of `adf7459`:
+  `own/name36: identical: 200 tics`, exit 0, 48 s.
+
+**Tested by the acceptance command**, each break made alone on `adf7459` and undone, with a
+control before the first and after the last. The parts: S `status.py --check`, T
+`trace_own/name36`, R `record_bytes_own/name36`, U `trace_tools`, and for the last three breaks
+G `regen.sh --check --only own/name36` (the emulator, one run each).
+
+- Controls: S exit 0, T, R and U pass.
+- `own/name36 39` for `38`: T fails; S, R, U pass.
+- The status line taken out: S fails, `status.py: tests/corpus-status.txt:125: no line for
+  own/name36`, exit 1; T fails.
+- `test_mkdemo.py`'s `TAIL` one letter off: U fails.
+- The committed trace with the seed of tic 10 changed: T fails; G prints `own/name36: first
+  divergence at tic 10: seed differ`.
+- `name36.cfg` without its `[Comm Setup]` lines: U fails; G prints `own/name36: first divergence
+  at tic 38: ps,nspr,spr,hit differ` (the EXE then takes the item, as the port does); T passes,
+  the port of `adf7459` diverging at 38 from the trace either way.
+- The corpus line with 199 tics for 200: S, T, R, U pass; G fails,
+  `own/name36: equal for 199 tics, then lengths differ: 200 vs 199`, exit 1 in 48 s (the
+  coordinator, on `adf7459` carried onto `49ac418`; the drafting agent had not run G on it).
+
+**Not tested by it**: the same play without `Messages = 0`. That the port diverges for the reason of
+M3-33: the command shows only that it diverges at tic 38; M3-33's change, which makes it
+`identical: 200 tics`, shows the reason.
+
+**Measured by the coordinator**, 2026-12-27, `LC_ALL=C`, `nice -n 19`, other agents building and
+playing. The files under `tests/`, `tools/trace/` and `tools/oracle/` have the same bytes on
+`c2f3e3a` and on `49ac418`, so the line numbers above are those of `49ac418`; each cited line was
+read there. `adf7459` carried onto `49ac418` (a commit of its own, not pushed): the acceptance
+command exits 8 in 30 s on `49ac418`, from a tree not yet built, with `No tests were found!!!`; on
+the change it exits 0 in 279 s with `100% tests passed out of 2`, `own/name36: identical: 200 tics`
+and `100% tests passed out of 186`, and the trace has the sha256 above; `TMPDIR` empty and the tree
+clean after it. The number of tests is the tree's, and other merges move it.
+
+**Decided by the coordinator**, 2026-12-27; the owner may overturn each.
+
+- The demo comes before the change of the port, in a pull request of its own (AGENTS.md section 5):
+  its status line `38` is the divergence M3-33 removes.
+- `Messages = 0` stays in `name36.cfg`: the file is `holster.cfg` with three lines after it, and
+  `test_committed` goes on holding every committed configuration to the oracle's file with that one
+  line added. The play without it is not tried.
+- `TAIL` is asked for and weakens nothing (AGENTS.md section 2, rule 3): the test compared one file
+  exactly and now compares two exactly.
+
+**Started on the `master` that first holds this paragraph**, 2026-12-27; its files outside `docs/`
+are those of `956e69b`.
+
+**Not here**: the change of the port (M3-33). A name from the command line, which no line
+passes. 1.4 and 1.3D: their layouts were not read.

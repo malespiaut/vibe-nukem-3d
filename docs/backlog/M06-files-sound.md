@@ -136,6 +136,18 @@ unread. The tree has the `puts` and no assignment (`G/game.c:7464` on the tree M
 `-u` alone it reads the config's order. This issue puts the ten lines back, with a test that starts
 the port with `-u` and a config.
 
+Known since M3-33 was drafted (2026-12-27), not looked into. A PlayerName of 81 characters or more
+in the configuration, and a value without quotes: the 1.5 EXE stops in `SCRIPT_GetString` (EXE 1.5
+0xa349c-0xa34a1 and 0xa347a-0xa3486, each a call of `Error`, 0xa175c); the tree's `SCRIPT_GetString`
+(`G/scriplib.c`) takes a value of up to about 111 characters, and M3-33 leaves that as it is. The
+drafting agent played a PlayerName of 81 letters under the emulator: `tools/oracle/dostrace.py`
+exits 1 after 127 s at its wait for the first `domovethings()` (`dostrace.py:247`) and writes no
+trace, which fits a stop at `Error`; the tool shows neither the message nor the exit, so this issue
+needs a way to see the EXE leave.
+`SCRIPT_PutString( scripthandle, "Comm Setup","PlayerName",myname);` (`G/config.c:883`) has no line
+in `RECON: CONFIG.C`. What `Error` prints, and whether its shutdown function writes the
+configuration, was not read.
+
 ## M6-06 Sound calls of the EXE, per tic
 
 - Kind: non-simulation
