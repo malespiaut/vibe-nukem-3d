@@ -6075,7 +6075,7 @@ exit 0 once, in 249 seconds, with `Game/src/premap.c: 24 not allowed, 3 allowed`
 ## M3-19 Converge the simulation half of game.c
 
 - Kind: fix
-- Depends: M1-16, M3-11, M3-13, M3-18
+- Depends: M1-16, M3-11, M3-13, M3-18, M3-34
 - Traces: may change: only where a line the tree had altered runs; each is listed with its RECON line
 - Acceptance: `sh -c 'python3 tools/check/converge.py Game/src/game.c --zero && ctest --test-dir build -L "retail|replay|own" --output-on-failure'`
 - Runs on: data
@@ -6086,9 +6086,7 @@ writing: list them in `tools/check/game-sim.txt` (`spawn`, `domovethings`, `move
 tools/check/game-sim.txt` to `tools/check/converge.txt` (M1-16), with its count in
 `tools/check/converge.json`. The drawing and menu functions of the file converge in M5.
 
-`converge.py --check` learns one thing first, tested by its `--self-test`: a file with a count in
-`converge.json` that is no row of `converge.txt` is exit 1. The review of M1-16 removed a row and
-the check still passed.
+A count of `converge.json` whose file is no row of `converge.txt` is M3-34, which comes first.
 
 Known since M3-11 was brought to standard (2026-12-20), not looked into. A recording whose
 tics are a multiple of 2520 ends with `ud.reccnt` 0, so `closedemowrite` leaves `ud.recstat` 1
@@ -8828,3 +8826,72 @@ What the draft needs:
   the name goes into `ud.user_name`, which the header of a demo holds (`G/game.c:8628`,
   `RECON: GAME.C:8598`), so the demos the project records, and the check of `record.py` on a name,
   change with it.
+
+## M3-34 converge.py --check fails on a count with no row
+
+- Kind: non-simulation
+- Depends: M1-16
+- Traces: unchanged: no file of the game changes
+- Acceptance: `sh -c 'grep -q "check on a count without its row" tools/check/converge.py && python3 -B tools/check/converge.py --self-test && sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py --check'`
+- Runs on: any
+
+Goal: `converge.py --check` exits 1 when `tools/check/converge.json` holds a count for a file that
+is no row of `tools/check/converge.txt`. Today it exits 0: a row can be deleted and the check passes
+while the count stays committed. The review of M1-16 saw it; M3-19 adds a row and depends on this.
+
+This issue is for the author who has read AGENTS.md and this text and nothing else. A drafting agent
+wrote the change on `3ce7cdc`; the coordinator ran it again on `a0955f7` on 2026-12-27.
+`tools/check/` has the same bytes on both.
+
+**What the tree has**, at `a0955f7`. `do_check` of `tools/check/converge.py` (lines 467-482) loops
+over `counts(root)`, the rows of `converge.txt`. A key of `converge.json` that no row names is never
+read. The table has six rows and the file six counts. With the row of `Game/src/sector.c` deleted
+from the table, `python3 -B tools/check/converge.py --check` prints
+`converge.py: the counts of tools/check/converge.json hold` and exits 0 (the coordinator).
+
+**The change**, in `tools/check/converge.py` alone:
+
+- In `do_check`, after `status = 0` (line 474), four lines: `rows = read_table(root)`, then
+  `for tree in sorted(set(committed) - set(rows)):`, and in the loop
+  `print(f"{tree}: committed {committed[tree]}, no row of {TABLE}")` and `status = 1`.
+- Its docstring (line 468) becomes "--check: 1 when a row's count is not the committed one, or a
+  committed count has no row, else 0."
+- In `self_test_in`, after `expect("--all on 0", run(root, "--all"), 0)` (line 605) and an empty
+  line, a block under the comment "--check fails on a count of converge.json whose file is no row of
+  converge.txt.": `run(root, "--count")` expected 0 under the name
+  `"--count before a count without its row"`; the text of the counts file read and kept; the file
+  written again with a key `"gone.c": 0` put after its first line; `run(root, "--check")` expected 1
+  under the name `"--check on a count without its row"`; the kept text written back;
+  `run(root, "--check")` expected 0 under the name `"--check without that count"`. The acceptance
+  command looks for the second name.
+
+**Measured by the coordinator** on `a0955f7`, 2026-12-27, `LC_ALL=C`, `build/refs` already fetched:
+
+- The acceptance command on `a0955f7`: exit 1 at once and no line: the `grep` finds nothing.
+- With the change: exit 0 in under a second, `converge.py: self-test passed` and
+  `converge.py: the counts of tools/check/converge.json hold`.
+- With the change, `--check` alone after the row of `Game/src/sector.c` is deleted from the table:
+  `Game/src/sector.c: committed 0, no row of tools/check/converge.txt`, exit 1.
+
+**Tested by the acceptance command**, each with the single change that breaks it, on the change, by
+the coordinator:
+
+- The self-test holds the case: the block taken out is the base: exit 1 at the `grep`.
+- A count without a row fails: `status = 1` taken out of the new loop: exit 1,
+  `AssertionError: self-test: --check on a count without its row: got 0, want 1`. The two sets
+  swapped, `set(rows) - set(committed)`: the same line.
+- No count of the tree is without its row: a key `"x.c": 0` added to `tools/check/converge.json`:
+  `x.c: committed 0, no row of tools/check/converge.txt`, exit 1 at the last part.
+
+**Not tested by it:** a row whose file `converge.json` lacks (exit 1 today, `committed none`); a
+`converge.json` that is no JSON.
+
+**Not here:** the row of `Game/src/game.c` (M3-19). A name taken off a unit list whose unit has no
+hunk: the count does not move and nothing sees it.
+
+**The proof** (non-simulation code: traces unchanged, plus a test of its own). The pull request
+shows the acceptance command on its base, exit 1, and on its head, exit 0 with the two lines. No
+file the build compiles or the port reads changes: it says so and runs no trace test.
+
+**Started on the `master` that first holds this paragraph**, 2026-12-27; its files outside `docs/`
+are those of `a0955f7`.
