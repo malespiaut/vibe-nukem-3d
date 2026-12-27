@@ -1271,41 +1271,440 @@ exit 0 once, in 223 seconds, with `Game/src/player.c: 10 not allowed, 20 allowed
 
 - Kind: drawing
 - Depends: M5-02
-- Traces: unchanged
-- Acceptance: `python3 tools/frame/status.py --improved origin/master`
+- Traces: unchanged: `hlineasm4` writes pixels of the frame and nothing a tic reads; 129 traces of the port identical before and after on the drafting agent's spike
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && test "$(grep -cxF -e "1.5/demo1 1260 equal" -e "1.5/demo1 1460 equal" -e "1.5/demo1 1540 equal" -e "1.5/demo1 1580 equal" -e "1.5/demo1 1740 equal" -e "1.5/demo1 1860 equal" -e "1.5/demo1 1900 equal" -e "1.5/demo1 1980 equal" -e "1.5/demo1 2000 equal" -e "1.5/demo1 2020 equal" -e "1.5/demo1 2060 equal" -e "1.5/demo1 2140 equal" -e "1.5/demo1 2180 equal" -e "1.5/demo1 2260 equal" -e "1.5/demo1 2300 equal" -e "1.5/demo1 2340 equal" -e "1.5/demo1 2380 equal" -e "1.5/demo1 2500 equal" -e "1.5/demo2 1000 equal" -e "1.5/demo3 1800 equal" tests/frame-status.txt)" = 20 && python3 -B tools/trace/status.py --check && python3 -B tools/frame/status.py --check && ctest --test-dir build -L "retail|replay|own|unit|selfframes|exeframe" -j8 --no-tests=error --output-on-failure'`
 - Runs on: data
 
-`hlineasm4` (`E/draw.c:57`; `KEN: A.ASM:169-316`): exact texture coordinates only for spans of 8
-pixels or fewer and for the 1 to 3 pixels before a 4-byte aligned address; after that the x integer
-bits ride in the low byte of the y register (evidence 1c, cause 2). The alignment is that of the
-pixel's address in the DOS frame buffer (1.5: 0x18c8038), computed from that address and the index,
-never from a host pointer. `tools/tracespike/port-trace.patch` has a register-exact model that
-proves the cause; write the port's own.
+Goal: `hlineasm4` draws each floor and ceiling span as the assembly of the 1.5 EXE does: exact
+texture coordinates for a span of 8 pixels or fewer and for the first pixels of a longer one, until
+its address is 3 modulo 4; packed coordinates after them. Twenty frames of the corpus become equal
+to the EXE's.
+
+This issue is for the author who has read AGENTS.md and this text and nothing else. A drafting agent
+read the routine, wrote a spike on `36d1981` and measured on 2026-12-27 and 28. The coordinator read
+that code against `A.ASM` and the three EXEs, changed names, comments and three constants in it and
+no value it computes, and ran the result on `36d1981` ("Measured by the coordinator"): the code of
+"The change" is that result. `E/` is `Engine/src/`. A `RECON:` line of `A_MASM/A.ASM`, `ENGINE.C` or
+`CACHE1D.C` is a line of `build/refs/recon-build` after `sh tools/check/fetch_refs.sh`. Line numbers
+are those of `36d1981`.
+
+**What the tree has**, at `36d1981`.
+
+- `E/draw.c:55` is `hlineasm4`, under the comments of 53-54; the function ends at 85. It draws
+  `numPixels+1` pixels from `dest` leftwards, each with exact coordinates: the texel index is
+  `i5 >> (32-xbits)` followed by `ybits` bits of `i4` (the macro `shld`, `E/draw.c:19`), then
+  `i5 -= asm1` and `i4 -= asm2`.
+- `xbits`, `ybits` and the texture are `machxbits_al`, `bitsSetup` and `textureSetup`
+  (`E/draw.c:41-43`), set by `sethlinesizes` (44) from `picsiz[]`, whose two halves are 1 to 15
+  (`RECON: ENGINE.C:4240-4245`). The prototype is `E/draw.h:32`.
+- Its callers: `hline` (`E/engine.c:680`), after `if (xl > xr) return;`, and `fillpolygon`
+  (`E/engine.c:8344`), after `if (x1 > x2) continue;` and through a cast of an `int32_t`, the scope
+  of M5-15. The count is 1 or more from both. Neither changes here.
+- `frameplace` is declared in `E/display.h:29` and set at `E/display.c:128`, in `setviewtotile`
+  (`E/tiles.c:42`) and in `setviewback` (`E/engine.c:9051`). `hline` passes
+  `ylookup[yp]+xr+frameoffset`, and `frameoffset` is `frameplace+viewoffset` (`E/engine.c:2874`);
+  `fillpolygon` passes `ylookup[y]+x2+frameplace` (`E/engine.c:8343`). So `dest - frameplace` is the
+  pixel's offset in the buffer that is drawn to.
+
+**What the original does.** `hlineasm4` of `A.ASM`: `RECON: A_MASM/A.ASM:140-367`, in each `IF` the
+branch `LIBVER_BUILDREV GE 19960319`. `build/refs/recon-build/README.md:17` names the object that
+1.4 and 1.5 link; the EXE decides the branch. The coordinator disassembled the routine, 128
+instructions in 0x1e5 bytes, at EXE 1.5 0xb5720, EXE 1.4 0xb45b0 and EXE 1.3D 0xa9070 (registered):
+they are the instructions of that branch, and the three listings are the same once the addresses
+they name are masked. The drafting agent compared the whole of A.OBJ in the three EXEs with
+relocated words masked: 0x1795 bytes are identical in 1.5 and 1.4; 1.3D's object ends after 0x1719
+bytes, identical to the others, and lacks only the last block of `A.ASM` (2190-2246), which holds no
+routine of this issue. The registers (`RECON: ENGINE.C:341`, `3499-3504`): `eax` the count less one,
+`ebx` the second argument, `ecx` the shade, `edx` y, `esi` x, `edi` the address.
+
+1. `lea ebp, [eax+1]` (143): the count. `cmp ebp, 8; jle shorthline` (149-150, EXE 1.5 0xb5724): a
+   span of 8 pixels or fewer is drawn by `shorthline` (349-364, EXE 1.5 0xb58d4), exact throughout,
+   as the tree draws every span: `shr eax, 32-xbits` then `shld eax, edx, ybits` make the index (the
+   counts are patched by `sethlinesizes`, `A.ASM:34-56`), then `sub esi, _asm1` and
+   `sub edx, _asm2`.
+2. `test edi, 1; jnz skipthe1byte` (152-153, EXE 1.5 0xb572d): when the address is even, one exact
+   pixel first (156-171, EXE 1.5 0xb5735). `test edi, 2; jnz skipthe2byte` (179-180, EXE 1.5
+   0xb575a): when the address is then 1 modulo 4, two exact pixels (183-213), the first at the
+   higher address. The next pixel is at 3 modulo 4, the last byte of a dword. So 0 to 3 pixels are
+   exact: none for a span that starts at 3 modulo 4, three for one that starts at 2.
+3. The packed set-up (222-252, EXE 1.5 0xb57ae): x becomes `x << xbits`, and the low byte of y is
+   replaced by the low byte of `x >> (32-xbits)`, the integer bits of x (`mov dl, al`). With the top
+   bit of `ebx` clear the steps are made now (237-249): `step_x = rol(asm1, xbits)`, and `step_y` is
+   `asm2` with its low byte replaced by the low byte of `step_x`.
+4. The loop (258-331, EXE 1.5 0xb5812): the index is `rol(y, ybits) & mask`, with
+   `mask = 0xffffffff >> ((-xbits-ybits) & 31)` set by `sethlinesizes` (`A.ASM:69-76`); then
+   `sub esi, step_x` and `sbb edx, step_y`: y takes the borrow of x. y and its step have lost their
+   low 8 bits, and each borrow out of the low byte takes 256 from y.
+5. The loop makes four pixels, then `sub ebp, 4; jnc prebeginhline64` (328-331): with 4 or more left
+   before them it writes the four as one dword (256) and goes on; else it writes two and one of them
+   by the two low bits of the count (334-344). It writes the count's pixels and no other, each once,
+   and reads 1 to 4 texels more than it writes. No pixel depends on the order of the writes.
+6. `ebx` (233-235, `add ebx, ebx; jc beginhline64`): with its top bit set the steps that
+   `setuphlineasm4` made from its two arguments are kept (`A.ASM:117-128`: the same two values).
+   `hline` passes 0 (`RECON: ENGINE.C:3499`). `fillpolygon` passes -1 (`10389`) after
+   `setuphlineasm4(asm1,asm2)` (`10316`); `sethlinesizes` and the stores of `asm1` and `asm2` come
+   before its call (`9840`, `9850-9851`, `9857`) and none between. Its second call (`10027`) has
+   `globalpolytype` 1 or 2 (`9990`) and does not reach `hlineasm4` (`10342`). Both callers give the
+   same steps; the tree has no second argument and needs none.
+
+The address is the pixel's in the DOS frame buffer. For 1.5 at 320x200 the buffer is at 0x18c8038
+(`docs/evidence/README.md`, 1c, "Pixel comparison", cause 2), a multiple of 4; 1.3D's is at 0x4ac038
+there. The original passes the same sums as the tree (`RECON: ENGINE.C:3504`, `643`, `651`,
+`10387`). A tile drawn to through `setviewtotile` (`RECON: ENGINE.C:10824`,
+`frameplace = waloff[tilenume]`) is a cache block, at a multiple of 16 (`RECON: CACHE1D.C:98`,
+`ENGINE.C:4235`), so its two low bits are those of the same offset from a multiple of 4.
+
+**The change.** Files: `Engine/src/draw.c`, `tests/frame-status.txt`,
+`tests/selfframes/1.5/demo1.txt`, `demo2.txt`, `demo3.txt`. No other file.
+
+1. `E/draw.c:9`: after `#include "platform.h"` comes the new line `#include "plat_types.h"`.
+2. `E/draw.c:53-85`, the two comment lines and the function, are replaced by the 128 lines below,
+   word for word: each bullet is one line, with spaces and no tab. Line 86, empty, stays.
+
+   - `// hlineasm4 of A.ASM (RECON: A_MASM/A.ASM:140-367, the branch LIBVER_BUILDREV GE 19960319;`
+   - `// EXE 1.5 0xb5720, and the same instructions in 1.4 at 0xb45b0 and in 1.3D at 0xa9070).`
+   - `// A span of up to 8 pixels is exact. A longer one is exact until its address is 3 modulo`
+   - `// 4 (0 to 3 pixels); from there x keeps its integer bits in the low byte of y, so y and`
+   - `// its step lose their low 8 bits and every borrow out of that byte takes 256 from y.`
+   - (an empty line)
+   - `// The frame buffer's address in the 1.5 EXE at 320x200 (docs/evidence/README.md, 1c,`
+   - `// cause 2). A tile drawn to through setviewtotile starts at a multiple of 16 (RECON:`
+   - `// CACHE1D.C:98, ENGINE.C:4235): its low two bits, all hlineasm4 reads, are these too.`
+   - `#define DOS_FRAMEPLACE 0x18c8038u`
+   - (an empty line)
+   - `// The longest span that is exact throughout: cmp ebp, 8 (EXE 1.5 0xb5724).`
+   - `#define HLINE_EXACT_MAX 8`
+   - (an empty line)
+   - `// The low byte of a register.`
+   - `#define LOW_BYTE 0xffu`
+   - (an empty line)
+   - `extern u8 *frameplace;`
+   - (an empty line)
+   - `// The registers esi (x) and edx (y) of hlineasm4.`
+   - `typedef struct {`
+   - `    u32 x;`
+   - `    u32 y;`
+   - `} hline_pos;`
+   - (an empty line)
+   - `// rol of the EXE: the count is taken modulo 32, and 0 leaves the value.`
+   - `static u32 rol32(u32 value, u32 count)`
+   - `{`
+   - `    u32 n = count & 31u;`
+   - (an empty line)
+   - `    if (n == 0) {`
+   - `        return value;`
+   - `    }`
+   - `    return (value << n) | (value >> (32u - n));`
+   - `}`
+   - (an empty line)
+   - `// The DOS address of a pixel: the EXE's frame buffer plus the pixel's offset in this one.`
+   - `static u32 hline_dos_address(const u8 *pixel)`
+   - `{`
+   - `    i64 offset = pixel - frameplace;`
+   - (an empty line)
+   - `    assert(offset >= 0);`
+   - `    assert(offset <= UINT32_MAX);`
+   - `    return DOS_FRAMEPLACE + (u32)offset;`
+   - `}`
+   - (an empty line)
+   - `// One pixel with exact coordinates: shr eax, 32-xbits then shld eax, edx, ybits`
+   - `// (EXE 1.5 0xb5735). x and y then step by asm1 and asm2.`
+   - `static void hline_exact(hline_pos *pos, u8 *pixel, u32 palette_row)`
+   - `{`
+   - `    u32 xbits = machxbits_al & 31u;`
+   - `    u32 ybits = bitsSetup & 31u;`
+   - `    u32 index = pos->x >> ((32u - xbits) & 31u);`
+   - (an empty line)
+   - `    // shld by 0 leaves eax as it is; a shift by 32 is not defined here.`
+   - `    if (ybits != 0) {`
+   - `        index = (index << ybits) | (pos->y >> (32u - ybits));`
+   - `    }`
+   - `    *pixel = globalpalwritten[palette_row | textureSetup[index]];`
+   - (an empty line)
+   - `    pos->x -= (u32)asm1;`
+   - `    pos->y -= (u32)asm2;`
+   - `}`
+   - (an empty line)
+   - `// The pixels from an address that is 3 modulo 4 leftwards (EXE 1.5 0xb57ae-0xb58d2).`
+   - `// x keeps its fraction shifted up by xbits; its integer bits replace the low byte of y.`
+   - `// The steps are built the same way, and y takes the borrow of x. The EXE writes four`
+   - `// pixels at a time; the order of the writes changes no pixel, so they go one by one.`
+   - `static void hline_packed(hline_pos pos, u8 *pixel, i32 count, u32 palette_row)`
+   - `{`
+   - `    u32 xbits = machxbits_al & 31u;`
+   - `    u32 ybits = bitsSetup & 31u;`
+   - `    u32 x = pos.x << xbits;`
+   - `    u32 y = (pos.y & ~LOW_BYTE) | ((pos.x >> ((32u - xbits) & 31u)) & LOW_BYTE);`
+   - `    u32 step_x = rol32((u32)asm1, xbits);`
+   - `    u32 step_y = ((u32)asm2 & ~LOW_BYTE) | (step_x & LOW_BYTE);`
+   - `    u32 mask = UINT32_MAX >> ((0u - xbits - ybits) & 31u);`
+   - (an empty line)
+   - `    for (i32 i = 0; i < count; i++) {`
+   - `        u32 borrow = x < step_x;`
+   - `        u32 index = rol32(y, ybits) & mask;`
+   - (an empty line)
+   - `        *(pixel - i) = globalpalwritten[palette_row | textureSetup[index]];`
+   - `        x -= step_x;`
+   - `        y = y - step_y - borrow;`
+   - `    }`
+   - `}`
+   - (an empty line)
+   - `// Draws count_less_1+1 pixels of a floor or ceiling row from dest leftwards. The EXE's`
+   - `// second argument (ebx) is not taken: 0 from hline, -1 from fillpolygon, it only chooses`
+   - `// whether the steps come from asm1 and asm2 now or from setuphlineasm4, which fillpolygon`
+   - `// calls with the same asm1 and asm2 (RECON: ENGINE.C:3499, 10316, 10389).`
+   - `void hlineasm4(i32 count_less_1, i32 shade, u32 y, u32 x, u8 *dest)`
+   - `{`
+   - `    hline_pos pos = {0};`
+   - `    i32 count = count_less_1 + 1;`
+   - `    u32 palette_row = (u32)shade & ~LOW_BYTE;`
+   - (an empty line)
+   - `    pos.x = x;`
+   - `    pos.y = y;`
+   - `    if (!RENDER_DRAW_CEILING_AND_FLOOR) {`
+   - `        return;`
+   - `    }`
+   - (an empty line)
+   - `    // A short span is exact throughout (EXE 1.5 0xb5724, 0xb58d4).`
+   - `    if (count <= HLINE_EXACT_MAX) {`
+   - `        for (i32 i = 0; i < count; i++) {`
+   - `            hline_exact(&pos, dest - i, palette_row);`
+   - `        }`
+   - `        return;`
+   - `    }`
+   - (an empty line)
+   - `    // One exact pixel when the DOS address is even, then two when it is 1 modulo 4`
+   - `    // (EXE 1.5 0xb572d, 0xb575a): the next pixel is then 3 modulo 4.`
+   - `    if ((hline_dos_address(dest) & 1u) == 0) {`
+   - `        hline_exact(&pos, dest, palette_row);`
+   - `        dest -= 1;`
+   - `        count -= 1;`
+   - `    }`
+   - `    if ((hline_dos_address(dest) & 2u) == 0) {`
+   - `        hline_exact(&pos, dest, palette_row);`
+   - `        hline_exact(&pos, dest - 1, palette_row);`
+   - `        dest -= 2;`
+   - `        count -= 2;`
+   - `    }`
+   - (an empty line)
+   - `    hline_packed(pos, dest, count, palette_row);`
+   - `}`
+
+3. After a build, `tests/frame-status.txt` is written by
+   `python3 -B tools/frame/status.py --write --exe build/duke3d`, and the three self frame files by
+   `python3 -B tools/frame/selfframes.py 1.5/demo1 --exe build/duke3d --write` and the same for
+   `1.5/demo2` and `1.5/demo3`. In the first, 20 lines go from `indexes` to `equal`, the twenty of
+   the command, and no other line changes; in the others 440, 147 and 382 lines change, in INDEXES
+   alone.
+4. Not changed: `E/draw.h` (the prototype of line 32 holds: `i32`, `u32` and `u8` are the types it
+   names), `E/engine.c`, `sethlinesizes` and the other routines of `E/draw.c`, and the macros of
+   `E/draw.c:18-19`, which the file uses further down.
+
+**The proof** (AGENTS.md section 5, drawing code: the frame test on the frames named). The frames
+are the twenty of the command: each line goes from `indexes` to `equal`, and no other line of
+`tests/frame-status.txt` changes. The pull request shows, with output and exit status: the
+acceptance command on its base (it fails at its `test`) and on its head;
+`python3 -B tools/frame/status.py --improved BASE`;
+`python3 -B tools/check/baseline.py --check BASE` and
+`python3 -B tools/check/style.py --check BASE`; `git diff --stat BASE -- tests`; the traces of the
+port on BASE and on HEAD, kept by `DN3D_KEEP_TRACES=DIR` in the environment of the command's
+`ctest`, then `diff -r` of the two directories; the lines of `A.ASM` beside each step of the code;
+the tests of `build-clang`, `build-uchar` and `build-mingw`, once each on the head.
+
+**Measured by the drafting agent**, 2026-12-27 and 28, GCC 16.2.1 and Clang 23.1.7, the game files,
+no emulator, `LC_ALL=C`, `nice -n 19`, other agents building and playing, on local commits of
+`36d1981` that are never pushed. Its spike draws what the code of "The change" draws: the two differ
+in names, comments and the three constants, and the test files they write are the same bytes
+(coordinator).
+
+- The command on `36d1981`, `build` made: exit 1 in 1 s; it stops at its `test`, the twenty lines
+  being `indexes` there. On the spike: exit 0 in 171 s, `100% tests passed out of 194`.
+- The trace tests: `ctest -L "retail|replay|own|unit|selfframes|exeframe"` with `DN3D_KEEP_TRACES`
+  on `36d1981` and on the spike; `diff -r` of the two trace directories, 129 files each, exit 0.
+- On the spike: `tools/frame/status.py --improved 36d1981` exit 0, no output;
+  `style.py --check 36d1981`, `baseline.py --check 36d1981`, `layers.py` (118 files), `licences.py`
+  (404 files), `converge.py --check` and `tools/backlog/check.py` exit 0.
+- `build-clang` and `build-uchar` (`-DCMAKE_C_FLAGS=-funsigned-char`) on the spike:
+  `ctest -L "unit|retail|replay|own"` exit 0, 187 of 187, in 139 s and 184 s; `-L "^exeframe$"` 4 of
+  4 and `-L "^selfframes$"` 3 of 3 in each: Clang gives the self frames GCC wrote.
+- The three routines of M5-04 to M5-06 tried one by one and together, by `status.py --write` on each
+  local commit: of the 96 frames, 37 are equal on `36d1981`, 57 with this change, 92 with this and
+  M5-05, 96 with the three; no frame is worse in any of the seven combinations (coordinator, on the
+  agent's seven status files), and the twenty of this issue stay equal in each that holds it.
+- Not run: `build-mingw`, `covered.py` (`E/draw.c` is no file of `tools/check/simfiles.txt`).
+
+**Measured by the coordinator**, 2026-12-28, GCC 16.2.1 and Clang 23.1.7, the game files,
+`LC_ALL=C`, `nice -n 19`, `TMPDIR` a plain path, a load average of 4 to 14, on `ff3ce28` (`master`,
+whose files outside `docs/` are those of `36d1981`) and on a local commit of it, never pushed, that
+holds the change as "The change" gives it.
+
+- The command on `ff3ce28`, from a tree with no `build`: exit 1 in 31 s; it builds and stops at its
+  `test`. On the trial: exit 0 in 226 s, `100% tests passed out of 194`; the tree clean and `TMPDIR`
+  empty after it.
+- `git diff --numstat` of the trial: `Engine/src/draw.c` 124 and 28, `tests/frame-status.txt` 20 and
+  20, `tests/selfframes/1.5/demo1.txt` 440 and 440, `demo2.txt` 147 and 147, `demo3.txt` 382 and
+  382. The four files under `tests` are the bytes the drafting agent's spike wrote: `git diff` of
+  the two commits over `tests` prints nothing. `tests/frame-status.txt` has 57 lines `equal` there.
+- On the trial, each exit 0: `tools/frame/status.py --improved ff3ce28`, no output;
+  `style.py --check ff3ce28`, `style: not worse than` and the hash; `baseline.py --check ff3ce28`,
+  `baseline: not worse than ff3ce28`; `layers.py`, `layers: no finding in 118 files`; `licences.py`,
+  `licences: no finding in 404 files`. `baseline.py --print` gives `Engine/src/draw.c warnings 117`
+  (122 on the base, by the drafting agent). `tools/trace/status.py --improved ff3ce28`: exit 1,
+  `status.py: no line better than in ff3ce28`, as for every change that leaves the traces.
+- GCC and Clang with `-std=c17 -Wall -Wextra -Wpedantic -Wconversion -fsyntax-only` on the trial's
+  `E/draw.c`: no warning on its lines 54 to 181, the new ones.
+- Not run by the coordinator: `build-clang`, `build-uchar`, `build-mingw`, the kept traces,
+  `converge.py --check`, `covered.py`.
+
+**Tested by the acceptance command**, each break alone on the coordinator's trial, judged by the
+seven frame tests of the command (`cmake --build build -j8`, then
+`ctest --test-dir build -L "selfframes|exeframe" -j8 --no-tests=error --output-on-failure`) and
+undone. The seven are `exeframe_1.5/demo1`, `demo2` and `demo3`, `exeframe_own/scuba`, and
+`frames_1.5/demo1`, `demo2` and `demo3`; before the first break and after the last they pass,
+`100% tests passed out of 7`. Each break is one change in `E/draw.c`:
+
+| Break | Tests that fail, of 7 | Lines it prints |
+|---|---|---|
+| `HLINE_EXACT_MAX` 0 for 8 | 6: all but `exeframe_own/scuba` | the port stops early: `equal for 126 tics, then lengths differ: 2706 vs 126` and three like it; `status.py: tests/frame-status.txt has equal for 1.5/demo2 200, the port gives indexes` |
+| `y = y - step_y;` for `y = y - step_y - borrow;` | 7 | `status.py: tests/frame-status.txt has equal for own/scuba 220, the port gives indexes`, the like for `1.5/demo1 180`, `1.5/demo3 1800` and `1.5/demo2 200`; `1.5/demo1: first difference at frame 7, tic 24: indexes`, `1.5/demo3` frame 0, tic 3, `1.5/demo2` frame 1, tic 6 |
+| `i < (count & ~3)` for `i < count` in `hline_packed` | 7 | the same lines |
+| `0u` for `(step_x & LOW_BYTE)` in `step_y` | 7 | the same, but `1.5/demo2` frame 2, tic 9 |
+| the two calls of `hline_exact` of the second address test in the other order, `dest - 1` first | 7 | the same, but `own/scuba 250` |
+| `== 2` for `== 0` in the first address test: no exact pixel at an even address | 3: the three `frames_` | `1.5/demo1: first difference at frame 8, tic 27: indexes`, `1.5/demo3` frame 51, tic 156, `1.5/demo2` frame 114, tic 345 |
+| `== 1` for `== 0` in the second: no two exact pixels at 1 modulo 4 | 3: the three `frames_` | `1.5/demo1` frame 14, tic 45, `1.5/demo3` frame 51, tic 156, `1.5/demo2` frame 316, tic 951 |
+| `DOS_FRAMEPLACE` 0x18c8039u | 3: the three `frames_` | as for the first address test |
+
+**Not tested by it**:
+
+- The alignment, the last three rows, is held by the port's own checksums alone: each fails the
+  three `frames_` tests and none of the four `exeframe_` tests. With M5-05 and M5-06 applied too,
+  `status.py --write` gives the same 96 lines `equal` with each of them, with `DOS_FRAMEPLACE`
+  0x18c803a and with a short span of 7 (the drafting agent, on its trial of the three). No frame of
+  `tests/frames.txt` decides the alignment; the reading of step 2 does, and M5-25 asks for a frame.
+- The address taken from the host pointer, `return (u32)(uptr)pixel;`: the seven pass (tried). The
+  host buffer has the two low bits of 0x18c8038 on this machine; the diff shows that the address is
+  not read from it.
+- The mask `& LOW_BYTE` on the integer bits of x in `hline_packed`: without it the seven pass
+  (tried). It matters for `xbits` over 8, a texture wider than 256 pixels, which no frame of the
+  corpus draws through this routine.
+- The guard `if (ybits != 0)` taken away, the count written `(32u - ybits) & 31u`: the seven pass
+  (tried); `picsiz[]` gives no 0. The like guard of `rol32`: not tried.
+- The words of the comments, the names, and the two assertions, which no frame makes fail: read in
+  the diff.
+- The `ebx` argument: no frame can show it (step 6).
+- Other screen sizes and other versions: the frames of `tests/frames.txt` are 1.5 at 320x200.
+
+**Not here**:
+
+- `vlineasm4`: M5-05. `qinterpolatedown16short`: M5-06. With this change alone 57 of the 96 frames
+  are equal; with the three, all 96 (the drafting agent).
+- The cast of `fillpolygon` (`E/engine.c:8344`): M5-15. The text of `hline` and of `fillpolygon`
+  against the source: M5-23.
+- A frame of the EXE that tells where a span starts in the frame buffer: M5-25.
+- The frame buffer address of 1.4, and of every version at another screen size: no measurement holds
+  them. `DOS_FRAMEPLACE` is read for its two low bits alone.
+- The reads of the original past the pixels it writes (step 5), and an index past a tile: M5-07.
+
+**Decided by the coordinator**, 2026-12-28; the owner may overturn each:
+
+- The second argument of the EXE's routine (`ebx`) is not added: both callers give the steps it
+  would choose between (step 6 of "What the original does").
+- The two assertions of `hline_dos_address` stay. The function is the port's own, and they say where
+  a host pointer lies in the host's buffer, which both callers make so; where one failed the port
+  would have written outside its buffer already. AGENTS.md section 7 speaks of assertions in
+  original code.
+- The alignment is taken on the reading of `A.ASM` and of the EXE, the address of evidence 1c and
+  the port's own self frames: no frame of `tests/frames.txt` decides it ("Not tested by it"). M5-25
+  asks for frames that do.
+- `frameplace` is declared in `E/draw.c` with `extern`, as `asm1` to `asm4` are (`E/draw.c:36-39`).
+  `E/display.h`, which declares it, defines variables too and is not included.
+- The parameters are named for what the EXE's registers hold (`count_less_1`, `y`, `x`); the
+  prototype of `E/draw.h:32` names none. The 8 of `cmp ebp, 8` and the byte mask have names
+  (`HLINE_EXACT_MAX`, `LOW_BYTE`).
+- The guards for a rotation or a shift by 0 stay, though `picsiz[]` gives no such count: `shld` and
+  `rol` by 0 leave the register, and a shift by 32 is not defined in C (AGENTS.md section 4,
+  priority 4).
+
+Started on the `master` that first holds this paragraph, 2026-12-28; its files outside `docs/` are
+those of `36d1981`.
 
 ## M5-05 Wall columns four at a time
 
 - Kind: drawing
-- Depends: M5-02
+- Depends: M5-04
 - Traces: unchanged
-- Acceptance: `python3 tools/frame/status.py --improved origin/master`
+- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
 - Runs on: data
 
-`vlineasm4` (`E/draw.c:403`; `KEN: A.ASM:600-745`): four texture positions packed in three
-registers; columns 0 and 2 lose the low 9 bits of position and step, columns 1 and 3 keep 16
-fraction bits, and `vplce[]` is written back in that form (evidence 1c, cause 3).
+Not brought to standard. Known, by the drafting agent of M5-04 on `36d1981`, 2026-12-27, read by it
+in `A.ASM` and the three EXEs and not read again by the coordinator: `vlineasm4` (`E/draw.c:386`;
+`RECON: A_MASM/A.ASM:663-799`, the branch `LIBVER_BUILDREV GE 19960319`; EXE 1.5 0xb5b90, 1.4
+0xb4a20, 1.3D 0xa94e0, the same bytes but relocations; `setupvlineasm` EXE 1.5 0xb5910) packs four
+texture positions in three registers. With `sh = (32-s)&31`, s the shift of `setupvlineasm`: `edx`
+holds the high 16 bits of `rol(vplce[3],sh)` and of `rol(vplce[1],sh)`; `esi` is `vplce[2]` without
+its low 9 bits plus the low 9 bits of `rol(vplce[3],sh)`; `ebp` the same of `vplce[0]` and
+`vplce[1]`; the steps are packed alike. Columns 2 and 0 are `esi >> s` and `ebp >> s`, columns 3 and
+1 their low bits under the mask; the carries run `add edx; adc esi` and `add dl; adc dh; adc ebp`.
+`vplce[]` is written back from that form (`A.ASM:782-795`). No alignment is read: the routine writes
+a dword at the column address its caller has aligned (evidence 1c, cause 3).
+
+Measured by the same agent on local commits of `36d1981`, with the model of
+`tools/tracespike/port-trace.patch` (a proof, not the port's code): 17 frames of `tests/frames.txt`
+become equal with this change alone; on M5-04 it makes 35 equal (the 17, and 18 that need both); on
+M5-04 and M5-06, 38 (the 35 and `1.5/demo1` 260, 620, 700, which need the three). No frame becomes
+worse.
+
+Also known: `wallscan` (`E/engine.c:1268`) and `maskwallscan` (`E/engine.c:1458`) take the alignment
+of a column from a host pointer, `(x+frameoffset-(uint8_t*)NULL)&3` and `(p-(uint8_t*)NULL)&3`. The
+source reads the DOS address, `(x+frameoffset)&3` and `(p&3)` (`RECON: ENGINE.C:2500`, `2769`): to
+be computed from `DOS_FRAMEPLACE` of M5-04 and the offset (AGENTS.md section 7). On the trial
+machine the host buffer had the same two low bits, so no frame shows the difference; the diff does.
+The draft of this issue says whether that is this pull request's or one of its own.
+
+Missing: the port's own code word for word, read against `A.ASM` and the EXE by a second reader; the
+acceptance command (the frames named as M5-04's command names its twenty, read again on the base of
+the issue); the breaks.
 
 ## M5-06 Edge arrays two columns per write
 
 - Kind: drawing
-- Depends: M5-02
+- Depends: M5-05
 - Traces: unchanged
-- Acceptance: `python3 tools/frame/status.py --improved origin/master`
+- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
 - Runs on: data
 
-`qinterpolatedown16short` (`E/fixedPoint_math.c:49`; `KEN: PRAGMAS.H:1539`; EXE 1.5 0x6e6a8): two
-columns per 32-bit write, the first value not masked, so a negative first value takes 1 from the
-second. Pairs start at 4-byte aligned DOS addresses: `uplc` 0x1b9e64, `dplc` 0x1b8564, `uwall`
-0x1b3c64, `dwall` 0x1bf3e4 (evidence 1c, cause 4). Alignment from those addresses and the index.
+Not brought to standard. Known, by the drafting agent of M5-04 on `36d1981`, 2026-12-27, read by it
+in `PRAGMAS.H` and the three EXEs and not read again by the coordinator: `qinterpolatedown16short`
+(`E/fixedPoint_math.c:53`; `RECON: PRAGMAS.H:3373-3405`, the branch `>= 19960531`, the same text as
+at 1520): a count of 0 writes nothing; at an address of 2 modulo 4 one short of `val>>16` first;
+then pairs, one dword `sar(val,16) + ((val+add) & 0xffff0000)`, the first value not masked, so a
+negative first value takes 1 from the second; then a last odd short. The pragma is inlined at five
+places of each EXE, byte for byte the same in the three: 1.5 0x6e6a8 (`uwall`), 0x6e79a (`dwall`),
+0x77c07 (`uplc` and `dplc`), 0x7d7f7 and 0x7e169 (`mostbuf`, a parameter); 1.4 0x6db99, 0x6dc8b,
+0x76e3e, 0x7cab8, 0x7d42a; 1.3D 0x6448a, 0x6457c, 0x6da4f, 0x74a01, 0x75401.
+
+The arrays, from the instructions that load them:
+
+| Array | 1.5 | 1.4 | 1.3D |
+|---|---|---|---|
+| `uwall` | 0x1b3c64 | 0x194a44 | 0x172f80 |
+| `dwall` | 0x1bf3e4 | 0x19c784 | 0x180900 |
+| `uplc` | 0x1b9e64 | 0x19a1e4 | 0x17c380 |
+| `dplc` | 0x1b8564 | 0x1956c4 | 0x177880 |
+
+Each is a multiple of 4 in all three, so the alignment of a write is the parity of its index in the
+array. The callers (`E/engine.c:2006`, `2177`, `3914`, `3919`, `5547`, `5563`) pass a pointer into
+one of these arrays; the alignment is taken from the index, never from the host pointer (AGENTS.md
+section 7).
+
+Measured by the same agent, with a model that took the alignment from the host pointer: 1 frame
+becomes equal with this change alone (`1.5/demo1 2620`), 4 on M5-04 and M5-05 (that one and
+`1.5/demo1` 260, 620, 700), which makes all 96 equal; no frame becomes worse.
+
+Missing: how the index reaches the routine (a parameter that is the array's index or its DOS
+address, or `engine.c` maps the pointer to its array), and what `mostbuf` is at each of its two
+places; the port's own code word for word, read by a second reader; the acceptance command; the
+breaks.
 
 ## M5-07 Reads past a tile or table
 
@@ -3131,3 +3530,24 @@ for M3-20, where the load was blamed and the cause was not looked for.
 
 Missing: the acceptance command (the test with such a `TMPDIR`, which fails before the change);
 whether another case or another test of `tools/` compares a path the same way.
+
+## M5-25 Frames of the EXE that tell where a span starts
+
+- Kind: non-simulation
+- Depends: M5-06
+- Traces: unchanged
+- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
+- Runs on: data
+
+Not brought to standard. Known, by the drafting agent of M5-04 on local commits of `36d1981`,
+2026-12-27 and 28: no frame of `tests/frames.txt` tells whether `hlineasm4` draws its exact first
+pixels at the right addresses. With M5-04, M5-05 and M5-06 applied, each of these leaves all 96
+lines `equal` (`status.py --write`): the one pixel at an even address not drawn exact, the two at 1
+modulo 4 not drawn exact, `DOS_FRAMEPLACE` 0x18c8039 or 0x18c803a, a short span of 7 for 8. The
+port's own self frames change with each: with M5-04 alone the first differences are at tics 27, 345
+and 156 of `1.5/demo1`, `demo2` and `demo3` for the one pixel and for the address, and at 45, 951
+and 156 for the two pixels. A frame of the EXE at such a tic would tell.
+
+Missing: the tics, one at least for each of these, with what the port gives there under each; the
+frames of the EXE at them (the oracle's run); that each is `equal` on the `master` that holds M5-06;
+the acceptance command.
