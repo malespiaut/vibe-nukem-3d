@@ -9006,6 +9006,11 @@ the preprocessor lines above it: `GLOBAL.C` has none, `CONFIG.C:578-712`, `GAME.
 `7874-7894`, `GAMEDEF.C:5239-7668`, `8807-8900` and `PREMAP.C:1586` lie under none that the 1.5
 build leaves out, and `GAME.C:7861` lies under the `#if (APPVER_DN3DREV >= AV_DR_DN3D15)` of 7859.
 
+The line numbers of the tree in this text are those of `6b41bfa`, the `master` that holds M3-37,
+M7-01, M5-22 and M3-35: the coordinator moved them there on 2026-12-27. Of the files cited,
+`G/game.c` alone had moved since `c2f3e3a`; a script held each cited line against the same line of
+`c2f3e3a`. What the drafting agent measured stays as it measured it, on the commits it names.
+
 - `converge.py Game/src/global.c` prints `Game/src/global.c: 4 not allowed, 2 allowed`; the hunk
   `(file) e1914482b419310b` is `- u8 myname [ 32 ] , camerashitable , freezerhurtowner = 0 ,
   lasermode ;` against `+ u8 myname [ 2048 ] = "XDUKE" ;` and `+ u8 camerashitable ,
@@ -9017,29 +9022,29 @@ build leaves out, and `GAME.C:7861` lies under the `#if (APPVER_DN3DREV >= AV_DR
   (`G/config.c:624`, `RECON: CONFIG.C:598`) and `if( dummy ) strcpy(myname,_argv[dummy+1]);`
   (`G/config.c:627`, `RECON: CONFIG.C:601`). No other line of `Game`, `Engine` or `Platform`
   writes `myname` (`grep -rn myname`: 8 lines in all, the 7 here and `tools/trace/record.py:132`).
-- Readers: `getnames` (`G/game.c:7851`) copies `toupper(myname[l])` into
-  `ud.user_name[myconnectindex][l]` and `buf[l+2]` for `l<=9 && myname[l]` (`G/game.c:7856-7859`,
-  under the comment `FIX_00031` of 7855); the source's loop is `for(l=0;myname[l];l++)`
+- Readers: `getnames` (`G/game.c:7863`) copies `toupper(myname[l])` into
+  `ud.user_name[myconnectindex][l]` and `buf[l+2]` for `l<=9 && myname[l]` (`G/game.c:7868-7871`,
+  under the comment `FIX_00031` of 7867); the source's loop is `for(l=0;myname[l];l++)`
   (`RECON: GAME.C:7878-7881`). `SCRIPT_PutString( scripthandle, "Comm Setup","PlayerName",myname);`
   (`G/config.c:883`) has no line in `RECON: CONFIG.C`.
 - The order of start-up: `Startup` calls `CONFIG_GetSetupFilename(); CONFIG_ReadSetup();` and then
-  `compilecons();` (`G/game.c:7775-7778`); the source calls `compilecons();` first
+  `compilecons();` (`G/game.c:7787-7790`); the source calls `compilecons();` first
   (`RECON: GAME.C:7801`, then `7803-7804`). The CON sets `max_ammo_amount` (`RECON:
   GAMEDEF.C:7636-7640`, `[1]` to `[9]` and `[11]`); in the source the name is read after it, in
   the tree before it.
-- `getnames` is called in `main` after `sendlogon` (`G/game.c:8273`), where the 1.4 build calls it
+- `getnames` is called in `main` after `sendlogon` (`G/game.c:8302`), where the 1.4 build calls it
   (`RECON: GAME.C:8318-8319`, `#if (APPVER_DN3DREV < AV_DR_DN3D15)`); 1.5 calls it at the end of
   `Startup` (`7859-7861`). In a game of one player nothing between the two places reads what
   `getnames` writes. Not here (M5-14 owns the 1.4 branches of `getnames`).
-- The send of `getnames` (`G/game.c:7874-7892`) runs under `if(numplayers > 1)`. The build links
+- The send of `getnames` (`G/game.c:7886-7904`) runs under `if(numplayers > 1)`. The build links
   `Engine/src/dummy_multi.c` (`CMakeLists.txt:47`, the list `E`), whose `numplayers` starts at 1
   (`dummy_multi.c:16`); the one other write in the linked files is `numplayers--`
-  (`G/game.c:9520`). So the tree never runs those lines today.
+  (`G/game.c:9494`). So the tree never runs those lines today.
 - `tools/trace/record.py:130-141`, `check_name`, refuses a script with no name ("the port records
   XDUKE") and a name of more than `NAME_MAX = 10` characters (line 59), and its docstring says so
   (131-133, and the module docstring at 25-27); `tools/trace/test_record.py:144` and `146-147` test
   the two refusals.
-- `tests/corpus-status.txt` on `adf7459`: `own/name36 38`.
+- `tests/corpus-status.txt`: `own/name36 38`, the line of M3-37 (merged as `21e9b70`).
 
 **What the original does.**
 
@@ -9122,7 +9127,7 @@ and the port of `adf7459` takes it at tic 38.
    line, `uint8_t  camerashitable,freezerhurtowner=0,lasermode;`, stays (AGENTS.md section 7: the
    name is text, the three are not). `G/duke3d.h:365`: `extern char  myname[32];`, and after it
    `void myname_copy(const char *s);`.
-2. The order of start-up, a step of its own: in `Startup` (`G/game.c:7775-7778`), `compilecons();`
+2. The order of start-up, a step of its own: in `Startup` (`G/game.c:7787-7790`), `compilecons();`
    and its blank line move before `CONFIG_GetSetupFilename();`, as `RECON: GAME.C:7801`, then
    `7803-7804`. Without it the CON's store into `max_ammo_amount[1]` comes after the name and
    overwrites it (the breaks below).
@@ -9244,8 +9249,15 @@ calls under `numplayers > 1`, which the tree does not reach (above). `G/config.c
 of `tools/check/simfiles.txt`; every play runs its `CONFIG_ReadSetup`, and the `NAME` switch's
 line, which none passes.
 
+On the change carried onto `3e1ffc1` (the coordinator, `covered.py 3e1ffc1 48a200c`): exit 1 in 272
+s, 128 plays `identical`, and the same 7 lines of `G/game.c`, there 7875, 7958, 7963, 7964, 7969,
+7975 and 7976. They keep these numbers on `6b41bfa`: M3-35 changes `G/game.c` from line 8593 on.
+
 **The warnings** (`baseline.py --print`, on `c0374ab`): `config.c` 13, `game.c` 335, `global.c`
 34; long functions 123. `baseline.py --check adf7459`: `baseline: not worse than adf7459`, exit 0.
+On the change carried onto `6b41bfa`: `config.c` 13, `game.c` 342 (344 on `6b41bfa` itself),
+`global.c` 34, long functions 123; `baseline.py --check 6b41bfa`:
+`baseline: not worse than 6b41bfa`, exit 0.
 
 **Tested by the acceptance command**, each thing singly. The parts: A `! converge.py
 Game/src/global.c | grep -F myname`, B `converge.py --check`, C the three `record_name_` tests,
@@ -9294,7 +9306,8 @@ words.
   `status.py --improved origin/master`, which exits 1 on `master` once this change is merged. With
   the status line left at `38` the `grep` exits 1 by its text. The pull request shows
   `python3 -B tools/trace/status.py --improved BASE`, for BASE the commit the branch starts from,
-  with its exit status 0 and its line, under "The proof".
+  with its exit status 0, under "The proof" (it prints nothing then; "and its line" until
+  2026-12-27).
 - The assertion of `dos_byte` stays. AGENTS.md section 7 lets no assertion of original code state
   more than the EXE guarantees; this one is in new code and stops the port where what the EXE holds
   was not read (section 16), on a name no DOS command line is known to pass. The owner is told.
@@ -9306,15 +9319,31 @@ words.
 - The demo first (M3-37), then this change. A config value of 81 characters or more is M6-05's,
   which has a note.
 
-**Not started.** The numbers above are the drafting agent's, on `c2f3e3a`. Before an author starts,
-the coordinator carries `c0374ab` onto the `master` that holds M3-37, runs the command there and
-adds here what it saw and the line numbers of that `master`.
+**Measured by the coordinator**, 2026-12-27, GCC, `LC_ALL=C`, `nice -n 19`, other agents building
+and playing. `c0374ab` carried onto `6b41bfa` by a `git cherry-pick` that met no conflict (the local
+commit `6912067`, not pushed). The acceptance command on `6b41bfa`: exit 1 in 4 s at
+`! ... grep -F myname`, which prints the two lines of the hunk. On the change: exit 0 in 203 s,
+`converge.py: the counts of tools/check/converge.json hold`, `own/name36 equal`,
+`100% tests passed out of 3` and `100% tests passed out of 191`; the tree clean and `TMPDIR` empty
+after it. `python3 -B tools/trace/status.py --improved 6b41bfa`: exit 0, no output.
+`converge.py Game/src/global.c`: `Game/src/global.c: 3 not allowed, 3 allowed`;
+`converge.py Game/src/game.c`: `Game/src/game.c: 14 not allowed, 26 allowed`, the line of the base.
+`style.py --check 6b41bfa`, `baseline.py --check 6b41bfa`, `licences.py`
+(`no finding in 400 files`), `layers.py` (`no finding in 118 files`) and
+`tools/frame/status.py --check`: exit 0 each. Before that the same carry onto three earlier commits
+of `master`: `21e9b70` (the command twice, exit 0 in 243 s and 218 s, 189 tests), `44fc086` (exit 0
+in 242 s, 190 tests) and `3e1ffc1` (exit 0 in 174 s, 191 tests, and `covered.py`, above). The number
+of tests is the tree's, and other merges move it. The breaks under "Tested by the acceptance
+command" are the drafting agent's on `c0374ab` and were not made again on the carried change.
+
+**Started on the `master` that first holds this paragraph**, 2026-12-27; its files outside `docs/`
+are those of `6b41bfa`.
 
 **Not here**: a config value of 81 characters or more and a value without quotes, which the EXE
 stops on (EXE 1.5 0xa34a1, 0xa347a) and the tree reads otherwise: M6-05's, with `SCRIPT_PutString`
 of PlayerName (`G/config.c:883`), which `RECON: CONFIG.C` has no line for. `getnames` where 1.4
 calls it, and its other xDuke lines (`game_version`, packet 133, `CHECK_XDUKE_REV`): M5-14 and
-M10; the receiving side of packet 6, which the tree cuts at 10 characters (`G/game.c:611-613`;
+M10; the receiving side of packet 6, which the tree cuts at 10 characters (`G/game.c:613-615`;
 `RECON: GAME.C:603-605` has no bound): M10; the console's name command (`G/cvar_defs.c:192-198`):
 xDuke's, AGENTS.md section 15; `_argv[dummy+1]` when the switch is the last argument (a null
 pointer in both): not looked into. 1.4 (`RECON:` has the same copies and the same order of
