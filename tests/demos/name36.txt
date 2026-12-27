@@ -1,0 +1,12 @@
+# One player on E4L8, 200 tics: walks to the pistol ammunition ahead of the start. The line plays
+# with tests/demos/name36.cfg, a PlayerName of 36 characters. fvel and svel are the velocity on
+# the map's x and y axes.
+volume 3
+level 7
+skill 2
+name DUKE
+ffire 1
+
+tic 30                                  # stand
+tic 40 fvel=-20 svel=1280               # walk: vel 40 at angle 517
+tic 130                                 # stand

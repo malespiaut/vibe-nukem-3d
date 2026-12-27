@@ -256,6 +256,11 @@ class Shipped(unittest.TestCase):
                 self.assertTrue(remade == shipped, name + " is not made again")
 
 
+# name36.cfg: a PlayerName of 36 characters, whose zero the EXE writes into max_ammo_amount[1].
+TAIL = {"name36.cfg": ["", "[Comm Setup]", 'PlayerName = "' + "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+                                                       + "ABCDEFGHIJ" + '"']}
+
+
 class Config(unittest.TestCase):
     def test_default(self):
         """No file for a shipped line, nor for an own line without a .cfg."""
@@ -273,7 +278,8 @@ class Config(unittest.TestCase):
             self.assertNotEqual(mkdemo.config_path(root, "1.5/t"), path)
 
     def test_committed(self):
-        """Each committed .cfg is the oracle's file with one line added: Messages = 0."""
+        """Each committed .cfg is the oracle's file with one line added, Messages = 0, and then
+        the lines TAIL has under its name, if it has any."""
         root = os.path.dirname(os.path.dirname(HERE))
         with open(mkdemo.config_path(root, "1.5/demo1")) as f:
             base = f.read().splitlines()
@@ -284,7 +290,7 @@ class Config(unittest.TestCase):
             with self.subTest(name), open(os.path.join(demos, name)) as f:
                 lines = f.read().splitlines()
             lines.remove("Messages = 0")
-            self.assertEqual(lines, base)
+            self.assertEqual(lines, base + TAIL.get(name, []))
 
 
 class Command(unittest.TestCase):
