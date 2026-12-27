@@ -399,7 +399,7 @@ short user_quote_time[MAXUSERQUOTES];
 char  user_quote[MAXUSERQUOTES][128];
 // uint8_t  typebuflen,typebuf[41];
 
-static void adduserquote(char  *daquote)
+int32_t adduserquote(char  *daquote)
 {
     int32_t i;
 
@@ -3495,7 +3495,7 @@ short EGS(short whatsect,int32_t s_x,int32_t s_y,int32_t s_z,short s_pn,int8_t s
     i = insertsprite(whatsect,s_ss);
 
     if( i < 0 )
-        gameexit(" Too many sprites spawned. This may happen (for any duke port) if you have hacked the steroids trail in the *.con files. If so, delete your *.con files to use the internal ones and try again.");
+        gameexit(" Too many sprites spawned.");
 
     hittype[i].bposx = s_x;
     hittype[i].bposy = s_y;
@@ -3623,7 +3623,6 @@ short spawn( short j, short pn )
     short i, s, startwall, endwall, sect, clostest;
     int32_t x, y, d;
     spritetype *sp;
-    char text[512];
 
     if(j >= 0)
     {
@@ -4233,7 +4232,7 @@ short spawn( short j, short pn )
                 break;
             case BULLETHOLE:
                 sp->xrepeat = sp->yrepeat = 3;
-                sp->cstat = 16+(TRAND&12);
+                sp->cstat = 16+(krand()&12);
                 insertspriteq(i);
             case MONEY:
             case MAIL:
@@ -5201,8 +5200,8 @@ short spawn( short j, short pn )
                             }
                             if(j == MAXSPRITES)
                             {
-                                sprintf(text,"Found lonely Sector Effector (lotag 0) at (%d,%d)\n",sp->x,sp->y);
-                                gameexit(text);
+                                sprintf(tempbuf,"Found lonely Sector Effector (lotag 0) at (%d,%d)\n",sp->x,sp->y);
+                                gameexit(tempbuf);
                             }
                             sp->owner = j;
                         }
@@ -5218,8 +5217,8 @@ short spawn( short j, short pn )
                             tempwallptr++;
                             if(tempwallptr > 2047)
                             {
-                                sprintf(text,"Too many moving sectors at (%d,%d).\n",wall[s].x,wall[s].y);
-                                gameexit(text);
+                                sprintf(tempbuf,"Too many moving sectors at (%d,%d).\n",wall[s].x,wall[s].y);
+                                gameexit(tempbuf);
                             }
                         }
                         if( sp->lotag == 30 || sp->lotag == 6 || sp->lotag == 14 || sp->lotag == 5 )
@@ -5250,8 +5249,8 @@ short spawn( short j, short pn )
 
                             if(j == 0)
                             {
-                                sprintf(text,"Subway found no zero'd sectors with locators\nat (%d,%d).\n",sp->x,sp->y);
-                                gameexit(text);
+                                sprintf(tempbuf,"Subway found no zero'd sectors with locators\nat (%d,%d).\n",sp->x,sp->y);
+                                gameexit(tempbuf);
                             }
 
                             sp->owner = -1;
@@ -8907,12 +8906,7 @@ uint8_t  moveloop()
     int32_t i;
 
     if (numplayers > 1)
-	{
-		while (fakemovefifoplc < movefifoend[myconnectindex]) 
-		{
-			fakedomovethings();
-		}
-	}
+        while (fakemovefifoplc < movefifoend[myconnectindex]) fakedomovethings();
 
 
     getpackets();

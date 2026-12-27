@@ -1,6 +1,8 @@
 {
  "Game/src/actors.c": 2,
 
+ "Game/src/game.c": 42,
+
  "Game/src/gamedef.c": 5,
 
  "Game/src/global.c": 4,

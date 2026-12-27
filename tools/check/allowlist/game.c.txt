@@ -1,0 +1,20 @@
+ad04f0ea0fa9801d bug EXE 1.5 0x18924: sprite[s_ow].picnum with s_ow -1 reads the end of palette[] (SPRITE_AT, M3-07)
+1810c7ebd22343f6 bug EXE 1.5 0x18990, 0x1899c: hittype[-1].floorz and ceilingz read animategoal[51] and [52] (HITTYPE_M1, M3-07)
+e65f22bb8d719396 bug EXE 1.5 0x1b148: sprite[-1].statnum of WATERDRIP read through sprite_m1 (M3-07)
+5531eebc856c473b bug EXE 1.5 0x1b162: sprite[-1].pal of WATERDRIP read through sprite_m1 (M3-07)
+2cdf2bda948d4862 type RECON: GAME.C:4929: %ld of a 32-bit value printed %d
+867432b67d42bd62 type RECON: GAME.C:4946: %ld of a 32-bit value printed %d
+72321e0cbaefa09b type RECON: GAME.C:4978: %ld of a 32-bit value printed %d
+53f2638bf8a9aced type RECON: GAME.C:417: the return type the source leaves to implicit int
+ccfa6be62f666b24 bug EXE 1.5 0x27148, 0x27165, 0x27172: krand calls of lotsofglass in the EXE's order
+255f4a110fb8b7d5 bug EXE 1.5 0x27278, 0x272de, 0x27302, 0x2730f: krand calls of lotsofglass in the EXE's order
+0e70261ba2f1c303 bug EXE 1.5 0x27358: closing brace of the block of the krand locals of lotsofglass
+44504b4c6863746e bug EXE 1.5 0x2759b, 0x275b2, 0x275bf, 0x275f4: krand calls of lotsofcolourglass in the EXE's order
+dfb88269ea4044c6 bug EXE 1.5 0x276bf, 0x27725, 0x27749, 0x27756: krand calls of lotsofcolourglass in the EXE's order
+620fb2b81c37bde2 bug EXE 1.5 0x27390, 0x27397, 0x273b6, 0x273c3, 0x273e3: krand calls of spriteglass in the EXE's order
+4f9240538a8e7eb1 bug EXE 1.5 0x27074, 0x2708e, 0x270a1, 0x270c3: krand calls of vglass in the EXE's order
+1637fe9009f916ce bug EXE 1.5 0x270d7: closing brace of the block of the krand locals of vglass
+6039cd64347e0ae8 type RECON: GAME.C:9314-9315: fta_quotes[122] where the source passes &fta_quotes[122], a pointer to the array
+5cff79a57f347a5f type RECON: GAME.C:9320: fta_quotes[122] where the source passes &fta_quotes[122], a pointer to the array
+a9c3f9a9cd4d444d type RECON: GAME.C:9337-9338: fta_quotes[122] where the source passes &fta_quotes[122], a pointer to the array
+2dfd693061938365 type RECON: GAME.C:9343: fta_quotes[122] where the source passes &fta_quotes[122], a pointer to the array
