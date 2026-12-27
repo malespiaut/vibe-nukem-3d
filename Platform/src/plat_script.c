@@ -89,6 +89,14 @@ b32 plat_script_next(struct plat_script_input *out)
     return 1;
 }
 
+b32 plat_script_on(void)
+{
+    if (state == SCRIPT_UNREAD) {
+        open_file();
+    }
+    return state != SCRIPT_NONE;
+}
+
 b32 plat_script_key(struct plat_input_event *out)
 {
     assert(out != NULL);
