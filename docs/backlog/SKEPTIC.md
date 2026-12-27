@@ -710,5 +710,12 @@ Notes: <observations that are not on the list>
   environment of a whole acceptance command: the command exits as without it, and `DIR` then holds
   the traces of the plays it ran (129 on `45031b1`, 123 under `1.5/` and 6 under `own/`; the
   coordinator, 2026-12-27). (Pull request 278.)
+- Where the acceptance command downloads (`fetch_refs.sh`), the tree of the break by hand may be
+  given a copy of `build/refs` of `head`: the network is asked once for each tree of step 1.
+  Citations of one form (24 allowlist lines that each cite the definition line of a function) are
+  read by a script, all of them; step 6's ten are for the others. A list of units that an issue
+  derives from the calls can be derived again with the `units` of `tools/check/converge.py` in a
+  second: where that is cheaper than samples, the whole is held. A count of the issue with two
+  readings (the unit names of two files, the units that hold a hunk) is a note. (Pull request 289.)
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.

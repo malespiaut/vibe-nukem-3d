@@ -6550,6 +6550,34 @@ never pushed.
 Started on the `master` that first holds this paragraph, 2026-12-27; its files outside `docs/` are
 those of `63a74b3`.
 
+**Seen by its review** (pull request 289 on the head `b08a033`, accepted and merged as `c5aba2c`),
+2026-12-27: nothing against the change. The command by the coordinator on `master` at `c5aba2c`:
+exit 0 in 1 second, `converge.py: the counts of tools/check/converge.json hold`;
+`converge.py Engine/src/engine.c` ends `Engine/src/engine.c: 67 not allowed, 24 allowed`.
+
+- No build of the game was made: `git grep` finds the five files named in `tools/check/converge.py`
+  and in the new row alone, and no `CMakeLists.txt`, workflow, test or other tool names, runs or
+  imports the tool. The build and the six labels are the author's run (exit 0,
+  `100% tests passed out of 194`).
+- The 24 lines are the table's byte for byte. With the allowlist emptied each of the 24 hashes is
+  printed once, for its unit, over a hunk of the one line; 24 of the 91 hunks have that form and no
+  more. Each cited line of `REF` is the only line that starts with the name and `(` and stands
+  inside no `#if`.
+- The list, derived again by a script of the review with the tool's own units: the units the game
+  rows compare call 33 units of `E/engine.c`; ten are the ten this text leaves out as drawing or
+  screen; the other 23, closed over the calls inside the engine without those ten, give 37, the 36
+  of the list that are no start-up function and `nsqrtasm`. No compared unit calls `initksqrt` or
+  `loadtables`, as "How the list was made" says.
+- Eleven breaks, each with the status and the line this text gives; the first allowlist line again
+  by hand from a clean tree. With the first line out and 68 committed, and with no line and 91
+  committed, `converge.py --check` alone exits 0: the `grep` of the 24 hashes is what holds them.
+  Both of "Not tested by it" exit 0.
+- A note on this text: "in 135 units" of "What the tree has" counts the unit names the two files
+  have together; 134 of them hold a hunk (`getpixel` holds none). The stub of M5-23 says 134 since.
+- A note on the pull request: it gives `style.py --check` and `baseline.py --check` the commit
+  `63a74b3`, which the author's brief named, and not the branch's base `67a50f9`; the two have the
+  same files outside `docs/`.
+
 
 ## M3-21 Traces under unsigned char and under Wine
 

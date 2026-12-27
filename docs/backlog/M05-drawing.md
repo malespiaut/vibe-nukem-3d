@@ -3080,7 +3080,7 @@ the untimed clock, to playback or to what the port does without `DN3D_INPUT`.
 
 Not brought to standard. Known, by the drafting agent of M3-20 and the coordinator on `131c786` with
 the row of M3-20: without its list `Engine/src/engine.c` has 628 hunks against
-`build/refs/recon-build/ENGINE.C` in 135 units; the 38 units of `tools/check/engine-sim.txt` hold 91
+`build/refs/recon-build/ENGINE.C` in 134 units; the 38 units of `tools/check/engine-sim.txt` hold 91
 of them (M3-20, M3-38 to M3-41), and 537 are left: 20 in the `(file)` unit (declarations: stereo and
 voxel state, drawing buffers, `pvWalls`, `pcxheader`, `slopalookup[16384]` for 2048,
 `radarang2[MAXXDIM+1]`, `moustat`, which M3-42 has) and 517 in drawing, the 2D map, the editor,
