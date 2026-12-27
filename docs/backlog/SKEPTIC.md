@@ -717,5 +717,13 @@ Notes: <observations that are not on the list>
   derives from the calls can be derived again with the `units` of `tools/check/converge.py` in a
   second: where that is cheaper than samples, the whole is held. A count of the issue with two
   readings (the unit names of two files, the units that hold a hunk) is a note. (Pull request 289.)
+- A drawing issue whose frames all keep their status (a removal no frame shows) does not fit row 9
+  by its letter. It is held by the frame tests passing on `base` and on `head`, by no file under
+  `tests/` differing, and by `tools/frame/status.py --improved base` exiting 1 with
+  `no frame better than`, which the text shows and does not call passed. Breaks of one file that the
+  same tests judge may run in one script of the skeptic's that puts the file back with
+  `git checkout --` between them: one git command per shell call is a rule for the shell call, not
+  for a script. A control is the whole acceptance command unless the issue names a part. (Pull
+  request 290.)
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.

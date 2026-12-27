@@ -1591,6 +1591,25 @@ whose files outside `docs/` are those of `45031b1`, and a run on either is a run
 them, and with both changes `python3 -B tools/check/converge.py --check` passes (the coordinator, on
 its two trials together: `Engine/src/engine.c: 67 not allowed, 24 allowed`).
 
+**Seen by its review** (pull request 290 on the head `2c57e53`, accepted and merged as `36d1981`),
+2026-12-27: nothing against the change. The command by the coordinator on `master` at `36d1981`:
+exit 0 in 169 s, `100% tests passed out of 194`, the tree clean after it.
+
+- A script of the review made the three files of the head from the base's by steps 1 to 5: byte for
+  byte the head's.
+- 22 breaks and no survivor: the two the `grep` stops (in 1 s and 4 s); the write of `hlineasm4`
+  through the whole command (exit 8, the seven lines of this text word for word); each of the 18
+  writes, every count the table's; `return;` left in `mvlineasm4` (7 of 7); and the write of
+  `tvlineasm1` again by hand from a clean tree (5 of 7).
+- 129 traces kept on the base, in both runs on the head and in `merged`: the same bytes.
+- In `merged` (the head with pull requests 278 and 289) the command passes, `converge.py --check`
+  passes and `converge.py Engine/src/engine.c` ends
+  `Engine/src/engine.c: 67 not allowed, 24 allowed`.
+- Notes on this text. The third bullet of "Tested by the acceptance command" and the first of the 18
+  writes are one edit (`hlineasm4`): one run serves both. It does not say whether a control is the
+  whole command; the review ran the whole command. `master` had gained pull request 278 since the
+  base as well as 289.
+
 
 ## M5-11 Converge the drawing and menu code
 
