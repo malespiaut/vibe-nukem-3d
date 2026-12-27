@@ -4002,6 +4002,36 @@ review's sweep (`git grep -nE` for `spr=` and eight hex digits outside `tests/tr
 old checksum in no other tool; the coordinator ran it again on `97f60cd` with the same result. The
 acceptance command does not change.
 
+**Seen by its review** (pull request 253 on the head `4c7d915`, second round, accepted and merged as
+`7cb60a0`), 2026-12-27: nothing against the change. The command by the coordinator on `master` at
+`7cb60a0`: exit 0 once, in 275 seconds, with `own/walk: identical: 600 tics` and
+`100% tests passed out of 178`; `sh tools/oracle/selftest.sh` there: exit 0 in 52 seconds, its last
+line `selftest: ok, 300 tics, tic 0 and tic 299 as expected, both runs equal`; `git status` clean
+and `TMPDIR` empty after each.
+
+- The answer is three files: line 14 of `tools/oracle/selftest.sh` alone, lines 16 and 471 of
+  `tools/trace/test_tracelib.py`, and the paragraph of `docs/evidence/README.md`, word for word step
+  6. The review read the source for the name `filler`: no statement that the 1.5 build compiles
+  names it, and whole records are written into `sprite[]` at `build/refs/recon-build/ENGINE.C:3044`
+  and at `RECON: MENUES.C:368` alone.
+- On `4c7d915`: the command twice, exit 0 in 289 and 227 seconds with 174 tests; the 127 traces the
+  port writes have the checksums of those of `97f60cd`; `build-clang` and `build-uchar` 174 of 174,
+  `build-mingw` under Wine 166 of 166; `test_tracelib.py` 53 tests; `tools/oracle/roundtrip_test.sh`
+  eight lines `ok`. With `b[19] = 0` back in `canon_sprite` the command stops at its first part with
+  `AssertionError: 0 != 170`. In the merged tree on `97763d7` the command passes with 178 tests, and
+  the tests of `selfframes` and `exeframe` pass.
+- From the first round stand, the answer changing no file they read: the whole `regen.sh --check`
+  (5652 s, 135 lines `identical`, on `97f60cd`), six of the seven breaks, the failing state and the
+  two plays under gdb.
+- Two notes. The author ran the whole `regen.sh` of step 7 on the tree of steps 2 to 6, where this
+  text says after steps 1 to 6: the oracle reads no C file, so step 1 does not change what step 7
+  writes, and the review's whole `--check` ran on a head that has step 1. The lines this text gives
+  for `saveplayer` (`G/menues.c:688`, `714`) are those of its base: on `master` since pull request
+  257 they are 687 and 713.
+- Not checked by the review: the load of a game and `saveplayer` (no test loads or saves a game);
+  the memory of the EXEs (nothing dumped or disassembled in the review); the lines of 1.4 and 1.3D,
+  which the port does not play.
+
 ## M3-14 Converge actors.c as far as the rules go
 
 - Kind: fix

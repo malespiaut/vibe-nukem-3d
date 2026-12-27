@@ -605,5 +605,15 @@ Notes: <observations that are not on the list>
   it, and the verdict says so. The body of the squash commit has the form of the squash before it on
   `master`: the issue's id and title, an empty line, `Closes` and the number, an empty line, the
   trailers. (Pull request 257.)
+- In a resumed round a long run that the issue asks for once (the whole `regen.sh --check`) stands
+  when neither the answer nor `master` since the base changes a file that run reads: the verdict
+  lists those files under "What stands". Where the answer changes no file a build compiles, the
+  corpus plays of the other build directories and the kept traces stand too; the tests that read a
+  changed file are run again in `build`, with the command, the checkers and `merged`. An item of the
+  step-2 list written against a sentence of the issue that was corrected since is held against the
+  issue as it now stands, and the verdict says which items those are.
+  `tools/oracle/roundtrip_test.sh` is a test of a tool that no CTest label has: row 23 runs it for a
+  diff of a file `tools/oracle/dostrace.py` reads. The acceptance command on `master` after the
+  merge is the coordinator's run, not a part of step 9. (Pull request 253, second round.)
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.
