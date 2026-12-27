@@ -2077,6 +2077,30 @@ of `build-mingw` with the new tests among the others.
 **Started on the `master` that first holds this paragraph**, 2026-12-27; its files outside `docs/`
 are those of `7cb60a0`.
 
+**Seen by its review** (pull request 261 on the head `dec17f8`, accepted and merged as `a0955f7`),
+2026-12-27: nothing against the change. The command by the coordinator on `master` at `a0955f7`:
+exit 0 once, in 58 seconds, with `100% tests passed out of 3` and the three names in
+`build-mingw/selfframes-host.txt`; then the six labels in `build-mingw` with `-j8`: exit 0 in 183
+seconds, `100% tests passed out of 175`; `git status` clean and `TMPDIR` empty after both.
+
+- Four breaks, one for each change this text names, and the second thing's again by hand from a
+  clean tree: none survives, each killed by the part and with the line given here. A host build
+  lists the same 184 names and commands on the base and on the head; the cross build registers 172
+  and 175, and each of the three new commands ends in `/build-mingw/duke3d-wine"`. The 127 traces
+  the port writes are the same bytes on both trees. `build-clang` and `build-uchar` 178 of 178,
+  `build-mingw` 175 of 175 with the six labels; the command passes in the merge with `3ce7cdc`.
+- Notes on this text. It forbids a `ctest` by hand in `build-mingw` with the break of the second
+  thing in the tree, and does not say whether a listing (`ctest -N`) counts: a listing starts
+  nothing; the review read `build-mingw/CTestTestfile.cmake` instead. After that break is put back,
+  `build-mingw` keeps the test file that names `duke3d.exe` until the next configure: the command
+  configures first, so its next run is safe, and a `ctest` by hand right after the undo is not.
+  `CMakeLists.txt:331-332`, "The program the trace tests start.", stays as "Not here" says: the
+  tests of `selfframes` start it too, now in a cross build as well.
+- Not checked by the review: the tests of `build-mingw` on the base, where the failing command made
+  the directory and its tests were listed and not played; macOS, a real Windows, another Wine.
+- `docs/backlog/SKEPTIC.md` step 4 names the tests of `selfframes` among those of `build-mingw`
+  since the commit that holds this paragraph.
+
 ## M5-20 The scuba mask lines of player.c as the source
 
 - Kind: drawing

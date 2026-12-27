@@ -61,8 +61,8 @@ citation contradicts is row 13; the others are ignored.
    -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++`, as
    M2-20's command makes it, and there the same labels run under Wine with `DN3D_GAMEFILES`
    set, the Wine prefix being the one the tree puts inside the build directory (the tests of
-   `selfframes`, `demo_version` and the tests of the tools are not registered there, and those
-   of `exeframe` are; on a `head`
+   `demo_version` and the tests of the tools are not registered there; those of `exeframe`
+   are, and since M5-19 those of `selfframes`: both labels are run there too; on a `head`
    older than M3-21 the cross build has `ctest -L unit` alone, with `DN3D_GAMEFILES` unset); a
    directory that nothing of `head` says how to make goes under "Not checked"), and every
    checker that
@@ -620,5 +620,10 @@ Notes: <observations that are not on the list>
   `base` is shown by a run of the review where the build costs a minute. A break the issue gives to
   an early part of the command is run through the whole command, which stops there within seconds,
   and then through the parts alone. (Pull request 259.)
+- No build compiles `CMakeLists.txt` and every build is made from it: a diff of it alone is not one
+  that lets the diff judge rows 2, 3 and 22, and every build directory is made and played. A break
+  that changes what a build directory registers leaves its generated test files until the next
+  configure: after such a break is put back, configure again before a `ctest` by hand there. A
+  listing (`ctest -N`) starts nothing and is no run. (Pull request 261.)
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.
