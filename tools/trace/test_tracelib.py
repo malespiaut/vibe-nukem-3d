@@ -42,16 +42,16 @@ class Masks(unittest.TestCase):
         b[19] = b[23] = 0xaa
         return bytes(b)
 
-    def test_sprite_filler_always(self):
+    def test_sprite_filler_kept(self):
         for picnum in (0, 100, 1405):
             s = self.sprite(picnum)
-            self.assertEqual(T.canon_sprite(s, 0)[19], 0)
+            self.assertEqual(T.canon_sprite(s, 0)[19], 0xaa)
 
     def test_sprite_yoffset_only_for_aplayer(self):
         for picnum, zeroed in ((1404, False), (1405, True), (1406, False)):
             s = self.sprite(picnum)
             c = T.canon_sprite(s, 0)
-            self.assertEqual(changed(s, c), {19, 23} if zeroed else {19})
+            self.assertEqual(changed(s, c), {23} if zeroed else set())
             self.assertEqual(c[23], 0 if zeroed else 0xaa)
 
     def test_sprite_camera_clamp_values(self):
@@ -60,7 +60,7 @@ class Masks(unittest.TestCase):
             s = self.sprite(1, 27, yvel)
             c = T.canon_sprite(s, 0)
             self.assertEqual(struct.unpack_from('<h', c, 34)[0], out)
-            self.assertTrue(changed(s, c) <= {19, 34, 35})
+            self.assertTrue(changed(s, c) <= {34, 35})
 
     def test_sprite_camera_clamp_conditions(self):
         # picnum 1 and lotag 27 together; every other pair leaves yvel alone
@@ -465,12 +465,12 @@ class EveryByte(unittest.TestCase):
 
     def test_sprite_plain(self):
         st = self.base()
-        self.check(st, 'spr', self.sprite_records(st), 44, {19})
+        self.check(st, 'spr', self.sprite_records(st), 44, set())
 
     def test_sprite_player(self):
         # picnum 1405: yoffset is masked too; flipping the picnum bytes themselves still shows
         st = self.base(picnum=1405)
-        self.check(st, 'spr', self.sprite_records(st), 44, {19, 23})
+        self.check(st, 'spr', self.sprite_records(st), 44, {23})
 
     def test_sector_plain(self):
         st = self.base()
