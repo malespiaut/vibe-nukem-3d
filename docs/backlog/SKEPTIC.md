@@ -645,5 +645,15 @@ Notes: <observations that are not on the list>
   the public source holds too is no game data where the text names it (row 11). Where other pull
   requests are in review, the runs in `merged` may be left to the end, after a fetch: a `merged`
   made first is often made twice. (Pull request 267.)
+- Row 13 on an older sentence of a changed file: a sentence that stays true of its function taken
+  alone and is false for every caller the tree has after the diff (a function "reads the variable at
+  its first call", and each caller now calls another function first, which reads it) is made false,
+  and is a reason. A number in a comment that the line beside it contradicts by more than rounding
+  (an angle four units off its vector's) is false, not inexact. Where the issue gave the words, the
+  verdict says so and the coordinator corrects the issue first. The comments of a script on the play
+  it makes (a sprite, a sector, a tic) are held against the issue's measurement: a build that prints
+  game state is not asked; a skeptic that makes one deletes its log and says so. A tool test that
+  only reads a data file the diff adds a line to (`roundtrip_test.sh` and `tests/corpus.txt`) is not
+  due, unless the diff changes the line it plays. (Pull requests 271 and 272.)
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.

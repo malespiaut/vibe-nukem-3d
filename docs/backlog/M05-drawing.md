@@ -2506,8 +2506,21 @@ No other file.
 
 1. `Platform/src/plat_script.h`, after the declaration of `plat_script_next` and an empty line:
    `// 0 without DN3D_INPUT, else 1: before, during and after the records of FILE. Reads the` /
-   `// variable, and opens FILE, as plat_script_next does at its first call.` /
+   `// variable, and opens FILE, if no earlier call did.` /
    `b32 plat_script_on(void);` and an empty line.
+   The comment above `plat_script_next` becomes the four lines below: its sentence "The variable is
+   read at the first call." holds no longer, since step 3 calls `plat_script_on` first, and becomes
+   "The variable is read by the first call of this function or of plat_script_on."; the rest of the
+   comment keeps its words. Until the first review this step gave no words for it, and the second
+   line of the comment of `plat_script_on` ended "as plat_script_next does at its first call."
+
+   | Line | Text |
+   |---|---|
+   | 22 | `// Without DN3D_INPUT: 0, *out not written. Else 1 and the next record of FILE; after the last,` |
+   | 23 | `// for ever, a record that is 0 but for PLAT_SCRIPT_QUIT. The variable is read by the first` |
+   | 24 | `// call of this function or of plat_script_on. A FILE that cannot be opened: one line on` |
+   | 25 | `// stderr and exit status 1.` |
+
 2. `Platform/src/plat_script.c`, after `plat_script_next`: `b32 plat_script_on(void)` whose body
    is `if (state == SCRIPT_UNREAD) {`, `open_file();`, `}` (the opening brace on the line of the
    `if`, as the file has it: this text first said "braces on their own lines", which the file does
@@ -2523,8 +2536,12 @@ No other file.
    lines; nothing else of the file.
 4. `tests/unit/test_plat_script.c`: its second line becomes
    `// plat_script_next, plat_script_key and plat_script_on. Usage: test_plat_script FILE | none`;
-   `assert(plat_script_on() == 1);` after `setenv` in `main` and at the end of `after_the_end`;
+   `assert(plat_script_on() == 1);` at the end of `after_the_end`;
    `assert(plat_script_on() == 0);` after `unsetenv` in `none` and at its end.
+   Until the first review this step put the first assertion after `setenv` in `main` as well: both
+   forms then called `plat_script_on` before `plat_script_next`, and no test ran the read of the
+   variable in `plat_script_next` any more. Now the form FILE reads it in `plat_script_next`, as on
+   the base, and the form `none` in `plat_script_on`.
 5. `tests/demos/scuba.txt`: the script, 23 lines, a line of the file to a row below, the comment of
    each `tic` line starting at column 41 (sha256
    `27f0611432ee719e17cb66915153ff4ee8312fdde53484dd779653bf25885924`). This text first pointed at a
@@ -2580,11 +2597,11 @@ stays until an issue says otherwise (AGENTS.md section 2, rule 3).
   out of 1`, exit 8.
 - On `f3ed664`: `record.py --same` of each script of `tests/demos/`, exit 0: `scuba` `the same
   bytes: 794`, `walk` 845, `holo` 762, `crane` 817, `holster` 771.
-- The scratch build of `f3ed664`, same prints and a print where the hook returns: on `scuba.txt`
-  the hook returns 3 times (clock 1500, 1504, 1512, `movefifoend` 369, `movefifoplc` 113), no
-  record is written over a move not taken, the most moves waiting at a read 255, 453 records
-  read, 259 moves taken (258 and the quit), 794 bytes. On `holster.txt` the hook never returns
-  and the lines printed are those of `c2f3e3a`, byte for byte.
+- The scratch build of `f3ed664`, same prints and a print where the hook returns: on `scuba.txt` the
+  hook returns 3 times (clock 1500, 1504, 1512, `movefifoend` 369, `movefifoplc` 113), no record is
+  written over a move not taken, the most moves waiting at a read 255 (256 at a call of
+  `plat_script_on`), 453 records read, 259 moves taken (258 and the quit), 794 bytes. On
+  `holster.txt` the hook never returns and the lines printed are those of `c2f3e3a`, byte for byte.
 - The traces: `ctest -L "retail|replay|own|unit"` on `c2f3e3a` and
   `ctest -L "retail|replay|own|unit|selfframes|exeframe"` on `f3ed664`, each with
   `DN3D_KEEP_TRACES` set to a directory of its own: 127 trace files each, `diff -r` of the two
@@ -2617,6 +2634,15 @@ undone, judged by the whole command; controls before the first and after the las
 - `tests/demos/scuba.txt` taken away: `record.py: tests/demos/scuba.txt: No such file or
   directory`, exit 8 in 3 s.
 - Control after the last: exit 0 in 186 s.
+- Added on 2026-12-27 after the first review, by the coordinator on the answer, judged by
+  `ctest --test-dir build -R "^plat_script"` (the two unit tests, which the label run of the command
+  holds): the read of `plat_script_next` taken out (its three lines `if (state == SCRIPT_UNREAD) {`,
+  `open_file();`, `}`): `plat_script (Subprocess aborted)`,
+  `test_plat_script.c:68: assertion failed: got.avel == want[i].avel`, 1 of 2 pass, exit 8. On the
+  head of the first review that break passed the whole command (the review's run). The fourth row
+  again on the answer: `plat_script_none (Subprocess aborted)`,
+  `test_plat_script.c:109: assertion failed: plat_script_on() == 0`, 1 of 2 pass, exit 8; the
+  control after them, 2 of 2, exit 0.
 
 **Not tested by it**:
 
@@ -2648,6 +2674,32 @@ after it. The number of tests is the tree's, and other merges move it.
 - `record_whole_scuba` and, after M5-21, `record_bytes_own/scuba` run the same recording, and both
   stay (AGENTS.md section 2, rule 3).
 - The issue is in M5 because the line it serves, M5-21, is there for a frame.
+
+**Seen by the first review** (pull request 272 on the head `d13cde0`, rejected), 2026-12-27. One
+reason, row 13, and this text was its cause: step 3 puts `plat_script_on` before `plat_script_next`,
+so the older sentence of `Platform/src/plat_script.h:23-24`, "The variable is read at the first
+call.", is false for every caller the tree has; step 1 repeated it and no step gave it new words.
+Nothing else stood against the change: the command twice on the head, exit 0 in 238 s and 198 s; 127
+kept traces the same bytes on base and head; the six breaks with the lines this text gives and one
+by hand from a clean tree; `build-clang`, `build-uchar` and `build-mingw`; the script's comments
+held by a build that prints the player (sprite 178, sector 141, angle 503, `scuba_on` from tic 212).
+
+**The answer** changes two files: `Platform/src/plat_script.h` (the two comments of step 1, no code)
+and `tests/unit/test_plat_script.c` (one line less, in `main`: step 4). The four other files keep
+the bytes of `d13cde0`. By the coordinator on `d13cde0` with the answer (the local commit `8b47606`,
+not pushed), `LC_ALL=C`, `nice -n 19`: the acceptance command exits 0 in 258 s with
+`100% tests passed out of 1` and `100% tests passed out of 185`; the tree as before it and `TMPDIR`
+empty after it; the two breaks under "Tested by the acceptance command".
+
+- The comment of the hook says "Under DN3D_UNTIMED=1 each sample of the clock is a tic";
+  `Platform/src/plat_clock.c:24-25` adds "or none while a frame is held". It stays: a frame is held
+  only while a demo plays, where `faketimerhandler` returns before the hook (the review's
+  reading), so the sentence holds in its place.
+- The text of the pull request quoted this issue with words it does not have ("in the file's style"
+  for "as the file has it") and named the braces of step 2 under its departures, which are this
+  text's: the new text quotes the issue as it stands.
+- A break of the unit test is judged by its two tests alone where the label run of the command holds
+  them: the whole command then fails in the same place.
 
 **Started on the `master` that first holds this paragraph**, 2026-12-27; its files outside `docs/`
 are those of `956e69b`.
