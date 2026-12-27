@@ -8102,7 +8102,8 @@ void findGRPToUse(char * groupfilefullpath){
 
     // None there: then the directory of the program, which the original does not look in.
     plat_closedir(dir);
-    struct plat_path_dir program = plat_path_program_dir();
+    struct plat_path_dir program = {0};
+    program = plat_path_program_dir();
     if (!program.ok) {
         return;
     }
