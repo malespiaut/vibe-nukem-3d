@@ -1930,23 +1930,152 @@ exit 0 once, in 593 seconds, with `100% tests passed out of` 1, 1, 3, 3 and 178 
 
 - Kind: non-simulation
 - Depends: M5-03, M5-18
-- Traces: unchanged
-- Acceptance: `sh -c 'cmake -B build-mingw -S . -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++ && cmake --build build-mingw -j8 && ctest --test-dir build-mingw -L "^selfframes$" --no-tests=error --output-on-failure'`
+- Traces: unchanged: the change is in `CMakeLists.txt` alone and compiles nothing differently; a host build registers the tests it had, and a cross build three more
+- Acceptance: `sh -c 'cmake -B build -S . && cmake -B build-mingw -S . -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++ && cmake --build build-mingw -j8 && ctest --test-dir build -N -L "^selfframes$" | grep -o "frames_.*" > build-mingw/selfframes-host.txt && ctest --test-dir build-mingw -N -L "^selfframes$" | grep -o "frames_.*" | cmp - build-mingw/selfframes-host.txt && ! ctest --test-dir build-mingw -N -V -L "^selfframes$" | grep "Test command:" | grep -v -q "/build-mingw/duke3d-wine\"$" && ctest --test-dir build-mingw -L "^selfframes$" --no-tests=error --output-on-failure'`
 - Runs on: data
 
-Not brought to standard; the command is a stand-in. `CMakeLists.txt` registers the tests
-`frames_NAME` (label `selfframes`) in a host build alone, under `if(NOT CMAKE_CROSSCOMPILING)`, and
-the comment above them gives the reason of M5-02's day: "the rand() of another C library gives other
-numbers (M5-02)" (`CMakeLists.txt:364-366` on `c1107a3`). Since M5-18 no build calls a C library's
-`rand()` (the review of pull request 252: `nm`), and M5-18 says under "Not here" that the self
-frames are measured equal under Wine. The change: the three tests registered in the cross build too,
-and the comment true or gone. The command is expected to fail today and was not run: the review of
-pull request 252 saw `Total Tests: 0` for the label in `build-mingw`.
+Goal: the cross build registers the same tests `frames_NAME` (label `selfframes`) as a host build,
+each starting the port through the build's emulator, and they pass under Wine; the comment above
+them says nothing that is no longer true. A drafting agent measured on `e7d4f7a` and wrote the
+change on a commit of its own; the coordinator carried that change onto `76418dd` and then, pull
+request 253 having been merged, onto `0bd44ee`, and measured on both ("Measured"). The files outside
+`docs/` of `e7d4f7a` and of `76418dd` are those of `97763d7`; those of `0bd44ee` are those of
+`7cb60a0`. `CMakeLists.txt`, `tools/frame/`, `tools/trace/port.py` and `tests/selfframes/` are the
+same bytes on all of them. Line numbers are those of `0bd44ee`. No byte of a game file is in this
+text.
 
-What the draft needs: the three tests under Wine on the `master` of the day, after M5-03 has written
-`tests/selfframes/1.5/demo1.txt` again, with their seconds; whether `tools/frame/selfframes.py`
-starts the cross-built port as the trace tests do (`CMAKE_CROSSCOMPILING_EMULATOR`); and what
-`SKEPTIC.md` step 4 and the briefs then say of the label in `build-mingw`.
+**What the tree has**, at `0bd44ee`.
+
+- `CMakeLists.txt:364-372`, inside the loop over the 1.5 lines of the corpus (347-373): three
+  comment lines,
+  `# The port's frames against its own, tests/selfframes/NAME.txt. Not in a cross build: the file`,
+  `# holds what a host build draws, and the rand() of another C library gives other numbers` and
+  `# (M5-02).`; then `if(NOT CMAKE_CROSSCOMPILING)` (367), the `add_test(NAME frames_${NAME}` of
+  three lines with `--exe ${DUKE3D_EXE}` (368-370), the `set_tests_properties` that gives the label
+  `selfframes` (371) and `endif()` (372).
+- The reason is gone since M5-18. In the two builds of `e7d4f7a`:
+  `x86_64-w64-mingw32-nm build-mingw/duke3d.exe`, read for the words `rand`, `srand`, `plat_rand`
+  and `plat_rand_set`, prints `T plat_rand` and `T plat_rand_set` alone;
+  `x86_64-w64-mingw32-objdump -p build-mingw/duke3d.exe` names no import `rand` or `srand`;
+  `nm build/duke3d` prints the same two `T` lines. No build calls the `rand()` of a C library. What
+  stays true of the comment: the files hold what a host build drew (M2-04 wrote them, pull request
+  177; M5-18 and M5-03 wrote lines of them again).
+- `CMakeLists.txt:331-341` sets `DUKE3D_EXE`: in a cross build it is `build-mingw/duke3d-wine`, a
+  script the configuration writes, which starts `duke3d.exe` under `CMAKE_CROSSCOMPILING_EMULATOR`
+  (`CMakeLists.txt:19-27`: Wine without `DISPLAY` and `WAYLAND_DISPLAY`, with the prefix
+  `build-mingw/wineprefix`). The tests `trace_NAME` (352-355) and `exeframe_NAME` (358-363) start
+  the port that way already. `tools/frame/selfframes.py` hands its `--exe` to `tools/trace/port.py`
+  (`run_port`, lines 67-72) and needs no change.
+- `ctest --test-dir build -N -L "^selfframes$"` prints `Total Tests: 3`, and in `build-mingw`
+  `Total Tests: 0`.
+
+**The change.** One file, `CMakeLists.txt`: 5 lines added, 9 removed (`git diff --numstat`).
+
+1. The three comment lines 364-366 become one line, word for word:
+   `# The port's frames against its own, tests/selfframes/NAME.txt.`
+2. `if(NOT CMAKE_CROSSCOMPILING)` (367) and its `endif()` (372) go. The four lines between them lose
+   one level of indentation: `add_test(` and `set_tests_properties(` start at 4 spaces, the two
+   continuation lines of `add_test` at 13, as the `trace_` test above them has them.
+
+Nothing changes in `tools/frame/selfframes.py`, `tools/trace/port.py` or `tests/`. No change of
+`docs/backlog/`.
+
+**Decided by the coordinator**, 2026-12-27; the owner may overturn each.
+
+- The command holds no list of names and no count: it compares the names the cross build registers
+  under the label with those of the host build, and for that it configures `build` and builds
+  nothing there. A written list would move with every 1.5 line the corpus gains.
+- The command reads in the text of each test command that the port is started through
+  `build-mingw/duke3d-wine`, before any test runs. The tests alone cannot show it on a machine where
+  the kernel hands a `.exe` to Wine by itself (`binfmt_misc`; this machine has such an entry): the
+  port would start in the user's own Wine prefix, without the settings the build gives its own, and
+  the frames could still be equal.
+- The comment keeps its first sentence and loses the rest: the sentence was true before and is true
+  of both builds.
+- After the merge the coordinator changes the sentence of `docs/backlog/SKEPTIC.md` step 4 on what
+  `build-mingw` registers, and a review runs `ctest -L "^selfframes$"` there too.
+
+**Measured** by the coordinator on 2026-12-27, GCC 16.2.1, MinGW-w64 GCC 16.2.0, Wine 11.23, CMake
+4.5.2, `LC_ALL=C`, `nice -n 19`, an empty `TMPDIR`, `DN3D_GAMEFILES` set, other agents building and
+playing on the machine. The change as a commit on each base, never pushed.
+
+- From a tree with no build directory, on `76418dd`: the command exits 1 in 105 s, at the `cmp`,
+  whose line is `cmp: EOF on '-' which is empty`; nothing is played. On the change there: exit 0 in
+  116 s, and again on what that left: exit 0 in 52 s.
+- On `0bd44ee`, in the same tree with its build directories: the command exits 1 in 17 s with the
+  same line; on the change: exit 0 in 55 s and in 52 s.
+- Each passing run prints `100% tests passed out of 3`; `git status --porcelain` prints nothing and
+  `TMPDIR` is empty after each. The three tests under Wine take about 9, 20 and 13 seconds.
+  `build-mingw/selfframes-host.txt` holds the three names `frames_1.5/demo1`, `frames_1.5/demo2` and
+  `frames_1.5/demo3`.
+- No frame differs under Wine: the three files of `tests/selfframes/1.5/` are what the cross-built
+  port draws.
+- A host build registers the same tests on both trees: the names and the commands that
+  `ctest --test-dir build -N -V` lists on `76418dd` and on the change, the path of the tree aside,
+  are the same 184. The cross build registers 172 before the change and 175 after it.
+- `build-mingw` on the change,
+  `ctest -L "unit|retail|replay|own|selfframes|exeframe" -j8 --no-tests=error`: on `76418dd` exit 0
+  in 177 s, 175 of 175; on `0bd44ee` exit 0 in 201 s, 175 of 175.
+- The drafting agent, on the same change on `e7d4f7a`: `build`, the six labels with `-j8`: 184 of
+  184, exit 0, 212 s; `tools/trace/status.py --check`, `tools/frame/status.py --check`,
+  `converge.py --check`, `layers.py`, `licences.py`, `style.py --check` and `baseline.py --check`
+  against its base: exit 0 each.
+
+**Tested by the acceptance command**, each thing singly. The parts: A the comparison of the two
+lists of names (`cmp`), B the line that starts with `!`, C the last `ctest`. Each break is one
+change made alone on the change and undone; the coordinator made each on 2026-12-27 on both bases
+with the same lines, a control run with exit 0 before the first and after the last; the seconds are
+those of `0bd44ee`.
+
+- The cross build registers every `frames_NAME` test the host build has: with the two statements
+  inside `if(NOT (CMAKE_CROSSCOMPILING AND NAME STREQUAL "1.5/demo2"))` and `endif()`, A fails, exit
+  1 in 12 s, and prints `- build-mingw/selfframes-host.txt differ: char 33, line 2`. With
+  `if(NOT CMAKE_CROSSCOMPILING)` and `endif()` put back, A fails and prints
+  `cmp: EOF on '-' which is empty`.
+- Each test starts the port through the emulator: with `--exe $<TARGET_FILE:duke3d>` for
+  `--exe ${DUKE3D_EXE}` in the `frames_` test, B fails, exit 1 in 11 s, and prints nothing: the
+  three `Test command:` lines of `ctest --test-dir build-mingw -N -V -L "^selfframes$"` then end in
+  `/build-mingw/duke3d.exe"`. The command stops there and plays nothing. With this break in the tree
+  never run `ctest` in `build-mingw` by hand: it would start the port outside the build's prefix.
+- The frames the cross-built port draws are the lines of the files: with the first digit of the
+  second field of line 1 of `tests/selfframes/1.5/demo2.txt` changed, C fails, exit 8 in 54 s,
+  `frames_1.5/demo2` alone fails and prints
+  `1.5/demo2: first difference at frame 0, tic 3: indexes`.
+
+**Not tested by it.**
+
+- The words of the comment and the indentation: read in the diff.
+- That `build` plays its tests: the command configures `build` for the list of names and plays
+  nothing there. The host's `selfframes` are step 3 of `docs/backlog/SKEPTIC.md`.
+- B reads the last argument of each test command as this machine's `ctest -N -V` prints it. A
+  `ctest` that printed no `Test command:` line would pass B without a line read.
+- That the prefix of the emulator is the build's: B reads the name of the script, not its text
+  (`CMakeLists.txt:335-337` writes it).
+- A name both builds lack: the two lists come from the same loop.
+- macOS, a real Windows, another Wine.
+
+**Not here:**
+
+- The comment of `CMakeLists.txt:331-332` ("The program the trace tests start."): the frame tests
+  start it too, as the `exeframe` tests do; it stays.
+- `demo_version` and the tests of the tools: host only, as before.
+- `build-clang` and `build-uchar`: host builds, which register the tests already.
+
+**Sentences elsewhere it overtakes**, which the coordinator changes after the merge:
+`docs/backlog/SKEPTIC.md` step 4, "the tests of `selfframes`, `demo_version` and the tests of the
+tools are not registered there, and those of `exeframe` are". Records of their day, which stay:
+M5-02 in this file ("in a host build only"), M5-18's "Not here", M3-21's run ("the cross build has
+no `selfframes`") and the command of M2-20, which refuses a test named `frames_` in `build-mingw`
+and has not passed since M3-21 registered `trace_` there.
+
+**The proof** (non-simulation code: traces unchanged, plus a test of its own). The pull request
+shows the acceptance command on its base, failing at the `cmp` with exit 1, and on its head with
+exit 0 and the three tests passing under Wine; `python3 -B tools/trace/status.py --check` with exit
+0; that the names `ctest --test-dir build -N` lists are the same on base and head; and the label run
+of `build-mingw` with the new tests among the others.
+
+**Started on the `master` that first holds this paragraph**, 2026-12-27; its files outside `docs/`
+are those of `7cb60a0`.
 
 ## M5-20 The scuba mask lines of player.c as the source
 
