@@ -1439,12 +1439,19 @@ the drafting agent on 2026-12-20: the commit of M5-18 (`89d8782`) on the commit 
 (`62d4050`) on `50294ad`, local, never pushed; GCC 16.2.1, Clang 23.1.7, MinGW-w64 GCC 16.2.0
 under Wine 11.23, the game files. No byte of a game file is in this text.
 
-**What the tree has**, at `62d4050`.
+M5-02 was merged as `ccf65f0` on 2026-12-27; other pull requests merged before it moved lines of
+`Game/src/player.c` and `Game/src/game.c`. The coordinator carried the change of `89d8782` onto
+`ccf65f0` (its diff without the two self-frame files, which were written again there; a local
+commit, never pushed) and measured again: "Measured by the coordinator", which is newer than
+"Measured by the drafting agent" and decides between them. The line numbers of the tree under "What
+the tree has", "What the original does" and "Why no demo shows it" are those of `ccf65f0`.
+
+**What the tree has**, at `ccf65f0`.
 
 - The host's `rand()`. The calls (`grep -nE "(^|[^_A-Za-z])(rand|srand) *\(" Game/src
   Engine/src Platform/src`, comments left out): `Game/src/sounds.c` 344, 345, 455, 456;
-  `Game/src/player.c` 1532, 1546, 1549, 1555, 1699, 1700, 1745, 1746, 2286, 4169, 4173, 4353;
-  `Game/src/game.c` 5658, 9997; `Game/src/premap.c` 1157; and `srand(plat_clock_ms())` at
+  `Game/src/player.c` 1528, 1542, 1545, 1551, 1695, 1696, 1741, 1742, 2197, 4077, 4081, 4261;
+  `Game/src/game.c` 5658, 10003; `Game/src/premap.c` 1157; and `srand(plat_clock_ms())` at
   `Engine/src/display.c:292`. `Engine/src/multi.c:544` is a comment. `nm build/duke3d` lists
   `U rand` and `U srand` of the C library.
 - The committed `tests/selfframes/1.5/demoN.txt` hold what glibc's numbers draw: with the
@@ -1476,22 +1483,22 @@ under Wine 11.23, the game files. No byte of a game file is in this text.
   `PLAYER.C:1933, 1947, 1950, 1956` (chaingun), `2231, 2232` (freezer), `2447, 2448` (shrinker),
   `2908` (the knuckle sound in `doincrements`), `6350, 6354, 6534` (the bots' input,
   `computergetinput`), `GAME.C:5416` (the viewscreen static) and `9925` (`dobonus`). The tree's
-  sites are the same 18, at `player.c:4169`, `4173` and `4353` for the bots, `player.c:2286` for
-  the knuckle sound, `game.c:9997` for `dobonus`, `game.c:5658` for the static.
+  sites are the same 18, at `player.c:4077`, `4081` and `4261` for the bots, `player.c:2197` for
+  the knuckle sound, `game.c:10003` for `dobonus`, `game.c:5658` for the static.
 - In blocks that 1.5 does not compile: `PLAYER.C:1694, 1825, 2286, 2287, 2362, 2363` (`#ifdef
   WW2WEPDISPLAY`, which `PLAYER.C:1-9` defines under `WW2` alone), `MMULTI.C:102, 274, 275`
   (`SIMULATEERRORS`, 0 at `MMULTI.C:23`), `GAMEDEF.C:10722` (`EDUKE`). `RECON: PREMAP.C` has no
-  `rand()`: `premap.c:1157`, the bots' names, is the other port's and is M3-18's.
+  `rand()`: `premap.c:1157`, the bots' names, is the other port's and is M3-31's.
 
 **Why no demo shows it.** The 18 sites, by what they write: `computergetinput` (the bots'
-input, `player.c:4169`, `4173`, `4353`) writes `syn->bits` and the goal sector: simulation;
-`doincrements` (`player.c:2286`) chooses which of two sounds plays, no simulation field;
-`sounds.c` 344, 345, 455, 456 choose the pitch of a sound; `displayweapon` (`player.c:1532` to
-`1746`, 8 sites) and `animatesprites` (`game.c:5658`) draw; `dobonus` (`game.c:9997`) draws the
+input, `player.c:4077`, `4081`, `4261`) writes `syn->bits` and the goal sector: simulation;
+`doincrements` (`player.c:2197`) chooses which of two sounds plays, no simulation field;
+`sounds.c` 344, 345, 455, 456 choose the pitch of a sound; `displayweapon` (`player.c:1528` to
+`1742`, 8 sites) and `animatesprites` (`game.c:5658`) draw; `dobonus` (`game.c:10003`) draws the
 bonus screen. `computergetinput` has one call, in `faketimerhandler` (`RECON: GAME.C:758-759`;
 `Game/src/game.c:838-839`), after the line that returns when `ready2send` is 0 (`RECON:
 GAME.C:720`; `game.c:775`). `playback` sets `ready2send` to 0 before its loop (`RECON:
-GAME.C:8697`; `game.c:8751`; `enterlevel`, which sets it through `resettimevars`, `RECON:
+GAME.C:8697`; `game.c:8757`; `enterlevel`, which sets it through `resettimevars`, `RECON:
 PREMAP.C:1280`, runs before that line), and the stores of 1 in `GAME.C` test `ud.recstat != 2`
 first (`RECON: GAME.C:2467-2469`, `2578-2580`, `6832`); the others are in `MENUES.C`, where a
 key starts or loads a game. A demo plays the inputs it holds, a bot's among them, and makes
@@ -1516,7 +1523,8 @@ unchanged`, the tool exits 1 with `no line better than` (measured below): that i
 SKEPTIC row 5, which asks for `worse than`.
 
 **The change**, one commit (`89d8782`), 11 files, 116 lines added and 45 removed
-(`git diff --stat 62d4050 89d8782`).
+(`git diff --stat 62d4050 89d8782`); the coordinator's commit of it on `ccf65f0` has the same 11
+files and the same counts.
 
 1. `Platform/src/plat_rand.h` and `plat_rand.c` (new, `GPL-2.0-or-later WITH
    AdditionRef-Build-linking-exception`): `i32 plat_rand(void)` and `void plat_rand_set(u32
@@ -1539,14 +1547,18 @@ SKEPTIC row 5, which asks for `worse than`.
    have the same random ID" too frequent cuz of internet windows times`, the line
    `srand(plat_clock_ms());` and the blank line after. It seeded the host's generator, which
    nothing reads once every `rand()` is `plat_rand()`; the EXE seeds nothing (above).
-   `plat_clock_ms` has no caller left (`Platform/src/plat_clock.h:18`): left, not this issue's.
+   `plat_clock_ms` has no caller left (`Platform/src/plat_clock.h:19`): left, not this issue's.
 4. `Platform/src/plat_frame.c`: at the first redraw of a held tic, `plat_rand_set(1)`; the comment
    of the branch ends `passes, and the state of rand() is 1 after it, as the EXE has it.`
    `plat_frame.h`: the comment of `plat_frame_show` says so (`the first redraw writes nothing and
    sets the state of plat_rand` / `to 1.`).
-5. `tests/unit/test_plat_rand.c` (new): the first five values from state 1 are 16838, 5758,
-   10113, 17515, 31051 (the first is `(1 * 0x41c64e6d + 0x3039) >> 16`, which is 1103527590 >> 16
-   = 16838; the others follow by the same recurrence), and `plat_rand_set(1)` starts them again.
+5. `tests/unit/test_plat_rand.c` (new): the first five values from state 1 are 16838, 5758, 10113,
+   17515, 31051 (the first is `(1 * 0x41c64e6d + 0x3039) >> 16`, which is 1103527590 >> 16 = 16838;
+   the others follow by the same recurrence), and `plat_rand_set(1)` starts them again. Its two
+   comments, word for word:
+   `// plat_rand: the generator of the DOS EXE's C library (EXE 1.5 0xaa3ef) from state 1.` on the
+   line after the SPDX line (`GPL-2.0-or-later`: a test), and
+   `// The first five values from state 1, and the state set again.` over `main`.
    `tests/unit/test_plat_frame.c`, case `held`: `plat_rand_set(5)`, then after the first redraw
    `plat_rand() == 16838`; its comment:
    `// The first redraw leaves the state of plat_rand at 1: its first value is 16838.`
@@ -1607,7 +1619,38 @@ what is said of it is marked with its commit.
   `licences.py` exit 0 (384 files), `baseline.py --check 50294ad` exit 0 ("not worse"),
   `converge.py --check` exit 0 (the counts hold: the macro makes no hunk).
 
-**Breaks**, each alone on `89d8782`, with the part of the command that stops it:
+**Measured by the coordinator**, 2026-12-27, GCC 16.2.1, `LC_ALL=C`, `nice -n 19`, an empty `TMPDIR`
+for each run, while a review and an author's emulators ran on the machine: on `ccf65f0` and on the
+change carried onto it.
+
+- The command on `ccf65f0`, from a tree without `build`: exit 8 in 35 seconds, at its first `ctest`:
+  `No tests were found!!!` for `-R "^plat_rand$"`. That is the failing state the pull request shows.
+- The command on the change, twice, the second on what the first left: exit 0 in 253 and 241
+  seconds. Each prints `100% tests passed out of` 1, 1, 3, 3 and 178 (the label list plays 177 on
+  `ccf65f0`) and `converge.py: the counts of tools/check/converge.json hold`; `TMPDIR` was empty and
+  `git status --porcelain` printed nothing after each.
+- The self frames with the files of `ccf65f0`, before they are written again:
+  `1.5/demo1: identical: 901 frames`, `1.5/demo2: first difference at frame 348, tic 1047: indexes`,
+  `1.5/demo3: first difference at frame 562, tic 1689: indexes`. `--write` for `demo2` and `demo3`:
+  `wrote 1311 frames` and `wrote 1078 frames`; `git diff --numstat` gives 20 lines of `demo2.txt`
+  and 19 of `demo3.txt`; the two files are byte for byte those of `89d8782`, so the tics of step 7
+  hold.
+- `nm build/duke3d`: on `ccf65f0` `U rand@GLIBC_2.2.5` and `U srand@GLIBC_2.2.5`; on the change
+  neither, and `T plat_rand` and `T plat_rand_set`.
+- On the change: `baseline.py --check ccf65f0` exit 0 (`baseline: not worse than`),
+  `style.py --check ccf65f0` exit 0, `licences.py` exit 0 (`licences: no finding in 384 files`),
+  `layers.py` exit 0 (`layers: no finding in 117 files`), `tools/trace/status.py --improved ccf65f0`
+  exit 1 (`status.py: no line better than in`), `tools/frame/status.py --improved ccf65f0` exit 1
+  (`status.py: no frame better than in`): the two status files are the base's.
+  `tools/frame/status.py --check`, a part of the command, passes on `ccf65f0` and on the change with
+  the one status file: no frame of `tests/frames.txt` that the port plays changes with the
+  generator.
+- Not run by the coordinator: `build-clang`, `build-uchar` and `build-mingw`; the drafting agent's
+  runs of them are on `89d8782`.
+
+**Breaks**, each alone on `89d8782` by the drafting agent and again by the coordinator on its commit
+on `ccf65f0`, 2026-12-27, with a control before the first and after the last; each with the part of
+the command that stops it, and the output the coordinator saw:
 
 - `plat_rand_set(1)` of the first redraw taken out of `plat_frame_show`: `-R "^plat_frame_held$"`,
   exit 8 in 0 seconds; `tests/unit/test_plat_frame.c:146: assertion failed: plat_rand() ==
@@ -1615,23 +1658,24 @@ what is said of it is marked with its commit.
 - The multiplier written `0x41c64e6fu`: `-R "^plat_rand$"`, exit 8 in 0 seconds; `tests/unit/
   test_plat_rand.c:16: assertion failed: plat_rand() == first[i]`.
 - `#define rand() plat_rand()` taken out of `duke3d.h`: the `nm` step, exit 1; the command stops
-  there, with no output of its own.
-- `srand(plat_clock_ms());` put back in `_platform_init`: the same step, exit 1.
+  there, with no output of its own (`nm build/duke3d` then lists `U rand@GLIBC_2.2.5`).
+- `srand(plat_clock_ms());` put back in `_platform_init`: the same step, exit 1
+  (`U srand@GLIBC_2.2.5`).
 - A call written `plat_rand()` in place of `rand()` (`Game/src/player.c`, the line of
   `weapon_xoffset += 1-(rand()&3);`): `python3 -B tools/check/converge.py --check`, exit 1;
-  `Game/src/player.c: 66 not allowed, committed 65`.
-- The two files of the self frames left as `62d4050` has them: `-L "^selfframes$"`, exit 8 in 63
+  `Game/src/player.c: 12 not allowed, committed 11`.
+- The two files of the self frames left as `ccf65f0` has them: `-L "^selfframes$"`, exit 8 in 30
   seconds, 2 of 3 fail; `1.5/demo2: first difference at frame 348, tic 1047: indexes` and
   `1.5/demo3: first difference at frame 562, tic 1689: indexes`.
 
-Run in round two on `152928f` (not run again): the mask of `plat_rand` written `0xffffu` (the
-same line of `test_plat_rand.c`).
+The mask of `plat_rand` written `0xffffu`: `-R "^plat_rand$"`, exit 8 in 0 seconds, the same line of
+`test_plat_rand.c`.
 
 **Tested by the acceptance command**, each thing with the single change that breaks it and the
 part that then fails ("Breaks" has the output of each):
 
 - the generator is the routine's, the five values and the restart: the multiplier written
-  `0x41c64e6fu`; the mask written `0xffffu` (each `plat_rand`; the second in round two);
+  `0x41c64e6fu`; the mask written `0xffffu` (each `plat_rand`);
 - the first redraw of a held frame sets the state to 1: `plat_rand_set(1)` out of
   `plat_frame_show` (`plat_frame_held`);
 - no file of the program reaches the host's generator: `#define rand() plat_rand()` out of
@@ -1661,8 +1705,9 @@ part that then fails ("Breaks" has the output of each):
 
 **Not here**:
 
-- `premap.c:1157`, `rand()%BOT_MAX_NAME` for the bots' names: not in `RECON:`, the other port's,
-  M3-18's; reported, not changed. It calls `plat_rand()` through the macro like any other.
+- `premap.c:1157`, `rand()%BOT_MAX_NAME` for the bots' names: not in `RECON:`, the other port's;
+  M3-31 removes it, this issue does not change it. It calls `plat_rand()` through the macro like any
+  other.
 - Moving the `frames_NAME` tests out of the host-only `if(NOT CMAKE_CROSSCOMPILING)` of
   `CMakeLists.txt`, and its comment (`the rand() of another C library gives other numbers
   (M5-02)`): the self frames are measured equal under Wine now, so a later issue can; that
@@ -1684,8 +1729,8 @@ part that then fails ("Breaks" has the output of each):
 - The lines of the tree at `50294ad`: the 19 calls, `Engine/src/display.c:292`,
   `Engine/src/multi.c:544`, `Game/src/game.c:775`, `838-839` and `8751`; 19 of the 23 `.c` files
   of `Game/src` include `duke3d.h`.
-- The command was not run by the coordinator: it is run on the tree M5-02 leaves before this
-  issue starts, and what it gives is written here.
+- The command was run by the coordinator on 2026-12-27, on the tree M5-02 left: "Measured by the
+  coordinator".
 
 **Decided by the coordinator.**
 
@@ -1696,11 +1741,12 @@ part that then fails ("Breaks" has the output of each):
 - `plat_clock_ms` keeps its declaration; an issue of M2 or M6 that needs or removes it says
   so.
 
-**Not started: waits for M5-02.**
+**Started on the `master` that first holds this paragraph**, 2026-12-27; its code is the code of
+`ccf65f0`.
 
-**Which open work moves what this text names**, on 2026-12-20: M5-02 is the base. M3-18 (the
-bots' names) removes or keeps `premap.c:1157`, which this text names as a call that goes through
-the macro; the macro and the count of sites change by one line. M5-03 changes the five lines
-of `demo1.txt` that GCC and Clang draw differently; whichever lands second writes
-`tests/selfframes/1.5/demo1.txt` again, and this text writes no line of that file. M3-21's
-comment above stays.
+**Which open work moves what this text names**, on 2026-12-27: M3-30 (pull request 251, in review)
+changes three `extern` lines of `Game/src/duke3d.h`, far from the macro, and no other file of this
+change. M3-31 (not started) removes `premap.c:1157`, which this text names as a call that goes
+through the macro: the calls of `Game/src` are then 18 and not 19. M5-03 changes the five lines of
+`demo1.txt` that GCC and Clang draw differently; it starts after this issue is merged, and this text
+writes no line of that file. M3-21's comment above stays.
