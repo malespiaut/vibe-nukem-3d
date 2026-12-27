@@ -697,5 +697,9 @@ Notes: <observations that are not on the list>
   since a merge of `master` moves the count. The tests of `build-mingw` can leave a Wine server on
   its prefix: the first `wineserver -k` then exits 0 and a second exits 1. (Pull request 274, second
   round.)
+- Where the issue gives each break word for word, the breaks are fixed at step 2 and run after the
+  diff is read. `baseline.py --check` and `--print` configure `build` of the tree they run in: they
+  are run after that tree's acceptance runs. `gh pr view --json mergeable` can say `UNKNOWN` after
+  `origin/master` moved: `git merge-tree --write-tree` decides row 20. (Pull request 277.)
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.

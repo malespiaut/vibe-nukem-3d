@@ -2323,6 +2323,23 @@ a corpus line with the other screen size.
 **Started on the `master` that first holds this paragraph**, 2026-12-27; its files outside `docs/`
 are those of `9d01e3a`.
 
+**Seen by its review** (pull request 277 on the head `242f51a`, accepted and merged as `45031b1`),
+2026-12-27: nothing against the change. The command by the coordinator on `master` at `45031b1`:
+exit 0 in 184 seconds, `own/scuba 220 equal`, `own/scuba 250 equal`,
+`converge.py: the counts of tools/check/converge.json hold` and `100% tests passed out of 194`, the
+tree clean and `TMPDIR` empty after it.
+
+- The four lines of the head are the bytes of `RECON: PLAYER.C:1412-1413` and `1417-1418` with
+  `tiles[SCUBAMASK].dim.height` for `tilesizy[SCUBAMASK]`, the carriage return aside, and the 23
+  lines of `displaymasks` are `PLAYER.C:1399-1421` with that one name replaced (a script of the
+  review).
+- The four breaks, each with the line this text gives; line 1228 again by hand from a clean tree.
+  Lines 1232 and 1233 as the base has them pass the whole command, as "Not tested by it" says.
+- `python3 -B tools/frame/status.py --write --exe build/duke3d` on the head leaves the file as it
+  is. `baseline.py --check` exits 1 with the two lines of "The warnings" and no other; the four
+  warnings more are the four this text names.
+- In `merged`, on `master` with pull request 274, the command has 194 tests.
+
 ## M5-21 A corpus line that dives with the scuba gear, and two frames of it
 
 - Kind: non-simulation
