@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include <plat_frame.h>
+#include <plat_rand.h>
 #include <plat_types.h>
 
 #ifdef _WIN32
@@ -136,9 +137,13 @@ static void held(const char *path)
     plat_frame_tic(1);
     assert(plat_frame_hold(0));
     assert(plat_frame_holding());
+    plat_rand_set(5);
     show(WIDTH);
     assert(plat_frame_holding());
     assert(strcmp(read_all(path), "") == 0);
+
+    // The first redraw leaves the state of plat_rand at 1: its first value is 16838.
+    assert(plat_rand() == 16838);
     show(WIDTH);
     assert(!plat_frame_holding());
     assert(strcmp(read_all(path), "0 7dc291ab f5a0f415\n") == 0);

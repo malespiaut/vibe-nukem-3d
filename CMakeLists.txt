@@ -66,7 +66,8 @@ add_library(trace STATIC Game/src/trace.c Game/src/script_dump.c Game/src/script
 set_target_properties(trace PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
 target_include_directories(trace SYSTEM PRIVATE ${NEW_C_INCLUDES})
 # The platform layer names nothing of the engine or the game.
-add_library(plat STATIC Platform/src/plat_frame.c Platform/src/plat_file.c Platform/src/plat_path.c
+add_library(plat STATIC Platform/src/plat_frame.c Platform/src/plat_rand.c
+            Platform/src/plat_file.c Platform/src/plat_path.c
             Platform/src/plat_clock.c Platform/src/plat_input.c Platform/src/plat_video.c
             Platform/src/plat_sha1.c Platform/src/plat_script.c)
 set_target_properties(plat PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
@@ -119,6 +120,13 @@ set_tests_properties(plat_frame PROPERTIES LABELS unit)
 add_test(NAME plat_frame_held COMMAND test_plat_frame ${CMAKE_BINARY_DIR}/plat_frame_held.txt held)
 add_test(NAME plat_frame_off COMMAND test_plat_frame ${CMAKE_BINARY_DIR}/plat_frame_off.txt off)
 set_tests_properties(plat_frame_held plat_frame_off PROPERTIES LABELS unit)
+
+# The generator of the DOS EXE's C library.
+add_executable(test_plat_rand tests/unit/test_plat_rand.c)
+set_target_properties(test_plat_rand PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
+target_link_libraries(test_plat_rand PRIVATE plat)
+add_test(NAME plat_rand COMMAND test_plat_rand)
+set_tests_properties(plat_rand PROPERTIES LABELS unit)
 
 # DN3D_INPUT: a file of records the test makes, then no variable.
 add_executable(test_plat_script tests/unit/test_plat_script.c)

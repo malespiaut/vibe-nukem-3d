@@ -258,6 +258,11 @@ extern int g_iTicksPerFrame;
 
 #define TRAND krand()
 
+// The C library's rand() of the DOS EXE (plat_rand.h), not the host's, for every file that includes
+// this one.
+#include <plat_rand.h>
+#define rand() plat_rand()
+
 #define MAX_WEAPONS  12
 
 #define KNEE_WEAPON          0
