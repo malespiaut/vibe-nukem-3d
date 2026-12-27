@@ -1421,7 +1421,7 @@ void displayweapon(short snum)
 					else pal = sector[p->cursectnum].floorpal;
 
 					weapon_xoffset -= sintable[(768+((*kb)<<7))&2047]>>11;
-					gun_pos += sintable[(768+(((*kb)<<7)&2047))]>>11;
+					gun_pos += sintable[(768+((*kb)<<7)&2047)]>>11;
 
 					if(*kb > 0)
 					{

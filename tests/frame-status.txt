@@ -47,7 +47,7 @@
 1.5/demo1 1700 equal
 1.5/demo1 1740 indexes
 1.5/demo1 1780 equal
-1.5/demo1 1800 indexes
+1.5/demo1 1800 equal
 1.5/demo1 1820 equal
 1.5/demo1 1860 indexes
 1.5/demo1 1900 indexes
@@ -69,7 +69,7 @@
 1.5/demo1 2500 indexes
 1.5/demo1 2540 equal
 1.5/demo1 2580 equal
-1.5/demo1 2600 indexes
+1.5/demo1 2600 equal
 1.5/demo1 2620 indexes
 1.5/demo1 2660 equal
 1.5/demo1 2680 equal
