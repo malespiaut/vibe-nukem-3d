@@ -2497,6 +2497,29 @@ A frame before the dive is not in `tests/frames.txt`: at tic 100 (no mask) the E
 with and without the four lines of M5-20; no issue owns that cause yet. On `c2f3e3a` 59 of the 94
 lines of `tests/frame-status.txt` are `indexes`.
 
+**Seen by its review** (pull request 275 on the head `6e1f098`, accepted and merged as `9d01e3a`),
+2026-12-27: nothing against the change. The command by the coordinator on `master` at `9d01e3a`:
+exit 0 in 231 seconds, `own/scuba equal`, `own/scuba: identical: 258 tics`,
+`own/scuba: frames identical: 2`, `100% tests passed out of 1` and `100% tests passed out of 188`,
+the tree clean and `TMPDIR` empty after it.
+
+- The review made the trace and the two frame lines again with the emulator: the bytes and the two
+  sha256 of this text. Ten breaks, one for each thing under "Tested by the acceptance command", and
+  one again by hand from a clean tree: none survives, each with the line this text gives. The digit
+  of the seed that the break of the trace changes is not named here; the first and the last give the
+  same line.
+- `exeframe_own/scuba` passes while the port draws both frames otherwise than the EXE
+  (`own/scuba: equal 0 of 2 frames`): the status `indexes` is what this text asks for, and M5-20
+  turns both lines.
+- The `if(EXISTS ...)` of the block of step 7 is read when the build is configured, as the one of
+  the 1.5 loop is: with `tests/frames/own/scuba.txt` taken away in a built tree,
+  `cmake --build build` does not configure again and the test stays registered. This text does not
+  name it.
+- The comment that heads the loop over own lines names the trace test alone; the loop gave each line
+  a second test before this change and gives a line with frames a third now. Read in its place the
+  comment stands.
+- On the head the port writes 129 traces, 123 of 1.5 and 6 of `own/`.
+
 ## M5-22 A recording keeps every record of its script, whatever a frame costs
 
 - Kind: non-simulation

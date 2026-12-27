@@ -682,5 +682,11 @@ Notes: <observations that are not on the list>
   `covered.py` plays the lines that the status file calls equal, 127 at `ce8b3d5`. A script of the
   review is not named after a module of Python's library: a `dis.py` beside it was imported for
   `dis` when `ledis.py` loaded capstone. (Pull request 276.)
+- Since M5-21 the port writes 129 traces (123 of 1.5, 6 of `own/`). A count of emulators taken
+  before a command that starts one holds the limit only for that moment: where the command starts
+  its emulator minutes later, the count is taken again by running the parts in order, or the verdict
+  says that it was not. A brief that says what `origin/master` gained since the branch was made is
+  held against `git merge-base`: a commit the base already holds is not such a gain. (Pull request
+  275.)
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.
