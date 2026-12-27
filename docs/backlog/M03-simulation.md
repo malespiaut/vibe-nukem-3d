@@ -3807,8 +3807,10 @@ changes none of these files).
   (`RECON: MAKEFILE:56-57`; added on 2026-12-27 from the author's report). The declarations
   are `RECON: BUILD.H:61` and `110`. `EGS` (`RECON: GAME.C:3209-3287`) sets the
   fields of the sprite it makes one by one, and not this one.
-- So byte 19 of a sprite is what its slot held when the sprite was made: a map's byte where
-  a map load has filled the slot, else what the compiler left.
+- So byte 19 of a sprite is what its slot held when the sprite was made: a map's byte where a map
+  load has filled the slot, a saved game's where the load of a game has (`loadplayer` reads all
+  `MAXSPRITES` records, `RECON: MENUES.C:368`, in no preprocessor block; `G/menues.c:334`; added on
+  2026-12-27 from the first review; no test loads a game), else what the compiler left.
 - `saveplayer` reads `actorscrptr[PN]` for every `i` below `MAXSPRITES`, live or not (`RECON:
   MENUES.C:773`, `799`; `G/menues.c:688`, `714`). That read is the reason `FIX_00058` gives
   for the clearing. No demo reaches it.
@@ -3862,7 +3864,7 @@ the coordinator did not measure these again.
 - The breaks, each alone in a tree of its own, with a control before and after in which every
   part passes: under "Tested by the acceptance command".
 
-**The change.** One pull request: 6 files, and the 43 trace files the EXE writes anew.
+**The change.** One pull request: 7 files, and the 43 trace files the EXE writes anew.
 
 1. `E/engine.c`: lines 3194-3205 of `loadboard` go: the empty line, the eight comment lines
    and the three `memset`s. No comment is added: the function then clears what the source's
@@ -3874,20 +3876,33 @@ the coordinator did not measure these again.
    `test_sprite_filler_kept` and its assertion `self.assertEqual(T.canon_sprite(s, 0)[19],
    0xaa)`; line 54 expects `{23} if zeroed else set()`; line 63 `<= {34, 35}`; line 468
    `set()`; line 473 `{23}`.
+   Added after the first review: the comment of line 471 loses its word `too`, which counted byte
+   19, and reads
+   `# picnum 1405: yoffset is masked; flipping the picnum bytes themselves still shows`;
+   in the docstring of `Masks`, line 16, the words `the issue's table` become `docs/trace-format.md`
+   (the line then has 100 columns): the table of M1-01 keeps its row of byte 19 as a record, and the
+   file's is the one the tests hold.
 5. `docs/trace-format.md`: line 31 loses the words `` `filler` 19, `` and the row of line 43
    goes.
 6. `docs/evidence/README.md`: the row of line 190 goes, and lines 198-199 become this
    paragraph, word for word; its line breaks are yours (the file has no fixed width, so the
    counts of your diff for this file can differ from the trial's 3 added and 3 removed; the
    trial's whole diff of the six files is 11 added and 27 removed):
-   ``The sprite `filler` byte is not masked since M3-13. No statement of the 1.5 source
-   writes it, so on DOS and in the port a sprite keeps the byte its slot held: a map's byte
-   where a map load has filled the slot, else what the CON compiler left, which keeps its
-   label text in `sprite[]` (`RECON: GAME.C:7776`).``
+   ``The sprite `filler` byte is not masked since M3-13. No statement that the 1.5 build
+   compiles names it, so on DOS and in the port a sprite keeps the byte its slot held: a
+   map's byte where a map load has filled the slot, a saved game's where the load of a game
+   has (`RECON: MENUES.C:368`), else what the CON compiler left, which keeps its label text
+   in `sprite[]` (`RECON: GAME.C:7776`).``
+   These are the words since the first review: the paragraph it read said `writes it` and did not
+   name the load of a game.
 7. The traces: `sh tools/oracle/regen.sh`, whole, once, on the tree of steps 1 to 6 (about 95
    minutes; it starts four emulators at a time itself). It rewrites the files whose bytes
    differ: the 43 named above and no other. Commit them. The coordinator holds them against
    its own 43 before the review starts.
+8. `tools/oracle/selftest.sh:14` (added after the first review): `spr=52aafd9f` becomes
+   `spr=006322e8`, the checksum of tic 299 as the EXE gives it without the mask, which is that of
+   line 300 of the new `tests/traces/1.5/demo1.trace`. Line 12, tic 0, stays: line 1 of that trace
+   does not change.
 
 Do not rename, do not reformat. `docs/evidence/1a-departures.md` stays: it is the audit of its
 day.
@@ -3897,7 +3912,9 @@ corpus line diverged while it stood. The pull request shows the failing state fi
 to 7 without step 1, and `python3 -B tools/trace/port.py own/walk` with its `first divergence
 at tic 212: spr differ` and exit status 1; then the same with step 1, `identical: 600 tics`
 and exit status 0. It shows `git status` after the whole `regen.sh` (the 43 files), the lines
-of "What the original does" beside the tree's lines, and the command twice. `python3 -B
+of "What the original does" beside the tree's lines, those of every bullet (`RECON: MAKEFILE:56-57`,
+`MENUES.C:368`, `773` and `799` among them), `sh tools/oracle/selftest.sh` on its head with its last
+line and exit status, and the command twice. `python3 -B
 tools/trace/status.py --improved BASE` exits 1 with `status.py: no line better than in`: every
 line of the status file says `equal` before and after, because the mask hid the divergence.
 That is not a line made worse; the pull request shows it with its exit status.
@@ -3936,6 +3953,11 @@ what then fails (the coordinator's runs on `5ae91a2` with the change):
   text (`G/menues.c:688`, `714`), as on DOS. No test saves a game. The drafting agent saw
   `saveplayer` end in a fault with and without the clearing; the coordinator did not run it.
   M6-02 owns the function.
+- `tools/oracle/selftest.sh`: the command does not run it (three runs of the emulator). The first
+  review saw it exit 0 on `582a770` and 1 on `97f60cd`, with `selftest: FAIL: tic 299 is:` and the
+  EXE's line, which has `spr=006322e8`. The coordinator ran it on the code of `97f60cd` with step 8:
+  exit 0 in 51 s, `selftest: ok, 300 tics, tic 0 and tic 299 as expected, both runs equal`. The pull
+  request shows the author's run, and a review runs it (SKEPTIC step 4).
 - The two documentation files: no test reads them.
 
 **Not here**:
@@ -3960,9 +3982,25 @@ as the oracle gives it today.
 
 **Sentences elsewhere that this text overtakes**, records of their day that stay as written:
 the row of the sprite's byte 19 in the mask table of M1-01 (`docs/backlog/M01-oracle.md`),
-`FIX_00058` in `docs/evidence/1a-departures.md`, and the old text of this issue.
+`FIX_00058` in `docs/evidence/1a-departures.md`, the line of tic 299 that M1-03 records
+(`docs/backlog/M01-oracle.md:140`), and the old text of this issue.
 
 **Started on `582a770`**, 2026-12-27; its code is the code of `5ad4c45`.
+
+**Settled after the first review** (pull request 253 on the head `97f60cd`, rejected on 2026-12-27
+by rows 13 and 6; the coordinator, who reviewed no round, wrote this). Row 13: step 4 gave the lines
+of `tools/trace/test_tracelib.py` that change and no words for the comment of line 471, whose `too`
+the change makes false: the cause was this text, and step 4 now has the words. Row 6: the pull
+request's text did not show the lines of the last bullet of "What the original does" nor
+`RECON: MAKEFILE:56-57`, which this text gained after the author began: "The proof" now names them.
+Three notes of the verdict are settled here too. `tools/oracle/selftest.sh:14` held the checksum of
+tic 299 with the mask, so the script failed on the head: step 8, and the count of files is 7. The
+docstring of `Masks` named a table that keeps the row: step 4. The paragraph of
+`docs/evidence/README.md` named two sources of the byte where the source has a third, the load of a
+game, and said `writes it` of a field that whole records are read over: step 6 has new words. The
+review's sweep (`git grep -nE` for `spr=` and eight hex digits outside `tests/traces/`) found the
+old checksum in no other tool; the coordinator ran it again on `97f60cd` with the same result. The
+acceptance command does not change.
 
 ## M3-14 Converge actors.c as far as the rules go
 
