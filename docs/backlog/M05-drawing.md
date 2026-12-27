@@ -917,6 +917,86 @@ that commit is the code of `50294ad`, whose line numbers this text has.
   of "Tested by the acceptance command" but the last ("no trace moves", for which this text
   gives none); each was stopped by the part this text names.
 
+**After the first review** (pull request 243 on the head `3a55536`, rejected on 2026-12-27 by
+row 13, six sentences). Everything else held: the command on the base and twice on the head,
+the 127 traces the same bytes on both, 19 breaks with no survivor, the words this text gives,
+its citations, the three other build directories. The cause of all six is this text: the diff
+is its spike byte for byte; the spike carried twelve comments and docstrings for which this
+text gave no words, two of them false; and step 2 changed what `DN3D_UNTIMED=1` does and gave
+no words for the older sentences that state it. The answer changes comments and docstrings
+and no code, in the six files of the reasons and in two that the verdict's notes name
+(`Platform/src/plat_clock.h`, `Game/src/trace.h`): the change then has 16 files. Each line
+of the table is word for word, a row to a line of the file, without its indentation.
+
+| Place | Line, word for word |
+|---|---|
+| 1. `Platform/src/plat_clock.c`, the comment over `untimed`: two lines for its one | `// DN3D_UNTIMED=1: each sample gives one tic, or none while a frame is held, and reads no host` |
+|  | `// clock. Any other value is as none.` |
+| 2. `Platform/src/plat_clock.h`, the comment of `plat_clock_sample`: three lines for its two | `// 0 while a frame is held (plat_frame_holding of plat_frame.h). Else, with DN3D_UNTIMED=1 in the` |
+|  | `// environment: 4, started or not, and no read of the host. Else the whole units since the start,` |
+|  | `// less those that earlier samples gave, and 0 before a start.` |
+| 3. `tools/trace/port.py`, the module docstring: the sentence after `with DN3D_UNTIMED=1:` becomes this one, broken into lines by the author, so the counts of the diff are theirs | `each call of the port's sampletimer then adds one tic to its clock, or none while the port holds a frame (DN3D_FRAME_TICS), and reads no host clock.` |
+| 4. `tools/frame/status.py`, the docstring of `play`: three lines for its two | `"""(statuses, 0): {TIC: STATUS} of the frames of name. Where tools/trace/port.py does not exit` |
+|  | `0: (None, its exit status), after printing what it printed. Where the port wrote no line for a` |
+|  | `tic: (None, 1), after one line on stderr."""` |
+| 5. `tools/trace/test_port.py`, in `start`: the line that takes the variable out, with its new comment | `env.pop("DN3D_FRAME_TICS", None)  # test_frame_keys puts it back with frame_tics=` |
+| 6. `Game/src/trace.c`, in `trace_tic`, the comment before `i32 this_tic = tic;`: two lines for its one | `// plat_frame_tic gets the count of the tics of a demo that have begun, plat_frame_hold the` |
+|  | `// number of this tic from 0, as a trace line gives it; both with or without DN3D_TRACE.` |
+| 7. `tests/unit/test_trace.c`, the comment over the definitions | `// The game state trace.c reads or writes. trace_tic() is not called here.` |
+| 8. `Game/src/trace.h`, the comment of `trace_tic`: seven lines for its five | `// Called at the top of domovethings(). While a demo plays (ud.recstat 2), gives the number of` |
+|  | `// its tics begun to plat_frame_tic; where plat_frame_hold takes the tic, sets totalclock to` |
+|  | `// lockclock + TICSPERFRAME and lastvisinc to 0; and with DN3D_TRACE=FILE in the environment` |
+|  | `// appends one full trace line to FILE and flushes it; FILE is opened for appending at the first` |
+|  | `// call and never truncated. Exits the game when FILE cannot be opened or written. With` |
+|  | `// DN3D_TRACE_TICS=N as well, calls exit(EXIT_SUCCESS) once it has written N lines` |
+|  | `// (trace_tics_limit).` |
+
+What each says, held against the head by the coordinator: `plat_clock_sample` returns 0 while
+`plat_frame_holding()`, then 4 when `DN3D_UNTIMED` is `1`, then 0 when no clock is started,
+in that order (`Platform/src/plat_clock.c`); `sampletimer` adds what it returns to
+`totalclock`; `play` of `status.py` returns `(None, status)` after writing the tool's two
+outputs where `tools/trace/port.py` did not exit 0, `(None, 1)` after one line on stderr
+where a tic has no line, else the statuses and 0; `frame_tics=` is passed by `test_frame_keys`
+and by no other test; `trace_tic` gives `tic` after its increment to `plat_frame_tic` and the
+value before it, which the trace line prints, to `plat_frame_hold`, both before it looks
+whether `DN3D_TRACE` gave a file; `Game/src/trace.c` writes `totalclock` and `lastvisinc` and
+reads neither.
+
+The ten other comments and docstrings that the spike carried and this text did not give stay
+as they are: the first review read each against the code and found none false. They are the
+docstrings of `listed`, `exe_lines` and `difference` (`tools/frame/port.py`), of `parse`,
+`read_status` and `wrong` (`tools/frame/status.py`), of `git_free_env` and of
+`test_frame_keys`, the comment over `FRAME_CFG_FILE`, and the one in `play` of
+`tools/frame/port.py` on TERM.
+
+Not tested: no test reads a comment. The new lines move the line numbers the assertions of
+`Platform/src/plat_clock.c` and `Game/src/trace.c` print, so the compiled code is not the
+same bytes; the command is run again, twice, on the new head.
+
+The head `3a55536` merges without conflict into `master` at `582a770`, which has pull
+requests 241, 242 and 244 since the base of the review, and the command passes in that merge
+(the coordinator's, local, never pushed): exit 0 in 265 seconds, `100% tests passed out of`
+2, 2, 3, 177 and 3. Pull request 244, which changes `displayweapon`, moved the status of no
+frame. The author does not merge `origin/master` into the branch for this answer.
+
+Notes of that review that stay notes, for the issue that next changes the line:
+
+- `Platform/src/plat_frame.h`, this text's words: "Returns 1 when it is in the list". It
+  returns 1 for the next tic of the list not held yet, as step 1 says; the two are the same
+  where the tics come in the order of the trace, each once.
+- `Platform/src/plat_frame.c:2`, "one line per frame in $DN3D_FRAME": with the list, only the
+  second redraw of a held tic is a frame.
+- `tools/frame/port.py`, "removed on every way out": TERM sent to the tool while it plays
+  leaves its `frames-*` directory; the tool handles no signal. INT leaves nothing.
+- `DN3D_FRAME_TICS` exported by a caller makes `tools/frame/selfframes.py` fail at frame 0:
+  `tools/trace/test_port.py` and `record.py` take the variable out, `selfframes.py` does not.
+  No issue owns it yet.
+- `read_wanted` loops with `for (;;)`, bounded inside by `MAX_TICS`, and the three new
+  functions of `plat_frame.c` have no assertion (AGENTS.md section 9).
+- `RECON: GAME.C:3183` names the `if`; the store that settles `visibility` is line 3188.
+- `exe_lines` returns every line of the EXE's file; a NAME of `tests/frames.txt` without a
+  file `tests/frames/NAME.txt` would end in a traceback. The tree has no such NAME.
+
 **How a later issue changes a line of `tests/frame-status.txt`**: it makes a frame equal, then
 `python3 -B tools/frame/status.py --write --exe build/duke3d` plays the three demos (about 40
 seconds) and writes the file the port gives; the diff of the file is the claim, one line per frame

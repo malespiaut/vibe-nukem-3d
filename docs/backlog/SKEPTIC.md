@@ -298,7 +298,8 @@ Notes: <observations that are not on the list>
   brought: a build, a test or a tool that now runs the changed code. The text's run on the
   base may be that of the earlier base; it names its commit. (Pull request 200.)
 - After a `REJECT`, when the commits the author adds change only files that a reason of the
-  verdict names, the same skeptic is resumed with the new head and the rules commit of that
+  verdict names, or that a note of the verdict names and the issue, corrected since, adds to
+  the change, the same skeptic is resumed with the new head and the rules commit of that
   day. It checks that nothing else changed (`git diff --name-only` of the two heads), adds an
   item to its list for each reason, reads that diff against the reasons and the issue as it
   now stands (step 5 for it, step 6 for a citation it adds), then steps 3, 4 and 7 on the new
@@ -554,6 +555,16 @@ Notes: <observations that are not on the list>
   `master` too (M5-03 owns it), so the frames after it are compared by no test: a review of a
   change to drawing code says so under "Not checked" until M5-03 is merged. (Pull request
   244.)
+- An older sentence of a changed file that the diff makes false is row 13 wherever the file
+  is one of the diff's; in a file the diff does not change it is a note that names the file,
+  and the corrected issue adds the file or names an owner. A comment that heads a block the
+  diff extends, and an elliptical one read by the grammar of the lines above it, were counted
+  as reasons and the coordinator read them so. Where a break of the step-2 list cannot be
+  made as worded (the named call does not link in the test), an equivalent change is made
+  and the mark says so. A `merged` that was made and not run, a reason being in hand, is
+  named in the verdict with its commit. A docstring's "removed on every way out" is held
+  for a tool that ends by itself; a signal the tool does not handle is a note. (Pull request
+  243.)
 - The rules do not change under a running skeptic: it reads them at the commit it was given.
   One case did happen: the coordinator found a sentence of the issue false while the review
   ran, corrected it and sent the skeptic the new rules commit with the sentence. The skeptic
