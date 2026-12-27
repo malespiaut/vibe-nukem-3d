@@ -1,0 +1,23 @@
+# One player on E3L3, 258 tics: turns, opens the door behind the start, takes the scuba gear
+# (sprite 178), runs to the water of sector 141 and falls into it; the transport of sprite 271
+# puts the player under water, where scuba_on is 1 from tic 212. fvel and svel are the velocity
+# on the map's x and y axes.
+volume 2
+level 2
+skill 2
+name DUKE
+# ud.m_ffire starts as 1 (RECON: CONFIG.C:292) and the port has no switch for it, so a
+# recording says 1.
+ffire 1
+
+tic 5                                   # stand
+tic 4 avel=-128                         # turn to the door, angle 503
+tic 12 svel=1280                        # step back to the door
+tic 1 bits=0x20000000                   # open, bit 29
+tic 18                                  # stand: the gear is taken
+tic 40 svel=-2560                       # run north
+tic 20 fvel=-1000 svel=-2357            # run past the pillar of sector 217
+tic 30 svel=-2560                       # run north
+tic 30 fvel=2560                        # run east
+tic 18 svel=-2560                       # run into sector 141
+tic 80                                  # fall into the water, then stay under it

@@ -388,6 +388,13 @@ foreach(LINE IN LISTS REPLAYS)
     set_tests_properties(trace_${NAME} PROPERTIES LABELS replay)
 endforeach()
 
+# A script the port records whole whatever a frame costs: one of its frames samples the clock
+# more often than the queue of moves holds (M5-22).
+add_test(NAME record_whole_scuba
+         COMMAND python3 tools/trace/record.py tests/demos/scuba.txt --same --exe ${DUKE3D_EXE}
+         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+set_tests_properties(record_whole_scuba PROPERTIES LABELS retail)
+
 # One test per 1.5 own line of the corpus (own/ at the start of its name, a demo made from
 # tests/demos/): status.py plays it as it plays a replay.
 file(STRINGS tests/corpus.txt OWN REGEX "^own/[^# ]* 1\\.5 ")
