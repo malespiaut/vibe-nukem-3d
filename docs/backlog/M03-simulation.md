@@ -9778,7 +9778,8 @@ G `regen.sh --check --only own/name36` (the emulator, one run each).
 **Not tested by it**: the same play without `Messages = 0`. That the port diverges for the reason of
 M3-33: the command shows only that it diverges at tic 38; M3-33's change, which makes it
 `identical: 200 tics`, shows the reason. A comment of the script and the docstring: no part of the
-command reads them.
+command compares them (unittest prints the first line of the docstring under a failing
+`test_committed`; "reads" until the second review).
 
 **Measured by the coordinator**, 2026-12-27, `LC_ALL=C`, `nice -n 19`, other agents building and
 playing. The files under `tests/`, `tools/trace/` and `tools/oracle/` have the same bytes on
@@ -9825,6 +9826,20 @@ configuration do not change.
   for one unit of a comment's exactness.
 - `regen.sh --check --only own/name36` alone and `roundtrip_test.sh` are in no step of SKEPTIC.md
   for this diff; the review ran the first once and left the second under "Not checked".
+
+**Seen by its second review** (pull request 271 on the head `103df3d`, accepted and merged as
+`21e9b70`), 2026-12-27: nothing against the change. The command by the coordinator on `master` at
+`21e9b70`: exit 0 in 233 seconds, `100% tests passed out of 2`, `own/name36: identical: 200 tics`,
+`100% tests passed out of 186`, the tree clean and `TMPDIR` empty after it.
+
+- The answer was shown to be a comment and a docstring alone: one byte of the script differs and
+  `mkdemo.py` makes the same 764 bytes from both; `test_mkdemo.py` has the same syntax tree with
+  docstrings out. The break of `TAIL` made again, in the built tree and by hand from a clean tree
+  (the whole command, exit 8 in 354 s, `trace_tools (Failed)`). In `merged` on `e1e037d` the command
+  exits 0 in 294 s.
+- The text of the pull request carried a section on its review, which "Limits" of SKEPTIC.md asks a
+  text not to do: the coordinator's message to the author had asked for it. A message for an answer
+  asks for a text that describes the branch as it is.
 
 **Not here**: the change of the port (M3-33). A name from the command line, which no line
 passes. 1.4 and 1.3D: their layouts were not read.
