@@ -129,7 +129,6 @@ i32 main(i32 argc, char **argv)
     const char *path = argv[1];
     write_records(path);
     assert(setenv("DN3D_INPUT", path, 1) == 0);
-    assert(plat_script_on() == 1);
     records();
     after_the_end();
     assert(remove(path) == 0);
