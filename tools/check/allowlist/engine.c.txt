@@ -22,3 +22,11 @@ d5f16032078e0211 type build/refs/recon-build/ENGINE.C:7048: the return type the 
 4e9ff933721b6ecf type build/refs/recon-build/ENGINE.C:6656: the return type the source leaves to implicit int
 ad8e8818fa161041 type build/refs/recon-build/ENGINE.C:7668: the return type the source leaves to implicit int
 9c1ad4f3b4a76357 type build/refs/recon-build/ENGINE.C:7194: the return type the source leaves to implicit int
+134fe63854e6fa8e type build/refs/recon-build/ENGINE.C:4370: the return type the source leaves to implicit int
+4628f732cc0094a5 type build/refs/recon-build/ENGINE.C:7221: the return type the source leaves to implicit int
+a2df7103f9ef1ad8 type build/refs/recon-build/ENGINE.C:4652: the return type the source leaves to implicit int
+665914072cee75e3 type build/refs/recon-build/ENGINE.C:6506: the return type the source leaves to implicit int
+8f4c6a35bb383d28 type build/refs/recon-build/ENGINE.C:3103: the return type the source leaves to implicit int
+aa7b55bd27df72d9 type build/refs/recon-build/ENGINE.C:7635: the return type the source leaves to implicit int
+bd81e00ce8abf552 type build/refs/recon-build/ENGINE.C:7836: the return type the source leaves to implicit int
+27960dcd4ce9f6ec type build/refs/recon-build/ENGINE.C:6461: the return type the source leaves to implicit int

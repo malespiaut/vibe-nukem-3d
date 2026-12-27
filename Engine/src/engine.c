@@ -3451,7 +3451,7 @@ int saveboard(char  *filename, int32_t *daposx, int32_t *daposy,
 }
 
 
-static void initksqrt(void)
+int initksqrt()
 {
     int32_t i, j, k;
 
@@ -3470,7 +3470,7 @@ static void initksqrt(void)
 }
 
 
-static void loadtables(void)
+int loadtables()
 {
     int32_t i, fil;
 
@@ -4394,7 +4394,7 @@ int clipinsidebox(int32_t x, int32_t y, short wallnum, int32_t walldist)
     return((x2 >= y2)<<1);
 }
 
-static int clipinsideboxline(int32_t x, int32_t y, int32_t x1, int32_t y1, int32_t x2, int32_t y2, int32_t walldist)
+int clipinsideboxline(int32_t x, int32_t y, int32_t x1, int32_t y1, int32_t x2, int32_t y2, int32_t walldist)
 {
     int32_t r;
 
@@ -5823,7 +5823,7 @@ void drawmasks(void)
 
 int setsprite(short spritenum, int32_t newx, int32_t newy, int32_t newz)
 {
-    short tempsectnum;
+    short bad, j, tempsectnum;
 
     sprite[spritenum].x = newx;
     sprite[spritenum].y = newy;
@@ -5840,7 +5840,7 @@ int setsprite(short spritenum, int32_t newx, int32_t newy, int32_t newz)
 }
 
 
-void initspritelists(void)
+int initspritelists()
 {
     int32_t i;
 
@@ -6218,7 +6218,7 @@ int hitscan(int32_t xs, int32_t ys, int32_t zs, short sectnum,
     sectortype *sec;
     walltype *wal, *wal2;
     spritetype *spr;
-    int32_t z, zz, x1, y1=0, z1=0, x2, y2, x3, y3, x4, y4, intx, inty, intz;
+    int32_t z, zz, x1, y1, z1, x2, y2, z2, x3, y3, x4, y4, intx, inty, intz;
     int32_t topt, topu, bot, dist, offx, offy, cstat;
     int32_t i, j, k, l, tilenum, xoff, yoff, dax, day, daz, daz2;
     int32_t ang, cosang, sinang, xspan, yspan, xrepeat, yrepeat;
@@ -6565,7 +6565,7 @@ int neartag(int32_t xs, int32_t ys, int32_t zs, short sectnum, short ange,
 {
     walltype *wal, *wal2;
     spritetype *spr;
-    int32_t i, z, zz, xe, ye, ze, x1, y1, z1, x2, y2, intx, inty, intz;
+    int32_t i, z, zz, xe, ye, ze, x1, y1, z1, x2, y2, z2, intx, inty, intz;
     int32_t topt, topu, bot, dist, offx, offy, vx, vy, vz;
     short tempshortcnt, tempshortnum, dasector, startwall, endwall;
     short nextsector, good;
@@ -6696,7 +6696,7 @@ int neartag(int32_t xs, int32_t ys, int32_t zs, short sectnum, short ange,
 }
 
 
-void dragpoint(short pointhighlight, int32_t dax, int32_t day)
+int dragpoint(short pointhighlight, int32_t dax, int32_t day)
 {
     short cnt, tempshort;
 
@@ -6787,9 +6787,9 @@ static void keepaway (int32_t *x, int32_t *y, int32_t w)
 }
 
 
-static int raytrace(int32_t x3, int32_t y3, int32_t *x4, int32_t *y4)
+int raytrace(int32_t x3, int32_t y3, int32_t *x4, int32_t *y4)
 {
-    int32_t x1, y1, x2, y2, bot, topu, nintx, ninty, cnt, z, hitwall;
+    int32_t x1, y1, x2, y2, t, bot, topu, nintx, ninty, cnt, z, hitwall;
     int32_t x21, y21, x43, y43;
 
     hitwall = -1;
@@ -7219,17 +7219,17 @@ int pushmove(int32_t *x, int32_t *y, int32_t *z, short *sectnum,
              uint32_t  cliptype)
 {
     sectortype *sec, *sec2;
-    walltype *wal;
+    walltype *wal, *wal2;
+    spritetype *spr;
     int32_t i, j, k, t, dx, dy, dax, day, daz, daz2, bad, dir;
-//    int32_t dasprclipmask;
-    int32_t dawalclipmask;
+    int32_t dasprclipmask, dawalclipmask;
     short startwall, endwall, clipsectcnt;
     uint8_t  bad2;
 
     if ((*sectnum) < 0) return(-1);
 
     dawalclipmask = (cliptype&65535);
-//    dasprclipmask = (cliptype>>16);
+    dasprclipmask = (cliptype>>16);
 
     k = 32;
     dir = 1;
@@ -7376,7 +7376,7 @@ void updatesector(int32_t x, int32_t y, short *lastKnownSector)
 }
 
 
-void rotatepoint(int32_t xpivot, int32_t ypivot, int32_t x, int32_t y, short daang, int32_t *x2, int32_t *y2)
+int rotatepoint(int32_t xpivot, int32_t ypivot, int32_t x, int32_t y, short daang, int32_t *x2, int32_t *y2)
 {
     int32_t dacos, dasin;
 
@@ -7723,7 +7723,7 @@ void getzrange(int32_t x, int32_t y, int32_t z, short sectnum,
     int32_t x1, y1, x2, y2, x3, y3, x4, y4, ang, cosang, sinang;
     int32_t xspan, yspan, xrepeat, yrepeat, dasprclipmask, dawalclipmask;
     short cstat;
-    uint8_t  clipyou;
+    uint8_t  bad, clipyou;
 
     if (sectnum < 0)
     {
