@@ -10648,49 +10648,373 @@ passes. 1.4 and 1.3D: their layouts were not read.
 
 - Kind: fix
 - Depends: M3-20
-- Traces: unchanged: the lines that change are definition lines and declarations of locals, and one statement whose only reader is in a comment of the source
-- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
+- Traces: unchanged: five functions return `int` where no caller reads a value, two lose `static`, locals come back that nothing reads, two initialisers go that no path needs, and one store comes back whose only reader is inside a block comment of the source; 129 traces of the port identical before and after on a spike
+- Acceptance: `sh -c 'sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py Engine/src/engine.c >/dev/null && ! python3 -B tools/check/converge.py Engine/src/engine.c | grep -E "f6ff735a45d7b844|d6e7a435680b3dd8|630ec1d276b79cdc|6c4b9071f156f6a9|bb588b07ed06d098|2a4f1b2b4008275b|1f3f09f41c0c442b|e34a553e1e238e85|8fbccd0efa323856|ee384b8e2198f764|1bdea635effed50b|bc4d34127c06e708|f83b3166457c5d90|5e7fcc6f65b4474c|134fe63854e6fa8e|4628f732cc0094a5|a2df7103f9ef1ad8|665914072cee75e3|8f4c6a35bb383d28|aa7b55bd27df72d9|bd81e00ce8abf552|27960dcd4ce9f6ec" && python3 -B tools/check/converge.py --check && cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L "retail|replay|own|unit|selfframes|exeframe" -j8 --no-tests=error --output-on-failure'`
 - Runs on: data
 
-Known, by the drafting agent of M3-20 on `131c786` with the row and list of M3-20 (`25b3909`):
-18 hunks of `E/engine.c`, `E/` being `Engine/src/` and `REF` `build/refs/recon-build/ENGINE.C`.
+Goal: 14 of the 67 hunks of `Engine/src/engine.c` that M3-20 leaves not allowed go. Eight hunks on a
+definition line become allowed `type` hunks with a new hash, as the 24 of M3-20 are: seven lose
+`static` or `void`, and `setsprite` gets its two locals back. Six hunks of locals, initialisers and
+one store go with nothing in their place. The count falls from 67 to 53. Four more definition lines
+of the stub (`alignflorslope`, `getzrange`, `getzsofslope`, `keepaway`) stay as they are: their
+source holds `return;`, which C17 refuses in a function that returns `int` ("Not here", "For the
+owner").
 
-| Unit | Hash | `E/engine.c` | The tree has | `REF` |
-|---|---|---|---|---|
-| alignflorslope | ce1a71e600e152f5 | 9245 | `void` | 11180 |
-| clipinsideboxline | f6ff735a45d7b844 | 4406 | `static int` | 4370 |
-| dragpoint | d6e7a435680b3dd8 | 6708 | `void` | 7221 |
-| getzrange | f72bd8cef4e92d77 | 7723 | `void` | 8578 |
-| getzsofslope | ad5210e239d301a9 | 9197 | `void` | 11124 |
-| initksqrt | 630ec1d276b79cdc | 3463 | `static void ... (void)` | 4652 |
-| initspritelists | 6c4b9071f156f6a9 | 5852 | `void ... (void)` | 6506 |
-| keepaway | 8215a6df8654f6f8 | 6777 | `static void` | 7618 |
-| loadtables | bb588b07ed06d098 | 3482 | `static void ... (void)` | 3103 |
-| rotatepoint | 2a4f1b2b4008275b | 7388 | `void` | 7836 |
-| raytrace | 1f3f09f41c0c442b | 6799 | `static int`, no local `t` | 7635 |
-| setsprite | e34a553e1e238e85 | 5833 | no locals `bad`, `j` | 6461 |
-| getzrange | 8fbccd0efa323856 | in 7723- | no local `bad` | 8578- |
-| hitscan | ee384b8e2198f764 | 6230 | `y1=0, z1=0`, no `z2` | 6777 |
-| neartag | 1bdea635effed50b | in 6571- | no `z2` | 7052 |
-| pushmove | bc4d34127c06e708 | in 7226- | no `wal2`, `spr` | 7672-7673 |
-| pushmove | f83b3166457c5d90 | in 7226- | no `dasprclipmask` | 7675 |
-| pushmove | 5e7fcc6f65b4474c | in 7226- | no `dasprclipmask = (cliptype>>16);` | 7682 |
+This issue is for the author who has read AGENTS.md and this text and nothing else. A drafting agent
+measured on 2026-12-27 on a local commit that held the change of M3-20 as the coordinator had made
+it from that issue's text. M3-20 is merged since (pull request 289, `c5aba2c`) with the same bytes:
+`git diff --stat` between the agent's tree and `c5aba2c` over `Engine`, `Game`, `Platform`, `tests`,
+`tools` and `CMakeLists.txt` prints nothing (coordinator), and this text names that tree `c5aba2c`.
+The agent's spike is a local commit on it, never pushed. `master` has gained M5-10 since (pull
+request 290, `36d1981`), which takes nine lines out of `E/engine.c` above every line this issue
+names and changes no line it names: the coordinator put the agent's change on `36d1981` and ran it
+again ("Measured by the coordinator"). `E/` is `Engine/src/`, `G/` is `Game/src/`, `REF` is
+`build/refs/recon-build/ENGINE.C` after `sh tools/check/fetch_refs.sh`. Line numbers are those of
+`36d1981`, by `grep -n`: each line of `E/engine.c` is 9 less than on `c5aba2c`, where the agent ran.
+The change keeps every one of them (`pushmove` gains one line and loses one).
 
-The source's `REF:7682` is read only inside the block comment of `REF:7694-7726`. The
-initialisers of `hitscan` are read by no path: `y1` and `z1` are read under
-`x1 != 0x7fffffff` (`REF:6837`, `6880`), and each store of `x1` has the stores of `y1` and `z1`
-with it or before it (`REF:6821-6823`, `6829-6834`). Each of the 24 merged lines of M3-20 and
-the precedent of M3-18 (`tloadtile`, "No reason of the five allows `static` or `void`") say what
-the twelve definition lines become: the name with no `static` and no `void` before it, each then
-an allowed `type` hunk with a new hash; the six others go. The 24 of M3-20 are spelled
-`int NAME(` and `tloadtile` is `int32_t tloadtile(`: one hash for both, and the issue says which.
-Expected count: 67 to 49 (not measured).
+**What the tree has**, by the drafting agent on `c5aba2c` and again by the coordinator on `36d1981`.
+`python3 -B tools/check/converge.py Engine/src/engine.c` exits 0 and ends
+`Engine/src/engine.c: 67 not allowed, 24 allowed`. The 18 hunks of the stub, each as the tool
+prints it (unit and hash), with the tree's line, what the tree has, and the source's line. None of
+the `REF` lines lies inside an `#if` (a scan of the directive nesting at each line, drafting
+agent).
 
-Missing: whether a caller reads the value of the ten functions that are `void` today (a `void`
-caller list by grep); the prototypes in `E/engine.h`, `E/build.h` and elsewhere that change with
-them; the warnings the restored locals bring (`-Wunused-variable`; AGENTS.md section 6, the
-exception for a line made equal to the source, with the counts before and after); the rows of
-`tools/check/style-allow.txt` if `style.py` counts the type names.
+| Unit | Hash | `E/engine.c` | The tree has | `REF` | Outcome here |
+|---|---|---|---|---|---|
+| alignflorslope | ce1a71e600e152f5 | 9236 | `void`; the body has `return;` (9246) | 11180, `return;` 11190, 11204 | stays |
+| clipinsideboxline | f6ff735a45d7b844 | 4397 | `static int` | 4370 | `int`, allowed 134fe63854e6fa8e |
+| dragpoint | d6e7a435680b3dd8 | 6699 | `void`, no `return` | 7221, no `return` | `int`, allowed 4628f732cc0094a5 |
+| getzrange | f72bd8cef4e92d77 | 7714 | `void`; `return;` (7734) | 8578, `return;` 8596 | stays |
+| getzsofslope | ad5210e239d301a9 | 9188 | `void`; `return;` (9206) | 11124, `return;` 11139 under `#else` | stays |
+| initksqrt | 630ec1d276b79cdc | 3454 | `static void initksqrt(void)` | 4652 `initksqrt()` | `int initksqrt()`, allowed a2df7103f9ef1ad8 |
+| initspritelists | 6c4b9071f156f6a9 | 5843 | `void initspritelists(void)` | 6506 `initspritelists()` | `int initspritelists()`, allowed 665914072cee75e3 |
+| keepaway | 8215a6df8654f6f8 | 6768 | `static void`; `return;` (6782) | 7618, `return;` 7629 | stays |
+| loadtables | bb588b07ed06d098 | 3473 | `static void loadtables(void)` | 3103 `loadtables()` | `int loadtables()`, allowed 8f4c6a35bb383d28 |
+| rotatepoint | 2a4f1b2b4008275b | 7379 | `void`, no `return` | 7836, no `return` | `int`, allowed bd81e00ce8abf552 |
+| raytrace | 1f3f09f41c0c442b | 6790, 6792 | `static int`, and no local `t` | 7635, 7637 | `int` and `t`, allowed aa7b55bd27df72d9 |
+| setsprite | e34a553e1e238e85 | 5824, 5826 | `int` already; no locals `bad`, `j` | 6461, 6463 | `bad, j` back, allowed 27960dcd4ce9f6ec |
+| getzrange | 8fbccd0efa323856 | 7726 | `uint8_t  clipyou;`, no `bad` | 8590 `char bad, clipyou;` | goes |
+| hitscan | ee384b8e2198f764 | 6221 | `y1=0, z1=0`, no `z2` | 6778 | goes |
+| neartag | 1bdea635effed50b | 6568 | no `z2` | 7052 | goes |
+| pushmove | bc4d34127c06e708 | 7222 | `walltype *wal;`, no `wal2`, no `spr` | 7672-7673 | goes |
+| pushmove | f83b3166457c5d90 | 7224-7225 | `//    int32_t dasprclipmask;` then `int32_t dawalclipmask;` | 7675 | goes |
+| pushmove | 5e7fcc6f65b4474c | 7232 | `//    dasprclipmask = (cliptype>>16);` | 7682 | goes |
+
+Where the stub was wrong, by the drafting agent on `c5aba2c`: the hitscan hunk lies at 6221 and
+the source's declaration at `REF:6778` (the stub gives 6777, the definition line, beside the
+declaration line 6221 of the tree). Eleven definition lines have `void` or `static`, not twelve:
+`setsprite` is `int setsprite(` already and is a hunk only because its local line follows it; two
+hunks hold a definition line and a local (`raytrace`, `setsprite`), not three as M3-20's "Not
+here" says. The stub's count 49 cannot be reached by this issue (the four `return;` functions).
+
+**The twelve definition lines**, by the drafting agent (`grep -rnw` over `Engine`, `Game`,
+`Platform`, `tests` and `tools`).
+
+- Prototypes: `E/engine.h:42` `getzsofslope`, `47` `initspritelists`, `75` `getzrange`, `78`
+  `alignflorslope`, `85` `rotatepoint`, `93` `setsprite` (`int` already), `94` `dragpoint`; none
+  elsewhere. `clipinsideboxline`, `initksqrt`, `keepaway`, `loadtables` and `raytrace` have no
+  prototype and no caller outside `E/engine.c`, and no other file of the tree defines a name of the
+  twelve (nor `build/_deps/sdl3-build/libSDL3.a`, by `nm`).
+- Callers: `dragpoint` `G/actors.c:916`, `6526`, `6527`; `rotatepoint` `G/actors.c:911`, `5125`,
+  `5160`, `5325`, `5352`; `initspritelists` `E/engine.c:3195`; `initksqrt` `E/engine.c:3479`;
+  `loadtables` `E/engine.c:3608`. Each is a statement: no caller reads the value. The source's
+  callers are statements too. So the five functions that end without `return` (`dragpoint`,
+  `rotatepoint`, `initksqrt`, `initspritelists`, `loadtables`) are defined on the host: C17
+  6.9.1 paragraph 12 makes the end of such a function undefined only when the caller uses the
+  value. `clipinsideboxline` (callers `E/engine.c:7025`, `7094`, `7099`, `7105`, `7110`, `7861`)
+  and `raytrace` (`7126`) read their value and return one on every path, in the tree and in
+  `REF` (4377-4393, 7656 and 7665). `setsprite` has 51 calls in the `.c` files of `G/` and
+  `E/`, all statements; it returns on every path.
+- `alignflorslope`, `getzrange`, `getzsofslope`, `keepaway`: the source writes `return;` in a
+  function of implicit int. C17 6.8.6.4 paragraph 1: "A return statement without an expression shall
+  only appear in a function whose return type is void." With `int` for `void` on the four lines and
+  their prototypes GCC 16.2.1 stops on `E/engine.c` with four errors,
+  `'return' with no value, in function returning non-void [-Wreturn-mismatch]`, at 6782, 7734, 9206
+  and 9246 (the agent's log). The agent reports that Clang 23.1.7 stops alike; its log of that Clang
+  run holds one refused flag and nothing of the file. On a function of five lines with the same
+  `return;` the coordinator saw both stop under `-std=c17 -Wpedantic -fsyntax-only`: GCC with the
+  line above, Clang with `non-void function 'keepaway' should return a value [-Wreturn-mismatch]`.
+  Every caller of the four is a statement.
+- `static`: `clipinsideboxline`, `initksqrt`, `loadtables` and `raytrace` lose it. AGENTS.md
+  section 8 asks before widening visibility and section 5 asks for the source's text first; the
+  merged precedents decide for section 5 (M3-18, `tloadtile`: "No reason of the five allows
+  `static` or `void`"; M3-19, `adduserquote`). This text is the asking that section 8 wants.
+- Spelling: `int NAME(`, as the 24 lines of M3-20 in the same file. `int32_t dragpoint(` gives the
+  same hash (4628f732cc0094a5) and the same `style.py` count (`type 1211` on `c5aba2c`): both are a
+  name of `TYPES` in `tools/check/style.py:39-42`, and `converge.py` writes each `i32`.
+- `()` for `(void)` in `initksqrt`, `initspritelists`, `loadtables`: the source's text, as
+  `int krand()` (`E/engine.c:7707`, M3-20) has it. With `(void)` kept the hunk is
+  `i32 initksqrt ( void ) {` against `initksqrt ( ) {`, not a return type alone. The prototype of
+  `initspritelists` keeps `(void)`, as `int krand(void);` (`E/engine.h:115`) does.
+
+**The locals and the store**, by the drafting agent (every line of the function naming the local,
+by a script over each function's braces, in `REF` and in the tree).
+
+- `raytrace` `t` (`REF:7637`), `setsprite` `bad`, `j` (`REF:6463`), `getzrange` `bad`
+  (`REF:8590`), `neartag` `z2` (`REF:7052`), `hitscan` `z2` (`REF:6778`), `pushmove` `wal2`
+  (`REF:7672`): each is named on its declaration line alone, in the source and in the tree.
+- `pushmove` `spr` (`REF:7673`) and `dasprclipmask` (`REF:7675`, set at `7682`): read only inside
+  the block comment `/*Push FACE sprites ... */` of `REF:7694-7726`. The tree has no such loop and
+  no such comment. The comment is not a token `converge.py` compares and does not come with this
+  issue.
+- `hitscan` `y1=0, z1=0`: the reads of `y1` and `z1` before the walls are `E/engine.c:6286-6294`
+  and `6334-6342`, each under `x1 != 0x7fffffff`; `x1` is set to `0x7fffffff` at 6249 and 6297, and
+  each store of another value into `x1` (6269, 6282, 6317, 6330) has the stores of `y1` and `z1` on
+  the same path before the read (6270-6271; 6277 and 6283; 6318-6319; 6325 and 6331). After that
+  each of `x1`, `y1`, `z1` is stored before it is read (6350-6351, 6394-6396). No path reads one
+  unset; the source is the same at `REF:6801-6884`. GCC with `-O2 -Wall -Wextra
+  -Wmaybe-uninitialized -Wuninitialized` and Clang with `-Wuninitialized
+  -Wsometimes-uninitialized`, both on the spike's `E/engine.c` with the build's own flags, warn of
+  none in the file.
+
+**The change.** `Engine/src/engine.c`, `Engine/src/engine.h`,
+`tools/check/allowlist/engine.c.txt`, `tools/check/converge.json`, `tools/check/style-allow.txt`.
+No other file. Each line below is given as `36d1981` has it, then as it becomes, word for word.
+
+1. `E/engine.c:3454` `static void initksqrt(void)` becomes `int initksqrt()`.
+2. `E/engine.c:3473` `static void loadtables(void)` becomes `int loadtables()`.
+3. `E/engine.c:4397`: `static ` goes before `int clipinsideboxline(`; the rest of the line stays.
+4. `E/engine.c:5826` `    short tempsectnum;` becomes `    short bad, j, tempsectnum;`.
+5. `E/engine.c:5843` `void initspritelists(void)` becomes `int initspritelists()`.
+6. `E/engine.c:6221` becomes
+   `    int32_t z, zz, x1, y1, z1, x2, y2, z2, x3, y3, x4, y4, intx, inty, intz;`.
+7. `E/engine.c:6568` becomes
+   `    int32_t i, z, zz, xe, ye, ze, x1, y1, z1, x2, y2, z2, intx, inty, intz;`.
+8. `E/engine.c:6699`: `void dragpoint(` becomes `int dragpoint(`; the rest stays.
+9. `E/engine.c:6790`: `static int raytrace(` becomes `int raytrace(`; the rest stays.
+10. `E/engine.c:6792` becomes
+    `    int32_t x1, y1, x2, y2, t, bot, topu, nintx, ninty, cnt, z, hitwall;`.
+11. `E/engine.c:7222` `    walltype *wal;` becomes the two lines `    walltype *wal, *wal2;` and
+    `    spritetype *spr;`.
+12. `E/engine.c:7224` `//    int32_t dasprclipmask;` goes, and `7225` `    int32_t dawalclipmask;`
+    becomes `    int32_t dasprclipmask, dawalclipmask;`.
+13. `E/engine.c:7232` `//    dasprclipmask = (cliptype>>16);` becomes
+    `    dasprclipmask = (cliptype>>16);`.
+14. `E/engine.c:7379`: `void rotatepoint(` becomes `int rotatepoint(`; the rest stays.
+15. `E/engine.c:7726` `    uint8_t  clipyou;` becomes `    uint8_t  bad, clipyou;`.
+16. `E/engine.h:47` `void initspritelists(void);` becomes `int initspritelists(void);`; `85`
+    `void rotatepoint(` becomes `int rotatepoint(` (its second line, 86, stays); `94`
+    `void dragpoint(` becomes `int dragpoint(`. Without them the build stops at `conflicting
+    types`.
+17. Nothing else of the two files: `alignflorslope`, `getzrange`, `getzsofslope` and `keepaway`
+    keep their lines, and no comment comes.
+18. `tools/check/allowlist/engine.c.txt`: eight lines after its 24, in this order, word for word:
+
+    | Line of `tools/check/allowlist/engine.c.txt` |
+    |---|
+    | `134fe63854e6fa8e type build/refs/recon-build/ENGINE.C:4370: the return type the source leaves to implicit int` |
+    | `4628f732cc0094a5 type build/refs/recon-build/ENGINE.C:7221: the return type the source leaves to implicit int` |
+    | `a2df7103f9ef1ad8 type build/refs/recon-build/ENGINE.C:4652: the return type the source leaves to implicit int` |
+    | `665914072cee75e3 type build/refs/recon-build/ENGINE.C:6506: the return type the source leaves to implicit int` |
+    | `8f4c6a35bb383d28 type build/refs/recon-build/ENGINE.C:3103: the return type the source leaves to implicit int` |
+    | `aa7b55bd27df72d9 type build/refs/recon-build/ENGINE.C:7635: the return type the source leaves to implicit int` |
+    | `bd81e00ce8abf552 type build/refs/recon-build/ENGINE.C:7836: the return type the source leaves to implicit int` |
+    | `27960dcd4ce9f6ec type build/refs/recon-build/ENGINE.C:6461: the return type the source leaves to implicit int` |
+
+19. `tools/check/converge.json`: what `python3 -B tools/check/converge.py --count` writes,
+    `"Engine/src/engine.c": 53`; no other count moves.
+20. `tools/check/style-allow.txt`: `style.py` counts five more type names in `E/engine.c` (1205 to
+    1210 on `36d1981`, the five `int` that replace `void`; the agent counted 1206 to 1211 on
+    `c5aba2c`, before M5-10 took one `int` out of the file) and three more in `E/engine.h` (311 to
+    314), which has no row. The first row becomes the first below, and the second below comes after
+    the row `Engine/src/engine.c column 296`, word for word:
+
+    | Row of `tools/check/style-allow.txt` |
+    |---|
+    | `Engine/src/engine.c type 1210 casts of the strict build, and the return type int of build/refs/recon-build/ENGINE.C:3103, 4652, 6506, 7221 and 7836, which the source leaves to implicit int` |
+    | `Engine/src/engine.h type 314 the return type int of the prototypes of initspritelists, rotatepoint and dragpoint, which build/refs/recon-build/ENGINE.C:6506, 7836 and 7221 leave to implicit int` |
+
+**The warnings** (AGENTS.md section 6, the exception for a line an issue makes equal to the 1.5
+source text). `python3 -B tools/check/baseline.py --print` counts for `Engine/src/engine.c` 261 on
+`c5aba2c` and 271 on the spike; the long functions of the file stay 32 and the total stays 122.
+By kind (the flags of `baseline.py` with GCC; the same lines in both commits but these): ten new,
+each on a line this issue makes the source's:
+
+- `-Wunused-variable`, eight: `bad` and `j` at 5826 (`REF:6463`), `z2` at 6221 (`REF:6778`), `z2`
+  at 6568 (`REF:7052`), `t` at 6792 (`REF:7637`), `wal2` at 7222 (`REF:7672`), `spr` at 7223
+  (`REF:7673`), `bad` at 7726 (`REF:8590`).
+- `-Wunused-but-set-variable`, one: `dasprclipmask` at 7225 (`REF:7675`, `7682`).
+- `-Wsign-conversion`, one: `dasprclipmask = (cliptype>>16);` at 7232 (`REF:7682`), a `uint32_t`
+  into an `int32_t`.
+
+`baseline.py --check BASE` then prints `Engine/src/engine.c: warnings 261 -> 271` and
+`baseline: worse than BASE` and exits 1: the pull request shows it as it is and does not call the
+check passed. Not counted by `baseline.py` (it compiles with `-fsyntax-only`, which does no flow
+analysis): a compile with `-O2 -Wall` adds five `-Wreturn-type`, `control reaches end of non-void
+function`, at the closing braces 3470, 3499, 5872, 6739, 7389 (the five functions without
+`return`); Clang adds those five and three `-Wstrict-prototypes` at 3454, 3473, 5843 (it gives one
+already at 7707, `krand`). The build itself (`-std=c17 -Wpedantic`, no `-Wall`) prints none of
+them.
+
+**The proof** (AGENTS.md section 5, a fix toward vanilla). No corpus line diverges before the
+change: the lines change no value any play reads. The pull request shows, for each of the 14 hunks,
+the `REF` line beside the tree's line after the change, and the two runs below.
+
+- `python3 -B tools/check/covered.py BASE HEAD`: exits 0 with no `FILE:LINE` printed. Of the
+  changed lines gcov calls only the definition lines and 7232 executable; a declaration is no line
+  it counts. `covered.py --reached` on them, by the drafting agent (129 plays, each `identical`):
+  3454 129, 3473 129, 4397 1399226, 5824 1185863, 5843 129, 6699 20622440, 6790 885773, 7232
+  406712, 7379 21491645. (`--reached` on a declaration line exits 2,
+  `covered.py: Engine/src/engine.c:5826 is no code (gcov does not call it executable)`.)
+- The traces of the port on BASE and on HEAD, kept by `DN3D_KEEP_TRACES=DIR` in the environment
+  of the `ctest` run of the acceptance command, then `diff -r` of the two directories: nothing.
+
+**Measured by the drafting agent**, 2026-12-27, `LC_ALL=C`, `nice -n 19`, GCC 16.2.1, Clang
+23.1.7, `TMPDIR` in its own directory, other agents building and playing (load average 9 to 29).
+
+- The acceptance command on `c5aba2c`: exit 1 in 0 s at the `grep`, which prints 14 lines, the
+  last `Engine/src/engine.c setsprite e34a553e1e238e85`. On the spike: exit 8 in 237 s;
+  `converge.py: the counts of tools/check/converge.json hold`, the build passes, then
+  `99% tests passed, 1 tests failed out of 194`, the one `regen_test` at its case `frames`, which
+  runs stand-ins and not the port (`tools/oracle/regen_test.sh:65-71`). It failed alike in each of
+  the four runs of that test the agent made, on `c5aba2c` too (`ctest` exit 8 in 197 s there, the
+  same count line). The cause is the spelling of the agent's `TMPDIR`, not the load and not this
+  change ("Measured by the coordinator").
+- On the spike: `converge.py Engine/src/engine.c` ends `Engine/src/engine.c: 53 not allowed, 32
+  allowed`; `cmake -B build -S .` exit 0 in 0 s (configured before; 29 s with the build on
+  `c5aba2c`), `cmake --build build -j8` exit 0 in 3 s; `tools/trace/status.py --check`,
+  `tools/frame/status.py --check`, `converge.py --check` (`the counts ... hold`) and `--self-test`
+  (`converge.py: self-test passed`) exit 0; `layers.py` `layers: no finding in 118 files`;
+  `licences.py` `licences: no finding in 404 files`; `style.py --check c5aba2c`
+  `style: not worse than` and the hash of its base; `tools/backlog/check.py`
+  `12 milestones, 191 issues, 0 errors`; each exit 0 in under 3 s. `baseline.py --check c5aba2c`:
+  exit 1, `Engine/src/engine.c: warnings 261 -> 271`, `baseline: worse than c5aba2c`. Without the
+  two rows of step 20 `style.py --check c5aba2c` exits 1 with `Engine/src/engine.c type 1211 was
+  1206` and `Engine/src/engine.h type 314 was 311`.
+- `covered.py c5aba2c HEAD`: exit 0 in 278 s, 129 plays `identical`. The `--reached` run above:
+  exit 0 in 289 s.
+- Clang (`cmake -B build-clang -S . -DCMAKE_C_COMPILER=clang`): build exit 0 in 26 s; `ctest -L
+  "unit|retail|replay|own" -j8 --no-tests=error` exit 8 in 140 s,
+  `99% tests passed, 1 tests failed out of 187`, `regen_test` alone. `-funsigned-char`
+  (`build-uchar`): build exit 0 in 28 s; the same labels exit 8, the same line, `regen_test`
+  alone. No `build-mingw`: its tests run under Wine; the author and the review make it.
+- The traces: `ctest` of the six labels with `DN3D_KEEP_TRACES` on `c5aba2c` and on the spike, 129
+  files each, `diff -r` exit 0 with no output. Both directories were deleted.
+
+**Measured by the coordinator**, 2026-12-27, `LC_ALL=C`, `nice -n 19`, GCC 16.2.1, the game files,
+`TMPDIR` a plain path, a load average of 6 to 13. The trial is the agent's spike put on a commit by
+`git cherry-pick`: first on `c5aba2c`, then on `36d1981` with the row of step 20 at 1210. Local
+commits, never pushed.
+
+- On `c5aba2c`: the acceptance command exits 1 in 0 s at its `grep`, which prints 14 lines; on the
+  trial there it exits 0 in 194 s, `converge.py: the counts of tools/check/converge.json hold`,
+  `100% tests passed out of 194`.
+- On `36d1981`: the command exits 1 in 0 s, the same 14 lines, the last
+  `Engine/src/engine.c setsprite e34a553e1e238e85`; `converge.py Engine/src/engine.c` ends
+  `Engine/src/engine.c: 67 not allowed, 24 allowed` and prints the 18 hashes of the table, each
+  under its unit. On the trial there: exit 0 in 170 s, the count line,
+  `100% tests passed out of 194`, the tree clean and `TMPDIR` empty after it;
+  `converge.py Engine/src/engine.c` ends `Engine/src/engine.c: 53 not allowed, 32 allowed`. The
+  command ran while the row of step 20 still said 1211, in a file the command does not read.
+- `git diff -U0 36d1981` of the trial changes `E/engine.c` at 3454, 3473, 4397, 5826, 5843, 6221,
+  6568, 6699, 6790, 6792, 7222, 7224-7225, 7232, 7379 and 7726, and `E/engine.h` at 47, 85 and 94:
+  the lines of steps 1 to 16. Five files, 30 insertions, 21 deletions.
+- `style.py --print` on `36d1981`: `Engine/src/engine.c type 1205`, `Engine/src/engine.h type 311`;
+  on the trial 1210 and 314. `style.py --check 36d1981` on the trial: exit 0,
+  `style: not worse than` and the hash. With `tools/check/style-allow.txt` as `36d1981` has it: exit
+  1, `Engine/src/engine.c type 1210 was 1206`, `Engine/src/engine.h type 314 was 311`.
+- `baseline.py --check 36d1981` on the trial: exit 1, `Engine/src/engine.c: warnings 261 -> 271`,
+  `baseline: worse than 36d1981`, and no other line.
+- Three breaks of the list below again, on the trial of `c5aba2c`, judged by the same part of the
+  command, between two controls that exit 0: the allowlist line of `clipinsideboxline` out, exit 1,
+  `Engine/src/engine.c clipinsideboxline 134fe63854e6fa8e`; `void` back on `dragpoint`, exit 1,
+  `Engine/src/engine.c dragpoint d6e7a435680b3dd8`; 54 committed, exit 1,
+  `Engine/src/engine.c: 53 not allowed, committed 54`.
+- `regen_test`: its case `frames` holds the path of a run against the name `mktemp -d` printed
+  (`tools/oracle/regen_test.sh:543`). `sh tools/oracle/regen_test.sh` alone on `c5aba2c`: with
+  `TMPDIR` a plain absolute path, exit 0 in 44 s and ten lines `ok`; with a `/` at its end, the
+  same; with `DIR/a/../b`, exit 1 and `FAIL frames: run of E1L1: ...`, as the agent saw. Give
+  `TMPDIR` an absolute path with no `..`. The test is M5-24's.
+- Not run by the coordinator: `covered.py`, the kept traces, the Clang and `-funsigned-char` builds,
+  `build-mingw`, and the breaks other than the three.
+
+**Tested by the acceptance command**, each break alone on the spike by the drafting agent, judged
+by the command's part from `converge.py Engine/src/engine.c >/dev/null` to `converge.py --check`
+run alone (the build and tests are not run for a break the part already fails), with its exit
+status and last line; a control before the first and after the last exits 0 with
+`converge.py: the counts of tools/check/converge.json hold`:
+
+- The allowlist line of `clipinsideboxline` taken out: exit 1,
+  `Engine/src/engine.c clipinsideboxline 134fe63854e6fa8e`.
+- Its reason `type` made `style`: exit 2, `converge.py:`, the whole path of
+  `tools/check/allowlist/engine.c.txt`, then
+  `:25: expected: hash, one of type, pointer, bug, platform, version, citation`.
+- `static` back on `clipinsideboxline`: exit 1,
+  `Engine/src/engine.c clipinsideboxline f6ff735a45d7b844`.
+- `void` back on `dragpoint` in `E/engine.c`: exit 1, `Engine/src/engine.c dragpoint
+  d6e7a435680b3dd8`; in `E/engine.h:94` alone: `cmake --build build -j8` exit 2,
+  `Engine/src/engine.c:6699:5: error: conflicting types for 'dragpoint'`.
+- `(void)` for `()` in `initksqrt`; `static int` back on `raytrace`; `t` taken out of `raytrace`;
+  `y1=0, z1=0` alone put back in `hitscan` (with `z2` kept); `spritetype *spr;` taken out of
+  `pushmove`: each exit 1, `Engine/src/engine.c: 54 not allowed, committed 53`.
+- `bad, j` taken out of `setsprite`: exit 1, `Engine/src/engine.c setsprite e34a553e1e238e85`.
+- `bad` taken out of `getzrange`: exit 1, `Engine/src/engine.c getzrange 8fbccd0efa323856`.
+- Line 6221 of `36d1981` put back: exit 1, `Engine/src/engine.c hitscan ee384b8e2198f764`.
+- `z2` taken out of `neartag`: exit 1, `Engine/src/engine.c neartag 1bdea635effed50b`.
+- `dasprclipmask = (cliptype>>16);` commented out again: exit 1,
+  `Engine/src/engine.c pushmove 5e7fcc6f65b4474c`.
+- The committed count, 54 for 53: exit 1, `Engine/src/engine.c: 53 not allowed, committed 54`.
+
+**Not tested by it.** The prototype of `initspritelists` written `int initspritelists();` in
+`E/engine.h:47`: the part exits 0 and the build passes (tried); a header is not a compared file.
+The words of the eight allowlist lines after the reason, their order, and the rows of
+`style-allow.txt` (`style.py --check BASE` judges the counts of the rows, not their words): read
+in the diff. The warnings: `baseline.py` counts them, outside the command. The tests of the
+command show that the tree plays as before; no test tells this change from its base, and no break
+of the `ctest` part was tried.
+
+**Not here.**
+
+- `alignflorslope` (ce1a71e600e152f5), `getzrange` (f72bd8cef4e92d77), `getzsofslope`
+  (ad5210e239d301a9), `keepaway` (8215a6df8654f6f8): their source has `return;`, so `int` does not
+  compile. They wait for the owner ("For the owner"). With `static` taken off `keepaway` alone
+  its hash would be a38afb3159e26bb2 (`void keepaway` against `keepaway`), tried and undone.
+- M3-39: `updatesector` (f6daf133241a7ad6) has the same `return;` (`REF:7806`, `7819`, `7830`):
+  `int updatesector(` does not compile either, and its stub's "an allowed `type` hunk with a new
+  hash, as in M3-38" holds only if the owner allows `void`. Its prototype is
+  `E/engine.h:45`. Nothing here changes a line M3-39 names. Count after both, by the stub's
+  numbers: 53 to 42, or 41 with that line allowed; not measured.
+- M3-40: the `tiles[]` hunks of `getzrange`, `hitscan` and `neartag` are lines of their own; the
+  declarations this issue changes are not among them. M3-41: `loadtables` f1b5875ee8cf21c1 is the
+  body (`E/engine.c:3483-3489`), a hunk apart from the definition line 8f4c6a35bb383d28.
+- The block comment of `REF:7694-7726` and every other comment of the source.
+- The changed prototypes: `dragpoint`, `rotatepoint` and `initspritelists` now return `int` to the
+  callers of `G/actors.c` and `E/engine.c`; each call stays a statement. A later caller that read
+  the value of one of the five functions without `return` would read an undefined value (C17
+  6.9.1 paragraph 12).
+
+**Decided by the coordinator**, 2026-12-27, on the drafting agent's questions:
+
+- The four functions with `return;` stay `void` and not allowed here, and the count is 53. Whether
+  such a line may be allowed is not the coordinator's to say ("For the owner").
+- `static` goes from `clipinsideboxline`, `initksqrt`, `loadtables` and `raytrace`. AGENTS.md
+  section 5 asks for the source's text before section 8 asks for `static`; `tloadtile` (M3-18) and
+  `adduserquote` (M3-19) are merged that way. This text is the asking section 8 wants.
+- `int`, not `int32_t`, for the five that were `void`: the spelling of the 24 lines of M3-20.
+- `()` in the three definitions, as the source has it and as the tree has `int krand()`
+  (`E/engine.c:7707`) beside `int krand(void);` (`E/engine.h:115`). The prototype of
+  `initspritelists` keeps `(void)`: a header is no compared file.
+- The eight allowlist lines come after the 24, in the order of the table; the row of `E/engine.h`
+  comes after the rows of `E/engine.c` in `tools/check/style-allow.txt`.
+- The command pins the 22 hashes and no count, as M3-20's does: M3-39 to M3-41 commit counts of
+  their own and keep it passing.
+- The warnings of `E/engine.c` rise from 261 to 271 on lines this issue makes the source's:
+  AGENTS.md section 6 allows that when the issue names the file and both counts, which "The
+  warnings" does.
+
+**For the owner.** Five definition lines of `E/engine.c` cannot take the source's text under C17:
+`alignflorslope`, `getzrange`, `getzsofslope`, `keepaway` and `updatesector` (M3-39). The source
+leaves their return type to implicit int and leaves them with `return;`; C17 6.8.6.4 refuses that in
+a function returning `int`, and GCC and Clang stop. The tree has them `void`. None of the five
+reasons of AGENTS.md section 5 names this. May such a line be allowed as `type`, with words such as
+"void for the implicit int of the source, whose return; C17 6.8.6.4 refuses in a function returning
+int"? Until then the five stay not allowed and `E/engine.c` cannot reach 0. The coordinator's
+proposal: yes; it is the type C17 needs for the source's own statements, and no caller reads a
+value.
+
+Started on the `master` that first holds this paragraph, 2026-12-27; its files outside `docs/` are
+those of `36d1981`.
 
 ## M3-39 inside, updatesector and cansee as the 1996 text
 
@@ -10716,8 +11040,10 @@ Known, by the drafting agent of M3-20 on `131c786` (`25b3909`), 12 hunks:
   M3-20's command). The two lines ran 21066887 and 4185182 times in the corpus (gcov, 129
   plays).
 
-After it `updatesector`'s definition line is an allowed `type` hunk with a new hash, as in M3-38,
-and the other eleven go. Expected count: 49 to 37 (not measured).
+`updatesector`'s source leaves it with `return;` (`REF:7806`, `7819`, `7830`): `int updatesector(`
+does not compile under C17 (M3-38, "For the owner"). Its definition line stays `void` and not
+allowed, with a new hash once the parameter has the source's name, unless the owner allows it; the
+other eleven go. Expected count: 53 to 42, or 41 with that line allowed (not measured).
 
 Missing: the measured count; whether `style.py` counts the statements without braces the source
 has (`brace` rows of `tools/check/style-allow.txt`, as M3-19 had for `game.c`).
@@ -10763,7 +11089,9 @@ name, still M6-02's. On the spike `tools/trace/status.py --check` and
 `tools/frame/status.py --check` exit 0; `ctest -L "retail|replay|own|unit|selfframes|exeframe"`
 gives `99% tests passed, 1 tests failed out of 194`, the one `regen_test` at its case `frames`,
 which runs stand-ins and not the port, and which failed alike on `25b3909` without the rename at a
-load average of 27; `baseline.py --check 25b3909` passes; `style.py --check 25b3909` exits 1 with
+load average of 27 (that case fails on a `TMPDIR` that is no normalised path, M5-24; the load is
+not shown to be the cause);
+`baseline.py --check 25b3909` passes; `style.py --check 25b3909` exits 1 with
 `Engine/src/tiles.c type 53 was 49` and `Engine/src/tiles.h type 30 was 29`, the type names of the
 new declarations.
 
@@ -10803,8 +11131,10 @@ Known, by the drafting agent of M3-20 on `131c786` (`25b3909`), 6 hunks:
   directory when one is set) for `kopen4load`, and 2048 and 640 `kread16` for two `kread`
   (`E/engine.c:3492-3498`, `REF:3113-3115`).
 
-After it: `loadboard`'s definition line and the `clearbuf` lines are allowed hunks; expected count
-37 to 0 for `E/engine.c` with M3-38 to M3-40 merged (not measured).
+After it: `loadboard`'s definition line and the `clearbuf` lines are allowed hunks. Expected count
+for `E/engine.c` with M3-38 to M3-40 merged: 5, the `void` definition lines of `alignflorslope`,
+`getzrange`, `getzsofslope`, `keepaway` and `updatesector` (M3-38, "For the owner"), or 0 with them
+allowed (not measured).
 
 Missing: the compile-time size checks of `sectortype`, `walltype`, `spritetype` (AGENTS.md
 section 7) and whether they exist; whether a play sets a game directory; the reads of

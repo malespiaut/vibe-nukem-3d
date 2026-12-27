@@ -3111,3 +3111,23 @@ Missing: the classes of the 537 and their counts; which hunks a frame of `tests/
 the proof for the units no frame reaches (the editor's, `saveboard`); the assembly routines that are
 C in the tree (`E/draw.c`, `nsqrtasm` and `krecipasm` of `E/engine.c`: M5-04 to M5-06, M3-46), which
 no text decides.
+
+## M5-24 regen_test's case frames whatever the spelling of TMPDIR
+
+- Kind: non-simulation
+- Depends: M5-01
+- Traces: unchanged
+- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
+- Runs on: any
+
+Not brought to standard. Known, by the coordinator on `c5aba2c`, 2026-12-27: the case `frames` of
+`tools/oracle/regen_test.sh` holds the path of a run against `$tmp`, the name `mktemp -d` printed
+(`tools/oracle/regen_test.sh:29`, `543`), where the run has the same directory as Python's
+`tempfile` spells it. `sh tools/oracle/regen_test.sh` alone: with `TMPDIR` a plain absolute path,
+exit 0 and ten lines `ok`; with a `/` after it, the same; with `DIR/a/../b`, exit 1, nine `ok` and
+`FAIL frames: run of E1L1: ...`. The same case failed in whole `ctest` runs of three drafting
+agents: for M5-22, where this cause was found; for M3-38, where the coordinator found it again; and
+for M3-20, where the load was blamed and the cause was not looked for.
+
+Missing: the acceptance command (the test with such a `TMPDIR`, which fails before the change);
+whether another case or another test of `tools/` compares a path the same way.
