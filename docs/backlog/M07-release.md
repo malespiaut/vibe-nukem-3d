@@ -330,6 +330,28 @@ says that it could not run it. Since the first review it also shows
 **Started on the `master` that first holds this paragraph**, 2026-12-27; its files outside `docs/`
 are those of `97763d7`.
 
+**Seen by its second review** (pull request 260 on the head `c000ea5`, accepted and merged as
+`0a2a4cf`), 2026-12-27: nothing against the change. The command by the coordinator on `master` at
+`0a2a4cf`: exit 0 in 73 seconds, `100% tests passed out of 1`, `100% tests passed out of 50`, the
+tree clean and `TMPDIR` empty after it; `build/plat_version.c` holds `"0a2a4cf"`.
+
+- On the head: `sh tools/check/bincmp.sh --self-test` exit 0 in 1202 s with 21 `self-test: ok`, then
+  `sh tools/check/gitenv_test.sh` exit 0 in 1274 s with its four `ok`; two commits of one tree,
+  `bincmp: 384 objects equal` in 129 s; with the `GIT_DIR=` assignment taken off the build line,
+  exit 1 with `plat_version.c.o: differs`, the two commit ids in `.rodata`. `covered.py`: exit 1 in
+  324 s, the 15 lines given above. Neither tool test was run in `merged` or on `master` after the
+  merge.
+- `bincmp.sh` now builds every commit with the version `unknown`: a change of
+  `Platform/src/plat_version.cmake` that shows only inside a repository is not seen by it. It stays:
+  the test `start` holds the version a build in a repository prints (the rows of `--dirty`,
+  `--always` and `set(version v9)` above).
+- The text named the 15 lines under its departures; this text gives both counts, so it is none. It
+  said `build-clang` and `build-uchar` were not run on its head: they pass there, 179, 3 and 3 each
+  (the review's runs).
+- The head is older than M5-19: its cross build registers no test of `selfframes`, and
+  `No tests were found!!!` there is no failure; `merged` has them, 176 of 176 under Wine. No open
+  head is older than M5-19, so SKEPTIC.md gets no clause for it.
+
 ## M7-02 Packages
 
 - Kind: non-simulation

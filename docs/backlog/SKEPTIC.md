@@ -655,5 +655,9 @@ Notes: <observations that are not on the list>
   game state is not asked; a skeptic that makes one deletes its log and says so. A tool test that
   only reads a data file the diff adds a line to (`roundtrip_test.sh` and `tests/corpus.txt`) is not
   due, unless the diff changes the line it plays. (Pull requests 271 and 272.)
+- The verdict of a resumed round keeps its first two lines as the format gives them, with the head
+  and the rules commit of the round. A paragraph after them names the round and, for each earlier
+  round, its head, its rules commit and what it decided. "What stands" comes after the commands and
+  before the list. (Pull request 260, second round.)
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.
