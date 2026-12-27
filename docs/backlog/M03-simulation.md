@@ -7780,6 +7780,31 @@ stood before.
 was merged while the author worked: the label list of the command plays 180 tests on a tree that has
 it.
 
+**Seen by its review** (pull request 251 on the head `37b8ecf`, accepted and merged as `266194d`),
+2026-12-27: nothing against the change. The command by the coordinator on `master` at `266194d`:
+exit 0 once, in 251 seconds, with `Game/src/global.c: 4 not allowed, 2 allowed`, `4`,
+`converge.py: the counts of tools/check/converge.json hold` and `100% tests passed out of 180`;
+`git status` clean and `TMPDIR` empty after it.
+
+- 19 breaks, none survives: 18 are this text's, each seen by the part and with the line this text
+  gives. The 127 traces the port writes are the same bytes on the base and on the head.
+  `build-clang` and `build-uchar` 174 of 174, `build-mingw` under Wine 166 of 166. In the merged
+  tree the command passes with 180 tests, `ctest -L exeframe` with 3 of 3, and
+  `tools/frame/status.py --check` exits 0.
+- The last thing under "Tested by the acceptance command", the 177 tests, names no change: it is a
+  sentence for "Not tested by it" (`docs/backlog/SKEPTIC.md`, pull request 232). The review picked a
+  break of its own, the constant `krand` adds, 2 for 1: 130 of 177 tests fail.
+- The break "a second `int BYTEVERSION_29 = 29;`" does not compile
+  (`redefinition of 'BYTEVERSION_29'`, build exit 2), so the whole command stops at its build: "A
+  passes, B fails, 3" holds of the two parts run alone, which is how `docs/backlog/SKEPTIC.md`
+  judges such a line (pull request 242).
+- The diff of the pull request is byte for byte the change the coordinator had carried onto
+  `5ad4c45`.
+- Not checked by the review: the base and the merged tree in the three other build directories; what
+  "Not tested by it" lists; of the sentences on who reads and writes the names that stay, more than
+  that `conVersion`, `BYTEVERSION_1_3` and `CTW` are in neither file, that no line reads
+  `playonten`, and that nothing defines `PLATFORM_DOS`.
+
 ## M3-31 The weapon order is the config's, as the 1.5 source has it
 
 - Kind: fix
