@@ -625,5 +625,11 @@ Notes: <observations that are not on the list>
   that changes what a build directory registers leaves its generated test files until the next
   configure: after such a break is put back, configure again before a `ctest` by hand there. A
   listing (`ctest -N`) starts nothing and is no run. (Pull request 261.)
+- A diff that no build compiles and no test reads: `tools/trace/status.py --check` and
+  `tools/frame/status.py --check` play nothing and are run with the other checkers. A break of a
+  command that fetches (`fetch_refs.sh`) is made in a scratch tree that holds a copy of `build/refs`
+  of `head`: the runs on `head` ask the network, the breaks do not. A line over 100 columns that a
+  diff adds to an older file is the note step 4 makes of it, whatever a brief says. (Pull request
+  263.)
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.

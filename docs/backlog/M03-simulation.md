@@ -8897,3 +8897,19 @@ file the build compiles or the port reads changes: it says so and runs no trace 
 
 **Started on the `master` that first holds this paragraph**, 2026-12-27; its files outside `docs/`
 are those of `a0955f7`.
+
+**Seen by its review** (pull request 263 on the head `ba01d75`, accepted and merged as `956e69b`),
+2026-12-27: nothing against the change. The command by the coordinator on `master` at `956e69b`:
+exit 0 in 1 second with the two lines, and `git status` clean after it.
+
+- Three breaks, one for each thing, and the second again by hand from a clean tree: none survives,
+  each with the line given here; the two sets swapped give the same line. `--check` alone: a row
+  deleted gives the `no row` line and exit 1 on the head and exit 0 on the base; a count taken out
+  of the file or changed still gives exit 1 on both.
+- Notes on this text. The docstring of `self_test_in`, "The cases of the issue on a table, reference
+  and tree file of its own under root.", heads a function that now holds a case of this issue, where
+  the cases of later issues stand in `self_test_late`: it stays, since the case runs on that table,
+  reference and tree file (the coordinator). In a tree without `build/refs`, `--check` on a count
+  with no row prints its line and exits 2, not the 1 of the docstring: `counts()` stops there, as on
+  the base in every state; the docstring speaks of a tree that has its references. The key of the
+  third thing goes anywhere in the file: the review put it last.
