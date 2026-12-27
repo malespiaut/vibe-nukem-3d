@@ -8218,8 +8218,8 @@ and undone; the coordinator made each on 2026-12-27.
 - The engine defines `cachedebug` and the game declares it, F (`cmake --build build -j8`, exit 2):
   the line `u8 cachedebug = 0;` taken out of `E/tiles.c` gives one line `undefined reference to` for
   `cachedebug` and `collect2: error: ld returned 1 exit status`; `cachedebug,` taken out of the
-  `extern` line of `G/duke3d.h` gives a line that starts with
-  `Game/src/premap.c:1484:5: error: 'cachedebug' undeclared`.
+  `extern` line of `G/duke3d.h` gives a line that holds
+  `Game/src/premap.c:1484:5: error: 'cachedebug' undeclared`, after the path of the tree.
 - The committed count: `converge.json` with `premap.c` 56 for 55, D fails and prints
   `Game/src/premap.c: 55 not allowed, committed 56`, exit 1.
 
@@ -8249,6 +8249,13 @@ that the tree plays as before.
 
 **Started on the `master` that first holds this paragraph**, 2026-12-27; its files outside `docs/`
 are those of `883d150`.
+
+**Settled after the author's report, before its review** (pull request 257 on the head `23affbc`,
+2026-12-27). One sentence of "Tested by the acceptance command" was false by the letter: the
+compiler prints the line of the `G/duke3d.h` break with the path of the tree before
+`Game/src/premap.c:1484:5:`, so the line does not start with it. The sentence said "a line that
+starts with" and now says "a line that holds"; file, line, column and message are as they were. The
+coordinator's own run had cut the path off before it read the line.
 
 ## M3-33 The player name as the source declares it
 

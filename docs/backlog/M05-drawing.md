@@ -1948,8 +1948,14 @@ mask lines as the source has them (a tree of its own, never pushed):
   agent of M3-15 read them as `-Wparentheses`, for `-` inside `<<`.
 
 What the draft needs: a play that draws the mask, at a tic `tests/frames.txt` can name. Either a
-line of `tests/corpus.txt` in which the player the screen shows has `scuba_on` set (not looked for),
-or a demo of the project that takes the scuba gear and dives, made as the `own/` demos are; then the
-EXE's frame at that tic (`tools/oracle/regen.sh --frames`), whose status is not `equal` before the
-change and `equal` after. The frame comes first, in a pull request of its own (an issue of its own
-if a demo is needed), then the four lines.
+line of `tests/corpus.txt` in which the player the screen shows has `scuba_on` set (there is none:
+see below), or a demo of the project that takes the scuba gear and dives, made as the `own/` demos
+are; then the EXE's frame at that tic (`tools/oracle/regen.sh --frames`), whose status is not
+`equal` before the change and `equal` after. The frame comes first, in a pull request of its own (an
+issue of its own if a demo is needed), then the four lines.
+
+Measured by the coordinator on 2026-12-27, from the coverage data that `tools/check/covered.py` left
+after its 127 plays on a tree whose `G/player.c` is that of `883d150` (`gcov` on the file):
+`displaymasks` ran 126169 times, and the line `if(ps[snum].scuba_on)` (`G/player.c:1223`) was never
+true; the four mask lines ran 0 times. No play of the corpus draws the mask, so the frame needs a
+demo of the project.
