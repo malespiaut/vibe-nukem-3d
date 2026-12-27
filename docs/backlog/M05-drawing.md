@@ -2166,7 +2166,7 @@ numbers are theirs. `G/` is `Game/src/`; `RECON:` is `build/refs/recon` after
   port's picture is not the EXE's.
 - `converge.py Game/src/player.c` prints `Game/src/player.c: 10 not allowed, 20 allowed`; two of
   the ten are the two hunks of `displaymasks` (ids `8c896ba17e9b8368` and `0ff381be773a6ed6`,
-  read on `8aeb277` in round one).
+  read on `8aeb277` in round one, and the same two on `9d01e3a`).
 - `baseline.py --print`: `Game/src/player.c warnings 200` (round one, `8aeb277`; `--check
   d77ceb2` on `ddaa9dd` below gives the same 200).
 
@@ -2194,7 +2194,8 @@ is its two frames, which M5-21 committed.
    (`python3 -B tools/frame/status.py --write --exe build/duke3d` writes the same file; the
    drafting agent wrote the two lines by hand and checked them with `exeframe_own/scuba`.)
 3. Not changed: `tools/check/converge.json` (the count of `player.c` stays 10: the two hunks of
-   `displaymasks` stay not allowed, with new ids, for `tiles[].dim.height`); no self frame
+   `displaymasks` stay not allowed, with the new ids `e04d764ca97f96af` and `1902b61f07ac5585`,
+   for `tiles[].dim.height`); `tools/check/allowlist/player.c.txt`; no self frame
    (`tests/selfframes/`: the three shipped demos never set `scuba_on`, and their tests pass).
 
 **The proof** (AGENTS.md section 5, drawing code: the frame test on the frames named). The frames
@@ -2202,7 +2203,11 @@ are `own/scuba 220` and `own/scuba 250`. The pull request shows, with output and
 the acceptance command on its base (it fails) and on its head;
 `python3 -B tools/frame/status.py --improved BASE`: no output, exit 0;
 `python3 -B tools/trace/status.py --improved BASE`: `status.py: no line better than in BASE`,
-exit 1; `RECON: PLAYER.C:1412-1413`, `1417-1418` beside the changed lines.
+exit 1; `RECON: PLAYER.C:1412-1413`, `1417-1418` beside the changed lines;
+`python3 -B tools/check/baseline.py --check BASE` with its two lines and its exit status 1, not
+called passed ("The warnings"); `python3 -B tools/check/covered.py BASE HEAD`, exit 1, with the two
+lines it lists, which the text names as the changed lines no demo covers (AGENTS.md section 13);
+the tests of `build-clang`, `build-uchar` and `build-mingw`, once each on the head.
 
 **The warnings** (AGENTS.md section 6: a line made equal to the 1.5 source text may bring its
 warnings). `baseline.py --print` gave `Game/src/player.c warnings 200` on `8aeb277` and 204 on
@@ -2210,7 +2215,7 @@ warnings). `baseline.py --print` gave `Game/src/player.c warnings 200` on `8aeb2
 are `-Wparentheses`, `suggest parentheses around '-' inside '<<'`, at
 `G/player.c:1227:39`, `1228:45`, `1232:37` and `1233:43` (round one). `baseline.py --check BASE`
 prints `Game/src/player.c: warnings 200 -> 204` and `baseline: worse than BASE`, exit 1. The
-count of long functions stayed 123 (round one).
+count of long functions does not move: 123 in round one, 122 before and after on `9d01e3a`.
 
 **Measured by the drafting agent**, 2026-12-27.
 
@@ -2247,6 +2252,10 @@ judged by the whole command, and undone:
   "Not tested by it" says.
 - Controls: the command on `ddaa9dd` before the first break, exit 0 in 179 s, and after the last,
   exit 0 in 201 s.
+- The number of tests in these lines is the tree's: 191 on `9d01e3a`, where the same breaks print
+  `99% tests passed, 1 tests failed out of 191`. The test alone,
+  `ctest --test-dir build -R "^exeframe_own/scuba$"`, prints the `status.py:` line and
+  `0% tests passed, 1 tests failed out of 1`, exit 8.
 
 **Not tested by it**:
 
@@ -2258,12 +2267,61 @@ judged by the whole command, and undone:
 - The warnings: `baseline.py` is not in the command ("The warnings").
 - `build-clang`, `build-uchar`, `build-mingw`: not run by the drafting agent.
 
-**Not started.** The numbers above are the drafting agent's. Before an author starts, the
-coordinator carries `ddaa9dd` onto the `master` that holds M5-21, runs the command there and adds
-here what it saw and the line numbers of that `master`.
+**Measured by the coordinator**, 2026-12-27, GCC of the machine, the game files, no emulator, on
+local commits that are never pushed. `G/player.c` is the same file on `d77ceb2` and on `9d01e3a`:
+the line numbers of this text are its lines there.
+
+- On the tree of `9d01e3a` (made before the merge as `11f1df0`, `master` with pull request 275
+  merged, the same files outside `docs/`): the command exits 1 in 3 s at its first `grep -x`;
+  `tools/frame/port.py own/scuba 220 --exe build/duke3d` and `250` print `differs: indexes`;
+  `converge.py Game/src/player.c` ends `Game/src/player.c: 10 not allowed, 20 allowed`;
+  `baseline.py --print` gives `Game/src/player.c warnings 200` and 122 long functions.
+- The change on it (`01955f2`, the four lines and the two status lines): the command exits 0 in 184
+  s with `own/scuba 220 equal`, `own/scuba 250 equal`,
+  `converge.py: the counts of tools/check/converge.json hold` and `100% tests passed out of 191`
+  (`retail` 7, `replay` 120, `own` 13, `unit` 44, `selfframes` 3, `exeframe` 4); `port.py` says
+  `equal` for both frames; the tree is clean and `TMPDIR` empty after it.
+- Checks on `01955f2` against its base: `tools/frame/status.py --improved` no output, exit 0;
+  `tools/trace/status.py --improved` `status.py: no line better than in 11f1df0`, exit 1;
+  `converge.py Game/src/player.c` the same count line, the two hunks of `displaymasks` now
+  `e04d764ca97f96af` and `1902b61f07ac5585`; `style.py --check` exit 0; `baseline.py --check` exit 1
+  with `Game/src/player.c: warnings 200 -> 204` and no other file, the four at `1227:39`, `1228:45`,
+  `1232:37` and `1233:43`, each `suggest parentheses around '-' inside '<<'`; 122 long functions;
+  `licences.py` (399 files) and `layers.py` (118 files) exit 0; `git diff --stat` of `tests` shows
+  `tests/frame-status.txt` alone, two lines.
+- The breaks, on the same change carried onto `6b41bfa` with M5-21 (`01d76a7`), each alone and
+  undone: line 1227 as the base has it, then line 1228: the test `exeframe_own/scuba` exits 8 with
+  `status.py: tests/frame-status.txt has equal for own/scuba 220, the port gives indexes`; lines
+  1232 and 1233 as the base has them: the whole command exits 0 in 229 s, 191 tests; a status line
+  written `indexes`: its `grep -x` exits 1; the control after them exits 0 in 259 s.
+- `covered.py` there: exit 1 in 315 s, 128 plays `identical`, `Game/src/player.c:1232` and
+  `Game/src/player.c:1233` and no other line.
+- `python3 -B tools/frame/status.py --write --exe build/duke3d` on `01955f2`: exit 0 in 36 s,
+  `own/scuba: equal 2 of 2 frames` its last line, and the file it writes is the committed one
+  (`git status --porcelain` prints nothing).
+- `RECON: PLAYER.C:1412-1413` and `1417-1418` read: the four lines are what "What the original does"
+  quotes; the `#ifdef WW2` before them is 1303-1396.
+- Not run by the coordinator: `build-clang`, `build-uchar`, `build-mingw`; the oracle (the EXE's
+  side of the two frames is `tests/frames/own/scuba.txt` as M5-21 committed it).
+
+**Decided by the coordinator**, 2026-12-27; the owner may overturn each.
+
+- The lines keep `tiles[SCUBAMASK].dim.height`: the two hunks stay not allowed, no allowlist line is
+  added and no count of `tools/check/converge.json` moves. The name is M3-20's.
+- Lines 1232 and 1233 change with 1227 and 1228 though no frame shows them: the four are one
+  statement of the source, and a function left half as the tree has it would be a second issue for
+  two lines. A review cannot break them through the command; "Not tested by it" says so.
+- The four warnings are the source's (AGENTS.md section 6): this text names the file and its count
+  before and after, and `baseline.py --check BASE` exits 1 with that one line.
+- The two status lines may be written by hand or by `tools/frame/status.py --write`: the file is
+  what counts, and `tools/frame/status.py --check` and the test `exeframe_own/scuba` judge it.
+- The change adds no comment and no sentence.
 
 **Not here**: `tiles[].dim.height` for `tilesizy[]` and the other hunks of `player.c` (M3-20);
 a corpus line with the other screen size.
+
+**Started on the `master` that first holds this paragraph**, 2026-12-27; its files outside `docs/`
+are those of `9d01e3a`.
 
 ## M5-21 A corpus line that dives with the scuba gear, and two frames of it
 
