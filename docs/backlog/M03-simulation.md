@@ -7776,7 +7776,9 @@ the two allowlist lines after the reason: `converge.py` reads the hash and the r
 row of M3-12 on the `BYTEVERSION_*` variables (each has a note of this day); the stub of M3-18 that
 stood before.
 
-**Not started: waits for the coordinator's brief.** It starts on the `master` of that day.
+**Started on `2aa9ce5`**, 2026-12-27; its code is the code of `5ad4c45`. Pull request 243 (M5-02)
+was merged while the author worked: the label list of the command plays 180 tests on a tree that has
+it.
 
 ## M3-31 The weapon order is the config's, as the 1.5 source has it
 
