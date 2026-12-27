@@ -9427,6 +9427,11 @@ each.
   9): they stay as step 3 gives them. The owner is told.
 - The comment and the assertion of `dos_byte` say "the last variable of the span" where `dos_span`
   is one variable: the words stay.
+- The answer, pull request 274 at `1642911`: `name_spill.py` takes the lines of `duke3d.cfg` with
+  `bytes.splitlines()` where the coordinator's trial had `split(b"\n")`, so that a line that ends in
+  CR LF is the line too. Step 14 says "one of its lines": both are that, and it is no departure from
+  this text. The trial was not run in `build-mingw`; the author ran the answer there, with the three
+  tests `record_name_` among its 182. Outside that line the answer is the trial, byte for byte.
 
 **Not here**: a config value of 81 characters or more and a value without quotes, which the EXE
 stops on (EXE 1.5 0xa34a1, 0xa347a) and the tree reads otherwise: M6-05's (the `SCRIPT_PutString`
