@@ -659,5 +659,9 @@ Notes: <observations that are not on the list>
   and the rules commit of the round. A paragraph after them names the round and, for each earlier
   round, its head, its rules commit and what it decided. "What stands" comes after the commands and
   before the list. (Pull request 260, second round.)
+- Where the one file an answer changes outside comments is a test, the break by hand of the resumed
+  round is a break of the code that the test judges, one the head of the first round let pass. A
+  `git fetch` straight before the verdict is posted lets it name the commit the merge is made on.
+  (Pull request 272, second round.)
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.

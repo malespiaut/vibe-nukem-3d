@@ -2701,6 +2701,21 @@ empty after it; the two breaks under "Tested by the acceptance command".
 - A break of the unit test is judged by its two tests alone where the label run of the command holds
   them: the whole command then fails in the same place.
 
+**Seen by its second review** (pull request 272 on the head `f6721fb`, accepted and merged as
+`3e1ffc1`), 2026-12-27: nothing against the change. The command by the coordinator on `master` at
+`3e1ffc1`: exit 0 in 219 seconds, `100% tests passed out of 1` and `100% tests passed out of 188`,
+the tree clean and `TMPDIR` empty after it. The 185 of this text is the count of the head: M3-37 and
+M7-01, merged since, add tests.
+
+- The new sentences of `Platform/src/plat_script.h` were held against each caller with a debugger on
+  the read of the variable, which happens once in each: the hook (from `plat_script_on`), the unit
+  test with a FILE (from `plat_script_next`) and the test `none` (from `plat_script_on`).
+- The break this text added (the read of `plat_script_next` taken out): the whole command exits 8
+  with `plat_script (Subprocess aborted)` and `test_plat_script.c:68`, in a scratch tree and by hand
+  from a clean tree; on `d13cde0` it passed. The fourth row again: `test_plat_script.c:109`.
+- Not run: a FILE that cannot be opened (read in `open_file`, which both functions call); the
+  geometry behind the comments of `tests/demos/scuba.txt`; the other build directories in `merged`.
+
 **Started on the `master` that first holds this paragraph**, 2026-12-27; its files outside `docs/`
 are those of `956e69b`.
 
