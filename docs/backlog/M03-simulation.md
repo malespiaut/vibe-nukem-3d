@@ -9693,8 +9693,9 @@ script of the project, its configuration is the project's, and its trace is a tr
 
 **What the drafting agent found.** The script `name36` (E4L8, 200 tics: stand 30, walk 40 at
 `fvel=-20 svel=1280`, stand 130) walks over the pistol ammunition ahead of the start. E4L8 was
-chosen as the map whose nearest item `AMMO` (`G/names.h:53`) lies straight ahead of the start, by
-a scratch reading of the maps that is not kept. With `tests/demos/name36.cfg`:
+chosen as the map whose nearest item `AMMO` (`G/names.h:53`) lies nearly straight ahead of the start
+(the start looks at angle 497 and the item lies at angle 513 from it; "straight ahead" until the
+first review), by a scratch reading of the maps that is not kept. With `tests/demos/name36.cfg`:
 
 - The EXE (`sh tools/oracle/regen.sh --only own/name36`, exit 0, 50 s on `c2f3e3a` with the
   files added): `nspr=918` at tic 0, then `nspr=887` from tic 1 to 199. The item stays.
@@ -9712,8 +9713,11 @@ a scratch reading of the maps that is not kept. With `tests/demos/name36.cfg`:
    pistol ammunition ahead of the start. The line plays` / `# with tests/demos/name36.cfg, a
    PlayerName of 36 characters. fvel and svel are the velocity on` / `# the map's x and y axes.`
    Head: `volume 3`, `level 7`, `skill 2`, `name DUKE`, `ffire 1`. Tics: `tic 30`, `tic 40
-   fvel=-20 svel=1280`, `tic 130`, each with a comment (`stand`, `walk: vel 40 at angle 513`,
+   fvel=-20 svel=1280`, `tic 130`, each with a comment (`stand`, `walk: vel 40 at angle 517`,
    `stand`).
+   517 is the angle of the line's vector to the nearest unit (517.09), as `tests/demos/walk.txt:11`
+   says 422 of `fvel=350 svel=1230` (421.64). Until the first review this text gave 513, the angle
+   at which the item lies from the start.
 2. `tests/demos/name36.cfg`: `tests/demos/holster.cfg`, then an empty line, `[Comm Setup]` and
    `PlayerName = "ABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJ"` (15 lines). The line `Messages = 0` is
    holster's; the line was not tried without it.
@@ -9727,10 +9731,13 @@ a scratch reading of the maps that is not kept. With `tests/demos/name36.cfg`:
    "' + "ABCDEFGHIJKLMNOPQRSTUVWXYZ" + "ABCDEFGHIJ" + '"']}`, under the comment `# name36.cfg: a
    PlayerName of 36 characters, whose zero the EXE writes into max_ammo_amount[1].`;
    `test_committed` compares with `base + TAIL.get(name, [])`, and its docstring is `Each
-   committed .cfg is the oracle's file with one line added, Messages = 0, and the lines of TAIL
-   at its end.` The comparison stays exact: a file not in `TAIL` is held to the oracle's file
-   plus `Messages = 0`, as before. AGENTS.md section 2.3: the test changes because a second
-   configuration is committed, and nothing it compared is let through.
+   committed .cfg is the oracle's file with one line added, Messages = 0, and then the lines
+   TAIL has under its name, if it has any.`
+   It is on two lines, the first ending with `and then`. Until the first review it ended
+   `and the lines of TAIL at its end`, which can be read as every line of `TAIL` in each file. The
+   comparison stays exact: a file not in `TAIL` is held to the oracle's file plus `Messages = 0`, as
+   before. AGENTS.md section 2.3: the test changes because a second configuration is committed, and
+   nothing it compared is let through.
 
 **Measured by the drafting agent**, 2026-12-27, GCC of the machine, `LC_ALL=C`, `TMPDIR` a
 canonical path, while other agents built and ran emulators on the machine.
@@ -9770,7 +9777,8 @@ G `regen.sh --check --only own/name36` (the emulator, one run each).
 
 **Not tested by it**: the same play without `Messages = 0`. That the port diverges for the reason of
 M3-33: the command shows only that it diverges at tic 38; M3-33's change, which makes it
-`identical: 200 tics`, shows the reason.
+`identical: 200 tics`, shows the reason. A comment of the script and the docstring: no part of the
+command reads them.
 
 **Measured by the coordinator**, 2026-12-27, `LC_ALL=C`, `nice -n 19`, other agents building and
 playing. The files under `tests/`, `tools/trace/` and `tools/oracle/` have the same bytes on
@@ -9793,6 +9801,30 @@ clean after it. The number of tests is the tree's, and other merges move it.
 
 **Started on the `master` that first holds this paragraph**, 2026-12-27; its files outside `docs/`
 are those of `956e69b`.
+
+**Seen by the first review** (pull request 271 on the head `69fa3df`, rejected), 2026-12-27. One
+reason, row 13, and this text was its cause: it gave the comment of the walk word for word as
+`walk: vel 40 at angle 513`, and the vector of that line, `fvel=-20 svel=1280`, is at angle 517.
+Checked by the coordinator on the map and by arithmetic, numbers only: the start angle is 497, the
+nearest `AMMO` lies at 513.35 from the start, the vector is at 517.09. Nothing else stood against
+the change: the command twice on the head, exit 0 in 282 s and 233 s; 127 kept traces of the base
+the same bytes on the head; the trace the review made itself is the committed one; the six breaks as
+this text gives them and one by hand from a clean tree; the three other build directories.
+
+**The answer** changes two files and no code: line 11 of `tests/demos/name36.txt` (the number 513
+becomes 517, nothing else, the comment stays at its column) and the docstring of `test_committed` in
+`tools/trace/test_mkdemo.py` (step 6). By the coordinator on `69fa3df` with the two lines changed (a
+local commit, not pushed): `mkdemo.py` makes the same 764 bytes from the script before and after;
+`python3 -B -m unittest test_mkdemo` in `tools/trace`, `Ran 23 tests`, `OK (skipped=1)`;
+`test_mkdemo.py` has the same syntax tree with docstrings out. The trace, the status line and the
+configuration do not change.
+
+- The script's `svel=1280` is one more than vel 40 gives at angle 517 (1279): a rounded input, as
+  that of `tests/demos/walk.txt`. It stays: with `fvel=-20 svel=1279` the port's play differs from
+  the committed trace from tic 31 (the review's run), so the line would need a new trace of the EXE
+  for one unit of a comment's exactness.
+- `regen.sh --check --only own/name36` alone and `roundtrip_test.sh` are in no step of SKEPTIC.md
+  for this diff; the review ran the first once and left the second under "Not checked".
 
 **Not here**: the change of the port (M3-33). A name from the command line, which no line
 passes. 1.4 and 1.3D: their layouts were not read.
