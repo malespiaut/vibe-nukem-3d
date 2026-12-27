@@ -2509,9 +2509,9 @@ No other file.
    `// variable, and opens FILE, as plat_script_next does at its first call.` /
    `b32 plat_script_on(void);` and an empty line.
 2. `Platform/src/plat_script.c`, after `plat_script_next`: `b32 plat_script_on(void)` whose body
-is `if (state == SCRIPT_UNREAD) {`, `open_file();`, `}` (the opening brace on the line of the `if`,
-   as the file has it: this text first said "braces on their own lines", which the file does not
-   have; corrected on 2026-12-27 after the author's report, before the review) and
+   is `if (state == SCRIPT_UNREAD) {`, `open_file();`, `}` (the opening brace on the line of the
+   `if`, as the file has it: this text first said "braces on their own lines", which the file does
+   not have; corrected on 2026-12-27 after the author's report, before the review) and
    `return state != SCRIPT_NONE;`.
 3. `Game/src/game.c`, in `faketimerhandler`, inside `if( !CONSOLE_IsActive())` and before the
    comment `// DN3D_INPUT: the next record of the file, in place of getinput`, indented 8:
