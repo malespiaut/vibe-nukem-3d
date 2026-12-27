@@ -44,8 +44,10 @@ citation contradicts is row 13; the others are ignored.
    what the issue itself makes checkable ("DEMO1 equal up to tic 1816": tic 1815 differs). The list
    may grow later. It never shrinks.
 3. **Run on `base`:** the acceptance command and the trace tests that exist
-   (`ctest -L "retail|retail14|retail13|replay|own|selfframes"`; a label no test has yet runs
-   nothing). Keep the port's trace files.
+   (`ctest -L "retail|retail14|retail13|replay|own|selfframes|exeframe"`; a label no test has
+   yet runs nothing). The tests of `selfframes` and `exeframe` compare frames; in this file
+   they count as trace tests: one that passes on `base` and fails on `head` is row 2. Keep
+   the port's trace files.
    A command whose tool the change itself adds fails on `base` by construction: record it and
    conclude nothing. The tests of label `replay` may be run apart with `-j8`, as M1-27 runs
    them: one after the other the 120 take about eleven minutes.
