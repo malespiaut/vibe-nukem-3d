@@ -6289,6 +6289,29 @@ readers lie off the list or in M3-35.
 **Started on the `master` that first holds this paragraph**, 2026-12-27; its files outside `docs/`
 are those of `956e69b`.
 
+**Seen by its review** (pull request 270 on the head `6470041`, accepted and merged as `99619f9`),
+2026-12-27: nothing against the change. The command by the coordinator on `master` at `99619f9`:
+exit 0 in 185 seconds, `Game/src/game.c: 42 not allowed, 20 allowed`, the counts hold, 184 tests of
+184, and `git status` clean after it.
+
+- Eight breaks and the last again by hand from a clean tree: none survives, each with the count line
+  given here. The 127 traces the port writes are the same bytes on base and head. The six warnings
+  the head has more are `-Wpointer-sign` on the three `sprintf(tempbuf,` and the three
+  `gameexit(tempbuf);`; 123 long functions on both.
+- Wrong in this text, and left as written. The goal's "Five hunks of the tic group go, 20 go on a
+  new allowlist and 42 stay" sums to 67 against the 66 measured: by hash four go with nothing in
+  their place, four become allowed hunks with a new hash (`adduserquote`, the three `sprintf`), 16
+  are allowed as they were and 42 stay. In "What stays", 8613924157010e65 is the `binscreen` hunk as
+  it is after M3-36: on this head the line stands in the hunk f10a626cb6ef95ed, with `if ( true ) {`
+  against `if ( playonten == 0 ) {`, which M3-36 takes; the other six are among the 42. The `brace`
+  row of `tools/check/style-allow.txt` names 8808 for an `if` that opens on 8807. The paragraph on
+  the citations says each address of a `krand` line is a call of `krand`: the two "closing brace"
+  lines cite the `EGS` call of their block (0x270d7, 0x27358), a form a merged line has
+  (`actors.c.txt`, `gutsdir`). The reason `type` of the four `fta_quotes` lines has a precedent the
+  text does not name (`gamedef.c.txt`, 96a6246c50b87ee3).
+- For the next issue of the chain: a hash given for a hunk says the tree it holds on, and a sum of
+  hunks is made by hash.
+
 ## M3-20 Engine simulation functions against the 1996-11-12 engine
 
 - Kind: fix
@@ -9479,9 +9502,11 @@ Two hunks of `gameexit` stay. d6b5220870cb4bab: the tree copies the message, whe
 zero into the caller's string (0x1611f), and the callers pass literals. Decided by the coordinator,
 the owner may overturn it: when this issue is brought to standard that address is read again, and if
 it holds the hunk goes on the allowlist as `bug`, with a comment at the copy that cites it; the
-count is then 6 and 29. 8613924157010e65: `binscreen()`, which reads a file of the game into the
-text screen (0xb8000, EXE 1.5 0x15ef0); the host has none, and the hunk waits for the issue of M5
-that draws the original's text screen.
+count is then 6 and 29. 8613924157010e65 (its hash once the `true` beside it is gone; on the
+`master` of M3-19 the line stands in the hunk f10a626cb6ef95ed, as the review of pull request 270
+found): `binscreen()`, which reads a file of the game into the text screen (0xb8000, EXE 1.5
+0x15ef0); the host has none, and the hunk waits for the issue of M5 that draws the original's text
+screen.
 
 Breaks the drafting agent ran, each alone: the allowlist line 5faee7945d24da18 taken out:
 `8 not allowed, 27 allowed`; FIX_00029 put back: `8 not allowed, 28 allowed`. Not tested by the
