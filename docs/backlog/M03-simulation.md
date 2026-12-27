@@ -4612,6 +4612,25 @@ run again there). The trial's patch is the same on the three trees apart from it
 lines. The counts of tests are the tree's: M5-02, in review as pull request 243, adds three
 to the label list.
 
+**Settled after the author's report, before its review** (pull request 244 on the head
+`62161ff`, base `64ba2a0`), 2026-12-27:
+
+- The diff of the pull request is the coordinator's trial as carried onto `64ba2a0`, byte
+  for byte apart from the `index` lines (`git diff 64ba2a0 62161ff` held against the trial's
+  patch): 4 files, 72 lines added, 144 removed.
+- The totals of `baseline.py --print` on this base are 1926 warnings before and 1937 after,
+  where this text has 1898 and 1909 on `06b1b36`: pull requests 241 and 242 brought 14
+  each. The counts of `player.c`, 188 and 199, and the 123 long functions are this text's.
+- The break of the simulation (`<<6` written `<<5`): the author's run ends `27% tests
+  passed, 129 tests failed out of 177`, where the drafting agent's ended with 130 on its
+  tree (read in the author's log; which test differs was not looked for). The break shows
+  that the trace tests fail; the count is the tree's and the run's.
+- The author named the warnings from a compile of its own with the tool's flags, whose
+  tally is one under `baseline.py`'s on both trees; the difference, 11, and the kinds are
+  this text's.
+- `covered.py 64ba2a0 HEAD` exits 1 and lists the 14 lines "Not tested by it" names, with
+  the same numbers.
+
 ## M3-16 Converge sector.c
 
 - Kind: fix
