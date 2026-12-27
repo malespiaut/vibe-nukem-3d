@@ -67,6 +67,12 @@ test saves a game yet. This issue says what the EXE reads when `PN` lies beyond
 `tools/save/resume.py`: the port loads the EXE's save of tic N and writes one trace line; it equals
 line N of the reference trace. The reverse, the EXE loading the port's save, with the oracle.
 
+Known since M3-32 was brought to standard (2026-12-27): the music after a load. In `loadplayer` the
+tree sets `music_select` under `if(music_changed == 0)` (`G/menues.c:454` on `883d150`). The source
+has that `if` inside `#if (APPVER_DN3DREV < AV_DR_DN3D15)` (`RECON: MENUES.C:525-529`), which the
+1.5 build does not take: 1.5 sets `music_select` whether or not the music had been changed
+(`RECON: MENUES.C:530`). No test loads a game before this issue, so the line is this issue's.
+
 ## M6-04 1.4 savegames
 
 - Kind: fix

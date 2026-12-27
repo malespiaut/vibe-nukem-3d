@@ -8059,16 +8059,191 @@ exit 0 once, in 185 seconds, with `Game/src/premap.c: 59 not allowed, 0 allowed`
 - Kind: fix
 - Depends: M1-16, M3-31
 - Traces: unchanged: `cacheit` and `docacheit` have always been called one after the other (two places), and the fused function runs the same statements in the same order; `cachedebug` is written 0 and read by nothing in the tree; every line of `tests/corpus-status.txt` stays as it is
-- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py Game/src/premap.c | grep -x "Game/src/premap.c: 55 not allowed, 0 allowed" && ! python3 -B tools/check/converge.py Game/src/premap.c | grep -E "^Game/src/premap.c (docacheit |cacheit (306e9cd3715cd5e6|35222fc214d1c1df)|enterlevel (52e9db96b665fd97|de4e59af34656747))" && ! grep -rn "docacheit" Game/src && python3 -B tools/check/converge.py --check && python3 -B tools/trace/status.py --check && ctest --test-dir build -L "retail|replay|own|unit|selfframes" -j8 --no-tests=error --output-on-failure'`
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py Game/src/premap.c | grep -x "Game/src/premap.c: 55 not allowed, 0 allowed" && ! python3 -B tools/check/converge.py Game/src/premap.c | grep -E "^Game/src/premap.c (docacheit |cacheit (306e9cd3715cd5e6|35222fc214d1c1df)|enterlevel (52e9db96b665fd97|de4e59af34656747))" && ! grep -rn "docacheit" Game/src && python3 -B tools/check/converge.py --check && python3 -B tools/trace/status.py --check && ctest --test-dir build -L "retail|replay|own|unit|selfframes|exeframe" -j8 --no-tests=error --output-on-failure'`
 - Runs on: data
 
 Goal: `cacheit` is one function, as the 1.5 build has it, and `enterlevel` sets `cachedebug` as the
 source does. The count of `premap.c` in `tools/check/converge.json` falls from 59 to 55.
 
-**Not brought to standard on the tree its predecessor leaves.** The header and the goal are the
-drafting agent's, of three rounds measured on `06b1b36`; the hashes and counts of the command are
-those of that measurement. The coordinator measures the change on the tree that M3-31 leaves and
-then files the text here. It does not start before.
+This issue is for the author who has read AGENTS.md and this text and nothing else.
+
+**What the tree has**, at `883d150`, the commit that merged M3-31 (pull request 254). The drafting
+agent measured on 2026-12-20 on `06b1b36` (GCC 16.2.1); the coordinator carried its change onto
+`883d150` and measured again ("Measured"), and the line numbers of `G/` and `E/` here are those of
+`883d150`. `G/` is `Game/src/`, `E/` is `Engine/src/`; `RECON:` is `build/refs/recon` after
+`sh tools/check/fetch_refs.sh`, and the engine of the 1.5 EXE is `build/refs/recon-build/ENGINE.C`
+with `LIBVER_BUILDREV` 19961112, as `converge.py` sets it. Each line cited was read with its
+preprocessor block: `RECON: PREMAP.C:338-345`, `1506-1508` and `MENUES.C:525-529` are
+`#if (APPVER_DN3DREV < AV_DR_DN3D15)`, which the 1.5 build does not take; the other lines cited are
+in the 1.5 text.
+
+- `converge.py Game/src/premap.c` prints `59 not allowed, 0 allowed`; `converge.json` holds 59.
+- `G/premap.c:279-320` is `cacheit`, which ends after the loop over the sprites (`}` at 320), and
+  `322-338` is `docacheit`, a function of its own that loads the tiles `gotpic` marks, calls
+  `getpackets()` every 8 tiles and clears `gotpic`. `RECON: PREMAP.C:338-345` makes the second
+  function exist in the builds before 1.5 only: in 1.5 its loop is the end of `cacheit`
+  (`RECON: PREMAP.C:347-359`), and the source says so in a comment ("Function were fused in 1.5").
+- `docacheit` is called by `G/premap.c:1497` and `G/menues.c:452`, each on the line after
+  `cacheit()`, and declared in `G/premap.h:14`. `RECON: PREMAP.C:1505-1508` and `MENUES.C:524-526`
+  call `cacheit()` alone in 1.5; the source has no other call of either function.
+- `cachedebug` is not in the tree (`grep -rn cachedebug Game Engine` finds nothing).
+  `RECON: PREMAP.C:1500` sets it to 0 in `enterlevel`, and `RECON: DUKE3D.H:532` declares it,
+  `extern char cachedebug,earthquaketime;`. The 1.5 engine defines it `char cachedebug = 0;`
+  (`build/refs/recon-build/ENGINE.C:4090-4092`, under `#if (LIBVER_BUILDREV >= 19960427L)`; the
+  definition of line 317 is for the engines before), and `loadtile` prints the number of a tile when
+  it is set (`build/refs/recon-build/ENGINE.C:4120`). The tree's `loadtile` (`E/tiles.c:112`) does
+  not print.
+
+**What the original does**, hunk by hunk. Class as in M3-30.
+
+| # | Unit | Hash | G/ | What differs | Class | End | RECON: |
+|---|---|---|---|---|---|---|---|
+| 1 | cacheit | 306e9cd3715cd5e6 | 320-338 | the loop of tiles is a function of its own, `docacheit` | 4 | goes | 338-358 |
+| 2 | cacheit | 35222fc214d1c1df | 336-338 | the end of that loop and the closing brace | 4 | goes | 357-359 |
+| 3 | docacheit | 1b275826b66a6a96 | 322-338 | a function that 1.5 does not have | 4 | goes | 338-345 |
+| 4 | enterlevel | de4e59af34656747 | 1497 | the call `docacheit();` | 4 | goes | 1506-1508 |
+| 5 | enterlevel | 52e9db96b665fd97 | 1492 | `cachedebug = 0;` missing | 5 | comes back | 1500 |
+
+Counts: class 4: 4 hunks (1 to 4); class 5: 1 (5). After this issue hunk 1 and 2 are replaced by one
+hunk that is not allowed because it holds the engine's `tiles[]` form (`cacheit 042a9121ff671b13`,
+the line `if ( ( gotpic [ ... ] ) && tiles [ i ] . data == NULL )`, which M3-20 owns), 3, 4 and 5
+are gone: 59 to 55.
+
+- Rows 1 to 4: no sprite or tile is loaded differently. The statements of `docacheit` run at the end
+  of `cacheit`, after the loop over the sprites, in the same order; there is no other caller of
+  either function (`grep -rn "cacheit()" Game/src` finds the two places). `getpackets()` is called
+  by the fused loop where the old function called it. The loop then runs with the `short i,j;` of
+  `cacheit` (`G/premap.c:281`, `RECON: PREMAP.C:300`) where `docacheit` had `int32_t i,j;`: `i`
+  stays under `MAXTILES` (9216, `E/build.h:15`) and `j` counts the tiles loaded, at most as many.
+- Row 5: the variable is read by the engine's `loadtile` in the source only. The tree's engine has
+  no such read, so the store changes nothing the tree does; it makes the line equal to the source.
+  The variable is defined once, in the engine file that holds `loadtile`, as the reference engine
+  does, with the project's spelling of the source's `char`, `u8` (AGENTS.md sections 7 and 8):
+  `style.py --check` counts the lines of a file that spell a type otherwise, and the count may only
+  fall. The `extern` of `G/duke3d.h:644` keeps the `uint8_t` its line has; `u8` is that type
+  (`Platform/src/plat_types.h:20`).
+- `loadplayer` (`G/menues.c:451-452`): the second call goes, as `RECON: MENUES.C:524-526`;
+  `MENUES.C` is not in `converge.txt`.
+
+**The change.** Files: `G/premap.c`, `G/premap.h`, `G/menues.c`, `G/duke3d.h`, `E/tiles.c`,
+`tools/check/converge.json`.
+
+1. `G/premap.c`: the lines 320-325 (`}`, blank, `void docacheit(void)`, `{`, `    int32_t i,j;`,
+   blank) go, so that `    j = 0;`, the loop `for(i=0;i<MAXTILES;i++)` and
+   `clearbufbyte(gotpic,sizeof(gotpic),0L);` follow the loop over the sprites inside `cacheit`; two
+   of the three blank lines after its last `}` go, so that one stays before `void xyzmirror`, as
+   `RECON: PREMAP.C:359-361`; `    docacheit();` (1497) out of `enterlevel`; `    cachedebug = 0;`
+   on the line before `    automapping = 0;` (1492), as `RECON: PREMAP.C:1500-1501`.
+2. `G/premap.h`: `void docacheit(void);` out. `G/menues.c`: `     docacheit();` out of `loadplayer`.
+3. `E/tiles.c`: before `void loadtile(short tilenume)` (112) two lines and a blank line. The two
+   lines, word for word, are in the table under this list. No other change in the engine.
+   `G/duke3d.h:644`: `cachedebug,` is added in the line `extern uint8_t  earthquaketime;`, which
+   becomes the third line of the table (`RECON: DUKE3D.H:532`).
+4. `tools/check/converge.json`: `python3 -B tools/check/converge.py --count`, run once: `premap.c`
+   59 to 55.
+
+| File | Line, word for word |
+|---|---|
+| `E/tiles.c` | `// build/refs/recon-build/ENGINE.C:4091, under LIBVER_BUILDREV >= 19960427L; read at 4120, not here.` |
+| `E/tiles.c` | `u8 cachedebug = 0;` |
+| `G/duke3d.h` | `extern uint8_t  cachedebug,earthquaketime;` |
+
+What the comment says, held against the source by the coordinator: line 4091 of
+`build/refs/recon-build/ENGINE.C` is `char cachedebug = 0;`, line 4090 is
+`#if (LIBVER_BUILDREV >= 19960427L)`, line 4120 is `if (cachedebug) printf("Tile:%ld\n",tilenume);`
+in `loadtile`, and the tree's `loadtile` has no such line.
+
+Not here: the print of `loadtile` that `cachedebug` guards (engine, M3-20); the other hunks of
+`premap.c` (M3-18). And `if(music_changed == 0)` (`G/menues.c:454`), two lines under the call that
+goes: the source has it inside the same `#if` (`RECON: MENUES.C:525-529`), so the 1.5 build sets
+`music_select` in `loadplayer` whether or not the music had changed (`RECON: MENUES.C:530`), and the
+tree does not. That is M6-03's, which loads a game, and it has a note of this day: no test of this
+issue loads one.
+
+**The proof.** As in M3-30. For `cachedebug`, `RECON: PREMAP.C:1500` and
+`build/refs/recon-build/ENGINE.C:4090-4092` (read with the `#if` above it). `status.py --improved`
+with the base of the branch exits 1 with `no line better than`.
+
+**Measured** by the coordinator on 2026-12-27, GCC 16.2.1, on the drafting agent's change carried
+onto `883d150` (a commit of the coordinator's, not pushed) with the two lines of `E/tiles.c` as the
+table gives them, and with other agents building and playing on the machine. The runs were made on a
+stand-in of the coordinator's, `c1107a3` with the head of pull request 254 merged: outside `docs/`
+it holds the files of `883d150`, byte for byte (`git diff --stat`).
+
+- The acceptance command on `883d150`: exit 1 in 34 s, at its first `grep -x` (`converge.py` prints
+  `Game/src/premap.c: 59 not allowed, 0 allowed` on that commit).
+- On the change, run twice, the second time on what the first left: exit 0 in 211 s and 181 s; both
+  print `Game/src/premap.c: 55 not allowed, 0 allowed`,
+  `converge.py: the counts of tools/check/converge.json hold` and `100% tests passed out of 184`;
+  entries left in the empty `TMPDIR` 0 and `git status` lines 0 after each. The number of tests is
+  the tree's, and other merges move it.
+- `converge.json`: `premap.c` 59 to 55.
+- `baseline.py --check 883d150`: not worse, exit 0. `style.py --check 883d150`: exit 0.
+  `licences.py` and `layers.py`: no finding, exit 0. `status.py --check`: exit 0.
+  `status.py --improved 883d150`: `no line better than in 883d150`, exit 1. `converge.py --check`:
+  counts hold, exit 0.
+- `covered.py`, run by the drafting agent on its own commit of this change over `06b1b36`: exit 0 in
+  388 s: every changed line runs or is not code. The coordinator did not run it again.
+
+**The warnings** (`baseline.py --print`). `Game/src/premap.c` 21 before, 21 after;
+`Engine/src/tiles.c` 29 and 29; the count of long functions 123 and 123.
+
+**Tested by the acceptance command**, each thing singly. The parts: A the count line of
+`converge.py Game/src/premap.c` (`grep -x`), B the `!` `grep -E` of the hashes of `docacheit`,
+`cacheit` and `enterlevel`, C the `! grep -rn docacheit Game/src`, D `converge.py --check`, E
+`status.py --check`, F the build and the tests. Each break is one change made alone on the change
+and undone; the coordinator made each on 2026-12-27.
+
+- `cacheit` is one function (rows 1 to 3): the six lines of step 1 put back before `    j = 0;`. A
+  fails and prints `Game/src/premap.c: 57 not allowed, 0 allowed`; B fails too and prints the hunks
+  `cacheit 306e9cd3715cd5e6`, `cacheit 35222fc214d1c1df` and `docacheit 1b275826b66a6a96`; C prints
+  `Game/src/premap.c:322:void docacheit(void)`. With the whole `premap.c` of `883d150` put back A
+  prints `Game/src/premap.c: 59 not allowed, 0 allowed`.
+- `enterlevel` stores `cachedebug = 0;` (row 5): the line taken out, A fails and prints
+  `Game/src/premap.c: 56 not allowed, 0 allowed`, and B prints
+  `Game/src/premap.c enterlevel 52e9db96b665fd97`.
+- Nothing calls or declares `docacheit`, one break per place: `    docacheit();` put back on the
+  line after `    cacheit();` of `enterlevel` (row 4), A prints
+  `Game/src/premap.c: 56 not allowed, 0 allowed`, B prints
+  `Game/src/premap.c enterlevel de4e59af34656747` and C prints
+  `Game/src/premap.c:1490:    docacheit();`; the declaration `void docacheit(void);` put back in
+  `G/premap.h` before `void clearfifo(void);`, C prints
+  `Game/src/premap.h:14:void docacheit(void);`; the call put back in `loadplayer` of `G/menues.c` on
+  the line after `cacheit();`, C prints `Game/src/menues.c:452:     docacheit();`.
+- The engine defines `cachedebug` and the game declares it, F (`cmake --build build -j8`, exit 2):
+  the line `u8 cachedebug = 0;` taken out of `E/tiles.c` gives one line `undefined reference to` for
+  `cachedebug` and `collect2: error: ld returned 1 exit status`; `cachedebug,` taken out of the
+  `extern` line of `G/duke3d.h` gives a line that starts with
+  `Game/src/premap.c:1484:5: error: 'cachedebug' undeclared`.
+- The committed count: `converge.json` with `premap.c` 56 for 55, D fails and prints
+  `Game/src/premap.c: 55 not allowed, committed 56`, exit 1.
+
+**Not tested by it**: that the order of the statements of the fused `cacheit` is the old order (a
+loop moved above the other would change nothing the traces hold: the cache and `gotpic` are no
+simulation state, and no line of the command compares the text of the function but A, which counts
+hunks). The two lines of `E/tiles.c`: no test reads a comment, and the definition is read by
+nothing: the tree's `loadtile` has not the print of `build/refs/recon-build/ENGINE.C:4120`. The
+spelling `u8`: `style.py --check`, which the command does not run, exits 1 with
+`Engine/src/tiles.c type 50 was 49` where the line is `uint8_t  cachedebug = 0;` (the coordinator
+ran it). That the type of the definition is the type of the `extern`: no file sees both (`E/tiles.c`
+does not include `G/duke3d.h`), as in the source. `loadplayer` without its second call: no play
+loads a game. E, `status.py --check`, does not read anything this issue changes. The tests of F: the
+fused function runs the same statements in the same order, so no test tells this change from its
+base; of F the build alone judges a break of this text (the two of `cachedebug`), and the tests show
+that the tree plays as before.
+
+**Decided by the coordinator**, 2026-12-27; the owner may overturn each.
+
+- `cachedebug` is `u8` in `E/tiles.c`, as the drafting agent's change had it, though the file spells
+  its other bytes `uint8_t`: `style.py --check` refuses one more line of that spelling.
+- The comment of `E/tiles.c` cites the engine by the path the backlog uses for it,
+  `build/refs/recon-build/ENGINE.C`: AGENTS.md section 3 has no shorter form for that file.
+- `if(music_changed == 0)` of `loadplayer` is not changed here but in M6-03.
+- `status.py --check` stays in the command, as in M3-30.
+- The label `exeframe` is in the label list of the command, as in M3-31.
+
+**Started on the `master` that first holds this paragraph**, 2026-12-27; its files outside `docs/`
+are those of `883d150`.
 
 ## M3-33 The player name as the source declares it
 
