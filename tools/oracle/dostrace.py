@@ -21,7 +21,11 @@ exit status is not 0, no trace is written and nothing is left. With
 --grpcon, GAME.CON and USER.CON of the copy are replaced by the files of those names in its GRP.
 With --replay, bytes 5 and 6 of the copy's demo, the volume and the level it plays counted from 0
 (RECON: GAME.C:8537 and 8538), are set from --map: E2L3.MAP gives 1 and 2. With --demo-file FILE,
-FILE is copied into the copy as the file --demo names; --demo-file with --replay is a usage error.
+FILE is copied into the copy as the file --demo names (1.3D: below); --demo-file with --replay is
+a usage error. The EXE is started with /d and the name --demo gives, except 1.3D: its /d sets
+one byte and reads no name (EXE 1.3D 0x1f7ca), and the first demo it plays is DEMO1.DMO (EXE
+1.3D 0x206f0, 0x20b58). 1.3D is started with no switch, and the file --demo names, or FILE, is
+copied over the copy's DEMO1.DMO; --replay then sets the bytes of that file.
 With --script FILE (1.5 only), the script dump of tools/trace/scriptlib.py is written to FILE at
 the first stop: the tables the CON compiler filled, read at the addresses of addr/1.5.json.
 With --frames TIC,TIC,... and --frames-out FILE, which go together, the frame of each TIC is
@@ -54,6 +58,7 @@ CD_VERSIONS = ('1.5', '1.4')   # 1.5 checks for the Atomic CD, 1.4 for either di
 KRAND_RE = re.compile(rb'\x69\x05(....)\x6d\xe8\xa4\x01\x40\xa3\1\xc1\xe8\x10\xc3', re.S)
 SECTOR_SIZE, RAW_SECTOR, RAW_DATA = 40, 2352, 16   # ISO: bytes 16..2063 of each 2352-byte sector
 CODE_KEYS = ('krand', 'domovethings', 'preflip', 'flipped')
+FIRST_DEMO = {'1.3d': 'DEMO1.DMO'}   # the file a version plays first; it reads no name after /d
 
 
 def load_addr(version):
@@ -177,13 +182,15 @@ def make_iso(bin_path, iso_path):
 
 
 def make_boot(boot, dst, demo):
-    """Private copy of the floppy whose FDAUTO.BAT passes /dDEMO to DUKE3D.EXE."""
+    """Private copy of the floppy whose FDAUTO.BAT passes /dDEMO to DUKE3D.EXE, or no switch
+    when demo is None."""
     shutil.copyfile(boot, dst)
     bat = subprocess.run(['mtype', '-i', dst, '::FDAUTO.BAT'], capture_output=True,
                          check=True).stdout
     if bat.count(b'DUKE3D.EXE') != 1:
         raise SystemExit('%s: FDAUTO.BAT does not start DUKE3D.EXE once' % boot)
-    bat = bat.replace(b'DUKE3D.EXE', b'DUKE3D.EXE /d' + demo.encode())
+    if demo is not None:
+        bat = bat.replace(b'DUKE3D.EXE', b'DUKE3D.EXE /d' + demo.encode())
     subprocess.run(['mcopy', '-o', '-i', dst, '-', '::FDAUTO.BAT'], input=bat, check=True)
 
 
@@ -305,13 +312,16 @@ def prepare(a, tmp):
         for name in ('GAME.CON', 'USER.CON'):
             with open(os.path.join(cdrive, 'DUKE3D', name), 'wb') as f:
                 f.write(grp_file(os.path.join(cdrive, 'DUKE3D', 'DUKE3D.GRP'), name))
+    played = FIRST_DEMO.get(a.version, a.demo)
     if a.demo_file:
-        shutil.copyfile(a.demo_file, os.path.join(cdrive, 'DUKE3D', a.demo))
+        shutil.copyfile(a.demo_file, os.path.join(cdrive, 'DUKE3D', played))
+    elif played.upper() != a.demo.upper():
+        shutil.copyfile(os.path.join(src, a.demo), os.path.join(cdrive, 'DUKE3D', played))
     if a.replay:
-        set_map(os.path.join(cdrive, 'DUKE3D', a.demo), a.map)
+        set_map(os.path.join(cdrive, 'DUKE3D', played), a.map)
     counts = map_counts(grp_file(os.path.join(src, 'DUKE3D.GRP'), a.map))
     boot = os.path.join(tmp, 'boot.img')
-    make_boot(a.boot, boot, a.demo)
+    make_boot(a.boot, boot, None if a.version in FIRST_DEMO else a.demo)
     iso = None
     if a.version in CD_VERSIONS:
         iso = os.path.join(tmp, 'cd.iso')
@@ -361,7 +371,8 @@ def main():
     ap.add_argument('--cfg', default=os.path.join(HERE, 'duke3d.cfg'),
                     help="file copied into the install's copy as DUKE3D.CFG")
     ap.add_argument('--demo-file',
-                    help="file copied into the install's copy as the file --demo names")
+                    help="file copied into the install's copy as the file --demo names "
+                         "(1.3D: as DEMO1.DMO)")
     ap.add_argument('--script', help='write the script dump of the first stop here (1.5 only)')
     ap.add_argument('--frames',
                     help='take the frame at the entry of each of these tics, TIC,TIC,...')
