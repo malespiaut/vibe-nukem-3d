@@ -24,6 +24,10 @@ struct plat_script_input {
 // call. A FILE that cannot be opened: one line on stderr and exit status 1.
 b32 plat_script_next(struct plat_script_input *out);
 
+// 0 without DN3D_INPUT, else 1: before, during and after the records of FILE. Reads the
+// variable, and opens FILE, as plat_script_next does at its first call.
+b32 plat_script_on(void);
+
 // 0 until plat_script_next has given the quit record; from then on 1 and a key down of 0x46,
 // Scroll Lock, on every second call, the others 0. *out is written only when 1.
 b32 plat_script_key(struct plat_input_event *out);

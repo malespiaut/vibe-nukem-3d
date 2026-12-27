@@ -791,6 +791,17 @@ void faketimerhandler()
 
      if( !CONSOLE_IsActive())
      {
+        // DN3D_INPUT: no record while the queue holds MOVEFIFOSIZ moves, or it would be written
+        // over the move domovethings takes next. Under DN3D_UNTIMED=1 each sample of the clock
+        // is a tic, and one frame can sample it more often than that.
+        if (plat_script_on())
+        {
+            if (movefifoend[myconnectindex]-movefifoplc >= MOVEFIFOSIZ)
+            {
+                return;
+            }
+        }
+
         // DN3D_INPUT: the next record of the file, in place of getinput
         struct plat_script_input next = {0};
         if (plat_script_next(&next))

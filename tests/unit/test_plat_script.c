@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// plat_script_next and plat_script_key. Usage: test_plat_script FILE | none
+// plat_script_next, plat_script_key and plat_script_on. Usage: test_plat_script FILE | none
 // FILE: the test writes three records to FILE and sets DN3D_INPUT to it. none: no variable.
 #define _POSIX_C_SOURCE 200809L // setenv, unsetenv
 
@@ -95,6 +95,7 @@ static void after_the_end(void)
     memset(&key, SENTINEL, sizeof key);
     assert(plat_script_key(&key) == 0);
     assert(key.kind == SENTINEL);
+    assert(plat_script_on() == 1);
 }
 
 // No variable: 0, *out not written, no key.
@@ -105,6 +106,7 @@ static void none(void)
     struct plat_input_event key = {0};
 
     assert(unsetenv("DN3D_INPUT") == 0);
+    assert(plat_script_on() == 0);
     memset(&got, SENTINEL, sizeof got);
     memcpy(&before, &got, sizeof got);
     assert(plat_script_next(&got) == 0);
@@ -112,6 +114,7 @@ static void none(void)
     assert(plat_script_key(&key) == 0);
     assert(plat_script_next(&got) == 0);
     assert(plat_script_key(&key) == 0);
+    assert(plat_script_on() == 0);
 }
 
 i32 main(i32 argc, char **argv)
@@ -126,6 +129,7 @@ i32 main(i32 argc, char **argv)
     const char *path = argv[1];
     write_records(path);
     assert(setenv("DN3D_INPUT", path, 1) == 0);
+    assert(plat_script_on() == 1);
     records();
     after_the_end();
     assert(remove(path) == 0);
