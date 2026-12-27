@@ -3192,18 +3192,6 @@ int loadboard(char  *filename, int32_t *daposx, int32_t *daposy,
 
     x = 0;
 
-    // FIX_00058: Save/load game crash in both single and multiplayer
-    // We have to reset those arrays since the same
-    // arrays are used as temporary space in the
-    // compilecons() function like "label = (uint8_t  *)&sprite[0];"
-    // to save memory space I guess.
-    // Not reseting the array will leave dumps fooling
-    // the function saveplayer(), eg at if(actorscrptr[PN] == 0)
-    // where PN is sprite[i].picnum was beyong actorscrptr[] size)
-    memset(sprite, 0, sizeof(sprite));
-    memset(sector, 0, sizeof(sector));
-    memset(wall, 0, sizeof(wall));
-
     if ((fil = kopen4load(filename, 0)) == -1)
     {
         mapversion = 7L;

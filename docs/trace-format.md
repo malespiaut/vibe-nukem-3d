@@ -28,7 +28,7 @@ One text line per tic. `TIC` is the tic number in decimal, counted from 0:
 `hittype` layout (71): `cgg` u8 @0, `picnum` i16 @1, `ang` @3, `extra` @5, `owner` @7, `movflag` @9,
 `tempang` @11, `actorstayput` @13, `dispicnum` @15, `timetosleep` @17 (all i16), `floorz` @19,
 `ceilingz` @23, `lastvx` @27, `lastvy` @31, `bposx` @35, `bposy` @39, `bposz` @43 (i32), `temp_data[6]`
-i32 @47 to 70. Sprite offsets used: `picnum` 14, `filler` 19, `yoffset` 23, `statnum` 26, `yvel` 34, `lotag` 38.
+i32 @47 to 70. Sprite offsets used: `picnum` 14, `yoffset` 23, `statnum` 26, `yvel` 34, `lotag` 38.
 
 ## Masks
 
@@ -40,7 +40,6 @@ for a reason that is not a port bug") and the `MUSICANDSFX` row; none is revised
 | `ps.scream_voice` | 828..831 | a voice handle returned by `spritesound`, 2003: `PLAYER.C:2867` |
 | `ps.palette` | 894..897 | a pointer, 2003: `PREMAP.C:468` |
 | `ps.visibility` | 616..619 (also 1.3D, same offset) | changed once per rendered frame in `displayrooms()`, 2003: `GAME.C:2970-2973`, and set to -127 by `animatesprites()` for an `EXPLOSION2`, `GAME.C:5541` |
-| sprite `filler` | 19 | never written by the game; holds leftover CON label text on DOS, 2003: `GAME.C:7108-7109` |
 | `yoffset` of `APLAYER` (1405) sprites | 23 | `animatesprites()` per rendered frame, 2003: `GAME.C:5317-5318` |
 | `yvel` of sector effector 27 (picnum 1, lotag 27) | 34..35 | not zeroed: clamped as `displayrooms()` does (-100 if below 0, 300 if above 199, else unchanged), 2003: `GAME.C:2795-2796` |
 | sector ceiling panning when `ceilingstat & 1` and `ceilingpicnum == 79` (`CLOUDYSKIES`) | 22..23 | `moveclouds()` per rendered frame, 2003: `GAME.C:2211-2227` |

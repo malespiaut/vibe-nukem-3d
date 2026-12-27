@@ -104,7 +104,7 @@ typedef struct {
 
 #define SPRITE_FIELDS(X) \
     X(x, 4, 1, K) X(y, 4, 1, K) X(z, 4, 1, K) X(cstat, 2, 1, K) X(picnum, 2, 1, K) \
-    X(shade, 1, 1, K) X(pal, 1, 1, K) X(clipdist, 1, 1, K) X(filler, 1, 1, M) \
+    X(shade, 1, 1, K) X(pal, 1, 1, K) X(clipdist, 1, 1, K) X(filler, 1, 1, K) \
     X(xrepeat, 1, 1, K) X(yrepeat, 1, 1, K) X(xoffset, 1, 1, K) X(yoffset, 1, 1, K) \
     X(sectnum, 2, 1, K) X(statnum, 2, 1, K) X(ang, 2, 1, K) X(owner, 2, 1, K) \
     X(xvel, 2, 1, K) X(yvel, 2, 1, K) X(zvel, 2, 1, K) X(lotag, 2, 1, K) X(hitag, 2, 1, K) \

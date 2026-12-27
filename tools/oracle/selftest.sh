@@ -11,7 +11,7 @@ set -eu
 TIC0='0 seed=c35b31c2 pos=-52885,25963,-24896 ang=1768 ps=6ad59aa9 nspr=499'
 TIC0="$TIC0 spr=2920a75a sec=beba61e5 wal=78bccc45 hit=82199477"
 TIC299='299 seed=f511532d pos=3806,21327,57376 ang=37 ps=5ebffb7a nspr=488'
-TIC299="$TIC299 spr=52aafd9f sec=b9f4756e wal=30cbed6b hit=7be420e6"
+TIC299="$TIC299 spr=006322e8 sec=b9f4756e wal=30cbed6b hit=7be420e6"
 TICS=300
 
 cd "$(dirname "$0")/../.."

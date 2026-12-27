@@ -187,7 +187,6 @@ on frame rate on DOS too:
 | player sprite `yoffset` | 2003: `GAME.C:5317-5318` | zeroed |
 | cloud sector ceiling panning | 2003: `GAME.C:2211-2227` (`moveclouds`) | zeroed |
 | `hittype[].dispicnum` | 2003: `GAME.C:5465, 5477, 5621`, read only in `animatesprites()` itself: `GAME.C:5464, 5475, 5599` | zeroed |
-| sprite `filler` byte | never written by the game | zeroed |
 | `yvel` of the demo camera (sector effector 27) | 2003: `GAME.C:2795-2796`, clamped in `displayrooms` | same clamp applied |
 | `hittype[].ang` while `extra < 0` | written only on a weapon hit; before that it is leftover memory | zeroed |
 | `T1`, `T2`, `T5` of `MUSICANDSFX` sprites | 2003: `ACTORS.C:1327-1329` (`T2 = SoundToggle`) and the lines after | zeroed |
@@ -195,8 +194,9 @@ on frame rate on DOS too:
 The demo camera row was found the hard way: a slower DOS run skipped one frame between two tics and the trace diverged at DEMO2
 tic 1467. Any earlier match on that field was timing luck.
 
-The `filler` byte holds leftover CON label text on DOS, because the compiler parks labels in `sprite[]` (2003: `GAME.C:7108-7109`).
-The tree zeroes the arrays at map load (`FIX_00058`, `E/engine.c:3194`).
+The sprite `filler` byte is not masked since M3-13. No statement that the 1.5 build compiles names it, so on DOS and in the port
+a sprite keeps the byte its slot held: a map's byte where a map load has filled the slot, a saved game's where the load of a game
+has (`RECON: MENUES.C:368`), else what the CON compiler left, which keeps its label text in `sprite[]` (`RECON: GAME.C:7776`).
 
 Oracle checks:
 

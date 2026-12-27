@@ -41,13 +41,10 @@ APLAYER, CLOUDYSKIES, SECTOREFFECTOR, MUSICANDSFX = 1405, 79, 1, 5
 
 def canon_sprite(spr, i):
     """Sprite i without the bytes that are not simulation state.
-    filler (19): never written by the game; on DOS a new sprite keeps what the slot held before, which at
-        level start is CON label text (GAME.C:7109 parks labels in sprite[]).
     yoffset (23) of player sprites: written by animatesprites() once per rendered frame (GAME.C:5317).
     yvel (34) of the demo camera, sector effector 27: displayrooms() clamps it once per rendered frame
         (GAME.C:2795), so apply the same clamp here."""
     b = bytearray(spr[i * 44:i * 44 + 44])
-    b[19] = 0
     picnum, yvel, lotag = struct.unpack_from('<h', b, 14)[0], struct.unpack_from('<h', b, 34)[0], struct.unpack_from('<h', b, 38)[0]
     if picnum == APLAYER:
         b[23] = 0
