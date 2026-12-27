@@ -6,3 +6,4 @@ Game/src/global.c   build/refs/recon/GLOBAL.C  tools/check/global-units.txt
 Game/src/player.c   build/refs/recon/PLAYER.C
 Game/src/premap.c   build/refs/recon/PREMAP.C
 Game/src/sector.c   build/refs/recon/SECTOR.C
+Game/src/game.c     build/refs/recon/GAME.C    tools/check/game-sim.txt
