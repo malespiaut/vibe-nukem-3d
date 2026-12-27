@@ -1460,7 +1460,7 @@ in `draw.h`, 0 and 9 in `engine.c`.
    guard's white space; `pixelsAllowed--;` (363) goes.
 3. `E/draw.c:452-454`: the `if`, its `return;` and the blank line after them go.
 4. `E/draw.h:79-81`: the `#define`, the `extern` and the blank line after them go. Line 88 loses its
-   last term, the 28 characters ` && MAX_PIXEL_RENDERERED!=0` from the space on, and then ends
+   last term, the 27 characters ` && MAX_PIXEL_RENDERERED!=0` from the space on, and then ends
    `&& RENDER_SLOPPED_CEILING_AND_FLOOR`; nothing else of it changes. With the `#define` gone and
    the term left, the name is not defined, the preprocessor reads it as 0, the `#if` is false and
    `CLEAR_FRAMEBUFFER` becomes 1: the build passes and `drawrooms` clears the frame at each call.
@@ -1580,6 +1580,16 @@ and undone; the command passed before the first and after the last:
 
 Started on the `master` that first holds this paragraph, 2026-12-27; its files outside `docs/` are
 those of `45031b1`.
+
+**Settled before its review**, 2026-12-27, on the author's note. Step 4 gave the term 28 characters
+where it has 27; the step's other words decided what goes (the line then ends
+`&& RENDER_SLOPPED_CEILING_AND_FLOOR`), and the pull request names the count as its one departure.
+The step says 27 since. The pull request calls `45031b1` its base: its branch starts from `0805569`,
+whose files outside `docs/` are those of `45031b1`, and a run on either is a run of the same code.
+`master` has gained M3-20 since (pull request 289): `Engine/src/engine.c` is then a row of
+`tools/check/converge.txt` on the units of `tools/check/engine-sim.txt`; `drawrooms` is none of
+them, and with both changes `python3 -B tools/check/converge.py --check` passes (the coordinator, on
+its two trials together: `Engine/src/engine.c: 67 not allowed, 24 allowed`).
 
 
 ## M5-11 Converge the drawing and menu code
