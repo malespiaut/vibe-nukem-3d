@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later WITH AdditionRef-Build-linking-exception
-// The host functions of plat_clock.h, plat_input.h and plat_video.h, over SDL3.
+// The host functions of plat_clock.h, plat_input.h, plat_path.h and plat_video.h, over SDL3.
 #include <string.h>
 
 #include <SDL3/SDL.h>
 
 #include <plat_clock.h>
 #include <plat_input.h>
+#include <plat_path.h>
 #include <plat_types.h>
 #include <plat_video.h>
 
@@ -364,4 +365,14 @@ const char *plat_host_video_driver(void)
 const char *plat_host_video_error(void)
 {
     return SDL_GetError();
+}
+
+struct plat_path_dir plat_path_program_dir(void)
+{
+    struct plat_path_dir result = {0};
+
+    // SDL keeps the text and needs no SDL_Init for it.
+    result.dir = SDL_GetBasePath();
+    result.ok = result.dir != NULL;
+    return result;
 }
