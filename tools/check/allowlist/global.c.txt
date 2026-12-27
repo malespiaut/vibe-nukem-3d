@@ -1,0 +1,2 @@
+f26ecc13d16841fc type RECON: GLOBAL.C:113: killit_flag, a flag, declared uint8_t apart from the char declaration of label, textptr, error and warning (AGENTS.md section 7)
+a4b00411dddd0eb3 type RECON: GLOBAL.C:118, 120: typebuf and music_fn, text, declared char apart from the uint8_t display_mirror, typebuflen and music_select (AGENTS.md section 7)

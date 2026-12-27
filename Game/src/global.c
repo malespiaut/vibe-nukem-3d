@@ -49,8 +49,6 @@ crc32_t crc32lookup[] = {
 		{ 0,							"HACK/UNKNOWN  ", 0}
 	};
 
-uint8_t  conVersion = 13;
-
 // FIX_00015: Backward compliance with older demos (down to demos v27, 28, 116 and 117 only)
 
 // For BYTEVERSION diff, 27/116 vs 28/117 see extras\duke3d.h vs source\duke3d.h
@@ -64,8 +62,6 @@ int BYTEVERSION_117 = 117; // 1.5 Atomic
 
 int BYTEVERSION_29 = 29; // 1.3 under xDuke v19.6.
 int BYTEVERSION_118 = 118; // 1.5 Atomic under xDuke v19.6.
-
-int BYTEVERSION_1_3 = 1; // for 1.3 demos (Not compatible)
 
 int BYTEVERSION = 117; // RECON: DUKE3D.H:69
 
@@ -93,8 +89,7 @@ short cyclers[MAXCYCLERS][6],numcyclers;
 
 char  fta_quotes[NUMOFFIRSTTIMEACTIVE][64];
 
-uint8_t  tempbuf[2048];
-uint8_t packbuf[576];
+uint8_t  tempbuf[2048], packbuf[576];
 
 char  buf[80];
 
@@ -105,11 +100,10 @@ int current_menu;
 
 uint8_t  betaname[80];
 
-char level_names[44][33];
-char level_file_names[44][128];
+char level_names[44][33],level_file_names[44][128];
 int32_t partime[44],designertime[44];
-char  volume_names[4][33] = { "L.A. MELTDOWN", "LUNAR APOCALYPSE", "SHRAPNEL CITY", "" }; // Names are not in 1.3 con files. MUST be in code.
-char  skill_names[5][33] = { "PIECE OF CAKE", "LET'S ROCK", "COME GET SOME", "DAMN I'M GOOD", "" };
+char  volume_names[4][33];
+char  skill_names[5][33];
 
 volatile int32_t checksume;
 int32_t soundsiz[NUM_SOUNDS];
@@ -209,10 +203,7 @@ int32_t myhorizbak[MOVEFIFOSIZ],dukefriction = 0xcc00, show_shareware;
 short myangbak[MOVEFIFOSIZ];
 char  myname[2048] = "XDUKE";
 uint8_t  camerashitable,freezerhurtowner=0,lasermode;
-// CTW - MODIFICATION
-// uint8_t  networkmode = 255, movesperpacket = 1,gamequit = 0,playonten = 0,everyothertime;
-uint8_t  networkmode = 255, movesperpacket = 1,gamequit = 0,everyothertime;
-// CTW END - MODIFICATION
+uint8_t  networkmode = 255, movesperpacket = 1,gamequit = 0,playonten = 0,everyothertime;
 int32_t numfreezebounces=3,rpgblastradius,pipebombblastradius,tripbombblastradius,shrinkerblastradius,morterblastradius,bouncemineblastradius,seenineblastradius;
 STATUSBARTYPE sbar;
 
