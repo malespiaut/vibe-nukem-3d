@@ -1886,6 +1886,35 @@ void drawsmallweapon(short weapon, float scale, short x, short y)
 	return;
 }
 
+static i32 countfragbars(void)
+{
+	i32 i, j, y = 0;
+
+	if (ud.screen_size > 0 && ud.coop != 1 && ud.multimode > 1) {
+		j = 0;
+		for (i = connecthead; i >= 0; i = connectpoint2[i]) {
+			if (i > j) {
+				j = i;
+			}
+		}
+
+		if (j >= 1) {
+			y += 8;
+		}
+		if (j >= 4) {
+			y += 8;
+		}
+		if (j >= 8) {
+			y += 8;
+		}
+		if (j >= 12) {
+			y += 8;
+		}
+	}
+
+	return y;
+}
+
 void coolgaugetext(short snum)
 {
     struct player_struct *p;

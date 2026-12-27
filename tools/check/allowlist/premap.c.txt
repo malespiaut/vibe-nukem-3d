@@ -1,0 +1,3 @@
+48d3f4e12bb01222 pointer RECON: PREMAP.C:262: the source passes (long *)&Sound[num].ptr, a 32-bit pointer of the EXE; the tree keeps a 64-bit pointer in Sound[].ptr and allocache takes its address
+4a8b530dbd1a92d9 type RECON: PREMAP.C:33: the return type the source leaves to implicit int
+36f2aef82e79aa76 platform RECON: PREMAP.C:1328-1333: _idle() of Engine/src/display.c in the wait loop, which handles the events of the host and waits 1 ms through plat_clock_wait_ms; the source's loop calls getpackets alone

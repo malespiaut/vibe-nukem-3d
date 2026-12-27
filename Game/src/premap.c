@@ -33,7 +33,7 @@ extern uint8_t  everyothertime;
 short which_palookup = 9;
 
 
-static void tloadtile(short tilenume)
+int32_t tloadtile(short tilenume)
 {
     gotpic[tilenume>>3] |= (1<<(tilenume&7));
 }
@@ -240,7 +240,7 @@ uint8_t  getsound(uint16_t num)
     if(num >= NUM_SOUNDS || SoundToggle == 0) return 0;
     if (FXDevice == NumSoundCards) return 0;
 
-    fp = TCkopen4load(sounds[num],0);
+    fp = kopen4load(sounds[num],loadfromgrouponly);
     if(fp == -1) return 0;
 
     l = kfilelength( fp );
@@ -249,7 +249,7 @@ uint8_t  getsound(uint16_t num)
     if( (ud.level_number == 0 && ud.volume_number == 0 && (num == 189 || num == 232 || num == 99 || num == 233 || num == 17 ) ) ||
         ( l < 12288 ) )
     {
-        Sound[num].lock = 2;
+        Sound[num].lock = 199;
         allocache(&Sound[num].ptr,l,&Sound[num].lock);
         if(Sound[num].ptr != NULL)
             kread( fp, Sound[num].ptr , l);
@@ -331,24 +331,22 @@ void cacheit(void)
 
 }
 
-void xyzmirror(short i,short tileId)
+void xyzmirror(short i,short wn)
 {
-    if (tiles[tileId].data == NULL)
-        loadtile(tileId);
-    
-	setviewtotile(tileId,tiles[tileId].dim.height,tiles[tileId].dim.width);
+    if (tiles[wn].data == NULL) loadtile(wn);
+	setviewtotile(wn,tiles[wn].dim.height,tiles[wn].dim.width);
 
 	drawrooms(SX,SY,SZ,SA,100+sprite[i].shade,SECT);
 	display_mirror = 1; animatesprites(SX,SY,SA,65536L); display_mirror = 0;
 	drawmasks();
 
 	setviewback();
-	squarerotatetile(tileId);
+	squarerotatetile(wn);
 }
 
 void vscrn(void)
 {
-     int32_t ss, x1, x2, y1, y2;
+     int32_t i, j, ss, x1, x2, y1, y2;
 
 	 if(ud.screen_size < 0) ud.screen_size = 0;
 	 else if(ud.screen_size > 63) ud.screen_size = 64;
@@ -362,7 +360,17 @@ void vscrn(void)
 	 x2 = xdim-x1;
 
 	 y1 = ss; y2 = 200;
-	 y1 += countfragbars();
+     if ( ud.screen_size > 0 && ud.coop != 1 && ud.multimode > 1)
+	 {
+         j = 0;
+         for(i=connecthead;i>=0;i=connectpoint2[i])
+             if(i > j) j = i;
+
+         if (j >= 1) y1 += 8;
+         if (j >= 4) y1 += 8;
+         if (j >= 8) y1 += 8;
+         if (j >= 12) y1 += 8;
+	 }
 
 	 if (ud.screen_size >= 8) 
 		 y2 -= (ss+34);
@@ -375,26 +383,6 @@ void vscrn(void)
      pub = NUMPAGES;
      pus = NUMPAGES;
 }
-
-int countfragbars(void)
-{
-	int32_t i, j, y = 0;
-
-	if ( ud.screen_size > 0 && ud.coop != 1 && ud.multimode > 1)
-	{
-		j = 0;
-		for(i=connecthead;i>=0;i=connectpoint2[i])
-			if(i > j) j = i;
-
-		if (j >= 1) y += 8;
-		if (j >= 4) y += 8;
-		if (j >= 8) y += 8;
-		if (j >= 12) y += 8;
-	}
-
-	return(y);
-}
-
 
 void pickrandomspot(short snum)
 {
@@ -417,6 +405,7 @@ void pickrandomspot(short snum)
 void resetplayerstats(short snum)
 {
     struct player_struct *p;
+    short i;
 
     p = &ps[snum];
 
@@ -514,7 +503,6 @@ void resetplayerstats(short snum)
     p->knee_incs         = 0;
     p->jetpack_on        = 0;
     setpal(p);
-	p->fakeplayer        = 0;
 }
 
 
@@ -548,6 +536,7 @@ void resetweapons(short snum)
 void resetinventory(short snum)
 {
     struct player_struct *p;
+    short i;
 
     p = &ps[snum];
 
@@ -992,7 +981,6 @@ void newgame(uint8_t  vn,uint8_t  ln,uint8_t  sk)
     if( ud.m_recstat != 2 && ud.last_level >= 0 && ud.multimode > 1 && ud.coop != 1)
         dobonus(1);
 
-	if (ud.showcinematics)
 		if( ln == 0 && vn == 3 && ud.multimode < 2 && ud.lockout == 0)
 		{
 			playmusic(&env_music_fn[1][0]);
@@ -1060,8 +1048,8 @@ void newgame(uint8_t  vn,uint8_t  ln,uint8_t  sk)
 
 void resetpspritevars(uint8_t  g)
 {
-    short i, j, nexti; //circ;
-//    int32_t firstx,firsty;
+    short i, j, nexti,circ;
+    int32_t firstx,firsty;
     spritetype *s;
     uint8_t  aimmode[MAXPLAYERS];
     STATUSBARTYPE tsbar[MAXPLAYERS];
@@ -1124,7 +1112,7 @@ void resetpspritevars(uint8_t  g)
     }
 
     numplayersprites = 0;
-//    circ = 2048/ud.multimode;
+    circ = 2048/ud.multimode;
 
     which_palookup = 9;
     j = connecthead;
@@ -1137,11 +1125,11 @@ void resetpspritevars(uint8_t  g)
         if( numplayersprites == MAXPLAYERS)
             gameexit("\nToo many player sprites (max 16.)");
 
-//        if(numplayersprites == 0)
-//        {
-//            firstx = ps[0].posx;
-//            firsty = ps[0].posy;
-//        }
+        if(numplayersprites == 0)
+        {
+            firstx = ps[0].posx;
+            firsty = ps[0].posy;
+        }
 
         po[numplayersprites].ox = s->x;
         po[numplayersprites].oy = s->y;
@@ -1224,20 +1212,16 @@ void genspriteremaps(void)
     char  *lookfn = "lookup.dat";
     uint8_t  numl;
 
-    fp = TCkopen4load(lookfn,0);
+    fp = kopen4load(lookfn,0);
     if(fp != -1)
         kread(fp,(uint8_t  *)&numl,1);
-    else
-	{
-        gameexit("\nERROR: File 'LOOKUP.DAT' not found.");
-		return;
-	}
+    else gameexit("\nERROR: File 'LOOKUP.DAT' not found.");
 
     for(j=0;j < numl;j++)
     {
         kread(fp,(int8_t *)&look_pos,1);
         kread(fp,tempbuf,256);
-        makepalookup((int32_t)look_pos,(uint8_t*)tempbuf,0,0,0,1);
+        makepalookup((int32_t)look_pos,tempbuf,0,0,0,1);
     }
 
     kread(fp,&waterpal[0],768);
@@ -1257,29 +1241,11 @@ void waitforeverybody()
 {
     int32_t i;
 
-    if (numplayers < 2) 
-	{
-		//printf("numplayers < 2 (num: %d)\n", numplayers);
-		return;
-	}
-#ifdef _DEBUG_NETWORKING_
-	else
-	{
-		printf("numplayers == %d\n", numplayers);
-	}
-#endif
-
-	printf("waitforeverybody()\n");
-
+    if (numplayers < 2) return;
     packbuf[0] = 250;
     for(i=connecthead;i>=0;i=connectpoint2[i])
-    {
-
         if (i != myconnectindex)
-		{
-			sendpacket(i,packbuf,1);
-		}
-    }
+            sendpacket(i,packbuf,1);
 
     playerreadyflag[myconnectindex]++;
     do
@@ -1287,19 +1253,13 @@ void waitforeverybody()
         _idle();  /* let input queue run... */
         getpackets();
         for(i=connecthead;i>=0;i=connectpoint2[i])
-        {
-            if (playerreadyflag[i] < playerreadyflag[myconnectindex])
-			{
-				break;
-			}
-        }
+            if (playerreadyflag[i] < playerreadyflag[myconnectindex]) break;
     } while (i >= 0);
-
 }
 
 void dofrontscreens(void)
 {
-    int32_t i,j;
+    int32_t tincs,i,j;
 
     if(ud.recstat != 2)
     {
@@ -1384,14 +1344,10 @@ void resetmys(void)
 
 void enterlevel(uint8_t  g)
 {
-    short i;
+    short i,j;
     int32_t l;
     char  levname[256];
-	char  fulllevelfilename[512];
-    char text[512];
 
-	KB_ClearKeyDown(sc_Pause); // avoid entering in pause mode.
-	
     if( (g&MODE_DEMO) != MODE_DEMO ) ud.recstat = ud.m_recstat;
     ud.respawn_monsters = ud.m_respawn_monsters;
     ud.respawn_items    = ud.m_respawn_items;
@@ -1414,52 +1370,19 @@ void enterlevel(uint8_t  g)
     vscrn();
     ud.screen_size = i;
 
-if (!VOLUMEONE)
-{
-    
     if( boardfilename[0] != 0 && ud.m_level_number == 7 && ud.m_volume_number == 0 )
     {
-		sprintf(fulllevelfilename, "%s\\%s",  getGameDir(), boardfilename);
-		if(!SafeFileExists(fulllevelfilename))
-		{
-			sprintf(fulllevelfilename, "%s", boardfilename);
-		}
-
-        if ( loadboard( fulllevelfilename,&ps[0].posx, &ps[0].posy, &ps[0].posz, &ps[0].ang,&ps[0].cursectnum ) == -1 )
+        if ( loadboard( boardfilename,&ps[0].posx, &ps[0].posy, &ps[0].posz, &ps[0].ang,&ps[0].cursectnum ) == -1 )
         {
-            sprintf(text,"User Map %s not found!\n",fulllevelfilename);
-            gameexit(text);
+            sprintf(tempbuf,"Map %s not found!",boardfilename);
+            gameexit(tempbuf);
         }
     }
-    else
+    else if ( loadboard( level_file_names[ (ud.volume_number*11)+ud.level_number],&ps[0].posx, &ps[0].posy, &ps[0].posz, &ps[0].ang,&ps[0].cursectnum ) == -1)
     {
-		sprintf(fulllevelfilename, "%s\\%s",  getGameDir(), level_file_names[ (ud.volume_number*11)+ud.level_number]);
-		if(!SafeFileExists(fulllevelfilename))
-		{
-			sprintf(fulllevelfilename, "%s", level_file_names[ (ud.volume_number*11)+ud.level_number]);
-		}
-		printf("filename=%s\n",fulllevelfilename );
-		if ( loadboard(fulllevelfilename ,&ps[0].posx, &ps[0].posy, &ps[0].posz, &ps[0].ang,&ps[0].cursectnum ) == -1)
-        {
-			sprintf(text,"Internal Map %s not found! Not using the right grp file?\n",level_file_names[(ud.volume_number*11)+ud.level_number]);
-			gameexit(text);
-		}
+        sprintf(tempbuf,"Map %s not found!",level_file_names[(ud.volume_number*11)+ud.level_number]);
+        gameexit(tempbuf);
     }
-
-} else {
-
-    l = strlen(level_file_names[ (ud.volume_number*11)+ud.level_number]);
-    copybufbyte( level_file_names[ (ud.volume_number*11)+ud.level_number],&levname[0],l);
-    levname[l] = 0; 
-
-	printf("levname=%s\n",levname );
-
-    if ( (ud.volume_number > 1) || loadboard( levname,&ps[0].posx, &ps[0].posy, &ps[0].posz, &ps[0].ang,&ps[0].cursectnum ) == -1)
-    {
-        sprintf(text,"Internal Map %s not found in Shareware grp pack!\n",level_file_names[(ud.volume_number*11)+ud.level_number]);
-        gameexit(text);
-    }
-}
 
     clearbufbyte(gotpic,sizeof(gotpic),0L);
 
@@ -1467,19 +1390,6 @@ if (!VOLUMEONE)
 
     allignwarpelevators();
     resetpspritevars(g);
-
-#ifdef CHECK_XDUKE_REV
-	if((g&MODE_DEMO) != MODE_DEMO ) // don't check for demo
-		for(i=connecthead;i>=0;i=connectpoint2[i])
-		{
-			// all the players must have been validated to have the same rev as we do
-			if(!ud.rev[i][0] && !ps[i].fakeplayer)
-				Error(EXIT_SUCCESS, "Your opponent [%s] is using an unknown version of xDuke."
-									"You are using v%d.%d\n",
-				ud.user_name[i], CHOCOLATE_DUKE_REV_X, CHOCOLATE_DUKE_REV_DOT_Y);
-		}
-#endif
-
 
     cachedebug = 0;
     automapping = 0;
@@ -1508,24 +1418,6 @@ if (!VOLUMEONE)
 
 //if (VOLUMEONE)
 //    if(ud.level_number == 0 && ud.recstat != 2) FTA(40,&ps[myconnectindex]);
-
-#ifdef CHECK_XDUKE_REV
-	sprintf(fta_quotes[103],"Chocolate Duke3D v%d.%d", ud.rev[myconnectindex][2], ud.rev[myconnectindex][3]);
-	FTA(103,&ps[myconnectindex]);
-#endif
-
-	if(ud.auto_aim==1 && ud.recstat != 2)
-	{
-		sprintf(fta_quotes[103],"Autoaim set to Bullet only");
-		FTA(103,&ps[myconnectindex]);
-	}
-
-	if(nHostForceDisableAutoaim && ud.recstat != 2)
-	{
-		sprintf(fta_quotes[103],"Autoaim disabled by host");
-		FTA(103,&ps[myconnectindex]);
-	}
-	
 
     for(i=connecthead;i>=0;i=connectpoint2[i])
         switch(sector[sprite[ps[i].i].sectnum].floorpicnum)
@@ -1570,6 +1462,7 @@ if (!VOLUMEONE)
      vscrn();
      clearview(0L);
      drawbackground();
+     displayrooms(myconnectindex,65536);
 
      clearbufbyte(playerquitflag,MAXPLAYERS,0x01010101);
      ps[myconnectindex].over_shoulder_on = 0;
@@ -1577,20 +1470,6 @@ if (!VOLUMEONE)
      clearfrags();
 
      resettimevars();  // Here we go
-
-	 if(numplayers > 1) 
-	 {
-		buf[0] = 132;	// xDuke TAG ID
-        buf[1] = mapCRC & 0xFF;
-		buf[2] = (mapCRC>>8) & 0xFF;
-
-		for(i=connecthead;i>=0;i=connectpoint2[i])
-			if( i != myconnectindex )
-				sendpacket(i,(uint8_t*)buf,3);
-	 }
-
-	 ud.mapCRC[myconnectindex] = mapCRC;
-
 }
 
 /*

@@ -141,7 +141,6 @@ extern void xyzmirror(short i,short wn);
 //#line "premap.c" 20
 extern void vscrn(void );
 //#line "premap.c" 58
-int countfragbars(void);
 extern void pickrandomspot(short snum);
 //#line "premap.c" 80
 extern void resetplayerstats(short snum);
