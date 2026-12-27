@@ -109,6 +109,9 @@ void setgotpic(int32_t tilenume)
 
 
 
+// build/refs/recon-build/ENGINE.C:4091, under LIBVER_BUILDREV >= 19960427L; read at 4120, not here.
+u8 cachedebug = 0;
+
 void loadtile(short tilenume)
 {
     uint8_t  *ptr;
