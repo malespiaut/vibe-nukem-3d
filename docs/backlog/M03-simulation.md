@@ -8132,41 +8132,175 @@ of `MOVEEFFECTORS_Q_ON_ENTRY`, 0 as a stand-in, is the question M3-06 records fo
 
 - Kind: fix
 - Depends: M3-14
-- Traces: unchanged: the read sets a field the trace masks until M6-07, and the two readings differ only when `numenvsnds` is 256 or more
-- Acceptance: `python3 -B tools/check/converge.py --check`
+- Traces: unchanged: the two readings differ only when `numenvsnds` is 256 or more, and no play of the corpus counts a sound: its setup files have `FXDevice = 13`, with which `xyzsound` returns before it counts one
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && grep -F "if(NUMENVSNDS_LOW_BYTE == NumVoices)" Game/src/actors.c && sh tools/check/fetch_refs.sh && ! python3 -B tools/check/converge.py Game/src/actors.c | grep -F numenvsnds && python3 -B tools/check/converge.py --check && python3 -B tools/trace/status.py --check && ctest --test-dir build -L "retail|replay|own|unit|selfframes|exeframe" -j8 --no-tests=error --output-on-failure'`
 - Runs on: data
 
-A stub, filed by the coordinator on 2026-12-20 from the draft of M3-14. Not at standard: the
-command above is a stand-in, and no author starts before the text is measured.
+Goal: `movefx` compares the low byte of `numenvsnds` with `NumVoices`, as the three EXEs do, by code
+that says so. The source gets that byte from a declaration that differs from the definition; the
+tree declares the variable with its 32 bits and compares them all. Of the two hunks of
+`Game/src/actors.c` that the allowlist does not have, the one of the declaration becomes an allowed
+hunk; the other is M3-20's.
 
-**What is known.** `RECON: ACTORS.C:38` declares `extern char numenvsnds,actor_tog;` and
-`RECON: SOUNDS.C:15` defines `long backflag,numenvsnds;`. Watcom's `char` is unsigned: the one
-read of the name in `ACTORS.C`, `if(numenvsnds == NumVoices)` (`RECON: ACTORS.C:1425`, in
-`movefx`), takes one byte of a 32-bit variable, and `NumVoices` is an `int32` (`RECON:
-CONFIG.C:54`). The tree declares `extern int32_t numenvsnds;` (`G/actors.c:29` on `f6ade41`)
-and compares all 32 bits (`G/actors.c:1400`). `pan3dsound` sets the variable to 0 and counts
-it up once for each sound that plays from a `MUSICANDSFX` sprite with a lotag below 999
-(`RECON: SOUNDS.C:563`, `610-611`). The compare decides whether `movefx` stops another ambient
-sound before it starts one, and with that whether `T1` of the sprite becomes 1. The trace
-masks `T1`, `T2` and `T5` of `MUSICANDSFX` sprites until M6-07 makes the sound state equal to
-DOS: no trace of today shows this read.
+**What the source has.** `RECON: ACTORS.C:38` declares `extern char numenvsnds,actor_tog;` and
+`RECON: SOUNDS.C:15` defines `long backflag,numenvsnds;`. Watcom's `char` is unsigned. The one read
+of the name in `ACTORS.C` is `if(numenvsnds == NumVoices)` (`RECON: ACTORS.C:1425`, in `movefx`,
+which starts at 1346); `NumVoices` is an `int32` (`RECON: CONFIG.C:54`, `SOUNDS.H:15`). `pan3dsound`
+(`RECON: SOUNDS.C:558`) sets the variable to 0 (563) and adds 1 (611) for each playing sound whose
+owner is a `MUSICANDSFX` sprite with a lotag below 999. Which of the four bytes the declaration of
+`ACTORS.C` names is a matter of the compiled layout: the EXE decides (AGENTS.md section 3).
 
-**What is missing.** The instruction of the EXE that makes the compare, in 1.5, 1.4 and 1.3D
-(an address each, with its operand width: AGENTS.md section 3 lets the EXE decide what depends
-on the compiled layout); the largest value `numenvsnds` can take, from the bounds of
-`Sound[].num` and of the sound numbers, and the largest it takes in the corpus; whether a play
-of the project can make it 256.
+**Read in the three EXEs** by the coordinator on 2026-12-27 (`dis` of `tools/tracespike/ledis.py`).
+`NumVoices` is the variable whose address the call that reads the key `NumVoices` of the setup file
+gets (`RECON: CONFIG.C:664`; EXE 1.5 0x62315). In each EXE four instructions name that address, one
+of them in `movefx`, and three name the address of `numenvsnds`: the read of `movefx` and, in one
+other function, a store and an increment, which by the source are those of `pan3dsound`.
 
-**The change, as far as it can be said now.** The source's own text, `extern u8 numenvsnds`
-beside a definition of 32 bits, reads the low byte on a little-endian host by the luck of the
-layout, which AGENTS.md section 4 priority 4 forbids. The read becomes explicit code that takes
-the low byte, named and with the EXE address, and its hunk goes on the allowlist of `actors.c`
-as `bug`; the declaration stays `extern int32_t numenvsnds;` and the hunk of the declaration is
-then allowed as `type`. After M3-14 that hunk, `(file)` of `actors.c`, is one of the two the
-allowlist does not have; the other is M3-20's.
+| | EXE 1.5 | EXE 1.4 | EXE 1.3D |
+|---|---|---|---|
+| `numenvsnds` | 0x18c244 | 0x18a284 | 0x14f744 |
+| `NumVoices` | 0x18c2c4 | 0x18a300 | 0x14f7c0 |
+| `movefx`: `xor eax, eax` | 0x2a704 | 0x2a294 | 0x272e2 |
+| `mov ebx, dword ptr [NumVoices]` | 0x2a706 | 0x2a296 | 0x272e4 |
+| `mov al, byte ptr [numenvsnds]` | 0x2a70c | 0x2a29c | 0x272ea |
+| `cmp eax, ebx` | 0x2a711 | 0x2a2a1 | 0x272ef |
+| `jne` past the block | 0x2a713 | 0x2a2a3 | 0x272f1 |
+| the store: `mov dword ptr [numenvsnds], edx` | 0x60a84 | 0x605e4 | 0x55974 |
+| the increment: `inc dword ptr [numenvsnds]` | 0x60cd3 | 0x60833 | 0x55bab |
 
-Not here: `actor_tog` (M3-14 makes it `extern`); what `pan3dsound` counts when the port plays
-no sound, which is the sound state the simulation reads (M6-07).
+So the compare takes the byte at the address of the variable, its low byte, without a sign, against
+the 32 bits of `NumVoices`, and the writes are of 32 bits. The three versions have the same
+instructions: the change holds no branch on the version.
+
+**What the tree has**, at `a82762c` (the code of the `master` this text starts from), each line read
+there by the coordinator: `G/actors.c:29` is `extern int32_t numenvsnds;` and line 30
+`extern uint8_t  actor_tog;`; `G/actors.c:1399` is `if(numenvsnds == NumVoices)`, in `movefx`
+(1341); `G/sounds.c:43` is `int32_t backflag,numenvsnds;`, and `pan3dsound` (526) writes the
+variable at 531 and 579. `python3 -B tools/check/converge.py Game/src/actors.c` prints two hunks and
+`Game/src/actors.c: 2 not allowed, 17 allowed`: `(file)` 624d199720f56484, the source's one
+declaration against the tree's two, and `movesprite` 2e1dd8a84e1b0a51, which is M3-20's. The tree's
+compare gives what the EXE's gives while the count is below 256.
+
+**The change.** `Game/src/actors.c`, `tools/check/allowlist/actors.c.txt` and
+`tools/check/converge.json`. No other file.
+
+1. `G/actors.c:29` stays. After it come the three lines of the first table, word for word.
+2. `G/actors.c:1399` becomes `if(NUMENVSNDS_LOW_BYTE == NumVoices)`, with the white space before it
+   as it is. No other line of `movefx` changes.
+3. `tools/check/allowlist/actors.c.txt` gains the two lines of the second table after its last line,
+   word for word.
+4. `tools/check/converge.json`: the count of `Game/src/actors.c` falls from 2 to 1, as
+   `python3 -B tools/check/converge.py --count` writes it.
+
+| Line | `Game/src/actors.c`, after line 29 |
+|---|---|
+| 30 | `// movefx compares one byte of the 32-bit numenvsnds (EXE 1.5 0x2a70c, EXE 1.4 0x2a29c,` |
+| 31 | `// EXE 1.3D 0x272ea): the source declares it char here and long in sounds.c.` |
+| 32 | `#define NUMENVSNDS_LOW_BYTE ((uint8_t)numenvsnds)` |
+
+| Line | `tools/check/allowlist/actors.c.txt`, after line 16 |
+|---|---|
+| 17 | `8bdb3a2fed30596f bug EXE 1.5 0x2a70c: numenvsnds declared with the 32 bits of its definition, its byte read named NUMENVSNDS_LOW_BYTE` |
+| 18 | `65f1beed7ede1ad2 bug EXE 1.5 0x2a70c: movefx compares the low byte of numenvsnds` |
+
+After the change `converge.py Game/src/actors.c` prints the hunk of `movesprite` alone and
+`Game/src/actors.c: 1 not allowed, 19 allowed`: the hunk of the declaration is `(file)`
+8bdb3a2fed30596f, which holds the `#define` too, and the compare is `movefx` 65f1beed7ede1ad2. The
+file writes its types `uint8_t` and `int32_t`; the macro does the same.
+
+**The proof** (AGENTS.md section 5, a fix where no demo reaches the difference). The pull request
+shows, for each of the three EXEs, the disassembly of the five instructions of `movefx` and of the
+store and the increment, at the addresses of the table (21 lines, and no more of the EXE), beside
+`RECON: ACTORS.C:38`, `1425` and `SOUNDS.C:15`; the acceptance command with its output on the base
+(exit 1) and on the head (exit 0); `python3 -B tools/check/covered.py BASE HEAD` with its exit
+status (the compare runs in the corpus: step 2 is a covered line); and it says that no play of the
+corpus makes the two readings differ, so the traces prove only that nothing else changed.
+
+**Measured by the coordinator** on 2026-12-27, on two trials of its own, never pushed, each the
+three files as steps 1 to 4: `3ba7007` on `9d01e3a` and, after pull request 274 was merged,
+`1d2bb1f` on `a82762c`. That merge changes no file of this issue and adds three tests. The machine
+was loaded by other agents.
+
+- The command on `a82762c`, with `build` made: exit 1 in 1 s; the `grep -F` prints nothing.
+- The command on `1d2bb1f`: exit 0 in 195 s. It prints the line of the compare,
+  `converge.py: the counts of tools/check/converge.json hold` and `100% tests passed out of 194`. On
+  `3ba7007`: exit 0 in 235 s, 191 tests.
+- On `1d2bb1f`: `style.py --check a82762c` exit 0; `baseline.py --check a82762c` exit 0 with
+  `baseline: not worse than a82762c`, so the change adds no warning; `layers.py` exit 0 (118 files);
+  `licences.py` exit 0 (402 files). On `3ba7007`: `tools/frame/status.py --check` exit 0;
+  `tools/trace/status.py --improved 9d01e3a` exit 1 with
+  `status.py: no line better than in 9d01e3a`, as a change that moves no trace gives.
+- `python3 -B tools/check/covered.py 9d01e3a HEAD` on `3ba7007`: exit 0 in 304 s, every play
+  identical: the changed line that gcov calls executable, the compare at line 1402 of the trial,
+  runs. `covered.py --reached Game/src/actors.c:1402 Game/src/actors.c:1404` there prints
+  `Game/src/actors.c:1402: 818` for the compare and `Game/src/actors.c:1404: not executed` for the
+  first line of the block it guards: the compare is never true in the corpus. Not made again on
+  `1d2bb1f`.
+- Why the count is 0 there, read and not measured (`sounds.c` is no file of
+  `tools/check/simfiles.txt`, and `covered.py --reached` refuses it): `FXDevice = 13` stands at
+  `tools/oracle/duke3d.cfg:7`, `tests/demos/holster.cfg:8` and `tests/demos/name36.cfg:8`, the setup
+  files of every play (`config_path` of `tools/trace/mkdemo.py`); 13 is `NumSoundCards`
+  (`RECON: SNDCARDS.H:34`, the fourteenth name of an enum that starts at 0, line 20 being a
+  comment); `G/config.c:705-709` leaves that value as read; `xyzsound` returns at
+  `G/sounds.c:300-307` when `FXDevice == NumSoundCards`, before the one `Sound[num].num++` of the
+  file (430); so `pan3dsound` finds no playing sound to count.
+- The largest value the arrays allow is 1800: `Sound[num].num` stops at 4 (`RECON: SOUNDS.C:337`)
+  and `NUM_SOUNDS` is 450 (`RECON: DUKE3D.H:113`, the branch without `EDUKE`). The arrays do not
+  exclude 256. How many sounds a DOS machine with a sound card can play at once was not looked into:
+  the change makes the port's compare the EXE's at every value.
+
+**Tested by the acceptance command**, each with the single change that breaks it, tried by the
+coordinator on `3ba7007`:
+
+- The compare reads the macro. With the compare as the base has it, `if(numenvsnds == NumVoices)`,
+  the `grep -F` prints nothing and the command exits 1.
+- The macro reads one byte. With `(uint16_t)` for `(uint8_t)` the hunk `(file)` has another hash and
+  is not allowed: the `grep -F numenvsnds` behind `converge.py` prints its three lines,
+  `- extern u8 numenvsnds , actor_tog ;`, `+ extern i32 numenvsnds ;` and
+  `+ # define NUMENVSNDS_LOW_BYTE ((uint16_t)numenvsnds)`, and the command exits 1.
+- The hunk of the declaration is allowed. With line 17 of the allowlist taken away, the same part
+  prints the three lines, the third with `(uint8_t)`, and the command exits 1.
+- The hunk of the compare is allowed. With line 18 of the allowlist taken away, the same part prints
+  `- if ( numenvsnds == NumVoices ) {`, and the command exits 1.
+- The count. With `tools/check/converge.json` left at 2, `converge.py --check` prints
+  `Game/src/actors.c: 1 not allowed, committed 2`, and the command exits 1.
+- That nothing else changed: the tests of the six labels, which play each line of the corpus that
+  the port plays.
+
+Each of the five was tried on the three parts of the command that stand before the tests, without
+the build and `fetch_refs.sh`; the control before the first and after the last exits 0 with the line
+of the compare and `converge.py: the counts of tools/check/converge.json hold`.
+
+**Not tested by it.** What the compare decides. With the macro made
+`((uint8_t)(numenvsnds + NumVoices))`, which is true at each of the compares of the corpus, the 191
+tests of the six labels pass (tried by the coordinator on `3ba7007`, exit 0 in 206 s): the block
+then jumps past `T1 = 1;` (`G/actors.c:1414`), and the trace masks `T1` of `MUSICANDSFX` sprites.
+The command holds the text of the macro and of the compare, by the hash of their hunks and by the
+`grep -F`; the disassembly in the pull request is what proves them. The words of the two comment
+lines: `converge.py` leaves comments out. That the macro yields the low byte for a count of 256 or
+more: no test calls `movefx` with such a count, and a test of the cast alone would test the
+compiler. 1.4 and 1.3D: the port plays neither yet, and the code has no branch for them.
+
+**Not here.** `NumVoices = 32;` at `G/config.c:730`, the tree's own line after the read of the key:
+the setup file is M6-05. What `pan3dsound` counts and what `FX_VoiceAvailable` answers when no sound
+plays: the sound state the simulation reads is M6-07, and the trace masks `T1`, `T2` and `T5` of
+`MUSICANDSFX` sprites until then. `actor_tog`, which M3-14 made `extern`. The hunk of `movesprite`:
+M3-20.
+
+**Decided by the coordinator.**
+
+- Both hunks get the reason `bug`, not `type` for the declaration as the stub of 2026-12-20 said:
+  the tree's declaration is not the source's type spelled with a fixed width, it is the width of the
+  definition, chosen so that the read of one byte is code and not the layout's (AGENTS.md section 4,
+  priority 4).
+- The read has a name, a macro beside the declaration, as `MOVESTANDABLES_L_ON_ENTRY`
+  (`G/actors.c:1544`) names the value of an unset local: priority 4 asks for named code that cites
+  the EXE address.
+- No unit test and no demo of the project: none can make the count 256 while the plays have no
+  sound, and with sound the count is not the EXE's before M6-07.
+
+**Started on the `master` that first holds this paragraph**, 2026-12-27; its files outside `docs/`
+are those of `a82762c`.
 
 ## M3-30 Converge global.c as far as the rules go
 
@@ -9440,6 +9574,31 @@ each.
   the author's runs: the label run has 194 tests, `Game/src/game.c` has 346 warnings before and 344
   after, there are 122 long functions, and the seven lines `covered.py` lists are `Game/src/game.c`
   7862, 7945, 7950, 7951, 7956, 7962 and 7963.
+
+**Seen by its second review** (pull request 274 on the head `59dd8ee`, accepted and merged as
+`a82762c`), 2026-12-27: nothing against the change. The command by the coordinator on `master` at
+`a82762c`: exit 0 in 202 seconds, `converge.py: the counts of tools/check/converge.json hold`,
+`own/name36 equal`, `100% tests passed out of 3` and `100% tests passed out of 194`, the tree clean
+and `TMPDIR` empty after it.
+
+- The eleven breaks, each on `59dd8ee` through the whole command and then the parts alone: none
+  survives, each with the line this text gives; the one of step 13 again by hand from a clean tree.
+  The port of that head leaves the `PlayerName` line as it was given for 0, 31, 32, 36 and 80
+  letters with GCC, and for 32, 36 and 80 with Clang; on `b792a5c` 36 and 80 came back cut to 32.
+- `name_spill.py` with stand-ins for the port: a port that exits 3, one that leaves no demo, a demo
+  of 3 bytes and one of 130, a setup file with lines that end CR LF, another `PlayerName` line, and
+  a wrong byte with another line: each gives the line and the exit status its docstring states, the
+  comparison of `ud.user_name` first.
+- Each of the 141 lines of disassembly of the pull request is what the 1.5 EXE holds at its address,
+  and its lists of the instructions that name 0x15e328 (6), 0x15e358 (2), 0x13f0d8 (12) and 0x13f0e8
+  (20) are complete.
+- No file the build compiles raises `numplayers` above 1 (`Engine/src/dummy_multi.c:16`;
+  `Engine/src/multi.c` is not in the list of `CMakeLists.txt:47`): the lines under `numplayers > 1`
+  of `getnames` are reached by no build, and M10 owns them.
+- Left as they are: the allowlist line of step 10 is over 100 columns, in a file whose older lines
+  are too; the line of the text at 0xa34c4 is what `ledis.py` prints for an instruction with the
+  prefix F2. A name given with the switch `NAME` is not written to the setup file, as in the source
+  ("Decided").
 
 **Not here**: a config value of 81 characters or more and a value without quotes, which the EXE
 stops on (EXE 1.5 0xa34a1, 0xa347a) and the tree reads otherwise: M6-05's (the `SCRIPT_PutString`

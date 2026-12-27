@@ -688,5 +688,14 @@ Notes: <observations that are not on the list>
   says that it was not. A brief that says what `origin/master` gained since the branch was made is
   held against `git merge-base`: a commit the base already holds is not such a gain. (Pull request
   275.)
+- A resumed round whose branch gained the commits of an answer first and a merge of `origin/master`
+  after them: the answer is the diff from the old head to the last commit before the merge, and the
+  merge is checked as for pull request 200 with that commit as the old head. Where the merge changed
+  the file of a break or a file that judges it, the breaks are made again, all of them: deciding one
+  by one which stands costs more than making them. An item of the first list that quotes a count of
+  the commit the issue names is held against the issue's own words for it ("the line of the base"),
+  since a merge of `master` moves the count. The tests of `build-mingw` can leave a Wine server on
+  its prefix: the first `wineserver -k` then exits 0 and a second exits 1. (Pull request 274, second
+  round.)
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.
