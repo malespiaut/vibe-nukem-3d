@@ -27,6 +27,9 @@ Prepared for public release: 03/21/2003 - Charlie Wiederhold, 3D Realms
 #include "duke3d.h"
 
 extern int32_t numenvsnds;
+// movefx compares one byte of the 32-bit numenvsnds (EXE 1.5 0x2a70c, EXE 1.4 0x2a29c,
+// EXE 1.3D 0x272ea): the source declares it char here and long in sounds.c.
+#define NUMENVSNDS_LOW_BYTE ((uint8_t)numenvsnds)
 extern uint8_t  actor_tog;
 
 void updateinterpolations()  //Stick at beginning of domovethings
@@ -1396,7 +1399,7 @@ void movefx(void)
                         x = dist(&sprite[ps[screenpeek].i],s);
                         if( x < ht && T1 == 0 && FX_VoiceAvailable(soundpr[s->lotag]-1) )
                         {
-                            if(numenvsnds == NumVoices)
+                            if(NUMENVSNDS_LOW_BYTE == NumVoices)
                             {
                                 j = headspritestat[11];
                                 while(j >= 0)
