@@ -361,15 +361,11 @@ foreach(LINE IN LISTS CORPUS)
                  WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
         set_tests_properties(exeframe_${NAME} PROPERTIES LABELS exeframe)
     endif()
-    # The port's frames against its own, tests/selfframes/NAME.txt. Not in a cross build: the file
-    # holds what a host build draws, and the rand() of another C library gives other numbers
-    # (M5-02).
-    if(NOT CMAKE_CROSSCOMPILING)
-        add_test(NAME frames_${NAME}
-                 COMMAND python3 tools/frame/selfframes.py ${NAME} --exe ${DUKE3D_EXE}
-                 WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-        set_tests_properties(frames_${NAME} PROPERTIES LABELS selfframes)
-    endif()
+    # The port's frames against its own, tests/selfframes/NAME.txt.
+    add_test(NAME frames_${NAME}
+             COMMAND python3 tools/frame/selfframes.py ${NAME} --exe ${DUKE3D_EXE}
+             WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+    set_tests_properties(frames_${NAME} PROPERTIES LABELS selfframes)
 endforeach()
 
 # The tables of the CON compiler of the duke3d of this build directory against
