@@ -6314,33 +6314,242 @@ exit 0 in 185 seconds, `Game/src/game.c: 42 not allowed, 20 allowed`, the counts
 
 ## M3-20 Engine simulation functions against the 1996-11-12 engine
 
-- Kind: fix
-- Depends: M1-16, M2-02, M3-02, M3-19
-- Traces: may change: only where a line the tree had altered runs; each is listed with its reference line
-- Acceptance: `sh -c 'python3 tools/check/converge.py Engine/src/engine.c --zero && ctest --test-dir build -L "retail|replay|own" --output-on-failure'`
+- Kind: non-simulation
+- Depends: M1-16, M1-17, M3-18, M3-19, M3-34
+- Traces: unchanged: the change touches five files under `tools/check/`, which the build does not compile, and no line of `Engine/`, `Game/` or `Platform/`
+- Acceptance: `sh -c 'sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py Engine/src/engine.c >/dev/null && ! python3 -B tools/check/converge.py Engine/src/engine.c | grep -E "62f045d76d5e5625|127082efff8e917e|f4aa9128e5cddc2b|98ba82330b30a806|8fa57bdefa1e18c1|283bbc2d1d33542e|9cea86b267326868|74095003c371c9d6|e76e60e6e7c4011a|a67e2f18419e7666|e147c3703f89866d|4315d04fbbd13c12|6103356c40ac403a|260761dfe3202411|60a798cf8a1e9e42|f53c87e8f4f01f7b|74c52e3f1bac6ee0|3aaabe760aba5c1c|caae4531c1efadb5|9b734e3ed7415f21|d5f16032078e0211|4e9ff933721b6ecf|ad8e8818fa161041|9c1ad4f3b4a76357" && python3 -B tools/check/converge.py --check'`
 - Runs on: data
 
-The engine reconstruction is `build/refs/recon-build` (M1-17); the 1.5 EXE
-links its build of 1996-11-12. Converge the functions the simulation calls (`clipmove`, `getzrange`,
-`hitscan`, `updatesector`, `krand`, `movesprite`'s callees, `setsprite`, `insertsprite`, `cansee` and
-the rest; list them in `tools/check/engine-sim.txt`, and add the row `Engine/src/engine.c
-build/refs/recon-build/ENGINE.C tools/check/engine-sim.txt` to `tools/check/converge.txt`). Evidence
-1a found them token-identical to Ken's text apart from types, so few hunks are expected.
+Goal: `Engine/src/engine.c` becomes a row of `tools/check/converge.txt`, compared with
+`build/refs/recon-build/ENGINE.C` (the engine the 1.5 EXE links, `LIBVER_BUILDREV` 19961112, which
+`converge.py` predefines: M1-16) on the 38 units of a new `tools/check/engine-sim.txt`: the engine
+functions the compared game units call, closed over the calls inside the engine, and two start-up
+functions whose tables the simulation reads. Of the 91 hunks of those units, 24 go on a new
+allowlist and 67 stay not allowed, the count `tools/check/converge.json` then holds. No line of
+code changes. M3-38 to M3-41 take the 67 to 0, each a pull request of its own ("Not here").
 
-Found while M3-08 was drafted, not looked into: `Engine/src/build.h` has `MAXTILES` 9216 and
-`RECON: BUILD.H:10` has 6144. Which arrays of that size the simulation reads, and what the EXE
-holds behind its 6144 entries, is for this issue to list.
+This issue is for the author who has read AGENTS.md and this text and nothing else. A drafting agent
+measured on `131c786` on 2026-12-27 and wrote the change as a commit of its own (`25b3909`, never
+pushed); the coordinator made it again from this text ("Measured by the coordinator"). `E/` is
+`Engine/src/`, `G/` is `Game/src/`, `REF` is `build/refs/recon-build/ENGINE.C` after
+`sh tools/check/fetch_refs.sh`. Line numbers are those of `131c786`, whose files outside `docs/` are
+those of `45031b1`; `E/engine.c` is the same file on `63a74b3`. M5-10, once merged, takes one line
+out of `E/engine.c` before 2778 and eight more before 2815: every line number of `E/engine.c` beyond
+2814 in this text is then 9 less.
 
-Known since M3-17 was brought to standard: `G/gamedef.c` reads `tiles[].dim.height` where
-`RECON: GAMEDEF.C:9634` has `tilesizy[]` (hunk `parse` 9a24f4140af107d7, left not allowed by
-M3-17). The engine's names are this issue's to settle, with the hunks they leave in the
-game files.
+**What the tree has**, at `131c786`, by the drafting agent:
 
-Known since the review of M3-18 (pull request 259, 2026-12-27), not looked into: after M3-18 nothing
-reads the engine's `mapCRC` (`E/engine.c:276`, set at 3305-3307 of `loadboard` on `025043a`;
-`E/build.h:139`). `build/refs/recon-build/ENGINE.C` and `BUILD.H` do not hold the name (`grep -c`: 0
-in each). The 24 hunks of `G/premap.c` that M3-18 leaves not allowed are this issue's too, and with
-them the clause the allowlist line of `_idle()` lacks ("when a window is open").
+- `tools/check/converge.txt` has seven rows, none for a file of `Engine/`:
+  `python3 -B tools/check/converge.py Engine/src/engine.c` prints
+  `converge.py: Engine/src/engine.c is not a row of tools/check/converge.txt` and exits 2.
+- With the row and no list: `Engine/src/engine.c: 628 not allowed, 0 allowed`, in 135 units.
+- With the row and the list of step 2: `Engine/src/engine.c: 91 not allowed, 0 allowed`.
+- Each of the 24 functions of the table defines itself `int NAME(` (the tree's line in the last
+  column), and `REF` defines it with no return type, which is `int` in the C of the EXE's compiler.
+  Each such hunk is the one line, `i32 NAME ( ... ) {` against `NAME ( ... ) {`, with the same
+  parameters.
+- `tools/check/allowlist/premap.c.txt:3`, the line of `_idle()`, says it "handles the events of the
+  host"; `E/display.c:926-927` does so only under `if (plat_video_pixels() != NULL)`, that is when
+  a window is open (M3-18's review asked the next issue that changes the file for the clause).
+
+**How the list was made**, by the drafting agent. The calls: every name of a unit of `E/engine.c`
+followed by `(` in the canonical tokens of the units the game rows compare (the whole file where a
+row has no list), then of the engine units so reached. Ten of them were left out by reading as
+drawing or screen (`clearview`, `drawmasks`, `drawrooms`, `flushperms`, `makepalookup`,
+`nextpage`, `rotatesprite`, `setgamemode`, `setview`, `setviewback`). `loadtables` and
+`initksqrt` are in for the tables they fill (`sintable` and `radarang`, `sqrtable` and
+`shlookup`), which `getangle`, `rotatepoint`, `ksqrt` and the slope functions read. Then a
+coverage build (`covered.py --reached Engine/src/engine.c:7718`, 129 plays identical, and gcov's
+function counts): each of the 38 ran at least 129 times. A play draws, so the counts do not tell
+drawing from simulation; the list rests on the calls. Left off:
+
+- `nsqrtasm` (`E/engine.c:280-296`): C in the tree, a `#pragma aux` in `REF:459-472`, which the
+  tool counts in the `(file)` unit. Listed, it is one hunk of 13 lines against none
+  (00f566ff9edfaf66). An assembly routine written in C is judged against its instructions, not a
+  text.
+- `(file)`: 20 hunks of declarations, most of them drawing state; M3-19 left the `(file)` of
+  `game.c` off too.
+- `alignceilslope`: no game unit calls it, and it ran 0 times.
+- Every other unit: drawing, the 2D map, the editor, video, mouse, and the other port's own
+  (`_swap16`, `_swap32`, `write8`, `write16`, `write32`, called by `saveboard`).
+
+**The change**, in this order:
+
+1. `tools/check/converge.txt`: the row
+   `Engine/src/engine.c build/refs/recon-build/ENGINE.C tools/check/engine-sim.txt`, as the last
+   row.
+2. `tools/check/engine-sim.txt`, new, a data file with no SPDX line and no comment: 38 names, one
+   per line, in the order `LC_ALL=C sort` gives, as `tools/check/game-sim.txt` is: `alignflorslope`,
+   `cansee`, `changespritesect`, `changespritestat`, `clipinsidebox`, `clipinsideboxline`,
+   `clipmove`, `deletesprite`, `deletespritesect`, `deletespritestat`, `dragpoint`, `getangle`,
+   `getceilzofslope`, `getflorzofslope`, `getzrange`, `getzsofslope`, `hitscan`, `initksqrt`,
+   `initspritelists`, `insertsprite`, `insertspritesect`, `insertspritestat`, `inside`, `keepaway`,
+   `krand`, `ksqrt`, `lastwall`, `lintersect`, `loadboard`, `loadtables`, `neartag`,
+   `nextsectorneighborz`, `pushmove`, `raytrace`, `rintersect`, `rotatepoint`, `setsprite`,
+   `updatesector`.
+3. `tools/check/allowlist/engine.c.txt`, new: the 24 lines of the table below, in its order, each
+   the hash `converge.py` prints for the hunk, the reason and the citation with its words. The
+   words are those of the merged lines of `game.c`, `player.c` and `premap.c`
+   (53f2638bf8a9aced, 989f62900a28fdc9, 4a8b530dbd1a92d9); the citation is the definition line
+   of `REF` by its path, as the comment of `E/tiles.c:112` cites the engine (M3-32).
+4. `tools/check/allowlist/premap.c.txt:3`: "which handles the events of the host and waits 1 ms"
+   becomes "which handles the events of the host when a window is open and waits 1 ms". The hash
+   and the rest of the line stay.
+5. `tools/check/converge.json`: `"Engine/src/engine.c": 67`, written by `converge.py --count`; no
+   other count moves.
+
+| Unit | Line of the file | `E/engine.c` |
+|---|---|---|
+| cansee | `62f045d76d5e5625 type build/refs/recon-build/ENGINE.C:6720: the return type the source leaves to implicit int` | 6079 |
+| changespritesect | `127082efff8e917e type build/refs/recon-build/ENGINE.C:6636: the return type the source leaves to implicit int` | 5990 |
+| changespritestat | `f4aa9128e5cddc2b type build/refs/recon-build/ENGINE.C:6646: the return type the source leaves to implicit int` | 6001 |
+| clipinsidebox | `98ba82330b30a806 type build/refs/recon-build/ENGINE.C:4344: the return type the source leaves to implicit int` | 4371 |
+| clipmove | `8fa57bdefa1e18c1 type build/refs/recon-build/ENGINE.C:7293: the return type the source leaves to implicit int` | 6851 |
+| deletesprite | `283bbc2d1d33542e type build/refs/recon-build/ENGINE.C:6590: the return type the source leaves to implicit int` | 5941 |
+| deletespritesect | `9cea86b267326868 type build/refs/recon-build/ENGINE.C:6596: the return type the source leaves to implicit int` | 5948 |
+| deletespritestat | `74095003c371c9d6 type build/refs/recon-build/ENGINE.C:6616: the return type the source leaves to implicit int` | 5969 |
+| getangle | `e76e60e6e7c4011a type build/refs/recon-build/ENGINE.C:4626: the return type the source leaves to implicit int` | 4591 |
+| getceilzofslope | `a67e2f18419e7666 type build/refs/recon-build/ENGINE.C:11070: the return type the source leaves to implicit int` | 9150 |
+| getflorzofslope | `e147c3703f89866d type build/refs/recon-build/ENGINE.C:11097: the return type the source leaves to implicit int` | 9166 |
+| hitscan | `4315d04fbbd13c12 type build/refs/recon-build/ENGINE.C:6771: the return type the source leaves to implicit int` | 6222 |
+| insertsprite | `6103356c40ac403a type build/refs/recon-build/ENGINE.C:6536: the return type the source leaves to implicit int` | 5884 |
+| insertspritesect | `260761dfe3202411 type build/refs/recon-build/ENGINE.C:6542: the return type the source leaves to implicit int` | 5891 |
+| insertspritestat | `60a798cf8a1e9e42 type build/refs/recon-build/ENGINE.C:6566: the return type the source leaves to implicit int` | 5916 |
+| inside | `f53c87e8f4f01f7b type build/refs/recon-build/ENGINE.C:4578: the return type the source leaves to implicit int` | 4538 |
+| krand | `74c52e3f1bac6ee0 type build/refs/recon-build/ENGINE.C:8572: the return type the source leaves to implicit int` | 7716 |
+| ksqrt | `3aaabe760aba5c1c type build/refs/recon-build/ENGINE.C:4638: the return type the source leaves to implicit int` | 4610 |
+| lastwall | `caae4531c1efadb5 type build/refs/recon-build/ENGINE.C:7263: the return type the source leaves to implicit int` | 6751 |
+| lintersect | `9b734e3ed7415f21 type build/refs/recon-build/ENGINE.C:7166: the return type the source leaves to implicit int` | 6148 |
+| neartag | `d5f16032078e0211 type build/refs/recon-build/ENGINE.C:7048: the return type the source leaves to implicit int` | 6571 |
+| nextsectorneighborz | `4e9ff933721b6ecf type build/refs/recon-build/ENGINE.C:6656: the return type the source leaves to implicit int` | 6012 |
+| pushmove | `ad8e8818fa161041 type build/refs/recon-build/ENGINE.C:7668: the return type the source leaves to implicit int` | 7226 |
+| rintersect | `9c1ad4f3b4a76357 type build/refs/recon-build/ENGINE.C:7194: the return type the source leaves to implicit int` | 6186 |
+
+Each definition line of `REF` in the table was found by `grep -nE "^NAME *\("`, once per name, and
+none lies in a branch of `#if` that the 1.5 build does not take (the drafting agent; the tool
+compares the taken branch only, and each hunk is the tool's).
+
+**The proof** (AGENTS.md section 5, non-simulation code): traces unchanged, since nothing compiled
+changes, and the test of its own is the acceptance command: `converge.py` compares the two texts and
+`--check` holds the count. `python3 -B tools/trace/status.py --check` exits 0 on the change. The
+pull request shows, with output and exit status: the acceptance command on its base (it fails) and
+on its head; `git diff --stat BASE`, which names the five files and no other; the last line of
+`python3 -B tools/check/converge.py Engine/src/engine.c`;
+`python3 -B tools/check/converge.py --self-test`; and the build and the six labels of `ctest` once
+on the head, to show that the tree plays as before. The other build directories are not asked: no
+file they compile changes (SKEPTIC.md, "Limits").
+
+**Measured by the drafting agent**, 2026-12-27, `LC_ALL=C`, `nice -n 19`, GCC of the machine, other
+agents building and playing, on `131c786` and on `25b3909` (the change, one commit on it):
+
+- The command without its `grep` (the draft's) exits 2 in 0 s on `131c786` with
+  `converge.py: Engine/src/engine.c is not a row of tools/check/converge.txt`, and 0 in 1 s on
+  `25b3909` with `converge.py: the counts of tools/check/converge.json hold`.
+  `python3 -B tools/check/converge.py Engine/src/engine.c` prints, as its last line,
+  `Engine/src/engine.c: 67 not allowed, 24 allowed`.
+- On `25b3909`: `cmake -B build -S .` exit 0 in 21 s; `cmake --build build -j8` exit 0 in 6 s;
+  `ctest --test-dir build -L "retail|replay|own|unit|selfframes|exeframe" -j8 --no-tests=error`
+  exit 0 in 200 s in a first run (its count line not kept); a second run, at a load average of
+  25 to 30, exit 8 in 213 s, `99% tests passed, 1 tests failed out of 194`, the one `regen_test`
+  at its case `frames`, which runs stand-ins in a tree of its own and not the port
+  (`tools/oracle/regen_test.sh:65-71`) and failed alike on the spike of M3-40 and alone here;
+  SKEPTIC.md "Limits" names that test as one the load can fail (the number of tests is the
+  tree's, and other merges move it);
+  `converge.py --check` and `--self-test`,
+  `tools/trace/status.py --check`, `tools/frame/status.py --check` exit 0;
+  `tools/check/layers.py` `layers: no finding in 118 files`; `tools/check/licences.py`
+  `licences: no finding in 404 files`; `style.py --check 131c786`
+  `style: not worse than 131c786e28bab7c574d8eb35157036f6055421d0`; `baseline.py --check 131c786`
+  `baseline: not worse than 131c786`; `tools/backlog/check.py`
+  `12 milestones, 181 issues, 0 errors`; each exit 0.
+
+**Tested by the acceptance command**, each break alone on `030e406` (the coordinator's trial,
+below), with the exit status of the command and the line it then printed; a control passed before
+the first and after the last:
+
+- The row: taken out of `converge.txt`: exit 2,
+  `converge.py: Engine/src/engine.c is not a row of tools/check/converge.txt`.
+- Each of the 24 hunks is allowed: the first allowlist line taken out: exit 1,
+  `Engine/src/engine.c cansee 62f045d76d5e5625`, the line the `grep` finds; the same line and status
+  with 68 committed for 67 beside it. No allowlist line and 91 committed: exit 1 and 24 lines, one
+  `Engine/src/engine.c UNIT HASH` for each line of the table.
+- The reason is one of the five: `type` of the first line made `style`: exit 2, `converge.py:`, the
+  whole path of `tools/check/allowlist/engine.c.txt`, then
+  `:1: expected: hash, one of type, pointer, bug, platform, version, citation`.
+- The list is read: `engine-sim.txt` deleted: exit 2,
+  `converge.py: tools/check/engine-sim.txt is missing`; `clipmove` taken off it: exit 1,
+  `Engine/src/engine.c: 58 not allowed, committed 67`.
+- The committed count: 68 for 67 in `converge.json`: exit 1,
+  `Engine/src/engine.c: 67 not allowed, committed 68`; the engine's count taken out: exit 1,
+  `Engine/src/engine.c: 67 not allowed, committed none`.
+- The units are compared: `krand` made `(randomseed*27584621)+3` (`E/engine.c:7718`): exit 1,
+  `Engine/src/engine.c: 68 not allowed, committed 67`; the two tests of `cansee` made the source's
+  text (`E/engine.c:6113`, `6116`): exit 1, `Engine/src/engine.c: 65 not allowed, committed 67`.
+
+**Not tested by it.** A name taken off the list whose unit has no hunk that is not allowed (`krand`:
+exit 0, the count stays 67): the list is read in the diff against step 2. The words of step 4 (the
+line as the base has it: exit 0): the hash is the same with and without them. The order of the list
+and of the allowlist's lines, and the words of the 24 lines after the reason. No test of the tree
+tells this change from its base: nothing the build compiles changes.
+
+**Measured by the coordinator**, 2026-12-27, `LC_ALL=C`, on `63a74b3` and local commits that are
+never pushed.
+
+- On the drafting agent's `25b3909`: `converge.py Engine/src/engine.c` ends
+  `Engine/src/engine.c: 67 not allowed, 24 allowed`; with the row and no list it ends
+  `Engine/src/engine.c: 604 not allowed, 24 allowed`, the 628 of the agent, 20 of them in the
+  `(file)` unit.
+- The table: its 24 lines are the lines of the agent's `allowlist/engine.c.txt`, in its order; each
+  definition line it cites is the only line of `REF` that starts with the name and `(`; each line of
+  the last column starts `int NAME(` in `E/engine.c` (`int clipmove (`, with a space, for one).
+- `030e406`: the change made on `63a74b3` by a script from this text alone (the row, the list of
+  step 2, the 24 lines of the table, the words of step 4, then `converge.py --count`). Against
+  `25b3909` it differs in the place of `inside` in the list, in what M3-29 merged since
+  (`G/actors.c`, two lines of its allowlist, the count of `actors.c`) and in nothing else;
+  `git diff --stat 63a74b3` names the five files, 66 insertions and 1 deletion.
+- The acceptance command exits 2 on `63a74b3`,
+  `converge.py: Engine/src/engine.c is not a row of tools/check/converge.txt`, and 0 in 1 s on
+  `030e406`, `converge.py: the counts of tools/check/converge.json hold`.
+- Not run by the coordinator on the trial: the build and the tests (no compiled file changes; the
+  drafting agent's runs are above).
+
+**Decided by the coordinator**, on the drafting agent's proposals:
+
+- Kind non-simulation: no line the build compiles changes, so no trace and no frame can.
+- The acceptance command names no count: M3-38 to M3-41 move the count of `engine.c`, and
+  M3-40 those of four game files, and the command passes after each when it commits its count.
+- `nsqrtasm` and `(file)` are off the list and the two start-up functions on it, as "How the list
+  was made" says: map loading and the tables the tic reads are simulation code (AGENTS.md section
+  5).
+- The command names the 24 hashes and no count: a hunk of the 24 that the allowlist lacks is printed
+  with its hash, whatever `converge.json` holds, and a later issue that takes such a hunk away or
+  leaves it allowed keeps the command passing.
+- The engine's source is cited by its path, `build/refs/recon-build/ENGINE.C:N`: AGENTS.md section 3
+  gives `RECON:` to the game's reconstruction, and the backlog has cited the engine's by path since
+  M3-02.
+- The engine's names (`tiles[]`) get no reason of their own: M3-40 gives the engine its arrays back
+  under the source's names, which is what section 5 asks first; the freeze of section 10 keeps a
+  name from moving away from the source.
+
+**Not here**, each class of the 67 with the issue that takes it (stubs at the end of this file):
+
+- The return type `void` or `static` where the source leaves implicit int (10), the locals and the
+  dead statement the tree dropped or initialised (6), and three definition lines that hold both
+  (`raytrace`, `setsprite`): M3-38, 18 hunks. `loadboard`'s line (4c8100bcaf3991c8) is M3-41's.
+- `inside` and `updatesector`, braces and renamed names (10), and the two tests of `cansee` the
+  tree took from the 1997 engine (00545b99a937196c twice): M3-39, 12 hunks.
+- The engine's names: `tiles[]` for `tilesizx`, `tilesizy`, `picanm`, `waloff`, `walock`, 31 hunks
+  here and 33 in `G/actors.c`, `gamedef.c`, `player.c` and `premap.c`: M3-40.
+- `loadboard` and `loadtables`: the reads one field at a time, `TCkopen4load`, the byte 255 of a
+  map's name, the engine's `mapCRC`: M3-41, 6 hunks.
+- `moustat` (`G/global.c`, 4ef2b2c70a3e461a, left by M3-30): M3-42. `MAXTILES`: M3-45.
+- The functions of the list's kind in other files (`E/tiles.c`: `loadpics`, `loadtile`;
+  `E/filesystem.c`: `kopen4load`, `kread` and the rest): M3-43 and M3-44. `nsqrtasm`: M3-46.
+- The `(file)` unit of `E/engine.c` and every unit off the list, 537 hunks: M5-23.
+
+Started on the `master` that first holds this paragraph, 2026-12-27; its files outside `docs/` are
+those of `63a74b3`.
+
 
 ## M3-21 Traces under unsigned char and under Wine
 
@@ -10405,3 +10614,267 @@ configuration do not change.
 
 **Not here**: the change of the port (M3-33). A name from the command line, which no line
 passes. 1.4 and 1.3D: their layouts were not read.
+
+
+## M3-38 The engine's functions declared as the 1996 source declares them
+
+- Kind: fix
+- Depends: M3-20
+- Traces: unchanged: the lines that change are definition lines and declarations of locals, and one statement whose only reader is in a comment of the source
+- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
+- Runs on: data
+
+Known, by the drafting agent of M3-20 on `131c786` with the row and list of M3-20 (`25b3909`):
+18 hunks of `E/engine.c`, `E/` being `Engine/src/` and `REF` `build/refs/recon-build/ENGINE.C`.
+
+| Unit | Hash | `E/engine.c` | The tree has | `REF` |
+|---|---|---|---|---|
+| alignflorslope | ce1a71e600e152f5 | 9245 | `void` | 11180 |
+| clipinsideboxline | f6ff735a45d7b844 | 4406 | `static int` | 4370 |
+| dragpoint | d6e7a435680b3dd8 | 6708 | `void` | 7221 |
+| getzrange | f72bd8cef4e92d77 | 7723 | `void` | 8578 |
+| getzsofslope | ad5210e239d301a9 | 9197 | `void` | 11124 |
+| initksqrt | 630ec1d276b79cdc | 3463 | `static void ... (void)` | 4652 |
+| initspritelists | 6c4b9071f156f6a9 | 5852 | `void ... (void)` | 6506 |
+| keepaway | 8215a6df8654f6f8 | 6777 | `static void` | 7618 |
+| loadtables | bb588b07ed06d098 | 3482 | `static void ... (void)` | 3103 |
+| rotatepoint | 2a4f1b2b4008275b | 7388 | `void` | 7836 |
+| raytrace | 1f3f09f41c0c442b | 6799 | `static int`, no local `t` | 7635 |
+| setsprite | e34a553e1e238e85 | 5833 | no locals `bad`, `j` | 6461 |
+| getzrange | 8fbccd0efa323856 | in 7723- | no local `bad` | 8578- |
+| hitscan | ee384b8e2198f764 | 6230 | `y1=0, z1=0`, no `z2` | 6777 |
+| neartag | 1bdea635effed50b | in 6571- | no `z2` | 7052 |
+| pushmove | bc4d34127c06e708 | in 7226- | no `wal2`, `spr` | 7672-7673 |
+| pushmove | f83b3166457c5d90 | in 7226- | no `dasprclipmask` | 7675 |
+| pushmove | 5e7fcc6f65b4474c | in 7226- | no `dasprclipmask = (cliptype>>16);` | 7682 |
+
+The source's `REF:7682` is read only inside the block comment of `REF:7694-7726`. The
+initialisers of `hitscan` are read by no path: `y1` and `z1` are read under
+`x1 != 0x7fffffff` (`REF:6837`, `6880`), and each store of `x1` has the stores of `y1` and `z1`
+with it or before it (`REF:6821-6823`, `6829-6834`). Each of the 24 merged lines of M3-20 and
+the precedent of M3-18 (`tloadtile`, "No reason of the five allows `static` or `void`") say what
+the twelve definition lines become: the name with no `static` and no `void` before it, each then
+an allowed `type` hunk with a new hash; the six others go. The 24 of M3-20 are spelled
+`int NAME(` and `tloadtile` is `int32_t tloadtile(`: one hash for both, and the issue says which.
+Expected count: 67 to 49 (not measured).
+
+Missing: whether a caller reads the value of the ten functions that are `void` today (a `void`
+caller list by grep); the prototypes in `E/engine.h`, `E/build.h` and elsewhere that change with
+them; the warnings the restored locals bring (`-Wunused-variable`; AGENTS.md section 6, the
+exception for a line made equal to the source, with the counts before and after); the rows of
+`tools/check/style-allow.txt` if `style.py` counts the type names.
+
+## M3-39 inside, updatesector and cansee as the 1996 text
+
+- Kind: fix
+- Depends: M3-38
+- Traces: unchanged: braces and two renamed names in `inside` and `updatesector`, and in `cansee` a test that gives the source's result whenever `bot > 0`, which the line before it ensures
+- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
+- Runs on: data
+
+Known, by the drafting agent of M3-20 on `131c786` (`25b3909`), 12 hunks:
+
+- `inside` (`E/engine.c:4538`, `REF:4578`): the local `cnt` named `wallCrossed`
+  (81db25b6641a2702, 518793ea01fafc6b, ee8186f4bc9ed521) and braces about the two assignments of
+  an `if` and `else` (36d150a1340c6000).
+- `updatesector` (`E/engine.c:7343`, `REF:7801`): the parameter `sectnum` named
+  `lastKnownSector` and `void` (f6daf133241a7ad6), the name in the body (6bf15880addd5b54,
+  bfe9257c8bb055e4) and braces about a `return` and a `for` (784618b25c85d686,
+  c49e11019dcef194, a249f280dc643fb7).
+- `cansee` 00545b99a937196c, twice (`E/engine.c:6113`, `6116`): `(uint32_t)t >= (uint32_t)bot`,
+  the text of `REF:6746-6747` under `#else` of `#if (LIBVER_BUILDREV < 19970602L)`; the 1.5 text
+  is `(t < 0) || (t >= bot)` (`REF:6743-6744`). Both follow `if (bot <= 0) continue;`
+  (`REF:6741`). With the two lines of the source the count line said 65 for 67 (a break of
+  M3-20's command). The two lines ran 21066887 and 4185182 times in the corpus (gcov, 129
+  plays).
+
+After it `updatesector`'s definition line is an allowed `type` hunk with a new hash, as in M3-38,
+and the other eleven go. Expected count: 49 to 37 (not measured).
+
+Missing: the measured count; whether `style.py` counts the statements without braces the source
+has (`brace` rows of `tools/check/style-allow.txt`, as M3-19 had for `game.c`).
+
+## M3-40 The engine's tile arrays under the source's names
+
+- Kind: fix
+- Depends: M3-39
+- Traces: unchanged: the five arrays hold the values the five fields held, read at the same indexes; measured on a spike
+- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
+- Runs on: data
+
+Known, by the drafting agent of M3-20 on `131c786`: the tree keeps the tile arrays of the source
+(`build/refs/recon-build/BUILD.H:169-171`: `short tilesizx[MAXTILES], tilesizy[MAXTILES];`,
+`char walock[MAXTILES];`, `long numtiles, picanm[MAXTILES], waloff[MAXTILES];`) as one array of
+structs, `tile_t tiles[MAXTILES]` (`E/tiles.h:46-54`, `E/tiles.c:20`), with `dim.width`,
+`dim.height`, `lock`, `animFlags`, `data`. 279 lines hold `tiles[` (`grep -c`): `E/engine.c`
+125, `E/tiles.c` 44, `E/tiles.h` 2, `G/actors.c` 1, `G/game.c` 22, `G/gamedef.c` 1,
+`G/menues.c` 34, `G/player.c` 10, `G/premap.c` 40.
+
+Hunks that rest on the names alone (the tree's tokens rewritten to the source's names make them
+the reference lines; `w320/tmp/names.py` of the drafting agent, not kept): `E/engine.c` 31
+(`clipmove` 9, `getzrange` 9, `hitscan` 10, `neartag` 3), `G/actors.c` 1 (movesprite
+2e1dd8a84e1b0a51), `G/gamedef.c` 1 (parse 9a24f4140af107d7), `G/player.c` 8 (displaymasks
+e04d764ca97f96af, 1902b61f07ac5585; shoot 518b3dbc03e8b271, dffe39dfe8b2d6c0 twice,
+3407184d3542270e, 104c27e611e4b4ac, f3ea5188eb8d8fef), `G/premap.c` 23. Two hunks hold the names
+and something else: `cacheit` c725b9d3a2793f22 (`== (uint8_t *) LA`) and `domovethings`
+a022a6ef1ae89691 (the `savetemp` block M3-19 gives to M6-02).
+
+The spike (on `25b3909`, not committed): `tiles[X].dim.width`, `.dim.height`, `.animFlags`,
+`.data`, `.lock` rewritten by a `perl` substitution to `tilesizx[X]`, `tilesizy[X]`, `picanm[X]`,
+`waloff[X]`, `walock[X]` in the eight files, `waloff[X] == NULL` to `waloff[X] == 0` in
+`G/premap.c`, and the struct replaced by `short tilesizx[MAXTILES], tilesizy[MAXTILES];`,
+`uint8_t walock[MAXTILES];`, `int32_t picanm[MAXTILES];`, `uint8_t *waloff[MAXTILES];`
+(declared in `E/tiles.h`, defined in `E/tiles.c`): 276 lines changed in 8 files and the two
+declarations. The build passes. The count lines: `Engine/src/engine.c: 36 not allowed, 24
+allowed` (67 before), `Game/src/actors.c: 1 not allowed`, `gamedef.c: 4`, `player.c: 2`,
+`premap.c: 1`, `game.c: 4`. What stays of the names: `cacheit` 15f3e7122278a187,
+`waloff[...] == (u8 *) LA` against `waloff[...] == LA`, a comparison of the address the source
+keeps in a `long` with a tile number, which a 64-bit pointer cannot make without a cast (reason
+`pointer`, to be argued); and `domovethings` dd1b7513d85fdc9e, a022a6ef1ae89691 with the new
+name, still M6-02's. On the spike `tools/trace/status.py --check` and
+`tools/frame/status.py --check` exit 0; `ctest -L "retail|replay|own|unit|selfframes|exeframe"`
+gives `99% tests passed, 1 tests failed out of 194`, the one `regen_test` at its case `frames`,
+which runs stand-ins and not the port, and which failed alike on `25b3909` without the rename at a
+load average of 27; `baseline.py --check 25b3909` passes; `style.py --check 25b3909` exits 1 with
+`Engine/src/tiles.c type 53 was 49` and `Engine/src/tiles.h type 30 was 29`, the type names of the
+new declarations.
+
+Missing: where the declarations go (the source has them in `BUILD.H`; the tree's `E/build.h` or
+`E/tiles.h`); the reason and words of the `LA` line; that `waloff` is `uint8_t *` where the
+source has `long` (64-bit pointer storage: a declaration of `E/tiles.h`, not a compared file);
+the frame tests on frames the menus draw with `MAXTILES-3`; the warnings (`baseline.py`); M3-19's
+"What stays" and M6-02 told the new hash of the `savetemp` block. Decided by the coordinator
+(2026-12-27): this rename makes the text the source's, which AGENTS.md section 5 asks first; the
+freeze of section 10 keeps a name from moving away from the source.
+
+## M3-41 loadboard and loadtables read as the source reads
+
+- Kind: fix
+- Depends: M3-40
+- Traces: unchanged: expected, since every corpus map name ends with a byte other than 255 and the records have the source's layout; to be measured
+- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
+- Runs on: data
+
+Known, by the drafting agent of M3-20 on `131c786` (`25b3909`), 6 hunks:
+
+- `loadboard` 4c8100bcaf3991c8: `int` and a local `x` the source has not (`E/engine.c:3184-3193`,
+  `REF:3012-3015`).
+- `loadboard` 68624e321d8ba8a3: the source cuts a last byte 255 off the name and opens with
+  `kopen4load(filename,1)` (`REF:3017-3019`); the tree opens with 0 (`E/engine.c:3195`). In 1.5
+  only a name ending with 255 takes the 1: `RECON: PREMAP.C:1483` appends it under `VOLUMEONE`
+  alone. For an empty name the source reads `filename[-1]`.
+- `loadboard` 2ba03f8ba9e00e0f and 63db869b1fb7632b: `kread32`, `kread16`, `kread8` field by
+  field for `kread(fil,&sector[0],sizeof(sectortype)*numsectors)` and the like, and `clearbuf`
+  with pointers where the source casts them to `long` (64-bit pointer storage, a `pointer` hunk of
+  its own once the reads are the source's).
+- `loadboard` 8c72ea247e095049: `mapCRC = crc16(...)` three times (`E/engine.c:3305-3307`).
+  `mapCRC` (`E/engine.c:276`, `E/build.h:139`) is read nowhere, and `crc16`
+  (`E/filesystem.c:229`, `E/filesystem.h:28`) has no other caller (`grep -rnw`). Neither
+  `REF` nor `build/refs/recon-build/BUILD.H` holds the name.
+- `loadtables` f1b5875ee8cf21c1: `TCkopen4load` (`E/filesystem.c:706-723`, which prefixes a game
+  directory when one is set) for `kopen4load`, and 2048 and 640 `kread16` for two `kread`
+  (`E/engine.c:3492-3498`, `REF:3113-3115`).
+
+After it: `loadboard`'s definition line and the `clearbuf` lines are allowed hunks; expected count
+37 to 0 for `E/engine.c` with M3-38 to M3-40 merged (not measured).
+
+Missing: the compile-time size checks of `sectortype`, `walltype`, `spritetype` (AGENTS.md
+section 7) and whether they exist; whether a play sets a game directory; the reads of
+`E/filesystem.c` themselves (M3-44).
+
+## M3-42 moustat as the source defines it
+
+- Kind: fix
+- Depends: M3-20
+- Traces: unchanged: expected, the mouse state is no simulation state; to be measured
+- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
+- Runs on: data
+
+Known, by the drafting agent of M3-20 on `131c786`: `RECON: GLOBAL.C:38` defines `short moustat`
+with `spriteq`, and `REF:105` defines the engine's own `static char moustat = 0;`. The tree has
+`uint8_t moustat = 0;` not static (`E/engine.c:49`), declared `extern` in `E/display.h:23` and set
+by `E/display.c:586`; `G/global.c:76` `short moustat = 0;` and `G/duke3d.h:512` stand under
+`#if PLATFORM_DOS`, which nothing defines (M3-30, row 2). The hunk is `G/global.c` (file)
+4ef2b2c70a3e461a, which M3-30 left to M3-20.
+
+Missing: how `E/display.c` reaches the engine's variable once it is `static` (the platform layer);
+whether the `(file)` unit of `E/engine.c` is compared by then.
+
+## M3-43 E/tiles.c a row of the check
+
+- Kind: non-simulation
+- Depends: M3-40
+- Traces: unchanged: a row, a list, an allowlist and a count
+- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
+- Runs on: data
+
+Known, by the drafting agent of M3-20 on `131c786`: `loadpics` (`E/tiles.c:204`, `REF:4167`)
+fills the sizes and `picanm` of every tile, which `clipmove`, `getzrange`, `hitscan`, `neartag`,
+`movesprite`, `shoot` and `parse` read; `loadtile` (`E/tiles.c:115`, `REF:4093`) is called by
+`cacheit`. Each ran (129 and 102706 times, gcov). The reference is `REF`: a row
+`Engine/src/tiles.c build/refs/recon-build/ENGINE.C LIST` is a row the tool takes, with its
+allowlist `tools/check/allowlist/tiles.c.txt`. M3-32 left the print of `loadtile` under
+`cachedebug` to M3-20.
+
+Missing: the list, the count, and whether `loadpics` (start-up) belongs on it.
+
+## M3-44 E/filesystem.c a row of the check
+
+- Kind: non-simulation
+- Depends: M3-41
+- Traces: unchanged: a row, a list, an allowlist and a count
+- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
+- Runs on: data
+
+Known, by the drafting agent of M3-20 on `131c786`: `loadboard` and `loadtables` call
+`kopen4load`, `kread`, `klseek`, `kclose`, `kfilelength` of `E/filesystem.c` (each ran, gcov).
+The 1.5 EXE links `CACHE1D.OBJ` of 19961207 (`build/refs/recon-build/DOBUILD.BAT:57`,
+`README.md:31-32`), while `converge.py` predefines `LIBVER_BUILDREV` 19961112 for every row. The
+conditionals of `build/refs/recon-build/CACHE1D.C` compare with 19960319, 19960427, 19960724,
+19960925, 19961012 and 20000614 (grep): none lies between the two dates, so the predefined value
+gives the 19961207 text. M3-26 noted that `converge.txt` has no row for this file.
+
+Missing: the list, the count, the other port's group-file code that the file holds.
+
+## M3-45 MAXTILES as the 1996-11-12 engine has it
+
+- Kind: fix
+- Depends: M3-40
+- Traces: unchanged: expected, no shipped map holds a tile number of 6144 or more; to be measured
+- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
+- Runs on: data
+
+Known, by the drafting agent of M3-20 on `131c786`: `E/build.h:15` `#define MAXTILES 9216`;
+`build/refs/recon-build/BUILD.H:9-15` gives 6144 for `19960724 <= LIBVER_BUILDREV < 19971004`.
+Arrays of that size: the five tile arrays (M3-40), `gotpic` (`E/tiles.c:28`), `picsiz`,
+`tilefilenum`, `tilefileoffs` (`E/engine.c:75-77`), `actorscrptr`, `actortype`
+(`G/global.c:152`, `156`). The maps of the 1.5 and 1.4 GRP (41 each) hold no tile number above
+6143 (largest wall overpicnum 6143, sector picnum 5119, sprite picnum 5102; the ART headers end
+at tile 5119); 1.3D (30 maps) and shareware 1.3D (6) neither. The code's `MAXTILES-1`, `-2`,
+`-3` (`G/game.c:3312-3458`, `G/menues.c:193-4683`) are 9215 to 9213 in the tree and 6143 to 6141
+in the 1.5 build. `G/menues.c:356`, `373`, `640`, `675` read and write `MAXTILES` entries of
+`actortype` and `actorscrptr` in a savegame (M6-02). `Game/src/script_dump.c:19` already writes
+6144.
+
+Missing: the tile numbers of the CON files (not counted); what the 1.5 EXE holds behind the tile
+arrays at 6144 and beyond, which only a user map reaches (not read: the 19961112 objects are not
+among `build/refs/recon-build/origobjs/`); whether this follows M6-02, which owns the savegame's
+layout (a milestone may not depend on a later one, so the order is kept by hand).
+
+## M3-46 nsqrtasm against its pragma
+
+- Kind: fix
+- Depends: M3-20
+- Traces: unchanged: a test of its own, no line of the simulation changes unless the test finds a difference
+- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
+- Runs on: any
+
+Known, by the drafting agent of M3-20 on `131c786`: `nsqrtasm` (`E/engine.c:280-296`) is C; the
+1.5 engine has `#pragma aux nsqrtasm` (`REF:459-472`, `LIBVER_BUILDREV >= 19960427L`), 12
+instructions over `shlookup` and `sqrtable`. It runs under `ksqrt`, `getceilzofslope`,
+`getflorzofslope`, `getzsofslope`, `clipmove`, `hitscan` (9665954 calls in the corpus, gcov). Read
+side by side by the drafting agent, the C does what the instructions do; not tested.
+
+Missing: a test that compares the two over every input (2^32) or a reason why a sample suffices;
+the same for the other pragmas of `PRAGMAS.H` the simulation calls (`E/fixedPoint_math.h`),
+which `simfiles.txt` names and no row compares.

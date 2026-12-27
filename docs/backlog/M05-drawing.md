@@ -3058,3 +3058,27 @@ are those of `956e69b`.
 
 **Not here**: the corpus line of the script (M5-21); the four mask lines (M5-20); any change to
 the untimed clock, to playback or to what the port does without `DN3D_INPUT`.
+
+
+## M5-23 The rest of engine.c against the 1996-11-12 engine
+
+- Kind: drawing
+- Depends: M3-41, M5-10
+- Traces: unchanged: expected, the units are those the tic does not run; to be measured
+- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
+- Runs on: data
+
+Not brought to standard. Known, by the drafting agent of M3-20 and the coordinator on `131c786` with
+the row of M3-20: without its list `Engine/src/engine.c` has 628 hunks against
+`build/refs/recon-build/ENGINE.C` in 135 units; the 38 units of `tools/check/engine-sim.txt` hold 91
+of them (M3-20, M3-38 to M3-41), and 537 are left: 20 in the `(file)` unit (declarations: stereo and
+voxel state, drawing buffers, `pvWalls`, `pcxheader`, `slopalookup[16384]` for 2048,
+`radarang2[MAXXDIM+1]`, `moustat`, which M3-42 has) and 517 in drawing, the 2D map, the editor,
+video and mouse, and in functions the tree alone has (`_swap16`, `_swap32`, `write8`, `write16`,
+`write32`). When they are done the row loses its list, as the row of `Game/src/game.c` does in
+M5-11. This is more than one pull request: the draft cuts it.
+
+Missing: the classes of the 537 and their counts; which hunks a frame of `tests/frames.txt` shows;
+the proof for the units no frame reaches (the editor's, `saveboard`); the assembly routines that are
+C in the tree (`E/draw.c`, `nsqrtasm` and `krecipasm` of `E/engine.c`: M5-04 to M5-06, M3-46), which
+no text decides.
