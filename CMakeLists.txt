@@ -424,6 +424,13 @@ foreach(LINE IN LISTS OWN)
                      --exe ${DUKE3D_EXE}
              WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
     set_tests_properties(record_bytes_${NAME} PROPERTIES LABELS own)
+    # Its frames against the EXE's, as for a 1.5 line above, when tests/frames/ has its file.
+    if(EXISTS ${CMAKE_SOURCE_DIR}/tests/frames/${NAME}.txt)
+        add_test(NAME exeframe_${NAME}
+                 COMMAND python3 tools/frame/status.py ${NAME} --exe ${DUKE3D_EXE}
+                 WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+        set_tests_properties(exeframe_${NAME} PROPERTIES LABELS exeframe)
+    endif()
 endforeach()
 
 if(NOT CMAKE_CROSSCOMPILING)

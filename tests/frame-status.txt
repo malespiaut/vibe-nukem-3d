@@ -92,3 +92,5 @@
 1.5/demo3 2200 equal
 1.5/demo3 2600 equal
 1.5/demo3 3000 equal
+own/scuba 220 indexes
+own/scuba 250 indexes
