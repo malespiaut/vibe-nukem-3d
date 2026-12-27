@@ -549,6 +549,11 @@ Notes: <observations that are not on the list>
   that no `__pycache__` is left in `head`. Where one break per line meets a line that does
   not compile alone, the parts of the command that need no build judge it. (Pull request
   242.)
+- Where the issue words a break for a row that has two lines, the skeptic changes one of
+  them and says which. With Clang `frames_1.5/demo1` stops at its first difference on
+  `master` too (M5-03 owns it), so the frames after it are compared by no test: a review of a
+  change to drawing code says so under "Not checked" until M5-03 is merged. (Pull request
+  244.)
 - The rules do not change under a running skeptic: it reads them at the commit it was given.
   One case did happen: the coordinator found a sentence of the issue false while the review
   ran, corrected it and sent the skeptic the new rules commit with the sentence. The skeptic

@@ -4631,6 +4631,38 @@ to the label list.
 - `covered.py 64ba2a0 HEAD` exits 1 and lists the 14 lines "Not tested by it" names, with
   the same numbers.
 
+**Seen by its review** (pull request 244 on the head `62161ff`, accepted and merged as
+`5ad4c45`), 2026-12-27: nothing against the change. The command by the coordinator on `master`
+at `5ad4c45`: exit 0 once, in 167 seconds, with `Game/src/player.c: 11 not allowed, 20
+allowed`, `converge.py: the counts of tools/check/converge.json hold` and `100% tests passed
+out of 177`; `git status` clean and `TMPDIR` empty after it.
+
+- Ten breaks, none survives; the two survivors this text states (an allowlist line with a
+  hash of no hunk, `.dim.width` in the first `shoot` line) were run and hold. The 127 traces
+  the port writes are the same bytes on the base and on the head. `build-clang` and
+  `build-uchar` 174 of 174, `build-mingw` under Wine 166 of 166. `covered.py` lists the 14
+  lines of "Not tested by it" and no other.
+- Row 35 and "The class 1 hunks" say the tree had a local `u8 text[512]`: it had `char
+  text[512];`. The tool prints both as `u8`, and the words were taken from its output. The
+  two `-Wpointer-sign` of "The warnings" are counted rightly.
+- "No line is reformatted" was this text's, and the trial it gave turns a line of eight
+  spaces after the walking-sound block into an empty line and drops the three empty lines
+  after the removed `switch(ControllerType)`: blank lines beside changed lines, a note.
+- The `brace` row of `tools/check/style-allow.txt`, this text's words, names `RECON:
+  PLAYER.C:1565, 2609-2627, 3965`. The change brings 11 sites the rule counts: 8 in those
+  lines and three at `RECON: PLAYER.C:2683`, `2686` and `3935`; 7 go: 457 to 461. The row
+  reads as a list and is not one. The issue that next changes that row names the three.
+- The pull request's table gives `RECON: PLAYER.C:3832-3833` and `3934-3935` for rows 41 and
+  42, whose lines are 3833-3834 and 3935-3936; this text's rows hold them. Its tally of
+  warnings by name leaves out one `-Wmisleading-indentation` (`player.c:117` on the base),
+  which is why it is one under the tool's on both trees.
+- With Clang, `frames_1.5/demo1` stops at frame 163, tic 492, on the base and on the head
+  alike (M5-03 owns it), so no test compared the frames after it between the two trees, and
+  this change touches `displayweapon`. With GCC the frames of the three demos are equal.
+- Not checked by the review: the base in `build-uchar` and `build-mingw`; the 14 lines no
+  play reaches, at run time; the frames of a game with `HideWeapon` set; the corpus lines of
+  1.4 and 1.3D; the EXE (no line of the diff cites an address).
+
 ## M3-16 Converge sector.c
 
 - Kind: fix
