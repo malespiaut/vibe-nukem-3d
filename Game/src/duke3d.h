@@ -593,7 +593,7 @@ _Static_assert((sizeof(animategoal) - HITTYPE_DOS_BYTES + 19) % sizeof(animatego
 
 static inline spritetype sprite_m1(void)
 {
-    spritetype s;
+    spritetype s = {0};
     memcpy(&s, palette + sizeof(palette) - sizeof(spritetype), sizeof(spritetype));
     return s;
 }
