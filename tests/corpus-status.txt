@@ -123,3 +123,4 @@ own/holo equal
 own/crane equal
 own/holster equal
 own/name36 equal
+own/scuba equal

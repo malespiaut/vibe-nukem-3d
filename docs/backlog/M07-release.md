@@ -339,8 +339,9 @@ tree clean and `TMPDIR` empty after it; `build/plat_version.c` holds `"0a2a4cf"`
   `sh tools/check/gitenv_test.sh` exit 0 in 1274 s with its four `ok`; two commits of one tree,
   `bincmp: 384 objects equal` in 129 s; with the `GIT_DIR=` assignment taken off the build line,
   exit 1 with `plat_version.c.o: differs`, the two commit ids in `.rodata`. `covered.py`: exit 1 in
-  324 s, the 15 lines given above. Neither tool test was run in `merged` or on `master` after the
-  merge.
+  324 s, the 15 lines given above. Neither tool test was run in `merged`. On `master` at `3e1ffc1`
+  the coordinator ran `sh tools/check/bincmp.sh --self-test`: exit 0 in 930 s, 21 `self-test: ok`
+  and `self-test: passed`; `gitenv_test.sh` was not run there.
 - `bincmp.sh` now builds every commit with the version `unknown`: a change of
   `Platform/src/plat_version.cmake` that shows only inside a repository is not seen by it. It stays:
   the test `start` holds the version a build in a repository prints (the rows of `--dirty`,

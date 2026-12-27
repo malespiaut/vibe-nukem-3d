@@ -24,3 +24,8 @@ a9c3f9a9cd4d444d type RECON: GAME.C:9337-9338: fta_quotes[122] where the source 
 c2ace23a8ed92d05 bug EXE 1.5 0x22e69, 0x22e72, 0x22e80: the literal "demo_.dmo" written in place, kept in a writable array
 c858005994efb754 bug EXE 1.5 0x22ff6, 0x80616, 0x80653, 0xab870: the source's fourth argument of kread goes into ecx, which kread saves and writes before it reads it
 8bf73d8fc56280ec bug EXE 1.5 0x23071, 0x80616, 0x80653, 0xab870: the source's fourth argument of kread goes into ecx, which kread saves and writes before it reads it
+46c335341695e630 platform RECON: GAME.C:8634-8635: fseek and fwrite of closedemowrite through plat_fseek and plat_fwrite
+5faee7945d24da18 bug EXE 1.5 0x234bf, 0xaa21b-0xaa22f: the second fclose of the stream returns -1 and changes nothing
+4bb774a8be409b52 bug RECON: GAME.C:2192, EXE 1.5 0x1611f: the zero written into the caller's string, a literal at most callers, goes into a copy
+0e93d7784bca41d4 bug EXE 1.5 0x16082, 0xaa21b-0xaa22f: fclose of a stream that is not open returns -1 and changes nothing
+9582eb3f1d0c0bf2 platform RECON: GAME.C:2200, 2202: unlink through plat_unlink, exit through Error, which closes the host video
