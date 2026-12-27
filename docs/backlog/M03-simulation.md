@@ -9318,6 +9318,13 @@ words.
 - The new functions lie in `G/game.c`, before `getnames`, their one reader: no new file.
 - The demo first (M3-37), then this change. A config value of 81 characters or more is M6-05's,
   which has a note.
+- Asked by the author with pull request 274: the comment line of each file of `tests/names/` (step
+  7) and the docstring and the two comments at the constants of `tools/trace/name_spill.py` (step 8)
+  are not in the table. The steps say what each file holds and does; the words are the author's,
+  they are no departure, and the review reads each against the code and the lines it cites
+  (SKEPTIC.md row 13). The coordinator read the citations of the docstring on `b792a5c`:
+  `RECON: GAME.C:7801-7804`, `7878-7881`, `8598` with the 30 bytes before it, and
+  `RECON: DUKE3D.H:311`.
 
 **Measured by the coordinator**, 2026-12-27, GCC, `LC_ALL=C`, `nice -n 19`, other agents building
 and playing. `c0374ab` carried onto `6b41bfa` by a `git cherry-pick` that met no conflict (the local
