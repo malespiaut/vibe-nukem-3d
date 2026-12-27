@@ -14,3 +14,5 @@ d5d8f727e53c5507 bug EXE 1.5 0x332f6, EXE 1.5 0x35349: q of moveeffectors on ent
 9d628a9f4fa60621 type RECON: ACTORS.C:5284: %ld of a 32-bit value printed %d
 e710ef395f09d5a2 type RECON: ACTORS.C:649: the source gives movesprite no return type, which is int; the tree writes int
 024840f309bfaa49 bug EXE 1.5 0x38baf, EXE 1.5 0x2c598: the store of l of movestandables on entry, named MOVESTANDABLES_L_ON_ENTRY
+8bdb3a2fed30596f bug EXE 1.5 0x2a70c: numenvsnds declared with the 32 bits of its definition, its byte read named NUMENVSNDS_LOW_BYTE
+65f1beed7ede1ad2 bug EXE 1.5 0x2a70c: movefx compares the low byte of numenvsnds
