@@ -426,6 +426,18 @@ foreach(LINE IN LISTS OWN)
     set_tests_properties(record_bytes_${NAME} PROPERTIES LABELS own)
 endforeach()
 
+# The name the port records: none without PlayerName, and every character of a long one.
+foreach(NAME none long)
+    add_test(NAME record_name_${NAME}
+             COMMAND python3 tools/trace/record.py tests/names/${NAME}.txt --same
+                     --exe ${DUKE3D_EXE}
+             WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+    set_tests_properties(record_name_${NAME} PROPERTIES LABELS own)
+endforeach()
+add_test(NAME record_name_spill COMMAND python3 tools/trace/name_spill.py --exe ${DUKE3D_EXE}
+         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+set_tests_properties(record_name_spill PROPERTIES LABELS own)
+
 if(NOT CMAKE_CROSSCOMPILING)
 # The port plays a demo of version 117 and no other.
 add_test(NAME demo_version

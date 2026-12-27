@@ -1,0 +1,4 @@
+# A name of 31 characters, the most the 32 bytes of the header hold with a zero after them.
+ffire 1
+name ABCDEFGHIJKLMNOPQRSTUVWXYZ01234
+tic 5
