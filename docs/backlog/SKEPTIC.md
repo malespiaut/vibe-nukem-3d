@@ -663,5 +663,13 @@ Notes: <observations that are not on the list>
   round is a break of the code that the test judges, one the head of the first round let pass. A
   `git fetch` straight before the verdict is posted lets it name the commit the merge is made on.
   (Pull request 272, second round.)
+- Since M7-01 the build holds the version `git describe --tags --always --dirty` gives: a merge left
+  uncommitted in `merged` builds a `-dirty` version. The merge of step 1 is committed there in every
+  review (`git commit -q -m merged`), and never pushed. Words the issue gives that hold in one plain
+  reading of two (the line of a statement for the line of its `if`; an instruction of a callee under
+  the caller's name) are a note; a reason needs them false in every reading. A disassembly that
+  folds lines the issue's reading does not name into one (the pushes of a prologue) is a note.
+  `fetch_refs.sh` prints nothing once `build/refs` is there: where a break stopped is read by
+  running the parts of the command alone. (Pull request 273.)
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.

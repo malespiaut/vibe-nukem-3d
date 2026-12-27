@@ -9596,6 +9596,37 @@ functions `converge.py` does not compare; the console (M5-11).
 **Started on the `master` that first holds this paragraph**, 2026-12-27; its files outside `docs/`
 are those of `99619f9`.
 
+**Seen by its review** (pull request 273 on the head `d3a2853`, accepted and merged as `6b41bfa`),
+2026-12-27: nothing against the change. The command by the coordinator on `master` at `6b41bfa`:
+exit 0 in 199 seconds, `Game/src/game.c: 14 not allowed, 26 allowed`,
+`converge.py: the counts of tools/check/converge.json hold` and `100% tests passed out of 188`, the
+tree clean and `TMPDIR` empty after it. Line numbers below are those of `6b41bfa` unless said.
+
+- Three rows of the table of this text, at `99619f9`, are off: the row of c858005994efb754 gives
+  `G/game.c` 8596 for the `kread` of `ud.user_name`, which is on 8597; the row of 8bf73d8fc56280ec
+  gives 8605-8606 for the `for` and its `kread` of 8606-8607; the row of 36bd200bb5421beb says three
+  comment lines where 8629-8642 hold six. The change does what the rows say.
+- White space, which `converge.py` does not compare: the row of 1194ba62bc85c506 takes away an empty
+  line the source has (`RECON: GAME.C:8529`), and the tree keeps one before the `kread` of
+  `ud.volume_number` that the source has not (8536-8537).
+- Two citations hold in one plain reading of two: the `brace` row names 8740 and 8808 at `99619f9`,
+  the lines of the statements without braces, for an `if` that opens one line above each; the lines
+  of c858005994efb754 and 8bf73d8fc56280ec say "kread saves and writes" and cite 0xab870, an
+  instruction of `read`, which `kread` calls for a file of the directory.
+- `G/duke3d.h:391` keeps the comment `FIX_00082` on `ud.multimode_bot`; after this change no line
+  reads the field, which `G/game.c:7171` and `7421-7423` write. No issue owns it: it goes when the
+  command line of `game.c` and `G/duke3d.h` converge.
+- `char  d[] = "demo_.dmo";` (`G/game.c:8580`) is on the allowlist as `bug` with its three
+  addresses, and the code has no comment that cites them (AGENTS.md section 7). This text asked for
+  no other comment; M3-36, which changes the functions after it, gets the step.
+- The reason `platform` of 8b65a463e59253ee (`ACTION`) has a precedent this text does not name, the
+  15 lines of `tools/check/allowlist/player.c.txt`; that of 14d448076fee056e (`CONTROL_ClearAction`)
+  is the first of its kind in a merged allowlist.
+- No test presses Escape in a demo, records through `opendemowrite` or runs with `loadfromgrouponly`
+  1: those lines rest on the token comparison with the source, as "Not tested by it" says. The text
+  of the pull request folded the pushes 0x22e61-0x22e65 into one line and gave 8818-8825 for a block
+  that ends on 8826: notes.
+
 ## M3-36 Converge gameexit and closedemowrite
 
 - Kind: fix
