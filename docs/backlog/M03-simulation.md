@@ -5589,26 +5589,424 @@ tables`, `100% tests passed out of 171` (pull request 223 added one test).
 
 - Kind: fix
 - Depends: M1-16, M3-12, M3-32
-- Traces: unchanged: every hunk that goes is dead in a corpus play (a second player, a user map, the shareware branch, packet 132, a draw of the fragbars) or a declaration, or it is an effect no trace holds (`Sound[].lock`, `displayrooms`, the cache), and every line of `tests/corpus-status.txt` stays as it is
-- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py Game/src/premap.c | grep -x "Game/src/premap.c: 24 not allowed, 3 allowed" && python3 -B tools/check/converge.py --check && python3 -B tools/trace/status.py --check && ctest --test-dir build -L "retail|replay|own|unit|selfframes" -j8 --no-tests=error --output-on-failure'`
+- Traces: unchanged: every hunk that goes is dead in a corpus play (a second player, a user map, the shareware branch, packet 132, a draw of the fragbars) or a declaration, or it runs with the result the source's line has there (the look-up of a map and of `LOOKUP.DAT` with no game directory, `ud.showcinematics` 1, `fakeplayer` 0 over 0), or it is an effect no trace holds (`Sound[].lock`, `displayrooms`, `ud.mapCRC`, a key state), and every line of `tests/corpus-status.txt` stays as it is
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py Game/src/premap.c | grep -x "Game/src/premap.c: 24 not allowed, 3 allowed" && ! grep -n CHECK_XDUKE_REV Game/src/premap.c && python3 -B tools/check/converge.py --check && python3 -B tools/trace/status.py --check && ctest --test-dir build -L "retail|replay|own|unit|selfframes|exeframe" -j8 --no-tests=error --output-on-failure'`
 - Runs on: data
 
-Goal: `Game/src/premap.c` equals `RECON: PREMAP.C` built as 1.5, apart from hunks on
+Goal: `Game/src/premap.c` equals `RECON: PREMAP.C` built as 1.5, apart from three hunks on
 `tools/check/allowlist/premap.c.txt`, each with one of the five reasons of AGENTS.md section 5 and a
 citation, and apart from 24 hunks that no reason of the five fits: each holds the engine's `tiles[]`
 form for `waloff[]` or `tilesizy[]` and nothing else that this issue can change (listed under "What
 stays", M3-20's). The count of `premap.c` in `tools/check/converge.json` falls from 55 to 24. This
-issue does not reach `--zero`. M3-31 and M3-32, merged before it, took the count from 61 to 55.
+issue does not reach `--zero`. M3-31 and M3-32, merged before it, took the count from 61 to 55. The
+two blocks of the file under `#ifdef CHECK_XDUKE_REV`, which neither the compiler nor `converge.py`
+sees, go too.
 
-**Not brought to standard on the tree its predecessor leaves.** The header and the goal are the
-drafting agent's, of three rounds measured on `06b1b36`; the hashes and counts of the command are
-those of that measurement. The coordinator measures the change on the tree that M3-32 leaves and
-then files the text here. It does not start before.
+This issue is for the author who has read AGENTS.md and this text and nothing else.
 
-The stub that stood here before, "Converge premap.c and global.c", is replaced by M3-30, M3-31,
-M3-32 and this issue, which merge in that order. What it knew is in their texts: `conVersion`
-(M3-30), the block of `FIX_00080` (M3-31), the store of `fakeplayer` and the two `FTA` of autoaim in
-`enterlevel` (this issue).
+**What the tree has**, at `c05ebc6`, the commit that merged M3-32 (pull request 257). The drafting
+agent measured on 2026-12-20 on `06b1b36` (GCC 16.2.1); the coordinator carried its change onto
+`c05ebc6`, changed it in four places ("Decided by the coordinator") and measured again ("Measured"),
+and the line numbers of `G/` and `E/` here are those of `c05ebc6`. `G/` is `Game/src/`, `E/` is
+`Engine/src/`; `RECON:` is `build/refs/recon` after `sh tools/check/fetch_refs.sh`. Each `RECON:`
+line cited was read with the preprocessor lines above it. The cited lines lie in the text
+`converge.py` compares, which is the 1.5 build: `RECON: PREMAP.C:257-261` is read at its `#else`
+(1.5), `1463-1478` at `#ifndef VOLUMEONE` (`RECON: DUKE3D.H:45` has `VOLUMEONE` commented out),
+`1582-1584` at `#if (APPVER_DN3DREV >= AV_DR_DN3D15)`; the lines under `#ifdef WW2` (559-561,
+582-584, 1061-1094, 1349-1353, 1442-1447), the `#else` of `VOLUMEONE` (1479-1490) and
+`#ifdef VOLUMEONE` (1532-1534) are not compiled, and none of them is cited as text of 1.5.
+
+- `python3 -B tools/check/converge.py Game/src/premap.c` ends with
+  `Game/src/premap.c: 55 not allowed, 0 allowed`; `tools/check/converge.json` holds 55;
+  `tools/check/allowlist/premap.c.txt` does not exist.
+- `python3 -B tools/check/baseline.py --print` gives `Game/src/premap.c warnings 21`,
+  `Game/src/game.c warnings 337` and `total long functions 123`.
+- Of the 55 hunks, 23 differ from the source in nothing but the engine's `tiles[]` form
+  (`tiles[x].data == NULL` for `waloff[x] == 0`, and once `tiles[x].data == (u8 *)LA` for
+  `waloff[x] == LA`), one holds that form together with a line this issue changes (`xyzmirror`), and
+  31 hold the lines of the table below.
+- The one pointer the EXE keeps in 32 bits here is `Sound[num].ptr` (`RECON: PREMAP.C:262`,
+  `allocache((long *)&Sound[num].ptr,l,&Sound[num].lock);`): the tree's `allocache` takes the
+  address of a 64-bit pointer (`G/premap.c:253`), so the cast is not there.
+- Two blocks of `enterlevel` stand under `#ifdef CHECK_XDUKE_REV`, `G/premap.c:1471-1481` and
+  `1512-1515`. Nothing defines the name:
+  `grep -rn CHECK_XDUKE_REV Game Engine Platform CMakeLists.txt` finds seven lines, each an `#ifdef`
+  (`G/premap.c` two, `G/game.c` four, `G/duke3d.h` one). The compiler does not see the blocks, and
+  `converge.py`, which compares the text after the preprocessor, counts no hunk for them. A block of
+  the same kind, `#ifdef _DEBUG_NETWORKING_` in `waitforeverybody` (`G/premap.c:1265-1270`; the name
+  is in two `#ifdef` lines of the tree, here and `G/game.c:457`, and in no definition), lies among
+  the lines of row 18.
+
+**What the original does**, hunk by hunk. The table has one row per hunk that this issue changes or
+allows: 32 rows. Class: 1 a spelling or a local that compiles on 64 bits to what the source's text
+does; 2 a pointer the EXE keeps in 32 bits; 3 a call into the platform layer; 4 a change of
+behaviour the tree made; 5 code the source has and the tree lacks; 6 an original bug that needs
+explicit code on 64 bits. A hunk with one line of class 4 is class 4. "Ran" is gcov's count over the
+127 plays of the corpus (three shipped demos, 120 replays, own demos) on the line of the text that
+goes, measured by the drafting agent with a coverage build at `06b1b36`; the coordinator did not
+count again.
+
+| # | Unit | Hash | G/ | What differs | Class | End | RECON: | Ran (127 plays) |
+|---|---|---|---|---|---|---|---|---|
+| 1 | getsound | 11fee088979361bc | 243 | `TCkopen4load(sounds[num],0)` for `kopen4load(sounds[num],loadfromgrouponly)` | 4 | goes | 244 | 0 |
+| 2 | getsound | 11e7a218de2e2c8c | 252-253 | `Sound[num].lock = 2;` for `199`; `allocache(&Sound[num].ptr,...)` for `(long *)&...` | 4 | the lock goes; the line of `allocache` stays, `pointer` (48d3f4e12bb01222) | 257-262 (the `#else` of 257-261) | 0 |
+| 3 | xyzmirror | 2546253cd9fb3734 | 334-339 | parameter named `tileId`; `tiles[].data`, `tiles[].dim` for `waloff[]`, `tilesizy[]`, `tilesizx[]` | 1 | the name goes; `tiles[]` stays not allowed (M3-20), hash 4c90200626e0c8f2 | 361-364 | 0 |
+| 4 | xyzmirror | 038267ccbc1b250c | 346 | `squarerotatetile(tileId)` | 1 | goes | 371 | 0 |
+| 5 | vscrn | a4a446cd35367552 | 351 | locals `i`, `j` missing | 1 | goes | 376 | 526 |
+| 6 | vscrn | bd58f845aeda84e0 | 365 | `y1 += countfragbars();` for the loop inline | 4 | goes | 389-399 | 526 |
+| 7 | countfragbars | 2288de607e4d2e54 | 379-396 | a function the source does not have | 4 | goes (moves to `G/game.c`) | none | 136074 |
+| 8 | resetinventory | 1be48658b44a6e92 | 550 | local `i` missing | 1 | goes | 567 | 130 |
+| 9 | resetplayerstats | 57f861759e610c4c | 419 | local `i` missing | 1 | goes | 433 | 127 |
+| 10 | resetplayerstats | b2cccb6e6cf40b6f | 517 | `p->fakeplayer = 0;` | 4 | goes | 430-531 (none) | 127 |
+| 11 | newgame | 419882ac1e916a1f | 995 | `if (ud.showcinematics)` before the test of the cinematic | 4 | goes | 1019 | 127 |
+| 12 | resetpspritevars | da82938696170075 | 1063-1064 | `circ`, `firstx`, `firsty` commented out | 1 | goes | 1127-1128 | 127 |
+| 13 | resetpspritevars | cdc2d5dd633b8db1 | 1127 | `circ = 2048/ud.multimode;` commented out | 5 | comes back | 1191 | 127 |
+| 14 | resetpspritevars | ff148baaddc4aa91 | 1140-1144 | the stores of `firstx`, `firsty` commented out | 5 | come back | 1204-1208 | 127 |
+| 15 | genspriteremaps | d3afea7f4ba0ecb2 | 1227 | `TCkopen4load(lookfn,0)` | 4 | goes | 1291 | 127 |
+| 16 | genspriteremaps | 211270180ff35d21 | 1230-1234 | `else { gameexit(...); return; }` | 4 | goes | 1294-1295 | 0 |
+| 17 | genspriteremaps | 38dea0a2c7e139c9 | 1240 | cast `(uint8_t*)tempbuf` | 1 | goes | 1301 | 3175 |
+| 18 | waitforeverybody | 9d58e0ac7ed4e416 | 1260-1272 | braces round the `return`; `printf("waitforeverybody()\n");` | 4 | goes | 1321 | 381 (test) and 0 (the printf) |
+| 19 | waitforeverybody | e84031b0f68eb61a | 1275-1282 | braces round the `for` and its `if` | 1 | goes | 1323-1325 | 0 |
+| 20 | waitforeverybody | 36f2aef82e79aa76 | 1287 | `_idle();` in the loop | 3 | stays, `platform` (36f2aef82e79aa76) | 1328-1333 | 0 |
+| 21 | waitforeverybody | 3761d6e841d9de13 | 1289-1295 | braces round the `for` and its `if` | 1 | goes | 1331-1332 | 0 |
+| 22 | dofrontscreens | 03e727920dc45ec4 | 1302 | local `tincs` missing | 1 | goes | 1338 | 127 |
+| 23 | enterlevel | bace989fdfd55e41 | 1387 | local `j` missing | 1 | goes | 1429 | 127 |
+| 24 | enterlevel | 03786b19298bcb9e | 1390-1393 | locals `fulllevelfilename`, `text`; `KB_ClearKeyDown(sc_Pause);` | 4 | goes | 1429-1433 (none) | 127 |
+| 25 | enterlevel | 57998b40e5fc0797 | 1417-1418 | `if (!VOLUMEONE) {` for `#ifndef VOLUMEONE` | 4 | goes | 1463 | 127 |
+| 26 | enterlevel | 66c703f0a71b4289 | 1422-1431 | user map looked up in the game directory, other message | 4 | goes | 1467-1471 | 0 |
+| 27 | enterlevel | 5bf1492e89603985 | 1434-1462 | internal map looked up in the game directory, `printf`; the shareware branch `} else {` | 4 | goes | 1473-1477 (1479-1490 is the `#else`) | 127 (internal map), 0 (the rest) |
+| 28 | enterlevel | 81c7a181376d9647 | 1517-1527 | two `FTA(103,...)` of autoaim | 4 | goes | 1530-1536 (none) | 0 |
+| 29 | enterlevel | 38f85698c472b913 | 1572 | `displayrooms(myconnectindex,65536);` missing after this line | 5 | comes back | 1582-1584 (`#if (APPVER_DN3DREV >= AV_DR_DN3D15)`) | 127 (the line before) |
+| 30 | enterlevel | c0b3ebba15d28620 | 1581-1589 | packet 132 with the map CRC | 4 | goes | 1591-1592 (none) | 0 |
+| 31 | enterlevel | 43cad2565d482ddc | 1590-1592 | the closing brace of the above and `ud.mapCRC[myconnectindex] = mapCRC;` | 4 | goes | 1591-1592 (none) | 127 |
+| 32 | tloadtile | bd0043857abad65d | 36 | `static void tloadtile` for a function without a return type | 1 | becomes `int32_t tloadtile`; stays, `type` (4a8b530dbd1a92d9) | 33 | 127 |
+
+Counts: class 1: 12 hunks; class 3: 1; class 4: 16; class 5: 3; class 2 and 6: 0 (the cast of
+`allocache`, in row 2, is `pointer`, listed under class 4 by its lock). After this issue 28 hunks
+are gone, 3 have an allowlist line (rows 2, 20 and 32) and 24 stay not allowed: the 23 and what is
+left of row 3.
+
+**The class 4 hunks and what the source says**, with the corpus's word on each.
+
+- Rows 1 and 2, `getsound`: `RECON: PREMAP.C:244` opens the file with
+  `kopen4load(sounds[num],loadfromgrouponly)`; `RECON: PREMAP.C:257-261` sets the lock to 2 before
+  1.5 and to 199 in 1.5. The tree calls `TCkopen4load(sounds[num],0)` and sets 2. The lock is the
+  cache's priority: the readers of `Sound[].lock` in `Game/src` test it against 200
+  (`G/premap.c:986`, `G/game.c:9826-9838`, `G/sounds.c:394`, `463`), and 2 and 199 are both below
+  200. `loadfromgrouponly` is defined in `G/global.c:119`, declared in `G/duke3d.h:572` and set by
+  `G/gamedef.c:1487`; `TCkopen4load` (`E/filesystem.c:706`) differs from `kopen4load` in looking in
+  the game directory first. Ran: 0: with sound off no corpus play loads a sound (lines 243 and 252).
+- Rows 3 and 4: the parameter is `wn` in the source and `tileId` in the tree: name only. The source
+  writes the test and the call on one line (`RECON: PREMAP.C:363`) and the tree's lines take that
+  form; what then differs is `tiles[wn].data == NULL` and `tiles[wn].dim` (M3-20). The mirror is not
+  drawn in a corpus play (0).
+- Rows 6 and 7: the tree's `vscrn` adds `countfragbars()` to `y1`; the source's `vscrn` has the loop
+  inline (`RECON: PREMAP.C:389-399`), which `countfragbars` repeats. `G/game.c:1909` also calls
+  `countfragbars` (`coolgaugetext`, the other port's frag bar, M5-11's), and nothing else does:
+  `grep -rn countfragbars Game/src` finds the definition, the declaration `G/funct.h:144` and the
+  two calls. So the function moves to `G/game.c`, before `coolgaugetext`, as `static` (AGENTS.md
+  section 8: no other file needs it), with braces and `i32` (the style gate counts both), and its
+  declaration goes: the text is the tree's, in a file that has not converged. In a corpus play `j`
+  is never 1 or more (the lines of the four increments ran 0 times): both forms add 0.
+- Row 10, `fakeplayer`: `RECON: PREMAP.C:430-531`, the source's `resetplayerstats`, stores no
+  `fakeplayer`. After M3-31 nothing else writes the field: `grep -rn fakeplayer Game/src` finds this
+  store, a read of `G/premap.c:1476` under `#ifdef CHECK_XDUKE_REV` (not compiled; it goes with its
+  block), the read of `G/game.c:1152` and the declaration `G/duke3d.h:487`, which M3-19 owns. The
+  store ran 127 times and wrote 0 over 0.
+- Row 11: `RECON: PREMAP.C:1019` tests the cinematic without `ud.showcinematics`. The key
+  `ShowCinematics` of the config (`G/config.c:251`, `669`, `833`; default 1), the menu item
+  (`G/menues.c:2760`, `2799`) and the two tests of `G/game.c` (`2440`, `7519`) stay: M6-05 and M5-11
+  own them. Ran 127 times, default 1: no play skips the cinematic.
+- Rows 15 to 17: `RECON: PREMAP.C:1291` calls `kopen4load(lookfn,0)`, `1294-1295` has no `return`
+  after `gameexit`, `1301` passes `tempbuf` without a cast. Since M3-30 `tempbuf` is `uint8_t`
+  (`G/global.c:89`), the type `makepalookup` takes (`E/engine.h:121`): the line without the cast
+  brings no warning.
+- Rows 18 to 21, `waitforeverybody`: the source's function is one test, one send loop and one wait
+  loop (`RECON: PREMAP.C:1321-1333`); the tree adds braces, prints the text `waitforeverybody()` and
+  holds the block under `#ifdef _DEBUG_NETWORKING_`, which goes with the lines round it. Ran 381
+  times to its first test and never beyond it (one player). The `_idle();` of row 20 stays:
+  `E/display.c:924`, which handles the events of the host when a window is open and waits 1 ms
+  through `plat_clock_wait_ms`. Reason `platform`: a call the game makes for the host, which reaches
+  the platform layer through one function of the tree, as `FixFilePath` in
+  `tools/check/allowlist/gamedef.c.txt` and `ACTION` in `player.c.txt` do.
+- Rows 23 to 31, `enterlevel`: `KB_ClearKeyDown(sc_Pause)` (127 runs; the source's function has no
+  such call), the look-up of the map in the game directory (127 runs for the internal map: with
+  `SafeFileExists` false the tree falls back to the name the source passes, which the tests show)
+  and of a user map (0), the shareware branch (`VOLUMEONE` is `(0)`, `G/duke3d.h:97`: dead; M9-03
+  brings the shareware branch with its EXE address), the two `FTA` of autoaim (0 runs: a playback
+  has `ud.recstat` 2), packet 132 and `ud.mapCRC` (netplay; the store ran 127 times; the field is
+  read by `G/game.c:1155` and `1202` and written for the other players by `G/game.c:729`, the
+  netplay lines M10 owns). Row 29 puts back the line that draws the rooms before the first frame of
+  a level, `displayrooms(myconnectindex,65536);` (`RECON: PREMAP.C:1582-1584`, 1.5 only: the line
+  before it ran 127 times).
+
+**The class 1 and class 5 hunks.**
+
+- The locals come back as the source declares them: `i, j` of `vscrn` (row 5), which the loop of row
+  6 uses; `short i;` of `resetplayerstats` and `resetinventory` (rows 9, 8), `tincs` (22) and `j` of
+  `enterlevel` (23), which nothing uses; `circ`, `firstx`, `firsty` (12), which the stores of rows
+  13 and 14 set and nothing reads. Each unused one brings a warning, listed under "The warnings"; so
+  do `l` and `levname` of `enterlevel`, which the source declares (`RECON: PREMAP.C:1430-1431`) and
+  uses in the `#else` of `VOLUMEONE` alone.
+- Rows 13 and 14: the tree commented out `circ = 2048/ud.multimode;` and the stores of `firstx`,
+  `firsty`. The source's lines come back; the corpus plays run the first with `ud.multimode` 1
+  (`G/game.c:8156` sets it before the command line is read; `7382` and `8234` give it other values,
+  from a switch of the other port and from the number of players, and were not followed), so the
+  division is of a non-zero number.
+- Row 3 keeps `tiles[]`: the engine's name (M3-20).
+- Row 32, `tloadtile`: the source writes `tloadtile(short tilenume)` with no return type, which is
+  `int` in the C of the EXE's compiler, and no `return` (`RECON: PREMAP.C:33-36`); the tree has
+  `static void`. No reason of the five allows `static` or `void`. The merged precedent is
+  `getspritescore` of `player.c` (M3-15: `tools/check/allowlist/player.c.txt`, "the return type the
+  source leaves to implicit int"), which the tree writes `int32_t`. So the line becomes
+  `int32_t tloadtile(short tilenume)` and its hunk is allowed with the same words.
+  `grep -rn tloadtile` finds 42 lines in `G/premap.c` and 42 in `RECON: PREMAP.C` and none in
+  another file of either; all but the definition are calls that are statements, `tloadtile(x);`: no
+  value is read, so a function that ends without `return` is defined on the host (C17 6.9.1,
+  paragraph 12). It loses `static` because the source's line has none (section 5 goes before section
+  8, AGENTS.md section 4). Neither the build nor the flags of `baseline.py` warn of it.
+
+**The two blocks the tool does not see.** `G/premap.c:1471-1481` and `1512-1515`, under
+`#ifdef CHECK_XDUKE_REV`, go, the first with the two blank lines after it and the second with the
+one after it, so that one blank line stands between `resetpspritevars(g);` and `cachedebug = 0;` and
+one between the comment of `FTA(40,...)` and the loop over the players, as
+`RECON: PREMAP.C:1498-1500` and `1534-1536`. Why here: the goal is the source's text, and a block no
+compiler sees is text the source has not. That it changes nothing the program does is the `grep` of
+"What the tree has": no definition of the name. The two comment lines `G/premap.c:1509-1510`
+(`//if (VOLUMEONE)` and the `FTA(40,...)` under it) stay: the source has the call under
+`#ifdef VOLUMEONE` (`RECON: PREMAP.C:1532-1534`), the shareware build's, M9-03's.
+
+**What stays** (24 hunks not allowed after this issue). Each is `waloff[x] == 0` written
+`tiles[x].data == NULL` or the `tilesizy[]` form, with nothing else that differs; the owner is
+M3-20, which settles the engine's names (its text says so). The hash is the tool's, after this
+issue:
+
+| Unit | Hunks | Hashes |
+|---|---|---|
+| cachegoodsprites | 5 | c42fbf9f7a885ab8, 08e37319236ae7d1, 7f0b436373123c31, 7bcd69610acfad04, 9a81daae4ce8fa3b |
+| cacheit | 5 | 8af2786a75a33c1d, ccea00f54d545e9e, c725b9d3a2793f22, a84ac1ef6ffae102, 042a9121ff671b13 |
+| cachespritenum | 8 | d3c82b996acfa6c4 (three hunks of one text), d41cf22e7a1847c7, a299402c8ff6370c, ebeb20a9761a681d, 9fa1083077b7d906, 741020231f6e6616 |
+| prelevel | 5 | aef9d4996163dc4f, 20918e765d69fd12, 364602002d10ecbf, dd0eef32aa61a4bc, 44fd10da54c76702 |
+| xyzmirror | 1 | 4c90200626e0c8f2 |
+
+**The allowlist**, three lines of `tools/check/allowlist/premap.c.txt` (new; a data file, no SPDX
+line), each the hash `converge.py` prints after the change, then the reason, one space, the words:
+
+| Line, word for word |
+|---|
+| `48d3f4e12bb01222 pointer RECON: PREMAP.C:262: the source passes (long *)&Sound[num].ptr, a 32-bit pointer of the EXE; the tree keeps a 64-bit pointer in Sound[].ptr and allocache takes its address` |
+| `4a8b530dbd1a92d9 type RECON: PREMAP.C:33: the return type the source leaves to implicit int` |
+| `36f2aef82e79aa76 platform RECON: PREMAP.C:1328-1333: _idle() of Engine/src/display.c in the wait loop, which handles the events of the host and waits 1 ms through plat_clock_wait_ms; the source's loop calls getpackets alone` |
+
+**The change**, in the order of the table. Files: `G/premap.c`, `G/game.c`, `G/funct.h`,
+`tools/check/allowlist/premap.c.txt` (new), `tools/check/style-allow.txt`,
+`tools/check/converge.json`. The coordinator's commit of it has 44 lines added and 165 removed in
+`premap.c`, 29 added in `game.c`, one removed in `funct.h` (`git diff --numstat`).
+
+1. `G/premap.c`, class 4. `getsound`: `fp = kopen4load(sounds[num],loadfromgrouponly);` and
+   `Sound[num].lock = 199;`. `vscrn`: the loop of `RECON: PREMAP.C:389-399` in place of
+   `y1 += countfragbars();`, and its locals `int32_t i, j, ss, x1, x2, y1, y2;`; `countfragbars`
+   (379-396) and the two blank lines after it out. `resetplayerstats`: the store of `fakeplayer`
+   out. `newgame`: the line `if (ud.showcinematics)` out (the `if` it guarded keeps its indentation;
+   `converge.py` compares no white space). `genspriteremaps`: `fp = kopen4load(lookfn,0);`,
+   `else gameexit(...)` without braces and without `return;`, `tempbuf` without its cast.
+   `waitforeverybody` as `RECON: PREMAP.C:1317-1334`, with `int32_t i;` and with the line
+   `        _idle();  /* let input queue run... */` kept as the first line of the `do` body.
+   `enterlevel`: the locals `fulllevelfilename` and `text` and the line of `KB_ClearKeyDown` out;
+   lines 1417-1462 become the text of `RECON: PREMAP.C:1465-1477`, the two branches of `loadboard`
+   with `boardfilename` and `level_file_names[...]`, `sprintf(tempbuf,"Map %s not found!",...)` and
+   `gameexit(tempbuf);`, with no `if (!VOLUMEONE)` round them and no `else` of it; the two blocks of
+   `FTA(103,...)` out with the line between them and the two after them (1517-1529);
+   `displayrooms(myconnectindex,65536);` on the line after `drawbackground();`; lines 1580-1593 out,
+   so that `resettimevars();  // Here we go` is the last statement.
+2. `G/premap.c`, class 1 and 5: the locals as the source declares them (`short i,j;` in
+   `enterlevel`, `int32_t tincs,i,j;` in `dofrontscreens`, `short i;` in `resetplayerstats` and
+   `resetinventory`, `short i, j, nexti,circ;` and `int32_t firstx,firsty;` in `resetpspritevars`),
+   `circ = 2048/ud.multimode;` and the stores of `firstx` and `firsty` with the source's braces;
+   `xyzmirror` with the parameter `wn` and the test and `loadtile(wn);` on one line;
+   `int32_t tloadtile(short tilenume)`.
+3. `G/premap.c`: the two blocks under `#ifdef CHECK_XDUKE_REV` out, as "The two blocks the tool does
+   not see" says.
+4. `G/game.c`: the function `static i32 countfragbars(void)` before `coolgaugetext`, the tree's own
+   text of `G/premap.c:379-396` with `i32 i, j, y = 0;`, braces on every `if` and `for`, and
+   `return y;`. `G/funct.h`: line 144, `int countfragbars(void);`, out.
+5. `tools/check/allowlist/premap.c.txt`: the three lines above.
+6. `tools/check/style-allow.txt`: one row after the last, word for word in "The braces".
+7. `tools/check/converge.json`: `python3 -B tools/check/converge.py --count`, run once: `premap.c`
+   55 to 24.
+
+Not here: the 24 hunks (M3-20); `ud.showcinematics` outside this file (M5-11, M6-05); the other
+users of `TCkopen4load` (`G/game.c:8535`, `8542`, `G/menues.c:191`, `255`, `4608`, `G/sounds.c:275`,
+and the engine); the shareware branch and the two comment lines of `FTA(40,...)` (M9-03);
+`fakeplayer` in `G/game.c` and `G/duke3d.h`, and the blocks under `#ifdef CHECK_XDUKE_REV` and
+`#ifdef _DEBUG_NETWORKING_` of `G/game.c` and `G/duke3d.h` (M3-19, which has a note of this day);
+`coolgaugetext` and the text of `countfragbars` (M5-11); the 1.3D branches (M8); the readers of
+`ud.mapCRC` and the receiving side of packet 132 (M10): after this issue nothing stores
+`ud.mapCRC[myconnectindex]`, and the two reads of `G/game.c` hold what another player's packet
+brought against 0, in a netplay no test plays. The lines `#include "filesystem.h"` and
+`#include "game.h"` of `G/premap.c`, which the source has not, stay: the tool compares no
+`#include`, and the file needs their declarations.
+
+**The proof** (AGENTS.md section 5, a fix toward vanilla). No corpus line diverges before this
+change, so none can match after it: the proof is the `RECON:` line of each row of the table, which
+the pull request gives row by row beside the tree's line after the change, and `converge.py`, which
+compares the two texts. For the two blocks of step 3 it is the `grep` that finds no definition of
+the name. No trace the port writes changes (row 3 of the table of `docs/backlog/SKEPTIC.md`), and
+`python3 -B tools/trace/status.py --improved BASE`, for BASE the commit the branch starts from,
+exits 1 with `status.py: no line better than in BASE`, as that file says of a status file that is
+the base's.
+
+**Measured** by the coordinator on 2026-12-27, GCC 16.2.1, `LC_ALL=C`, `nice -n 19`, an empty
+`TMPDIR` for each run, on the change carried onto `c05ebc6` (a commit of the coordinator's, not
+pushed), with other agents building and playing on the machine. The runs were made before M3-32 was
+merged, on the coordinator's own commit of its change: outside `docs/` that commit holds the files
+of `c05ebc6`, byte for byte (`git diff --stat`).
+
+- The acceptance command on `c05ebc6`, in a tree already built: exit 1 in 1 s, at its first
+  `grep -x` (`converge.py` ends with `Game/src/premap.c: 55 not allowed, 0 allowed` on that commit).
+- On the change, run twice, the second time on what the first left: exit 0 in 194 s and 186 s; both
+  print `Game/src/premap.c: 24 not allowed, 3 allowed`,
+  `converge.py: the counts of tools/check/converge.json hold` and `100% tests passed out of 184`;
+  entries left in the empty `TMPDIR` 0 and `git status` lines 0 after each. The number of tests is
+  the tree's, and other merges move it.
+- `converge.json`: `premap.c` 55 to 24 not allowed, plus 3 allowed.
+- `licences.py` (`no finding in 387 files`) and `layers.py` (`no finding in 117 files`): exit 0.
+  `tools/trace/status.py --check`, `tools/frame/status.py --check` and `converge.py --check`: exit
+  0. `tools/trace/status.py --improved c05ebc6`: `no line better than in c05ebc6`, exit 1.
+- `baseline.py --check c05ebc6`: `Game/src/premap.c: warnings 21 -> 29`,
+  `baseline: worse than c05ebc6`, exit 1. See "The warnings".
+- `style.py --check c05ebc6`: with the row of `style-allow.txt`, `style: not worse than` and exit 0;
+  without it, `Game/src/premap.c brace 144 was 143`, exit 1.
+- `python3 -B tools/check/covered.py c05ebc6 HEAD` (not a row for a fix): exit 1 in 322 s. It lists
+  21 lines of `G/premap.c` and 12 of `G/game.c` that no play runs: "Not tested by it" names them.
+- Not run by the coordinator: `build-clang`, `build-uchar` and `build-mingw`. The drafting agent ran
+  them on its own commit over `06b1b36`, before the four changes of "Decided by the coordinator":
+  every test of the labels `retail`, `replay`, `own` and `unit` passed in each.
+
+**The warnings** (AGENTS.md section 6, the exception for a line an issue makes equal to the 1.5
+source text, which asks that the issue name the file and its count before and after).
+`Game/src/premap.c` has 21 before and 29 after. With the flags of `baseline.py`
+(`-Wall -Wextra -Wpedantic -Wconversion -fsyntax-only`) the coordinator compared the two lists, by
+kind and line of the change: the source's text brings 6 `-Wunused-variable` (`i` at 408 and 539,
+`tincs` 1262, `j` 1347, `l` 1348, `levname` 1349), 3 `-Wunused-but-set-variable` (`circ` 1051,
+`firstx` and `firsty` 1052), 4 `-Wpointer-sign` (`sprintf` and `gameexit` on `tempbuf`, lines 1377,
+1378, 1383, 1384) and 1 `-Wconversion` of `int32` to `short` (1115, the store of `circ`); it takes
+away 2 `-Wconversion` of `int` to `char` and 1 `-Woverflow` (the packet 132), 2
+`-Wmisleading-indentation` and 1 `-Wconversion` of `size_t` to `int32_t` (the shareware branch). Net
+8. `Game/src/game.c` has 337 and 337 (`countfragbars` brings none). The long functions of the tree
+are 123 and 123; `enterlevel` falls from 209 lines to 128. The pull request shows
+`baseline.py --check` with its exit status as it is, 1, and does not call the check passed.
+
+**The braces.** `style.py --check` counts the `if`, `for` and `else` without braces in `premap.c`:
+143 before and 144 after. By the coordinator's reading of the change, the source's text brings 12
+(six in the loop of `vscrn`, `RECON: PREMAP.C:389-399`; the `else gameexit(...)` of
+`genspriteremaps`, `1294-1295`; five in `waitforeverybody`, `1321-1332`) and takes 9 away (the six
+of `countfragbars`, which get braces in `G/game.c`; the `if (ud.showcinematics)` of `newgame`; the
+`for` and the `if` of packet 132), and the first block under `#ifdef CHECK_XDUKE_REV` takes 2 with
+it: 143 + 12 - 9 - 2. The coordinator decided as M3-25 did for the F8 key: the lines take the
+source's text, and one row of `tools/check/style-allow.txt` allows the count. The row, word for
+word:
+
+| Row |
+|---|
+| `Game/src/premap.c brace 144 one-line if, for and else of RECON: PREMAP.C:389-399, 1294-1295 and 1321-1332` |
+
+Why, as AGENTS.md section 2 rule 3 asks: the lines are the source's text, which section 5 makes
+`premap.c` equal to and section 9 does not outrank. The row allows the count the change has and no
+more: one more line without braces makes the check fail. It is a row of a file the rule of SKEPTIC
+row 12 reads (a check made weaker), which the issue asks for and says why.
+
+**Tested by the acceptance command**, each thing singly. The parts: A the count line of
+`converge.py Game/src/premap.c` (`grep -x`), G the `! grep -n CHECK_XDUKE_REV`, B
+`converge.py --check`, C `status.py --check`, D the build and the tests. Each break is one change
+made alone on the change and undone; the coordinator made each on 2026-12-27. What A prints is the
+last line of `converge.py Game/src/premap.c`.
+
+- Each of the three allowlist lines is the hunk it names, one break per line: any one taken out
+  makes A fail and print `Game/src/premap.c: 25 not allowed, 2 allowed`, and B fail and print
+  `Game/src/premap.c: 25 not allowed, committed 24`.
+- `getsound` locks with 199 (row 2): `Sound[num].lock = 2;` put back, A fails and prints
+  `Game/src/premap.c: 25 not allowed, 2 allowed` (the allowlisted cast and the lock are one hunk).
+- `getsound` and `genspriteremaps` read the file as the source (rows 1 and 15), one break each:
+  `TCkopen4load(sounds[num],0)` put back, and `TCkopen4load(lookfn,0)` put back: A fails and prints
+  `Game/src/premap.c: 25 not allowed, 3 allowed`.
+- `resetplayerstats` stores no `fakeplayer` (row 10): `p->fakeplayer        = 0;` put back before
+  `setpal(p);`, A fails and prints `Game/src/premap.c: 25 not allowed, 3 allowed`.
+- `newgame` tests no `ud.showcinematics` (row 11): the line `if (ud.showcinematics)` put back, A
+  fails and prints the same line.
+- `resetpspritevars` stores `circ` (row 13): the line made a comment again, A fails and prints the
+  same line.
+- `enterlevel` draws the rooms (row 29): `displayrooms(myconnectindex,65536);` taken out, A fails
+  and prints the same line.
+- The platform hunk is the one named (row 20): `_idle();` taken out of `waitforeverybody`, A fails
+  and prints `Game/src/premap.c: 24 not allowed, 2 allowed`; B passes.
+- `tloadtile` has the precedent's type (row 32): `static void tloadtile(short tilenume)` put back, A
+  fails and prints `Game/src/premap.c: 25 not allowed, 2 allowed`.
+- The blocks under `#ifdef CHECK_XDUKE_REV` are gone: the second put back before the loop over the
+  players, G fails and prints `1422:#ifdef CHECK_XDUKE_REV`; A and B pass.
+- The committed count: `converge.json` with `premap.c` 25 for 24, B fails and prints
+  `Game/src/premap.c: 24 not allowed, committed 25`, exit 1.
+- `countfragbars` is defined in `G/game.c`, D (`cmake --build build -j8`, exit 2): the definition
+  renamed `countfragbarz` gives a line that holds, after the path of the tree,
+  `Game/src/game.c:1938:17: error: implicit declaration of function 'countfragbars'`.
+
+**Not tested by it.** The row of `style-allow.txt` is no part of the command: with `144` changed to
+`143`, or with the row out, `python3 -B tools/check/style.py --check c05ebc6` prints
+`Game/src/premap.c brace 144 was 143` and exits 1 (the coordinator ran both). The `static` of
+`countfragbars`: without it the tree builds and `style.py --check` passes; the author checks it by
+reading. The `displayrooms` of row 29 in a frame: with the line out, the tree builds and the six
+tests of the labels `selfframes` and `exeframe` pass (`100% tests passed out of 6`): no frame test
+sees it, and A alone does.
+
+Lines of the change that no corpus play runs, by `covered.py` on the change (line numbers of the
+coordinator's commit of it): in `G/premap.c` the two changed lines of `getsound` (243, 252),
+`xyzmirror` (334, 336, 337, 344), the body of the loop of `vscrn` (365-367, 369-372), the
+`else gameexit(...)` of `genspriteremaps` (1218), the two loop bodies of `waitforeverybody` (1248,
+1256), and in `enterlevel` the `loadboard` of a user map with its two lines of failure (1375, 1377,
+1378) and the two of the internal map (1383, 1384); in `G/game.c` the block of `countfragbars` under
+its test of `ud.multimode > 1` (1894-1897, 1901, 1902, 1904, 1905, 1907, 1908, 1910, 1911). For each
+the proof is its `RECON:` line in the table; for the block of `countfragbars`, which is the tree's
+own text moved, the diff.
+
+Hunks of the table that no break above names (the locals, the look-ups of a user map and of the
+internal map, the shareware branch, the autoaim messages, packet 132 and `mapCRC`,
+`KB_ClearKeyDown`, `waitforeverybody` without its `printf` and its braces) are seen by A as a group
+only: the count of 24 and 3 holds only when every one of them equals the source. The first block
+under `#ifdef CHECK_XDUKE_REV`, the blank lines of step 3 and the place of `countfragbars` in
+`G/game.c`: read in the diff. The tests of D: every hunk that changes is dead in a corpus play, runs
+with the source's result or is an effect no trace and no frame holds, so no test tells this change
+from its base; of D the build alone judges a break of this text, and the tests show that the tree
+plays as before. C, `status.py --check`, does not read anything this issue changes.
+
+**Decided by the coordinator**, 2026-12-27; the owner may overturn each. The first four are where
+the change differs from the drafting agent's.
+
+- `tloadtile` is `int32_t tloadtile(short tilenume)`, allowed with the words of the precedent of
+  `player.c`; the drafting agent kept `static void` and allowed that, which no reason of AGENTS.md
+  section 5 covers.
+- `countfragbars` is `static` in `G/game.c` and its line of `G/funct.h` goes; the drafting agent
+  kept it visible.
+- The two blocks under `#ifdef CHECK_XDUKE_REV` go here, and the command asks that the name be gone
+  from the file; the drafting agent left them, the tool not seeing them.
+- The row of `style-allow.txt` allows 144, the count the change has, where the drafting agent's row
+  had 146: the first block took two lines without braces with it. The allowlist line of `_idle()`
+  cites `RECON: PREMAP.C:1328-1333`, the whole loop, and the line of `allocache` cites 262, the line
+  of the call.
+- `_idle();` stays in the wait loop with the reason `platform`, by the two precedents named under
+  rows 18 to 21. M10, which owns the netplay, may take it out with the loop's other lines.
+- The label `exeframe` is in the label list of the command, as in M3-31 and M3-32, and
+  `status.py --check` stays in it, as in M3-30.
+
+**Sentences elsewhere it meets**: the table of M3-12 and its paragraph "Settled when M3-31 was
+brought to standard" give the store of `fakeplayer` in `resetplayerstats` and the two `FTA` of
+autoaim in `enterlevel` to this issue: rows 10 and 28. M3-25 names three calls of `FTA` in
+`enterlevel` as this issue's, one under `#ifdef CHECK_XDUKE_REV` and the two of autoaim: the first
+goes with the second block, the two with row 28. M3-19 has a note of this day on the blocks under
+`#ifdef CHECK_XDUKE_REV` and `#ifdef _DEBUG_NETWORKING_` that are left in `G/game.c` and
+`G/duke3d.h`.
+
+**Started on the `master` that first holds this paragraph**, 2026-12-27; its files outside `docs/`
+are those of `c05ebc6`.
 
 ## M3-19 Converge the simulation half of game.c
 
@@ -5652,6 +6050,18 @@ merged), not looked into:
 Known since the review of pull request 221 (M3-07): `sprite_m1` of `Game/src/duke3d.h`
 declares `spritetype s;` and fills it whole with `memcpy`. AGENTS.md section 8 asks for the
 zero-initialisation first. One line, in this issue, which changes that file.
+
+Known since M3-18 was brought to standard (2026-12-27), not looked into. Line numbers are those of
+`c05ebc6`; M3-18 adds 29 lines to `G/game.c` after line 1888, and the numbers beyond it move by 29.
+Neither `CHECK_XDUKE_REV` nor `_DEBUG_NETWORKING_` is defined in the tree (`git grep`), so the
+compiler does not see the blocks under them: in `getpackets` the `printf` of `G/game.c:457-459` and
+the `case 131` of `722-726`; in `getnames` the blocks that start at `G/game.c:7833`, `7866` and
+`7935`; in `G/duke3d.h:405-407` the field `rev`. M3-18 takes the two such blocks of `G/premap.c`
+out, and with the lines round them the packet 132 that `enterlevel` sent and the only store of
+`ud.mapCRC[myconnectindex]`. What the compiler still sees after it: the `case 132` of `getpackets`
+stores `ud.mapCRC[other]` (`G/game.c:728-730`), and `G/game.c:1155` and `1202` read `ud.mapCRC`.
+`RECON: GAME.C`, `PREMAP.C` and `DUKE3D.H` hold none of the names `mapCRC`, `CHECK_XDUKE_REV`,
+`_DEBUG_NETWORKING_` and `ud.rev` (`grep -c`: 0 in each).
 
 ## M3-20 Engine simulation functions against the 1996-11-12 engine
 
@@ -8294,6 +8704,30 @@ compiler prints the line of the `G/duke3d.h` break with the path of the tree bef
 `Game/src/premap.c:1484:5:`, so the line does not start with it. The sentence said "a line that
 starts with" and now says "a line that holds"; file, line, column and message are as they were. The
 coordinator's own run had cut the path off before it read the line.
+
+**Seen by its review** (pull request 257 on the head `23affbc`, accepted and merged as `c05ebc6`),
+2026-12-27: nothing against the change. The command by the coordinator on `master` at `c05ebc6`:
+exit 0 once, in 170 seconds, with `Game/src/premap.c: 55 not allowed, 0 allowed`,
+`converge.py: the counts of tools/check/converge.json hold` and `100% tests passed out of 184`;
+`git status` clean and `TMPDIR` empty after it.
+
+- Nine breaks and one by hand from a clean tree, none survives, each with the line this text gives.
+  One omission of this text: the call put back in `enterlevel` and the call put back in `loadplayer`
+  do not compile (`implicit declaration of function 'docacheit'`), so the whole command stops at its
+  build with exit 2; the parts A, B and C run alone print the lines given here. The text gave the
+  two breaks to those parts and did not say that the build refuses them first.
+- The 127 traces the port writes are the same bytes on the base and on the head; `covered.py` lists
+  no line. `build-clang` and `build-uchar` 178 of 178, `build-mingw` under Wine 169 of 169,
+  `exeframe` 3 of 3 in each. In the merged tree the command passes with 184 tests.
+- By hash, the five hunks of the table are gone, `cacheit 042a9121ff671b13` is new and the other 54
+  are the base's. The lines this text cites were read by the review with the block each lies in, and
+  hold. With `uint8_t  cachedebug = 0;` in `E/tiles.c`, `style.py --check` exits 1 with
+  `Engine/src/tiles.c type 50 was 49`, as "Not tested by it" says.
+- A note on the pull request's text: it cites `RECON: PREMAP.C:337-359` for rows 1 to 3, where the
+  rows start at 338; line 337 is the brace before them.
+- Not checked by the review: the base in `build-uchar` and `build-mingw`; the other build
+  directories in the merged tree; what "Not tested by it" lists was read in the diff against the
+  source, not run.
 
 ## M3-33 The player name as the source declares it
 

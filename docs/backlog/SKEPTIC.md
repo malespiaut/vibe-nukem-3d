@@ -165,6 +165,7 @@ citation contradicts is row 13; the others are ignored.
 | 20 | all | `head` does not merge into the current `origin/master` without conflict. The author merges `master` into the branch; pushed history is not rewritten. |
 | 21 | all | The change departs from what the issue states (a value, a flag, a file) and the author's text does not say so. A stated departure is a note, and the verdict asks for the issue text to be corrected. A fact the text states counts as said, also where its list of departures leaves it out: that list is then a note. So is a departure the text names that the issue, at the rules commit, asks for: the issue was settled after the text was written. |
 | 22 | all | The acceptance command or a trace test fails on `head` merged into the current `origin/master`. The author merges `master` into the branch and answers. |
+| 23 | all | The test of a tool that step 4 runs for this diff (`tools/oracle/selftest.sh`, a `test_*.py` or `*_test.sh` of a tool) passes on `base` and fails on `head`. |
 
 What is not on the list and still looks wrong goes into the verdict as a note. A note does not
 reject.
@@ -592,5 +593,19 @@ Notes: <observations that are not on the list>
   `tools/check/simfiles.txt`: a brief does not ask for it there. A run of the trace tests under
   `DN3D_KEEP_TRACES` is a run of step 4's trace tests in that build directory: row 3 does not cost a
   further play of them. (Pull request 252.)
+- Row 23 came from pull request 253: the self-test of the oracle held a checksum that the change
+  moves, failed on the head, and no row named it. A file a tool runs is also a file it imports:
+  `tools/oracle/dostrace.py` imports `tools/trace/tracelib.py`, so a diff of that file runs
+  `tools/oracle/selftest.sh`. A word of an older sentence that counts what the diff takes away
+  (`too`, `both`, a number) is made false by the diff: row 13. Where the issue's "The proof" asks
+  the text to show cited lines, a missing one is row 6, for a fix that has a failing demo too.
+  `git checkout <base> -- FILE` stages the file: such a break is put back with
+  `git checkout <head> -- FILE`. `regen.py` writes nothing to a redirected file until it ends. (Pull
+  request 253, first round.)
+- A bullet of "Tested by the acceptance command" that gives two results is two breaks. A break the
+  compiler refuses stops the whole command at its build: the parts the issue names, run alone, judge
+  it, and the verdict says so. The body of the squash commit has the form of the squash before it on
+  `master`: the issue's id and title, an empty line, `Closes` and the number, an empty line, the
+  trailers. (Pull request 257.)
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.
