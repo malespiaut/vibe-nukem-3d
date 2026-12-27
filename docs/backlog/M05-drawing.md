@@ -1236,6 +1236,37 @@ the Clang build drew otherwise (492, 738, 1197, 1875, 2490) are among them.
 **Started on the `master` that first holds this paragraph**, 2026-12-27; its files outside `docs/`
 are those of `883d150`.
 
+**Seen by its review** (pull request 258 on the head `362b1ea`, accepted and merged as `97763d7`),
+2026-12-27: nothing against the change. The command by the coordinator on `master` at `97763d7`:
+exit 0 once, in 223 seconds, with `Game/src/player.c: 10 not allowed, 20 allowed`,
+`100% tests passed out of 3`, `converge.py: the counts of tools/check/converge.json hold` and
+`100% tests passed out of 184`; `git status` clean and `TMPDIR` empty after it.
+
+- Five breaks between two controls and one by hand from a clean tree, none survives, each with the
+  line this text gives. For the first break the review ran the two tests of F that this text names,
+  alone.
+- On the base the command stops at its first `grep -x` (exit 1 in 35 s), `frames_1.5/demo1` fails in
+  `build-clang` at frame 163, and `tools/frame/port.py 1.5/demo1 1800` and `2600` say
+  `differs: indexes`. On the head: exit 0 in 304 s and 219 s, `1.5/demo1: equal 25 of 76 frames`,
+  both frames `equal` with the GCC and with the Clang build, and `tools/frame/status.py --improved`
+  on the base prints nothing and exits 0.
+- The 127 traces the port writes are the same bytes on the base and on the head. `build-clang` and
+  `build-uchar` 178 of 178 with `selfframes` and `exeframe` 3 of 3 each, `build-mingw` under Wine
+  169 of 169 and `exeframe` 3 of 3. `covered.py`: exit 0, 127 plays, no line. `baseline.py --check`
+  on the base: exit 1 with the one line this text gives; the one warning more is the `-Wparentheses`
+  of `Game/src/player.c:1424:65`.
+- `master` moved with code before the verdict (pull request 257): the review made the merged tree
+  again and ran the command in it, exit 0 with 184 tests on each of the two.
+- Two notes. The pull request's text says `Game/src/player.c` has no preprocessor line before 1424;
+  line 29 is an `#include`, and no conditional line stands before 1424, which is what the claim
+  needs. The docstring of `tools/check/covered.py` says its `BASE HEAD` form plays the shipped demos
+  and "each replay that tests/corpus-status.txt calls equal": it plays the four `own/` lines the
+  file calls `equal` too (127 plays, the number this text gives). The sentence is owned by nothing
+  yet: the next issue that changes `tools/check/covered.py` takes it.
+- Not checked by the review: the EXE and its emulator (the EXE's side of the two frames is
+  `tests/frames/1.5/demo1.txt` as committed); the base in `build-uchar` and `build-mingw`; the
+  frames between those the lists name.
+
 ## M5-04 Floor and ceiling spans as the assembly draws them
 
 - Kind: drawing

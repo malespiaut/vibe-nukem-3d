@@ -377,17 +377,16 @@ Notes: <observations that are not on the list>
   network, not through `mutate.py`, and the review asks the address no more often than the
   command's own runs need (`head` from a clean tree, each `merged`), plus one copy for what
   it reads by hand, kept until the verdict. (Pull request 201.)
-- When a reason to reject is in hand before `merged` has been run, `merged` is not run: the
-  verdict says so under row 22, and the round that follows runs it. An emulator limit of a
-  brief is held before the part of a command that starts emulators: the skeptic may stop its
-  own run there and continue it, or run the parts in order with one environment, and says
-  which. A script that a tool accepts and the issue's list of refusals leaves out is ground
-  the issue does not describe. An older comment that heads a block the diff extends is read
-  in its place: it is made false only when what it says of the thing it names no longer
-  holds. A test that starts the port and handles no signal falls under no row: a note, and
-  the coordinator gives it an owner. `frames_1.5/demo1` fails in `build-clang` on `master`
-  until M5-03, which owns it (this line said M5-02 before M5-02 was brought to standard): a
-  note. (Pull request 213.)
+- When a reason to reject is in hand before `merged` has been run, `merged` is not run: the verdict
+  says so under row 22, and the round that follows runs it. An emulator limit of a brief is held
+  before the part of a command that starts emulators: the skeptic may stop its own run there and
+  continue it, or run the parts in order with one environment, and says which. A script that a tool
+  accepts and the issue's list of refusals leaves out is ground the issue does not describe. An
+  older comment that heads a block the diff extends is read in its place: it is made false only when
+  what it says of the thing it names no longer holds. A test that starts the port and handles no
+  signal falls under no row: a note, and the coordinator gives it an owner. `frames_1.5/demo1`
+  failed in `build-clang` on `master` until M5-03 was merged (pull request 258, `97763d7`); it
+  passes there since, and a failure there is row 2 again. (Pull request 213.)
 - A comment is read in its place: words that hold for another call or test of the command
   and not for the code they stand on are contradicted (row 13). The bound for a sentence of
   the issue with two readings covers the sentence word for word; a comment that says it
@@ -554,11 +553,10 @@ Notes: <observations that are not on the list>
   that no `__pycache__` is left in `head`. Where one break per line meets a line that does
   not compile alone, the parts of the command that need no build judge it. (Pull request
   242.)
-- Where the issue words a break for a row that has two lines, the skeptic changes one of
-  them and says which. With Clang `frames_1.5/demo1` stops at its first difference on
-  `master` too (M5-03 owns it), so the frames after it are compared by no test: a review of a
-  change to drawing code says so under "Not checked" until M5-03 is merged. (Pull request
-  244.)
+- Where the issue words a break for a row that has two lines, the skeptic changes one of them and
+  says which. With Clang `frames_1.5/demo1` stopped at its first difference on `master` until M5-03
+  was merged (pull request 258, `97763d7`), and the frames after it were compared by no test; since
+  that merge the Clang build compares all of them. (Pull request 244.)
 - An older sentence of a changed file that the diff makes false is row 13 wherever the file
   is one of the diff's; in a file the diff does not change it is a note that names the file,
   and the corrected issue adds the file or names an owner. A comment that heads a block the
