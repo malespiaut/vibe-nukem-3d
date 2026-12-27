@@ -7445,16 +7445,16 @@ void checkcommandline(int argc,char  **argv)
                             puts("Using favorite weapon order(s).");
                             while(*c)
                             {
-                                ud.mywchoice[j] = *c-'0';
+                                ud.wchoice[0][j] = *c-'0';
                                 c++;
                                 j++;
                             }
                             while(j < 10)
                             {
                                 if(j == 9)
-                                    ud.mywchoice[9] = 1;
+                                    ud.wchoice[0][9] = 1;
                                 else
-                                    ud.mywchoice[j] = 2;
+                                    ud.wchoice[0][j] = 2;
 
                                 j++;
                             }
@@ -7887,8 +7887,8 @@ void getnames(void)
 
         for(i=0;i<10;i++)
         {
-            ud.wchoice[myconnectindex][i] = ud.mywchoice[i];
-            buf[l] = (uint8_t ) ud.mywchoice[i];
+            ud.wchoice[myconnectindex][i] = ud.wchoice[0][i];
+            buf[l] = (uint8_t ) ud.wchoice[0][i];
             l++;
         }
 

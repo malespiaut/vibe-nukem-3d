@@ -1074,30 +1074,6 @@ void resetpspritevars(uint8_t  g)
     uint8_t  aimmode[MAXPLAYERS];
     STATUSBARTYPE tsbar[MAXPLAYERS];
 
-	#define BOT_MAX_NAME 20
-	int bot_used[BOT_MAX_NAME] = { false };
-	char  *bot_names[] = {	"* ELASTI",
-							"* ^ZookeM^",
-							"* DOOM",
-							"* DRO",
-							"* NOX",
-							"* EXP",
-							"* SKIPPY",
-							"* BRYZIAN",
-							"* ALI-GUN",
-							"* ADDFAZ",
-							"* TURRICAN",
-							"* PODA",
-							"* EWOLF",
-							"* SOULIANE",
-							"* SPANATOR",
-							"* OVERLORD",
-							"* COWBOYUK",
-							"* JAKS",
-							"* BLUEDRAG",
-							"* MOE{GER}"};
-
-
     EGS(ps[0].cursectnum,ps[0].posx,ps[0].posy,ps[0].posz,
         APLAYER,0,0,0,ps[0].ang,0,0,0,10);
 
@@ -1130,38 +1106,6 @@ void resetpspritevars(uint8_t  g)
 
     for(i=1;i<MAXPLAYERS;i++) // reset all the others
        memcpy(&ps[i],&ps[0],sizeof(ps[0]));
-
-	// FIX_00080: Out Of Synch in demos. Tries recovering OOS in old demos v27/28/29/116/117/118. New: v30/v119.
-	if(numplayers<2 && !(g&MODE_DEMO))
-		memcpy(ud.wchoice[0],ud.mywchoice,sizeof(ud.mywchoice)); 
-
-	if(g&MODE_DEMO &&	(ud.playing_demo_rev == BYTEVERSION_27 ||
-						ud.playing_demo_rev == BYTEVERSION_28 || 
-						ud.playing_demo_rev == BYTEVERSION_29 ||
-						ud.playing_demo_rev == BYTEVERSION_116 ||
-						ud.playing_demo_rev == BYTEVERSION_117 ||
-						ud.playing_demo_rev == BYTEVERSION_118 ))
-		for(i=0; i<ud.multimode; i++)
-			memcpy(ud.wchoice[i],ud.mywchoice,sizeof(ud.mywchoice)); // assuming.... :-(
-
-	// FIX_00076: Added default names for bots + fixed a "killed <name>" bug in Fakeplayers with AI
-	if(!(g&MODE_DEMO) && numplayers<2 && ud.multimode > 1)
-		for(i=connecthead;i>=0;i=connectpoint2[i])
-			if (i!=myconnectindex)
-			{
-				memcpy(ud.wchoice[0],ud.mywchoice,sizeof(ud.mywchoice));
-
-				//	add bot's names
-				do 
-				{ 
-					j = rand()%BOT_MAX_NAME; 
-				} 
-				while(bot_used[j]);
-
-				strcpy(ud.user_name[i], bot_names[j]);
-				bot_used[j] = true;
-				ps[i].fakeplayer = 1 + ud.playerai;  // = true if fakerplayer. (==2 if AI)
-			}
 
     if(ud.recstat != 2) for(i=0;i<MAXPLAYERS;i++)
     {

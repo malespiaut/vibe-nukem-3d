@@ -675,23 +675,23 @@ void CONFIG_ReadSetup( void )
 		ud.auto_aim = 2; // avoid people missing with the cfg to go in a deadlock
    SCRIPT_GetNumber( scripthandle, "Misc", "GitDatMdk",&ud.gitdat_mdk);
    
-   if(ud.mywchoice[0] == 0 && ud.mywchoice[1] == 0)
+   if(ud.wchoice[0][0] == 0 && ud.wchoice[0][1] == 0)
    {
-       ud.mywchoice[0] = 3;
-       ud.mywchoice[1] = 4;
-       ud.mywchoice[2] = 5;
-       ud.mywchoice[3] = 7;
-       ud.mywchoice[4] = 8;
-       ud.mywchoice[5] = 6;
-       ud.mywchoice[6] = 0;
-       ud.mywchoice[7] = 2;
-       ud.mywchoice[8] = 9;
-       ud.mywchoice[9] = 1;
+       ud.wchoice[0][0] = 3;
+       ud.wchoice[0][1] = 4;
+       ud.wchoice[0][2] = 5;
+       ud.wchoice[0][3] = 7;
+       ud.wchoice[0][4] = 8;
+       ud.wchoice[0][5] = 6;
+       ud.wchoice[0][6] = 0;
+       ud.wchoice[0][7] = 2;
+       ud.wchoice[0][8] = 9;
+       ud.wchoice[0][9] = 1;
 
        for(dummy=0;dummy<10;dummy++)
        {
            sprintf(buf,"WeaponChoice%d",dummy);
-           SCRIPT_GetNumber( scripthandle, "Misc", buf, &ud.mywchoice[dummy]);
+           SCRIPT_GetNumber( scripthandle, "Misc", buf, &ud.wchoice[0][dummy]);
        }
     }
    SCRIPT_GetNumber( scripthandle, "Sound Setup", "FXDevice",&FXDevice);
@@ -869,7 +869,7 @@ void CONFIG_WriteSetup( void )
    for(dummy=0;dummy<10;dummy++)
    {
        sprintf(buf,"WeaponChoice%d",dummy);
-       SCRIPT_PutNumber( scripthandle, "Misc",buf,ud.mywchoice[dummy],false,false);
+       SCRIPT_PutNumber( scripthandle, "Misc",buf,ud.wchoice[myconnectindex][dummy],false,false);
    }
 
    dummy = CONTROL_GetMouseSensitivity_X();
