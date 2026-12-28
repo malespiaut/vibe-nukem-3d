@@ -1,0 +1,10 @@
+compress
+dfwrite
+initgroupfile
+kclose
+kdfread
+kfilelength
+kopen4load
+kread
+uncompress
+uninitgroupfile
