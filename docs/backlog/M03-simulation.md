@@ -13876,6 +13876,17 @@ Controls: exit 0 in 171 s before the first that builds, and in 184 s after the l
 Started on the `master` that first holds this paragraph, 2026-12-28; its files outside `docs/` are
 those of `fe8f026`.
 
+Settled from what its author raised (pull request 323, 2026-12-28), before its review. Three
+sentences of this text cited `RB/MAKEFILE:14`: line 14 is the branch of `IS_LATE` 1, which
+`RB/MAKEFILE:2-10` gives to three later revisions alone, and 19961112 takes line 16, which passes
+the same `-DLIBVER_BUILDREV=$(BUILDREV)` (the review of M3-46). The text was corrected before the
+pull request was opened, and the pull request cites line 16. The table of "What the original does"
+gives EXE 1.5 0x6a934 as `mov ecx, 0xc0` then `rep stosd` at `gotpic`: the instruction straight
+after it is `mov edi, 0x2141a4` at 0x6a939, and the `rep stosd` stands at 0x6a940 (the coordinator,
+`dis`); "then" is not "next". In step 3, "line 41 becomes" names the line of the base: in the
+changed file it is line 40, the file being one line shorter from line 24 on. Nothing else was
+raised; the pull request states no departure.
+
 ## M3-46 nsqrtasm against its pragma
 
 - Kind: non-simulation
