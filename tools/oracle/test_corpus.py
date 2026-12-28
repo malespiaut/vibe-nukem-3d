@@ -2,7 +2,8 @@
 """The committed reference traces of tests/corpus.txt: no two lines of one version that name
 different demo files have traces equal on every tic of the shorter one. In a full trace sec and
 wal are left out, as they are taken over the counts of the map the line names; a short trace is
-compared line by line, and a full one against it in its short form. No emulator, no game file."""
+compared line by line, and a full one against it in its short form. The files under tests/traces/
+are the traces of the lines, no more and no fewer. No emulator, no game file."""
 import itertools
 import os
 import re
@@ -57,6 +58,12 @@ class CorpusTest(unittest.TestCase):
             if n == min(len(traces[a[0]][0]), len(traces[b[0]][0])):
                 same.append("%s and %s: equal on all %d tics" % (a[0], b[0], n))
         self.assertEqual(same, [])
+
+    def test_traces_have_lines(self):
+        top = os.path.join(ROOT, "tests", "traces")
+        files = {os.path.relpath(os.path.join(d, n), top) for d, _, names in os.walk(top)
+                 for n in names}
+        self.assertEqual(sorted(files), sorted(f[0] + ".trace" for f in corpus()))
 
 
 if __name__ == "__main__":

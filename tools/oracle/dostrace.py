@@ -20,7 +20,8 @@ not claimed. selftest.sh sends one SIGHUP once the emulator's file ram is there 
 exit status is not 0, no trace is written and nothing is left. With
 --grpcon, GAME.CON and USER.CON of the copy are replaced by the files of those names in its GRP.
 With --replay, bytes 5 and 6 of the copy's demo, the volume and the level it plays counted from 0
-(RECON: GAME.C:8537 and 8538), are set from --map: E2L3.MAP gives 1 and 2. With --demo-file FILE,
+(RECON: GAME.C:8537 and 8538), bytes 4 and 5 for 1.3D (EXE 1.3D 0x20747, 0x2075b), are set from
+--map: E2L3.MAP gives 1 and 2. With --demo-file FILE,
 FILE is copied into the copy as the file --demo names (1.3D: below); --demo-file with --replay is
 a usage error. The EXE is started with /d and the name --demo gives, except 1.3D: its /d sets
 one byte and reads no name (EXE 1.3D 0x1f7ca), and the first demo it plays is DEMO1.DMO (EXE
@@ -137,13 +138,14 @@ def grp_file(grp_path, name):
     raise SystemExit('%s not in GRP' % name)
 
 
-def set_map(demo_path, map_name):
-    """Make the demo at demo_path play map_name, ExLy.MAP: bytes 5 and 6 become x-1 and y-1."""
+def set_map(demo_path, map_name, version):
+    """Make the demo at demo_path play map_name, ExLy.MAP: bytes 5 and 6 become x-1 and y-1,
+    bytes 4 and 5 for version 1.3d, whose header has no version byte."""
     m = re.fullmatch(r'E(\d+)L(\d+)\.MAP', map_name, re.I)
     if not m:
         raise SystemExit('--replay: %s is not ExLy.MAP' % map_name)
     with open(demo_path, 'r+b') as f:
-        f.seek(5)
+        f.seek(4 if version == '1.3d' else 5)   # EXE 1.3D 0x20747: the volume is byte 4
         f.write(bytes([int(m.group(1)) - 1, int(m.group(2)) - 1]))
 
 
@@ -318,7 +320,7 @@ def prepare(a, tmp):
     elif played.upper() != a.demo.upper():
         shutil.copyfile(os.path.join(src, a.demo), os.path.join(cdrive, 'DUKE3D', played))
     if a.replay:
-        set_map(os.path.join(cdrive, 'DUKE3D', played), a.map)
+        set_map(os.path.join(cdrive, 'DUKE3D', played), a.map, a.version)
     counts = map_counts(grp_file(os.path.join(src, 'DUKE3D.GRP'), a.map))
     boot = os.path.join(tmp, 'boot.img')
     make_boot(a.boot, boot, None if a.version in FIRST_DEMO else a.demo)
@@ -367,7 +369,8 @@ def main():
     ap.add_argument('--grpcon', action='store_true',
                     help="replace GAME.CON and USER.CON of the install's copy by the GRP's own")
     ap.add_argument('--replay', action='store_true',
-                    help="make the copy's demo play --map: bytes 5 and 6 set from it")
+                    help="make the copy's demo play --map: bytes 5 and 6 (1.3D: 4 and 5) set "
+                         "from it")
     ap.add_argument('--cfg', default=os.path.join(HERE, 'duke3d.cfg'),
                     help="file copied into the install's copy as DUKE3D.CFG")
     ap.add_argument('--demo-file',
