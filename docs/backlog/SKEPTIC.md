@@ -781,5 +781,14 @@ Notes: <observations that are not on the list>
   gives word for word and that holds in one reading of two is a note (the bounds of rows 13 and 21:
   the words are the issue's); the verdict gives both readings, and the coordinator has the next
   issue that changes the file word it. (Pull request 301.)
+- An allowlist line of the reason `pointer` covers the cast that its pointer type forces on the same
+  lines (`(uint8_t**)` on a `short *` where `allocache` takes `uint8_t **`): the hunk is still the
+  one change the words name, and the verdict says which cast. Words of an allowlist line that the
+  issue gives and that hold in one reading of two (`FP_OFF of each` for `FP_OFF(lzwinbuf)+4`) are a
+  note, as for a comment (pull request 301). For a diff that no build compiles and no test reads,
+  `tools/trace/status.py --check` and `tools/frame/status.py --check` are still run (pull request
+  263), whatever list of checkers a brief gives; the worktree in which the change is made again gets
+  a copy of `build/refs` of `head`, so that the network is asked once for each tree of step 1. (Pull
+  request 310.)
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.

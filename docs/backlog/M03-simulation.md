@@ -13091,6 +13091,47 @@ where M3-47 to M3-51 and M5-26 stand: a count of its day, which this issue does 
 bullets of "Tested by the acceptance command" hold twelve breaks, and the author made twelve.
 Nothing else was raised.
 
+**Seen by its review** (pull request 310 on the head `f60867a`, accepted and merged as `fe8f026`),
+2026-12-28: nothing against the change. The command by the coordinator on `master` at `fe8f026`, in
+a tree that held `build/refs`: exit 0 in under a second,
+`converge.py: the counts of tools/check/converge.json hold`; `converge.py Engine/src/filesystem.c`
+ends `Engine/src/filesystem.c: 31 not allowed, 8 allowed`; the tree clean after it.
+
+- The command on the base: exit 2 in 6 s,
+  `converge.py: Engine/src/filesystem.c is not a row of tools/check/converge.txt`. On the head: exit
+  0 in 6 s (the fetch) and again in 0 s. In `merged` on `d647ab2`: exit 0 in 6 s. `master` moved
+  once under the review, in `docs/` alone.
+- `git grep` of the four file names and of `converge.py` over the tree without `docs/` names
+  `tools/check/converge.py` alone: no build compiles the four files and no test reads them, so the
+  trace tests were judged by the diff. The build and the six labels once on the head: exit 0 in 205
+  s, `100% tests passed out of 194`.
+- The hunks, by a script of the review that calls `converge.compare`: 39; 31 not allowed with 31
+  distinct hashes, the 19 of M3-47 and the 12 of M3-48 and no other, in the units the stubs give; 8
+  allowed, one for each of the first five lines and three for a5db3ba701aaf0cc; no allowlist line
+  without a hunk. With no list: 62 not allowed, 8 allowed, 70 hunks in 28 units.
+- The six lines, each hunk beside `REF` and `E/filesystem.c` on the head: as the table says, and in
+  each hunk nothing else differs. None of the cited lines lies in a conditional (the nearest are
+  `REF:683-690`, `811-822`, `828-834`, `917-924` and `934-940`). `clearbuf` and `copybuf` take
+  `void *` (`E/fixedPoint_math.h:158-159`), `allocache` `uint8_t **` (`E/cache.h:21`); `plat_fwrite`
+  is `Platform/src/plat_file.h:29`. The words are those of the four merged lines this text names.
+- The change made again in a worktree of the base by a script from this text (the row, the ten names
+  held against `LC_ALL=C sort`, the six cells of the table), step 4 by `--count`: the four files are
+  the head's byte for byte. The list derived again with the tool's units over the eight other rows:
+  nine names through the callers, `initgroupfile` the tenth; `klseek` in `E/tiles.c:157` alone,
+  `dfread` in `G/config.c:570-580` alone.
+- Twelve breaks between two controls and no survivor, each with the status and the line this text
+  gives; the first allowlist line taken out again by hand in a clean worktree: exit 1. Of "Not
+  tested by it", `pointer` of the third line made `type`: exit 0, as said.
+- Notes on this text. The fourth allowlist line says the source "passes FP_OFF of each" of
+  `lzwinbuf+4` and `lzwoutbuf`: `REF:930` has `FP_OFF(lzwinbuf)+4`, the 4 added after the macro; the
+  value is the same. In the hunk of the fifth line, lines 586 and 587 of the tree (`lzwbuf2` and
+  `lzwbuf3`, which are `short *`) carry the cast `(uint8_t**)`, which the words do not name: it is
+  the type `allocache` takes. M3-48, which changes these functions, words both lines exactly ("Known
+  since the review of M3-44").
+- Not checked by the review: `FP_OFF` is of Watcom's `<i86.h>`, which is not among the fetched
+  sources, so "a 32-bit address" was read in no source; no EXE was read; four of the five changes of
+  "Not tested by it"; the counts of calls of "How the list was made".
+
 ## M3-45 MAXTILES as the 1996-11-12 engine has it
 
 - Kind: fix
@@ -13195,6 +13236,13 @@ where `REF` leaves implicit int; neither returns a value.
 Missing: a corpus demo that records, which section 5 asks for before `compress` and `dfwrite`
 change; what the five locks of `REF:771-775` do in the cache of the 1.5 build (`allocache` of
 `E/cache.c`, which no row compares).
+
+Known since the review of M3-44 (pull request 310, 2026-12-28): two lines of
+`tools/check/allowlist/filesystem.c.txt` hold in one reading of two (M3-44, "Seen by its review").
+fc0ce54c133e51d0 says the source "passes FP_OFF of each" of `lzwinbuf+4` and `lzwoutbuf`, where
+`REF:930` has `FP_OFF(lzwinbuf)+4`; 95bdae70f5df2b4c does not name the cast `(uint8_t**)` that
+`E/filesystem.c:586-587` carry for `lzwbuf2` and `lzwbuf3`. This issue, which changes these
+functions and their hunks, words both exactly.
 
 ## M3-49 The byte before an empty map name
 
