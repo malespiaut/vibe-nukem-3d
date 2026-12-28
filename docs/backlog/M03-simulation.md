@@ -13466,11 +13466,11 @@ changes that file, writes `ENGINE.C:3038, 3041 and 3044` there.
 - Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -R "^nsqrt$" -L unit --no-tests=error --output-on-failure'`
 - Runs on: any
 
-Goal: a unit test holds `nsqrtasm` of `E/engine.c`, through `ksqrt`, against the 12 instructions
-of the pragma of the 1.5 engine, written out register by register in the test over tables filled
-as the source fills them, for each of the 2^32 inputs. Measured on `87708ea`, no input differs
-(with GCC and with Clang), so no line of the simulation changes: the change is the test and its
-four lines of `CMakeLists.txt`. The other pragmas that the stub named go to the issues of
+Goal: a unit test holds `nsqrtasm` of `E/engine.c`, through `ksqrt`, against the 12 instructions of
+the pragma of the 1.5 engine, written out register by register in the test over tables filled as the
+source fills them, for each of the 2^32 inputs. Measured on `87708ea`, no input differs (with GCC
+and with Clang), so no line of the simulation changes: the change is the test and nine lines of
+`CMakeLists.txt`, an empty line and eight. The other pragmas that the stub named go to the issues of
 "Not here".
 
 This issue is for the author who has read AGENTS.md and this text and nothing else. A drafting
@@ -13927,6 +13927,13 @@ with M5-23 and the drawing issues.
 
 Started on the `master` that first holds this paragraph, 2026-12-28; its files outside `docs/` and
 `tools/check/` are those of `87708ea`.
+
+Settled from what its author raised (pull request 317, 2026-12-28). The goal said "its four lines of
+`CMakeLists.txt`" where "The change" gives an empty line and 8 lines, the 9 that `git diff --stat`
+counts: the goal now says nine, and the pull request has the lines of "The change". The table of
+"Tested by the acceptance command" has 18 rows: 16 breaks between two controls. A count of
+`tools/backlog/check.py` in this text is that of the commit its sentence names; commits of
+`docs/backlog/` since then add issues.
 
 ## M3-47 Group files of E/filesystem.c as CACHE1D.C has them
 
