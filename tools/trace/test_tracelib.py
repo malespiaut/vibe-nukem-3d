@@ -24,10 +24,12 @@ class Masks(unittest.TestCase):
             self.assertEqual(T.canon_ps(ps)[i], 0)
 
     def test_ps13(self):
+        # visibility, scream_voice and palette of the 1.3D record; the bytes are stated here
         ps = b'\xff' * 1362
-        c = T.canon_ps(ps)
-        self.assertEqual(changed(ps, c), set(range(616, 620)))
-        self.assertEqual(c[616:620], bytes(4))
+        want = set(range(616, 620)) | set(range(1298, 1302)) | set(range(1345, 1349))
+        self.assertEqual(changed(ps, T.canon_ps(ps)), want)
+        for i in want:
+            self.assertEqual(T.canon_ps(ps)[i], 0)
 
     def test_ps_other_size_untouched(self):
         for n in (910, 912, 1361, 1363):
@@ -219,8 +221,15 @@ class Crc(unittest.TestCase):
         l = T.trace_line(7, 1, [bytes(ps)], *args)
         self.assertIn(' seed=00000001 pos=10,-20,30 ang=-5 ', l)
         self.assertTrue(l.startswith('7 '))
-        # a player record of another size (1.3D) prints zeros
-        l = T.trace_line(7, 1, [bytes(1362)], *args)
+        # the 1.3D record: ang at 640
+        ps = bytearray(1362)
+        struct.pack_into('<3i', ps, 532, 11, -21, 31)
+        struct.pack_into('<h', ps, 640, -6)
+        struct.pack_into('<h', ps, 644, 99)
+        l = T.trace_line(7, 1, [bytes(ps)], *args)
+        self.assertIn(' seed=00000001 pos=11,-21,31 ang=-6 ', l)
+        # a player record of another size prints zeros
+        l = T.trace_line(7, 1, [b'\xff' * 1000], *args)
         self.assertIn(' pos=0,0,0 ang=0 ', l)
 
     def test_sprite_index_in_crc(self):
@@ -400,7 +409,7 @@ class EveryByte(unittest.TestCase):
     kind, so that a CRC cut after the first record fails too. The masked bytes are stated here."""
 
     PS911_MASKED = set(range(616, 620)) | set(range(828, 832)) | set(range(894, 898))
-    PS1362_MASKED = set(range(616, 620))
+    PS1362_MASKED = set(range(616, 620)) | set(range(1298, 1302)) | set(range(1345, 1349))
 
     def base(self, ps_size=911, picnum=100, extra=5, cloud=False, hit_picnum=100):
         rnd.seed(11)
