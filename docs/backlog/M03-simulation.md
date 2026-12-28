@@ -11561,8 +11561,9 @@ for `G/game.c` `Game/src/game.c domovethings dd1b7513d85fdc9e` over four `+` lin
 **The warnings.** `python3 -B tools/check/baseline.py --print`, by the drafting agent, on
 `685b460` and on the spike: the same warnings for every file (`E/engine.c` 271, `E/tiles.c` 29,
 `G/actors.c` 248, `G/game.c` 344, `G/gamedef.c` 123, `G/menues.c` 172, `G/player.c` 204,
-`G/premap.c` 29), totals 1964 and 122 long functions on both; the one line that differs is the
-long function `loadpics`, `Engine/src/tiles.c:206 100` before and `:204 100` after. The compiler's
+`G/premap.c` 29), totals 1964 and 122 long functions on both (1959 and 122 on `fa5a344`, where
+`Engine/src/draw.c` has five fewer); the one line that differs is the long function `loadpics`,
+`Engine/src/tiles.c:206 100` before and `:204 100` after. The compiler's
 warnings of the eight changed C files with `-Wall -Wextra -Wpedantic -Wconversion`, file and message
 without the line number, sorted under `LC_ALL=C`: 1420 lines on each commit, `diff` exit 0.
 `baseline.py --check 685b460` on the spike: exit 0, `baseline: not worse than 685b460`.
@@ -11759,6 +11760,16 @@ before; no test tells this change from its base, and no break of the `ctest` par
 
 Started on the `master` that first holds this paragraph, 2026-12-28; its files outside `docs/` are
 those of `fa5a344`.
+
+Settled from what its author raised (pull request 297), before its review. The total of warnings:
+1964 is the figure of `685b460`; on `fa5a344` and on the change put on it `baseline.py --print`
+gives `total warnings 1959` and `total long functions 122` (the coordinator), since M5-04 took five
+warnings of `Engine/src/draw.c`, 122 to 117; "The warnings" says so now. Two of the stores this text
+lists are not the 1.5 text, and this change leaves them as they are: `G/game.c:3312` stores 254 in
+`walock[MAXTILES-1]` and `G/game.c:3446` stores 1 there, the branch `APPVER_DN3DREV < AV_DR_DN3D15`
+of `RECON: GAME.C:3019-3020` and `3160-3161`, which is the 2003 release (`2003: GAME.C:2817`,
+`2950`); the 1.5 build stores 199 (`RECON: GAME.C:3022`) and has no second store
+(`RECON: GAME.C:3164-3166`, a comment). `displayrooms` is on no list of `converge.py`: M5-11 has it.
 
 ## M3-41 loadboard and loadtables read as the source reads
 

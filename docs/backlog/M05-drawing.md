@@ -2128,6 +2128,15 @@ stores `ud.mapCRC[other]` (`G/game.c:728-730`), and `G/game.c:1155` and `1202` r
 `RECON: GAME.C`, `PREMAP.C` and `DUKE3D.H` hold none of the names `mapCRC`, `CHECK_XDUKE_REV`,
 `_DEBUG_NETWORKING_` and `ud.rev` (`grep -c`: 0 in each).
 
+Known since M3-40 (pull request 297, 2026-12-28), found by its author and read by the coordinator:
+in `displayrooms`, under `if(screencapt)`, the tree stores 254 in `walock[MAXTILES-1]` and, after
+`setviewback()`, 1 (`G/game.c:3312` and `3446` on `fa5a344`). That is the 2003 release
+(`2003: GAME.C:2817`, `2950`), the branch `APPVER_DN3DREV < AV_DR_DN3D15` of
+`RECON: GAME.C:3019-3020` and `3160-3161`. The 1.5 build stores 199 (`RECON: GAME.C:3022`) and has
+no second store (`RECON: GAME.C:3164-3166`, commented out); 1.4 and earlier store 255 and 190
+(`RECON: GAME.C:3017-3018`, `3158-3159`). No trace holds `walock[]`; what the art cache does with
+the tile differs. This issue makes the two lines the 1.5 text.
+
 ## M5-12 Start-up palettes and fades
 
 - Kind: non-simulation
