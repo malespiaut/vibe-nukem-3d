@@ -2165,46 +2165,438 @@ exit 0 in 255 s, `100% tests passed out of 194`, the tree clean after it.
   which changes `vline_pixel` beside it, puts the citations of the comment over `vline_pack` in its
   sentence's order.
 
-## M5-06 Edge arrays two columns per write
+## M5-06 Edge arrays two columns per write, aligned on the DOS address
 
 - Kind: drawing
 - Depends: M5-05
-- Traces: unchanged
-- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
+- Traces: unchanged: `qinterpolatedown16short` writes `uwall`, `dwall`, `uplc` and `dplc` alone, which only drawing functions of `E/engine.c` read; 129 traces of the port identical before and after on the coordinator's trial
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && test "$(grep -cxF -e "1.5/demo1 260 equal" -e "1.5/demo1 620 equal" -e "1.5/demo1 700 equal" -e "1.5/demo1 2620 equal" tests/frame-status.txt)" = 4 && python3 -B tools/trace/status.py --check && python3 -B tools/frame/status.py --check && ctest --test-dir build -L "retail|replay|own|unit|selfframes|exeframe" -j8 --no-tests=error --output-on-failure'`
 - Runs on: data
 
-Not brought to standard. Known, by the drafting agent of M5-04 on `36d1981`, 2026-12-27, read by it
-in `PRAGMAS.H` and the three EXEs and not read again by the coordinator: `qinterpolatedown16short`
-(`E/fixedPoint_math.c:53`; `RECON: PRAGMAS.H:3373-3405`, the branch `>= 19960531`, the same text as
-at 1520): a count of 0 writes nothing; at an address of 2 modulo 4 one short of `val>>16` first;
-then pairs, one dword `sar(val,16) + ((val+add) & 0xffff0000)`, the first value not masked, so a
-negative first value takes 1 from the second; then a last odd short. The pragma is inlined at five
-places of each EXE, byte for byte the same in the three: 1.5 0x6e6a8 (`uwall`), 0x6e79a (`dwall`),
-0x77c07 (`uplc` and `dplc`), 0x7d7f7 and 0x7e169 (`mostbuf`, a parameter); 1.4 0x6db99, 0x6dc8b,
-0x76e3e, 0x7cab8, 0x7d42a; 1.3D 0x6448a, 0x6457c, 0x6da4f, 0x74a01, 0x75401.
+Goal: `qinterpolatedown16short` fills the edge arrays as the pragma of the 1.5 build does: one
+short first at a DOS address of 2 modulo 4, then two shorts per dword, the first value not masked,
+so that a negative first value takes 1 from the second short; then the last short of an odd count.
+The alignment is taken from the index and the DOS address of the array, which every caller passes,
+never from a host pointer. The four frames of the corpus left unequal by M5-05 become equal: 96 of
+the 96 lines of `tests/frame-status.txt`.
 
-The arrays, from the instructions that load them:
+This issue is for the author who has read AGENTS.md and this text and nothing else. A drafting agent
+read the pragma in `PRAGMAS.H`, its five places and the arrays in the three EXEs, wrote a spike on
+`7bc3bbe` and measured it there on 2026-12-28. `7bc3bbe` is a local commit that is never pushed:
+`f1ba0a9` with the change of pull request 300 (M3-41) on it. Pull request 300 merged as it was: the
+files of `7bc3bbe` under `Engine`, `Game`, `Platform`, `tools/check`, `tools/frame` and
+`tools/trace`, `CMakeLists.txt` and the frame files of `tests` are those of `a50920f` (`master`;
+`git diff --quiet`). The coordinator read the pragma, its places and the arrays again, made the
+spike again on `a50920f` from the steps of the draft by a script (the same bytes) and ran the result
+("Measured by the coordinator"). Line numbers are those of `a50920f`. `E/` is `Engine/src/`, `G/` is
+`Game/src/`. A `RECON:` line of `PRAGMAS.H` or `ENGINE.C` is a line of `build/refs/recon-build`
+after `sh tools/check/fetch_refs.sh`; `KEN:` is `build/refs/ken/SRC`.
 
-| Array | 1.5 | 1.4 | 1.3D |
-|---|---|---|---|
-| `uwall` | 0x1b3c64 | 0x194a44 | 0x172f80 |
-| `dwall` | 0x1bf3e4 | 0x19c784 | 0x180900 |
-| `uplc` | 0x1b9e64 | 0x19a1e4 | 0x17c380 |
-| `dplc` | 0x1b8564 | 0x1956c4 | 0x177880 |
+**What the tree has**, at `a50920f`.
 
-Each is a multiple of 4 in all three, so the alignment of a write is the parity of its index in the
-array. The callers (`E/engine.c:2006`, `2177`, `3914`, `3919`, `5547`, `5563`) pass a pointer into
-one of these arrays; the alignment is taken from the index, never from the host pointer (AGENTS.md
-section 7).
+- `E/fixedPoint_math.c:53-57` is `qinterpolatedown16short`, its parameters `int32_t* bufptr`,
+  `int32_t num`, `int32_t val` and `int32_t add`: `sptr[i] = (short)(val>>16); val += add;` for
+  each of `num` shorts, `sptr` being `bufptr` as `short *`. Line 58, the last of the file, is
+  empty. Its prototype is `E/fixedPoint_math.h:163`; line 11 is `#include "platform.h" ` (with
+  a space at its end).
+- It differs from the pragma in one value: in each pair the EXE writes as one dword (below), when
+  the first value is negative the second short is one less. The smallest inputs: a count of 2 at
+  an even index, value -1, step 0: the tree writes -1 and -1, the EXE -1 and -2. A short that
+  starts or ends the run, and the run's alignment, give no other difference: the tree's shorts are
+  the pragma's but for that one.
+- The six callers, in `E/engine.c`. In `owallmost` (1925):
+  `qinterpolatedown16short((int32_t *)&mostbuf[ix1],ix2-ix1+1,y+(globalhoriz<<16),yinc);` at 2004,
+  after the division by `ix2-ix1+1` at 2003. In `wallmost` (2015) the same line at 2175, after
+  2174. In `dorotatesprite` (3677) `(int32_t *)(&uplc[dax1]),dax2-dax1` at 3827, under
+  `if (dax2 > dax1)`, and `(int32_t *)(&dplc[dax2]),dax1-dax2` at 3832 in its `else`, both under
+  `if (dax1 != dax2)`. In `drawsprite` (4714) `(int32_t *)(&uwall[dax1]),dax2-dax1` at 5456 and
+  `(int32_t *)(&dwall[dax1]),dax2-dax1` at 5472, each under `if (dax2 > dax1)`.
+- `mostbuf` is the first parameter of `owallmost` and `wallmost`, `short *`. `wallmost` passes it
+  on to `owallmost` (2024, 2029, 2034). `drawalls` (2190) calls `wallmost` with `uplc` (2207),
+  `dplc` (2208), `dwall` (2299) and `uwall` (2385); `drawmaskwall` (4519) with `uwall`, `uplc`,
+  `dwall`, `dplc` (4543, 4544, 4549, 4550); `drawsprite` calls `owallmost` with `uwall` and
+  `dwall` (5102, 5103). No other call of the two.
+- `E/engine.c:169` is `short uplc[MAXXDIM+1], dplc[MAXXDIM+1];` and 170
+  `static int16_t uwall[MAXXDIM+1], dwall[MAXXDIM+1];`. Outside the file no one names them (a
+  search of `Engine/src` and `Game/src`). In it they are named by `ceilscan`, `florscan`,
+  `grouscan`, `parascan`, `ceilspritescan`, `transmaskvline`, `transmaskvline2`, `drawalls`,
+  `drawmaskwall`, `drawsprite` and `dorotatesprite`: no unit of `tools/check/engine-sim.txt`.
+- `qinterpolatedown16` (`E/fixedPoint_math.c:47-51`), the 32-bit routine beside it, writes the
+  pragma's values (`sar` of each); for a count of 0 the pragma (`RECON: PRAGMAS.H:3352-3371`,
+  `shr ecx, 1` then `jz skipbegcalc`) writes one value and the tree none. Not this issue's.
 
-Measured by the same agent, with a model that took the alignment from the host pointer: 1 frame
-becomes equal with this change alone (`1.5/demo1 2620`), 4 on M5-04 and M5-05 (that one and
-`1.5/demo1` 260, 620, 700), which makes all 96 equal; no frame becomes worse.
+**What the original does.** The pragma `qinterpolatedown16short` is
+`RECON: PRAGMAS.H:3373-3405`, in the `#else` (1831) of `#if (LIBVER_BUILDREV < 19960531L)` (8);
+`converge.py` and `build/refs/recon-build/MAKEFILE:14` give the 1.5 engine `LIBVER_BUILDREV`
+19961112, so this is the text the 1.5 build compiles. The text of the other branch (1520-1552) and
+`KEN: PRAGMAS.H:1539` are the same lines. Registers (`parm [eax][ecx][edx][esi]`): `eax` the
+address, `ecx` the count, `edx` the value, `esi` the step; `modify exact [eax ebx ecx edx edi]`,
+and no value is returned: no caller reads a register back.
 
-Missing: how the index reaches the routine (a parameter that is the array's index or its DOS
-address, or `engine.c` maps the pointer to its array), and what `mostbuf` is at each of its two
-places; the port's own code word for word, read by a second reader; the acceptance command; the
-breaks.
+1. `test ecx, ecx` and `jz endit` (EXE 1.5 0x6e6a8): a count of 0 writes nothing. The count is
+   then taken as unsigned: a count under 0 runs on for more than 2^31 shorts.
+2. `test al, 2` (0x6e6ac): at an address of 2 modulo 4, one short of the value shifted right by 16
+   (`mov ebx, edx`, `sar ebx, 16`, `mov word ptr [eax], bx`, 0x6e6b0-0x6e6b5), `add edx, esi`,
+   `add eax, 2`, `dec ecx` and, at a count of 0 left, the end (`jz endit`, 0x6e6be).
+3. `sub ecx, 2` and `jc finishit` (0x6e6c0, 0x6e6c3), then the loop (0x6e6c5-0x6e6e0):
+   `ebx = sar(edx, 16)` of the first value (0x6e6c9), `edx += esi`, `edi = edx & 0ffff0000h` of the
+   second (0x6e6ce), `edx += esi`, `ebx += edi` (0x6e6d6), one dword at `eax` (0x6e6d8), `eax += 4`,
+   `sub ecx, 2` and `jnc`. The low short is the first value's `>> 16`; the high short is the second
+   value's plus the sign bits of the first: a negative first value takes 1 from it.
+4. `test cl, 1` (0x6e6e2): after the loop `ecx` is -2 or -1; at -1 one last short (`finishit`,
+   0x6e6e7-0x6e6ec). A count of 1 at an address of 0 modulo 4 goes there from `jc finishit`.
+5. Watcom inlines the pragma at five places of each EXE. A search of object 1 for its 71 bytes
+   (the drafting agent's script, the jump offsets left open) finds five copies in each, one byte
+   string in all fifteen: the pragma holds no address to relocate. EXE 1.5 0x6e6a8 and 0x6e79a (in
+   `drawsprite`, from its calls of `owallmost`), 0x77c07 (`dorotatesprite`), 0x7d7f7
+   (`owallmost`, the function at 0x7d3f4) and 0x7e169 (`wallmost`, 0x7d8ab); EXE 1.4 0x6db99,
+   0x6dc8b, 0x76e3e, 0x7cab8 (in 0x7c6b5), 0x7d42a (in 0x7cb6c); EXE 1.3D 0x6448a, 0x6457c,
+   0x6da4f, 0x74a01 (in 0x745e1), 0x75401 (in 0x74ab5).
+6. The address each place gets (twice the index, then `add eax, ARRAY` before the place, `add ebx`
+   at 1.3D 0x6447c, or `mov eax, ARRAY` before a call of `owallmost` or `wallmost`, whose first
+   parameter `eax` is `mostbuf`):
+
+| Array | EXE 1.5 | EXE 1.4 | EXE 1.3D | Loaded at (1.5) |
+|---|---|---|---|---|
+| `uwall` | 0x1b3c64 | 0x194a44 | 0x172f80 | 0x6e69f; calls 0x6d507, 0x659bf, 0x6bd9b |
+| `dwall` | 0x1bf3e4 | 0x19c784 | 0x180900 | 0x6e791; calls 0x6d520, 0x6551c, 0x6bdf3 |
+| `uplc` | 0x1b9e64 | 0x19a1e4 | 0x17c380 | 0x77bd3 (then `jmp 0x77c07`); calls 0x650ab, 0x6bdad |
+| `dplc` | 0x1b8564 | 0x1956c4 | 0x177880 | 0x77c02; calls 0x650cc, 0x6be08 |
+
+   Each address is a multiple of 4 in the three EXEs. The calls of `wallmost` are those of the
+   source (`RECON: ENGINE.C:1008`, `1009`, `1454`, `1609` in `drawalls`; `4986`, `4987`, `4989`,
+   `4990` in `drawmaskwall`), of `owallmost` 5448 and 5449 in `drawsprite`, and `wallmost` passes
+   its own `mostbuf` (`mov eax, [esp]` at 0x7d8e3 before the call at 0x7d8ea). The 1.4 and 1.3D
+   calls carry the same arrays in the same order (1.4 0x6c9de, 0x6c9f7, 0x64a1d, 0x64a3e, 0x64e8e,
+   0x65331, 0x6b212, 0x6b224, 0x6b26a, 0x6b27f; 1.3D 0x6325b, 0x63274, 0x599fb, 0x59a1b, 0x5ac0d,
+   0x5b0d6, 0x61ab3, 0x61ac5, 0x61b0b, 0x61b20). So the DOS address of the first short is
+   `ARRAY + 2*index`, and its low two bits are 2 exactly when the index is odd.
+7. The callers in the source: `RECON: ENGINE.C:5756` (`&uwall[dax1]`) and `5771` (`&dwall[dax1]`)
+   in `drawsprite`, each under `if (dax2 > dax1)` (5752, 5767); `9074` (`&uplc[dax1]`) and `9079`
+   (`&dplc[dax2]`) in `dorotatesprite`, under `if (dax1 != dax2)` (9067) and `if (dax2 > dax1)`
+   (9071); `11276` in `owallmost` and `11454` in `wallmost`, `&mostbuf[ix1]` and `ix2-ix1+1`, each
+   after a division by `ix2-ix1+1` (11275, 11453). None lies in a conditional block. The arrays are
+   `short uplc[MAXXDIM], dplc[MAXXDIM];` and `static short uwall[MAXXDIM], dwall[MAXXDIM];`
+   (210-211).
+
+**The change.** Files: `Engine/src/fixedPoint_math.c`, `Engine/src/fixedPoint_math.h`,
+`Engine/src/engine.c`, `tools/check/style-allow.txt`, `tests/frame-status.txt`,
+`tests/selfframes/1.5/demo1.txt`, `demo2.txt`, `demo3.txt`. No other file.
+
+1. `E/fixedPoint_math.c:53-58`, the function and the empty last line, are replaced by the 66 lines
+   below, word for word: each bullet is one line, with spaces and no tab; the file then ends with
+   the last `}` and its newline. Lines 1-52 stay.
+
+   - `// qinterpolatedown16short of PRAGMAS.H (RECON: PRAGMAS.H:3373-3405, the branch`
+   - `// LIBVER_BUILDREV >= 19960531 at 1831; KEN: PRAGMAS.H:1539). Watcom inlines it at five`
+   - `// places of each EXE, the same 71 bytes in the three (EXE 1.5 0x6e6a8, 0x6e79a, 0x77c07,`
+   - `// 0x7d7f7, 0x7e169). It writes count shorts of value >> 16, value stepping by step, and`
+   - `// from the first address that is 0 modulo 4 two shorts per dword write.`
+   - (an empty line)
+   - `// The low two bits of the DOS address of buffer[0]. Every caller passes uwall, dwall, uplc`
+   - `// or dplc (RECON: ENGINE.C:5756, 5771, 9074, 9079, and mostbuf at 11276 and 11454): EXE`
+   - `// 1.5 0x1b3c64, 0x1bf3e4, 0x1b9e64, 0x1b8564; 1.4 0x194a44, 0x19c784, 0x19a1e4, 0x1956c4;`
+   - `// 1.3D 0x172f80, 0x180900, 0x17c380, 0x177880 (the add eax and mov eax before each place`
+   - `// and call).`
+   - `#define EDGE_DOS_LOW_BITS 0u`
+   - (an empty line)
+   - `// The high half of a register.`
+   - `#define EDGE_HIGH_HALF 0xffff0000u`
+   - (an empty line)
+   - `// One short: mov ebx, edx, sar ebx, 16 and mov word ptr [eax], bx (EXE 1.5 0x6e6b0,`
+   - `// 0x6e6e7).`
+   - `static i16 edge_short(i32 value)`
+   - `{`
+   - `    return (i16)(value >> 16);`
+   - `}`
+   - (an empty line)
+   - `// buffer[index] is the first short written. test ecx, ecx and jz endit: a count of 0`
+   - `// writes nothing (EXE 1.5 0x6e6a8). The EXE takes a count under 0 as one over 2^31; here`
+   - `// it writes nothing, as the tree's loop did.`
+   - `void qinterpolatedown16short(i16 *buffer, i32 index, i32 count, i32 value, i32 step)`
+   - `{`
+   - `    u32 dos_address = EDGE_DOS_LOW_BITS + 2u * (u32)index;`
+   - `    i32 left = count;`
+   - `    i32 at = index;`
+   - (an empty line)
+   - `    if (left <= 0) {`
+   - `        return;`
+   - `    }`
+   - (an empty line)
+   - `    // test al, 2: at an address of 2 modulo 4, one short first (EXE 1.5 0x6e6ac-0x6e6be).`
+   - `    if ((dos_address & 2u) != 0) {`
+   - `        buffer[at] = edge_short(value);`
+   - `        value += step;`
+   - `        at++;`
+   - `        left--;`
+   - `    }`
+   - (an empty line)
+   - `    // The pairs, one dword each (EXE 1.5 0x6e6c0-0x6e6e0): sar ebx, 16 of the first`
+   - `    // value, its sign in the high half (0x6e6c9), and add ebx, edi of the second without`
+   - `    // its low half (0x6e6d6). The first is not masked: a negative first value takes 1`
+   - `    // from the second short.`
+   - `    while (left >= 2) {`
+   - `        u32 first = (u32)(value >> 16);`
+   - `        value += step;`
+   - `        u32 second = (u32)value & EDGE_HIGH_HALF;`
+   - `        value += step;`
+   - `        u32 pair = first + second;`
+   - (an empty line)
+   - `        buffer[at] = (i16)(pair & 0xffffu);`
+   - `        buffer[at + 1] = (i16)(pair >> 16);`
+   - `        at += 2;`
+   - `        left -= 2;`
+   - `    }`
+   - (an empty line)
+   - `    // test cl, 1: the last short of an odd count (EXE 1.5 0x6e6e2-0x6e6ec).`
+   - `    if (left == 1) {`
+   - `        buffer[at] = edge_short(value);`
+   - `    }`
+   - `}`
+
+2. `E/fixedPoint_math.h`: after line 11 comes `#include "plat_types.h"`, and line 163 becomes
+   `void qinterpolatedown16short(i16 *buffer, i32 index, i32 count, i32 value, i32 step);`.
+   `i16` and `i32` are `int16_t` and `int32_t`; the uses of `int32_t` and `short` there stay.
+3. `E/engine.c`, six lines, each with its leading spaces kept:
+   - 2004 and 2175: `qinterpolatedown16short(mostbuf,ix1,ix2-ix1+1,y+(globalhoriz<<16),yinc);`
+   - 3827: `qinterpolatedown16short(uplc,dax1,dax2-dax1,yplc,yinc);`
+   - 3832: `qinterpolatedown16short(dplc,dax2,dax1-dax2,yplc,yinc);`
+   - 5456: `qinterpolatedown16short(uwall,dax1,dax2-dax1,y,yinc);`
+   - 5472: `qinterpolatedown16short(dwall,dax1,dax2-dax1,y,yinc);`
+
+   No other line of `E/engine.c`. Each passes the array whose DOS address `EDGE_DOS_LOW_BITS`
+   describes and the index the source's `&ARRAY[index]` holds; the count, value and step are the
+   source's. The four functions are no units of `tools/check/engine-sim.txt`: `converge.py --check`
+   does not compare these lines, and they need no allowlist line.
+4. `tools/check/style-allow.txt:2`: `Engine/src/engine.c type 1183 casts of the strict build,` ...
+   becomes `Engine/src/engine.c type 1175 casts of the strict build,` ..., the words kept.
+   `python3 -B tools/check/style.py --print` counts `Engine/src/engine.c type 1181` on `a50920f` and
+   1175 after step 3: the six `(int32_t *)` casts go. The row stands 2 above the count since M3-41
+   and M5-05 merged (M3-41, "Decided by the coordinator"); a row allows what the file has and no
+   more (M3-40). The same tool counts `Engine/src/fixedPoint_math.c type` 37 before and 29 after,
+   `Engine/src/fixedPoint_math.h type` 83 and 79; no row names either file.
+5. After a build, `tests/frame-status.txt` is written by
+   `python3 -B tools/frame/status.py --write --exe build/duke3d`, and the three self frame files by
+   `python3 -B tools/frame/selfframes.py 1.5/demo1 --exe build/duke3d --write` and the same for
+   `1.5/demo2` and `1.5/demo3`. In the first, lines 8, 18, 20 and 73 (`1.5/demo1` 260, 620, 700
+   and 2620) go from `indexes` to `equal` and no other line changes: all 96 lines are then
+   `equal`. In the others 32, 2 and 16 lines change, in INDEXES alone (TIC and PALETTE stay); the
+   first changed tics are 153, 405 and 390.
+6. Not changed: `qinterpolatedown16` and the other routines of `E/fixedPoint_math.c`, every other
+   line of the callers, the declarations of the four arrays.
+
+**The proof** (AGENTS.md section 5, drawing code: the frame test on the frames named). The frames
+are `1.5/demo1` 260, 620, 700 and 2620: each line goes from `indexes` to `equal`, and no other line
+of `tests/frame-status.txt` changes. The pull request shows, with output and exit status: the
+acceptance command on its base (it fails at its `test`) and on its head;
+`python3 -B tools/frame/status.py --improved BASE`;
+`python3 -B tools/check/baseline.py --check BASE` and
+`python3 -B tools/check/style.py --check BASE`, and the three lines of
+`python3 -B tools/check/style.py --print` that name `Engine/src/engine.c`;
+`python3 -B tools/check/covered.py BASE HEAD`
+(`E/engine.c` and `E/fixedPoint_math.h` are files of `tools/check/simfiles.txt`);
+`python3 -B tools/check/converge.py --check`; `git diff --stat BASE -- tests`; the traces of the
+port on BASE and on HEAD, kept by `DN3D_KEEP_TRACES=DIR` in the environment of the command's
+`ctest`, then `diff -r` of the two directories; the instructions of EXE 1.5 0x6e6a8-0x6e6ec beside
+the steps of the code; the tests of `build-clang`, `build-uchar` and `build-mingw`, once each on the
+head.
+
+**Measured by the drafting agent**, 2026-12-28, GCC 16.2.1 and Clang 23.1.7, the game files, no
+emulator, `LC_ALL=C`, `TMPDIR` a plain path, `nice -n 19`, other agents building and playing, on
+`7bc3bbe` and on local commits of it that are never pushed: `d33f64d` and then `8ca4a88`, "The
+change". The two differ only in the comments of the routine: the text section of
+`E/fixedPoint_math.c` compiled by GCC at `-O2` is the same bytes for both, and `8ca4a88` wraps the
+comments at 92 columns so that each fits a bullet. A first commit, `3059c8d`, had the prototype in
+`int16_t` and `int32_t` (`style.py` counted one `type` more in `E/fixedPoint_math.h`).
+
+- The command on `7bc3bbe`, `build` made: exit 1 in 4 s; it builds and stops at its `test`, the four
+  lines being `indexes` there. On `8ca4a88`: exit 0 in 174 s, `100% tests passed out of 194`;
+  after it `git status --porcelain` printed nothing and `TMPDIR` was empty. On `122fe00` (the code
+  of `8ca4a88` with longer comment lines): exit 0 in 169 s, the same lines.
+- `status.py --write --exe build/duke3d`: on `7bc3bbe` exit 0 in 28 s, the file unchanged (92 lines
+  `equal`); on `d33f64d` exit 0 in 33 s, the four lines to `equal`, none the other way (96
+  `equal`). The three `selfframes.py ... --write` on `d33f64d`: 6, 16 and 10 s, 32, 2 and 16
+  lines changed. On `8ca4a88` the four tools write the committed bytes again.
+- The trace tests: `ctest -L "retail|replay|own|unit|selfframes|exeframe"` with `DN3D_KEEP_TRACES`
+  on `7bc3bbe` (183 s) and on `d33f64d` (169 s), both `100% tests passed out of 194`; `diff -r` of
+  the two trace directories, 129 files each, exit 0.
+- On `8ca4a88`, each exit 0: `tools/frame/status.py --improved 7bc3bbe`, no output;
+  `tools/frame/status.py --check`; `tools/trace/status.py --check`; `style.py --check 7bc3bbe`,
+  `style: not worse than` and the hash; `baseline.py --check 7bc3bbe`,
+  `baseline: not worse than 7bc3bbe`; `layers.py`, `layers: no finding in 118 files`; `licences.py`,
+  `licences: no finding in 404 files`; `converge.py --check`,
+  `converge.py: the counts of tools/check/converge.json hold`; `tools/backlog/check.py`.
+  `baseline.py --print` gives `Engine/src/fixedPoint_math.c warnings 2`,
+  `Engine/src/engine.c warnings 269`, `total warnings 1951` and `total long functions 121`, on
+  `7bc3bbe` and on `8ca4a88`.
+- `covered.py 7bc3bbe HEAD` on `d33f64d`: exit 0 in 284 s,
+  `Engine/src/engine.c: 4038 of 5426 lines`, `Engine/src/fixedPoint_math.h: 37 of 49 lines`, no
+  changed line named: the six lines of `E/engine.c` ran. `E/fixedPoint_math.c` is no file of
+  `tools/check/simfiles.txt`.
+- GCC and Clang with `-std=c17 -Wall -Wextra -Wpedantic -Wconversion -fsyntax-only` on `8ca4a88`:
+  no warning on `E/fixedPoint_math.c` lines 53 to 118 (the file's two others, at 20 and in
+  `E/fixedPoint_math.h:49`, are the base's), nor on the six lines of `E/engine.c` (269 warnings in
+  the rest of the file with GCC, 284 with Clang, on `d33f64d`).
+- `build-clang` and `build-uchar` (`-DCMAKE_C_FLAGS=-funsigned-char`) on `122fe00`:
+  `ctest -L "unit|retail|replay|own"` exit 0, 187 of 187, in 139 s and 194 s; `-L "^exeframe$"` 4 of
+  4 and `-L "^selfframes$"` 3 of 3 in each: Clang gives the self frames GCC wrote.
+- With counters added to a build of `122fe00` (never committed), the runs of the port that
+  `ctest -L "retail|replay|own"` starts (142 processes, the 129 plays of `tests/corpus.txt` among
+  them): 13661935 calls, none with a count of 0 or under, 6126088 at an odd index, 181851031 pairs,
+  15233 of them with a negative first value. The four plays of `ctest -L "^exeframe$"`: 455037
+  calls, none with a count of 0 or under, 214942 at an odd index, 5423963 pairs, 234 with a
+  negative first value.
+- The host arrays of `build/duke3d`, linked with `-no-pie` (`nm`): `uwall` 0x936fe0, `dwall`
+  0x936340, `uplc` 0xad9380, `dplc` 0xa77080, each a multiple of 4.
+- Not run: `build-mingw`.
+
+**Measured by the coordinator**, 2026-12-28, GCC 16.2.1, the game files, no emulator of its own,
+`LC_ALL=C`, `TMPDIR` a plain path, `nice -n 19`, one agent with an emulator beside it, on `a50920f`
+(`master`; its files outside `docs/` are those of `164dac8`) and on a local commit of it that is
+never pushed and holds "The change" (`2e7e491`).
+
+- Steps 1 to 3 applied to `a50920f` by a script from the draft's text: `E/fixedPoint_math.c`,
+  `E/fixedPoint_math.h` and `E/engine.c` are byte for byte those of the spike `8ca4a88` (`cmp`).
+  Then steps 4 and 5. `git diff --numstat` of the trial: 6 and 6 (`E/engine.c`), 64 and 4
+  (`E/fixedPoint_math.c`), 2 and 1 (`E/fixedPoint_math.h`), 4 and 4 (`tests/frame-status.txt`), 32
+  and 32, 2 and 2, 16 and 16 (the self frames of `demo1`, `demo2`, `demo3`), 1 and 1
+  (`tools/check/style-allow.txt`).
+- The command on `a50920f`, `build` not made yet: exit 1 in 24 s; it configures, builds and stops at
+  its `test`. On the trial: exit 0 in 154 s, `100% tests passed out of 194`. After it
+  `git status --porcelain` printed nothing and `TMPDIR` was empty.
+- Step 5 on the trial: `status.py --write --exe build/duke3d` exit 0 in 24 s, the three
+  `selfframes.py ... --write` exit 0 in 4, 12 and 7 s. The four files are byte for byte those of the
+  spike `8ca4a88` (`cmp`); 96 lines of `tests/frame-status.txt` are `equal`.
+- The traces: the six labels with `DN3D_KEEP_TRACES` on `a50920f` (exit 0 in 187 s, 194 of 194) and,
+  in the environment of the command, on the trial; `diff -r` of the two directories, 129 files each,
+  exit 0.
+- On the trial, each exit 0: `tools/frame/status.py --improved a50920f`, no output;
+  `tools/frame/status.py --check`; `tools/trace/status.py --check`; `style.py --check a50920f`,
+  `style: not worse than` and the hash, with the row at 1175 and again with the row left at 1183;
+  `baseline.py --check a50920f`, `baseline: not worse than a50920f`; `layers.py`,
+  `layers: no finding in 118 files`; `licences.py`, `licences: no finding in 463 files`;
+  `converge.py --check`, `converge.py: the counts of tools/check/converge.json hold`;
+  `tools/backlog/check.py`. `style.py --print`: `Engine/src/engine.c type 1175`,
+  `Engine/src/engine.c column 279`, `Engine/src/engine.c brace 1028`. `baseline.py --print`:
+  `Engine/src/fixedPoint_math.c warnings 2`, `Engine/src/engine.c warnings 269`,
+  `total warnings 1951`, `total long functions 121`.
+- `covered.py a50920f HEAD` on the trial: exit 0 in 263 s, 129 plays `identical`,
+  `Engine/src/engine.c: 4038 of 5426 lines`, `Engine/src/fixedPoint_math.h: 37 of 49 lines`, no
+  changed line named: the six lines of `E/engine.c` ran.
+- The thirteen breaks of the table below and the two of "Not tested by it" that say "(tried)", each
+  alone on the trial, 17 runs with the two controls in 260 s: the tests and the lines the table
+  gives, and the seven pass with the two.
+- The source, read by the coordinator: `RECON: PRAGMAS.H:3352-3405` line by line, with its block
+  (line 8, the `#else` at 1831, no conditional open between 1845 and 3373); lines 1520-1552 are the
+  same text (`diff`); `ENGINE.C:210`, `211`, `1008`, `1009`, `1454`, `1609`, `4986`, `4987`, `4989`,
+  `4990`, `5448`, `5449`, `5752`, `5756`, `5767`, `5771`, `9067`, `9071`, `9074`, `9079`, `11275`,
+  `11276`, `11453`, `11454` are as this text quotes them, each outside every conditional block; the
+  source has no other call of `wallmost` or `owallmost` but the three of `wallmost` to `owallmost`
+  (11296, 11301, 11306).
+- The three EXEs, read by the coordinator with `tools/tracespike/ledis.py`: the 29 instructions at
+  EXE 1.5 0x6e6a8-0x6e6ec are those of the pragma, at the addresses this text names; the fifteen
+  places of "What the original does" hold the same instructions; before each place and each call it
+  lists, the instruction that loads the array names the address of the table, in the three EXEs. Not
+  read on its own: 0x77bd3 (`uplc` before `jmp 0x77c07`); the calls of `wallmost` give the same
+  address for `uplc`.
+- M3-42, in work beside this issue, takes one line out of `E/engine.c` (line 49) and changes none of
+  the lines named here: its change applies on the trial (`git apply --check`, exit 0). If it merges
+  first, the six callers are one line higher in the file: 2003, 2174, 3826, 3831, 5455, 5471.
+- Not run by the coordinator: `build-clang`, `build-uchar` (the drafting agent ran both on its
+  spike) and `build-mingw`; the counters of the drafting agent.
+
+**Tested by the acceptance command**, each break alone on the coordinator's trial (the drafting
+agent had the same tests and the same lines for the first twelve on `122fe00`, whose code is that of
+`8ca4a88`), judged by the seven frame tests of the command (`cmake --build build -j8`, then
+`ctest --test-dir build -L "selfframes|exeframe" -j8 --no-tests=error --output-on-failure`) and
+undone. The seven are `exeframe_1.5/demo1`, `demo2` and `demo3`, `exeframe_own/scuba`, and
+`frames_1.5/demo1`, `demo2` and `demo3`; before the first break and after the last they pass,
+`100% tests passed out of 7`. Each break is one change in `E/fixedPoint_math.c` or, for the last
+seven, in `E/engine.c`. "has equal for X" is the line
+`status.py: tests/frame-status.txt has equal for X, the port gives indexes`; "X frame F, tic T" is
+`X: first difference at frame F, tic T: indexes`.
+
+| Break | Tests that fail, of 7 | Lines it prints |
+|---|---|---|
+| `if (0) {` for `if ((dos_address & 2u) != 0) {`: no short first, the pairs from the index | 4: `exeframe_1.5/demo1` and the three `frames_` | has equal for `1.5/demo1 600`; `1.5/demo1` frame 18, tic 57, `1.5/demo3` frame 131, tic 396, `1.5/demo2` frame 392, tic 1179 |
+| `#define EDGE_DOS_LOW_BITS 2u`: the parity inverted | 4: the same | has equal for `1.5/demo1 260`; `1.5/demo1` frame 18, tic 57, `1.5/demo3` frame 129, tic 390, `1.5/demo2` frame 134, tic 405 |
+| `buffer[at + 1] = (i16)(pair & 0xffffu);`: the second short of a pair is the first | 7 | has equal for `own/scuba 220`, `1.5/demo1 60`, `1.5/demo3 200`, `1.5/demo2 200`; `1.5/demo1` frame 7, tic 24, `1.5/demo3` frame 0, tic 3, `1.5/demo2` frame 0, tic 3 |
+| the line `value += step;` after `u32 first = (u32)(value >> 16);` taken out: the second value not stepped | 7 | the same lines |
+| `u32 pair = (first & 0xffffu) + second;`: the first value masked | 4: `exeframe_1.5/demo1` and the three `frames_` | has equal for `1.5/demo1 260`; `1.5/demo1` frame 50, tic 153, `1.5/demo3` frame 129, tic 390, `1.5/demo2` frame 134, tic 405 |
+| `if (left == 2) {` for `if (left == 1) {`: no last short of an odd count | 7 | has equal for `own/scuba 220`, `1.5/demo1 20`, `1.5/demo3 200`, `1.5/demo2 200`; frame 0, tic 3 in each of the three demos |
+| `mostbuf,ix1+1,` in the call of `owallmost` (2004) | 7 | has equal for `own/scuba 220`, `1.5/demo1 60`, `1.5/demo3 200`, `1.5/demo2 200`; `1.5/demo1` frame 7, tic 24, `1.5/demo3` frame 0, tic 3, `1.5/demo2` frame 0, tic 3 |
+| `mostbuf,ix1+1,` in the call of `wallmost` (2175) | 6: all but `exeframe_own/scuba` | has equal for `1.5/demo1 60`, `1.5/demo3 2200`, `1.5/demo2 200`; `1.5/demo1` frame 7, tic 24, `1.5/demo3` frame 2, tic 9, `1.5/demo2` frame 1, tic 6 |
+| `uplc,dax1+1,` (3827) | 7 | has equal for `own/scuba 220`, `1.5/demo1 20`, `1.5/demo3 200`, `1.5/demo2 200`; frame 0, tic 3 in each of the three demos |
+| `dplc,dax2+1,` (3832) | 7 | the same lines |
+| `uwall,dax1+1,` (5456) | 6: all but `exeframe_own/scuba` | has equal for `1.5/demo1 1180`, `1.5/demo3 600`, `1.5/demo2 1800`; `1.5/demo1` frame 95, tic 288, `1.5/demo3` frame 100, tic 303, `1.5/demo2` frame 90, tic 273 |
+| `dwall,dax1+1,` (5472) | 6: all but `exeframe_own/scuba` | has equal for `1.5/demo1 940`, `1.5/demo3 1800`, `1.5/demo2 1800`; `1.5/demo1` frame 311, tic 936, `1.5/demo3` frame 107, tic 324, `1.5/demo2` frame 90, tic 273 |
+| `uwall,dax1,` for `dwall,dax1,` (5472): the other array | 6: all but `exeframe_own/scuba` | has equal for `1.5/demo1 940`, `1.5/demo3 600`, `1.5/demo2 1800`; `1.5/demo1` frame 76, tic 231, `1.5/demo3` frame 101, tic 306, `1.5/demo2` frame 90, tic 273 |
+
+**Not tested by it**. Each "(tried)" is the drafting agent's, on `122fe00`, and the coordinator's
+again, on its trial:
+
+- The count of 0: with `if (left < 0) {` for `if (left <= 0) {` the seven pass (tried). No call
+  of the corpus has a count of 0 or under (counted, "Measured by the drafting agent"): the four
+  calls of `dorotatesprite` and `drawsprite` stand under `dax2 > dax1` or `dax1 > dax2`, and the
+  two of `mostbuf` divide by the count first. A count under 0 is not reproduced ("Decided by the
+  coordinator").
+- The address taken from the host pointer, `u32 dos_address = (u32)(uptr)&buffer[index];`: the
+  seven pass (tried). The four host arrays lie at multiples of 4 in this build, as in the EXEs; the
+  diff shows that the address is not read from them. The second row of the table shows that the
+  frames see the alignment.
+- One break for each caller's index, and one of an array (`uwall` for `dwall`, the last row). The
+  index is also where the run is written: the index breaks move the run as well as its alignment.
+  The other five arrays were not swapped.
+- The words of the comments and the names, which no frame makes fail: read in the diff.
+- Other screen sizes and other versions: the frames of `tests/frames.txt` are 1.5 at 320x200. The
+  arrays' low bits and the 71 bytes are the same in 1.4 and 1.3D (steps 5 and 6 of "What the
+  original does"); no frame of theirs is compared yet.
+
+**Not here**:
+
+- `qinterpolatedown16` and its count of 0 (one value written by the pragma, none by the tree; its
+  one caller is `E/engine.c:4943`): M5-23 ("Known since M5-06 was brought to standard" there).
+- The arrays' size, `MAXXDIM+1` in the tree and `MAXXDIM` in the source
+  (`RECON: ENGINE.C:210-211`): M5-23, with the rest of the declarations of `E/engine.c`.
+- The reads past a tile or table: M5-07. A frame of the EXE that tells where a span of `hlineasm4`
+  starts: M5-25.
+- Pointers held in 32 bits by the renderer: M5-15. This change takes six `(int32_t *)` casts out
+  of `E/engine.c`; they cast between pointer types and are none of the casts M5-15 counts.
+
+**Decided by the coordinator**; the owner may overturn each in a line:
+
+- The index reaches the routine as a parameter beside the array (`buffer`, `index`), and the routine
+  computes the DOS address as `EDGE_DOS_LOW_BITS + 2*index`: six lines of `E/engine.c`, none in a
+  unit of `tools/check/engine-sim.txt`. Not taken: a helper in `E/engine.c` that maps the host
+  pointer to its array and index. It keeps the six lines but compares a host pointer with four
+  arrays (`uptr` casts, or a comparison of pointers into different arrays that C17 6.5.8 leaves
+  undefined) and has `E/fixedPoint_math.c` call up into `E/engine.c`.
+- `EDGE_DOS_LOW_BITS` is one constant for the four arrays and the three versions: each address is a
+  multiple of 4 in each EXE (step 6 of "What the original does"). No version branch for the
+  alignment.
+- A count under 0 writes nothing, as the tree's loop did. The EXE would write on for more than 2^31
+  shorts, through whatever lies behind the array in DOS memory: no measurement holds that, and a
+  host write past the array is not defined (AGENTS.md section 4, priority 4). No call of the corpus
+  passes a count of 0 or under (the drafting agent's counters); four of the six calls stand under a
+  comparison that rules it out, and the two of `mostbuf` divide by the count first.
+- The new routine has no assertion: the EXE guarantees nothing that one could state (AGENTS.md
+  section 7), as `vlineasm4` of M5-05 has none.
+- The names `EDGE_DOS_LOW_BITS`, `EDGE_HIGH_HALF`, `edge_short`, `buffer`, `index`, `count`,
+  `value`, `step`, `left`, `at` are the drafting agent's, kept.
+- The row `Engine/src/engine.c type` of `tools/check/style-allow.txt` falls to the count in this
+  pull request (step 4), and with it the 2 that M3-41 and M5-05 left.
+- The command names the four frames and pins no count of `equal` lines.
+- Kind `drawing`, as M5-04 and M5-05, whose routines have the same callers. The routine is called
+  only by `owallmost`, `wallmost`, `dorotatesprite` and `drawsprite`; what it writes is read by
+  drawing alone, and the traces are the same bytes. A call graph by name (the drafting agent's
+  script, not a tool of the tree) reaches them from `domovethings` in the tree through
+  `displayrooms` at `G/game.c:9464`, in the branch of a multiplayer save: a line with a `FIX_00058`
+  comment that `RECON: GAME.C:9307-9309` does not have, in the hunk
+  `Game/src/game.c domovethings dd1b7513d85fdc9e`, which is M6-02's (M3-19, M3-40). In the source
+  the same functions are reached through `saveplayer` and `loadplayer`.
+
+Started on the `master` that first holds this paragraph, 2026-12-28; its files outside `docs/` are
+those of `164dac8`.
 
 ## M5-07 Reads past a tile or table
 
@@ -4047,6 +4439,15 @@ the proof for the units no frame reaches (the editor's, `saveboard`); the assemb
 C in the tree (`E/draw.c`, `nsqrtasm` and `krecipasm` of `E/engine.c`: M5-04 to M5-06, M3-46), which
 no text decides.
 
+Known since M5-06 was brought to standard (2026-12-28), by its drafting agent on `7bc3bbe` and read
+by the coordinator on `a50920f`: `qinterpolatedown16short` and `qinterpolatedown16` are C in
+`E/fixedPoint_math.c`, which `converge.py` does not compare and `tools/check/simfiles.txt` does not
+name; M5-06 makes the first the pragma's. The second, the 32-bit routine
+(`E/fixedPoint_math.c:47-51`), writes the pragma's values but for a count of 0, where the pragma
+(`RECON: PRAGMAS.H:3352-3371`, `shr ecx, 1` then `jz skipbegcalc`) writes one value and the tree
+none. Its one caller is `E/engine.c:4943`, with the count `rx-lx+1`. Not counted: how often a call
+passes 0, and what lies at `lwall[lx]` then. This issue has it, or cuts an issue for it.
+
 ## M5-24 regen_test's case frames whatever the spelling of TMPDIR
 
 - Kind: non-simulation
@@ -4087,3 +4488,10 @@ and 156 for the two pixels. A frame of the EXE at such a tic would tell.
 Missing: the tics, one at least for each of these, with what the port gives there under each; the
 frames of the EXE at them (the oracle's run); that each is `equal` on the `master` that holds M5-06;
 the acceptance command.
+
+Known since M5-06 was brought to standard (2026-12-28): the paragraph above was measured before
+M5-05. Since M5-05, `wallscan` and `maskwallscan` read `DOS_FRAMEPLACE` too, and with 0x18c8039 six
+of the seven frame tests fail (M5-05, the last row of its table): the frames of `tests/frames.txt`
+tell the low two bits of the address now. The other three (the one pixel, the two pixels, the short
+span of 7) and the tics (27, 345, 156; 45, 951, 156) were not measured again on a tree with M5-05
+and M5-06.
