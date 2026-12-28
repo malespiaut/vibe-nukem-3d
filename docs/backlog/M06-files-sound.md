@@ -66,6 +66,12 @@ names, and the hunk of the `savetemp` block, a022a6ef1ae89691 above, is dd1b7513
 is merged: its third line is then
 `+ savetemp ( "duke3d.tmp" , waloff [ MAXTILES - 1 ] , 160 * 100 ) ;`.
 
+Known since M3-45 was brought to standard (2026-12-28): M3-45 makes `MAXTILES` 6144, the value of
+the 1.5 and 1.4 builds, so `saveplayer` and `loadplayer` write and read 6144 bytes of `actortype`
+and 24576 bytes of `actorscrptr` (`G/menues.c:356`, `373`, `640`, `675`), the counts of
+`RECON: MENUES.C:390`, `419`, `726` and `761`. The 24576 bytes are still the start of an array of
+host pointers of 8 bytes each, not 6144 offsets of 4: this issue's.
+
 ## M6-03 The port loads a DOS savegame
 
 - Kind: fix

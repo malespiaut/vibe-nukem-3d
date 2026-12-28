@@ -13432,31 +13432,405 @@ ends `Engine/src/filesystem.c: 31 not allowed, 8 allowed`; the tree clean after 
 
 - Kind: fix
 - Depends: M3-40
-- Traces: unchanged: expected, no shipped map holds a tile number of 6144 or more; to be measured
-- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
+- Traces: unchanged: no map, ART or CON file of the four versions names a tile of 6144 or more (largest 5119 of a map and of an ART header, 4887 of a CON file), the tiles the game makes are 6130 to 6143 in place of 9202 to 9215 and empty in both; 129 traces of the port identical before and after on a spike, and the 7 frame tests pass on both
+- Acceptance: `sh -c 'grep -qE "^#define MAXTILES 6144( |$)" Engine/src/build.h && test "$(grep -rc "define MAXTILES" Engine Game Platform | grep -v ":0$")" = "Engine/src/build.h:1" && grep -qxF "// build/refs/recon-build/ENGINE.C:3038, 3041 and 3044." Engine/src/build.h && ! grep -nF "ENGINE.C:3038-3044" Engine/src/build.h && cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L "retail|replay|own|unit|selfframes|exeframe" -j8 --no-tests=error --output-on-failure'`
 - Runs on: data
 
-Known, by the drafting agent of M3-20 on `131c786`: `E/build.h:15` `#define MAXTILES 9216`;
-`build/refs/recon-build/BUILD.H:9-15` gives 6144 for `19960724 <= LIBVER_BUILDREV < 19971004`.
-Arrays of that size: the five tile arrays (M3-40), `gotpic` (`E/tiles.c:28`), `picsiz`,
-`tilefilenum`, `tilefileoffs` (`E/engine.c:75-77`), `actorscrptr`, `actortype`
-(`G/global.c:152`, `156`). The maps of the 1.5 and 1.4 GRP (41 each) hold no tile number above
-6143 (largest wall overpicnum 6143, sector picnum 5119, sprite picnum 5102; the ART headers end
-at tile 5119); 1.3D (30 maps) and shareware 1.3D (6) neither. The code's `MAXTILES-1`, `-2`,
-`-3` (`G/game.c:3312-3458`, `G/menues.c:193-4683`) are 9215 to 9213 in the tree and 6143 to 6141
-in the 1.5 build. `G/menues.c:356`, `373`, `640`, `675` read and write `MAXTILES` entries of
-`actortype` and `actorscrptr` in a savegame (M6-02). `Game/src/script_dump.c:19` already writes
-6144.
+Goal: `MAXTILES` is 6144, the value of the engine the 1.5 EXE links
+(`build/refs/recon-build/BUILD.H:12-13` for `LIBVER_BUILDREV` 19961112) and of the game's own header
+(`RECON: BUILD.H:10`), where the tree has 9216, the value of Ken's later engine. The eleven arrays
+it sizes take the EXE's sizes; every loop over the tiles ends at 6144; the tiles the game draws to,
+`MAXTILES-1` to `MAXTILES-14`, are 6143 to 6130 as in the EXE; a savegame holds 6144 entries of
+`actortype` and of `actorscrptr` as the EXE's does. The comment over the three size checks of
+`Engine/src/build.h` names the three lines of `loadboard` it means. Nothing is guarded: a tile
+number of 6144 or more, which only a user's map, ART or CON file holds, stays a stub ("Not here").
 
-Missing: the tile numbers of the CON files (not counted); what the 1.5 EXE holds behind the tile
-arrays at 6144 and beyond, which only a user map reaches (not read: the 19961112 objects are not
-among `build/refs/recon-build/origobjs/`); whether this follows M6-02, which owns the savegame's
-layout (a milestone may not depend on a later one, so the order is kept by hand).
+This issue is for the author who has read AGENTS.md and this text and nothing else. A drafting agent
+measured on 2026-12-28 on `d647ab2` (`master` then) and on a local commit of it that is never
+pushed, `390aa9e`, the spike: "The change" below, steps 1 to 3. `E/` is `Engine/src/`, `G/` is
+`Game/src/`, `REF` is `build/refs/recon-build/ENGINE.C` and `RB` is `build/refs/recon-build/` after
+`sh tools/check/fetch_refs.sh`; a `RECON:` line is a line of `build/refs/recon/`. Line numbers are
+those of `d647ab2`, by `grep -n`. An EXE address is a link-time address of `DUKE3D.EXE` under
+`$DN3D_GAMEFILES/VERSION/c-drive/DUKE3D/`, read with `dis` of `tools/tracespike/ledis.py`. The
+coordinator made the change again from steps 1 to 3 on `e91c462` (`0b07361`, never pushed) and held
+this text against it, the sources and the EXEs on 2026-12-28: "Measured by the coordinator".
+`git diff --stat d647ab2 e91c462 -- . ':!docs' ':!tools/check'` prints nothing: every line number of
+this text holds on `e91c462`.
 
-Known since the review of M3-41 (pull request 300, 2026-12-28): the comment over the three size
-checks of `Engine/src/build.h` cites `build/refs/recon-build/ENGINE.C:3038-3044`; the three reads of
-records are lines 3038, 3041 and 3044, and the lines between read two counts. This issue, which
-changes that file, writes `ENGINE.C:3038, 3041 and 3044` there.
+**What the tree has**, by the drafting agent on `d647ab2`.
+
+- `E/build.h:15`: `#define MAXTILES 9216`, the only definition in `E/`, `G/` and `Platform/`
+  (`grep -rn "define MAXTILES"`).
+- `E/build.h:135`, over the three `_Static_assert` of lines 136-138:
+  `// loadboard reads a map's records as raw bytes: build/refs/recon-build/ENGINE.C:3038-3044.`
+  `REF:3038`, `3041` and `3044` are the three
+  `kread` of the records (`&sector[0]`, `&wall[0]`, `&sprite[0]`); 3040 and 3043 read the counts
+  `numwalls` and `numsprites`, 3039 and 3042 are empty.
+- `G/script_dump.c:19`: `EXE_TILES = 6144,  // MAXTILES of RECON: BUILD.H:10; the port's is larger`;
+  lines 23-24, a comment that says the tables have the EXE's sizes and the port's `actortype[]`
+  is larger and written cut to `EXE_TILES` entries; line 41
+  `_Static_assert(sizeof actortype >= EXE_TILES, "actortype");`.
+  The dump writes `EXE_TILES` entries of `actorscrptr` (`G/script_dump.c:101`, `109`) and of
+  `actortype` (`158`), the sizes `tools/trace/scriptlib.py:15-16` reads for every version.
+- 92 lines of `E/`, `G/` and `Platform/` name `MAXTILES` (`git grep -nw MAXTILES`), none in
+  `Platform/`, none in `tests/` or `tools/`. Table (b) below holds each.
+
+**What the original does.**
+
+- The 1.5 game links `..\engine` and `..\cache1d` (`RECON: MAKEFILE.LNK:10`), the objects of
+  `build/refs/recon/ENGINE.OBJ` and `CACHE1D.OBJ`; `RB/README.md:31-32` gives them as the 1.5
+  objects, the engine "possibly prepared on 19961112". `RB/DOBUILD.BAT:54-57` builds that choice
+  (`DN3D15`) with `bldhlpr engine.obj 19961112` and `cache1d.obj 19961207`; `RB/BLDHLPR.BAT:7`
+  passes the date as `BUILDREV`, and `RB/MAKEFILE:14` compiles with
+  `-DLIBVER_BUILDREV=$(BUILDREV)`. `tools/check/converge.py` and M1-16 predefine the same
+  19961112.
+- `RB/BUILD.H:10-16`: `#if (LIBVER_BUILDREV < 19960724L)` 4096,
+  `#elif (LIBVER_BUILDREV < 19971004L)` 6144, `#else` 9216. 19961112 takes the `#elif`: 6144.
+- The game's files include `build.h` (`RECON: DUKE3D.H:39`); `RECON: BUILD.H:10` is
+  `#define MAXTILES 6144` in no `#if` block.
+- 1.4: `RECON: MAKEF_14.LNK:10` links `..\..\build\19960820\engine` and `19960724\cache1d`;
+  19960820 takes the same `#elif`: 6144.
+- 1.3D: the game EXE's engine is not among the revisions of `RB` (`RB/README.md:15-16` has the
+  editor's of 1.3D, built at 19960305 by `RB/DOBUILD.BAT:9-17`); a revision before 19960724 takes
+  4096. M8-05 owns it.
+
+The EXEs, where the compiler left the constant (a few instructions each, as addresses and
+meanings; `tools/tracespike/ledis.py`):
+
+| EXE | Address | What it is | Value |
+|---|---|---|---|
+| 1.5 | 0x6a77c | `cmp dx, 0x1800` ending the loop of `loadpics` that clears `tilesizx` (0x20c924), `tilesizy` (0x20f924), `picanm` (0x206524), `REF:4174-4179` | 6144 |
+| 1.5 | 0x6aa1d | `cmp dx, 0x1800` ending the loop of `loadpics` that fills `picsiz` (0x1ed3e4), `REF:4238-4246` | 6144 |
+| 1.5 | 0x6a934 | `mov ecx, 0xc0` then `rep stosd` at `gotpic` 0x2141a4: `clearbuf(gotpic,(MAXTILES+31)>>5)`, `REF:4222` | 192 dwords, 6144 bits |
+| 1.5 | 0x6a0e2 | `mov ecx, 0x1800` then `rep stosd` at `waloff` 0x2164a4 in `initengine`, after the 256 stores to `palookup`: `REF:3714-3716` | 6144 |
+| 1.5 | 0x6a51c | `cmp eax, 0x1800; jae` at the head of `loadtile`, `REF:4101` | 6144 |
+| 1.5 | 0x17f30-0x17f58 | `walock` 0x2129a4 + 0x17ff stored, `allocache(&waloff[0x17ff], 16000, ...)` (0x21c4a0 = 0x2164a4 + 4 x 0x17ff), then `mov eax, 0x17ff` before `setviewtotile(_, 100, 160)`: `RECON: GAME.C:3022-3026` | `MAXTILES-1` = 6143 |
+| 1.5 | 0x17fee, 0x17ffb, 0x18784 | `mov eax, 0x17fe` before `setviewtotile` and `push 0x17fe` in `rotatesprite`: `GAME.C:3036`, `3038`, `3176` | `MAXTILES-2` = 6142 |
+| 1.5 | data | `tilesizy` - `tilesizx` = 0x3000; `actorscrptr` 0x139088 - `actortype` 0x137888 = 0x1800 (`tools/oracle/addr/1.5.json`) | 6144 shorts, 6144 bytes |
+| 1.4 | 0x69e70, 0x6a111 | the two loops of `loadpics` (0x69e38), `cmp dx, 0x1800` | 6144 |
+| 1.4 | 0x6a028 | `mov ecx, 0xc0` before `rep stosd` at `gotpic` 0x200de4 | 192 dwords |
+| 1.4 | 0x695ba | `mov ecx, 0x1800` before `rep stosd` at `waloff` 0x2010e4 | 6144 |
+| 1.4 | 0x17b22 | `mov eax, 0x17ff` before `setviewtotile` | 6143 |
+| 1.4 | data | `tilesizy` 0x20b564 - `tilesizx` 0x208564 = 0x3000 | 6144 shorts |
+| 1.3D | 0x603cb, 0x6066c | the two loops of `loadpics` (0x60393), `cmp dx, 0x1000`; `tilesizy` 0x1c1f40 - `tilesizx` 0x1bff40 = 0x2000 | 4096 |
+
+Every address was found by a scan of the drafting agent over the code object for the immediates
+0x1800, 0x17ff, 0x17fe and 0x17fd, and read in its function. So 1.5 and 1.4 have 6144, as the source
+says; 1.3D has 4096 at these places.
+
+**The uses** (question (b)), each line of `git grep -nw MAXTILES` on `d647ab2`, with the source's
+line (`REF`, `RB/BUILD.H`, `RECON:`; each read with the conditionals open before it: those of
+`REF` that differ by version all take the branch `LIBVER_BUILDREV >= 19960427L`, which has the
+tree's form) and what changes when the value falls from 9216 to 6144.
+
+| Tree | Source | What it is | At 6144 |
+|---|---|---|---|
+| `E/build.h:15` | `RB/BUILD.H:13` | the definition | 6144 |
+| `E/build.h:180-183` | `RB/BUILD.H:169-171` | sizes of `tilesizx`, `tilesizy`, `walock`, `picanm`, `waloff` | smaller arrays |
+| `E/build.h:279-283` | `RB/BUILD.H:262-266` | a comment | nothing |
+| `E/engine.c:74`, `76`; `E/engine.h:150`, `155` | `REF:144`, `146` | sizes of `picsiz`, `tilefilenum`, `tilefileoffs` | smaller arrays |
+| `E/engine.c:727`, `961`, `1611`, `2312`, `2402`, `2418`, `2522`, `4559`, `4924`, `5080`, `5539`, `8623`, `8805` | `REF:1981`, `2170`, `11687`, `1472`, `1631`, `1647`, `1832`, `4999`, `5274`, `5426`, `5835`, `9796`, `9975` | `(unsigned)globalpicnum >= MAXTILES` gives tile 0, in `ceilscan`, `florscan`, `parascan`, `drawalls`, `drawmaskwall`, `drawsprite`, `drawmapview`: drawing | a picnum 6144 to 9215 is drawn as tile 0, as in the EXE |
+| `E/engine.c:3540` | `REF:3716` | `initengine` sets `waloff` to NULL by a loop where the source calls `clearbuf` (otherwise: a loop) | the loop ends at 6144 |
+| `E/tiles.c:26`, `E/tiles.h:33` | `RB/BUILD.H:192` | size of `gotpic`, `(MAXTILES+7)>>3` | 768 bytes for 1152 |
+| `E/tiles.c:121` | `REF:4101` | `loadtile` returns for a tile out of range | 6144 and up return |
+| `E/tiles.c:175` | `REF:4146` | `allocatepermanenttile` returns 0 out of range | the same, at 6144 |
+| `E/tiles.c:211` | `REF:4174` | `loadpics` clears the sizes and `picanm` | ends at 6144 |
+| `E/tiles.c:271` | `REF:4222` | `loadpics` clears `gotpic`, `(MAXTILES+31)>>5` dwords | 192 dwords for 288 |
+| `E/tiles.c:283` | `REF:4238` | `loadpics` fills `picsiz` | ends at 6144 |
+| `G/global.c:146`, `150`; `G/duke3d.h:530`, `531` | `RECON: GLOBAL.C:112`, `115`; `DUKE3D.H:441-442` | sizes of `actorscrptr`, `actortype` | smaller arrays |
+| `G/premap.c:322` | `RECON: PREMAP.C:349` | `cacheit` loads each tile whose `gotpic` bit is set | ends at 6144 |
+| `G/game.c:3312-3316` | `RECON: GAME.C:3022-3026` | the screen capture tile `MAXTILES-1`, `displayrooms`; the tree's lock 254 is the 1.4 branch (`GAME.C:3020`), the 1.5 one is 199 (otherwise) | tile 6143 |
+| `G/game.c:3322-3328`, `3453-3458` | `GAME.C:3032-3038`, `3172-3177` | the tilted screen tile `MAXTILES-2`, `displayrooms` | tile 6142 |
+| `G/game.c:3446` | `GAME.C:3161`, the `#elif` for 1.4; in 1.5 a comment (`3165`) | `walock[MAXTILES-1] = 1;` (otherwise) | tile 6143 |
+| none | `GAME.C:2585` | `walock[MAXTILES-1] = 199;` in `displayrest` (the source has, the tree has not) | nothing here |
+| `G/game.c:6877`, `6949`; `G/menues.c:3250` | `GAME.C:6864`, `6938`; `MENUES.C:2432` | `savetemp` of the capture tile | tile 6143 |
+| `G/game.c:9466` | none (a `FIX_00058` block of `domovethings`, hunk dd1b7513d85fdc9e, M6-02) | the same `savetemp` | tile 6143 |
+| `G/menues.c:193`, `210-214`, `320-328` | `MENUES.C:175`, `192-194`, `359-362` | the savegame picture `MAXTILES-3`, `loadpheader`, `loadplayer` | tile 6141 |
+| `G/menues.c:356`, `640` | `MENUES.C:390`, `726` | `actortype` read and written, `MAXTILES` bytes | 6144 bytes in the file for 9216 |
+| `G/menues.c:373-374`, `669`, `675-676` | `MENUES.C:419-420`, `755`, `761-762` | `actorscrptr` read and written, `4*MAXTILES` bytes, and the loops that turn its words to offsets and back | 24576 bytes for 36864 |
+| `G/menues.c:612` | `MENUES.C:698` | `saveplayer` writes the capture tile | tile 6143 |
+| `G/menues.c:1462`, `1691`, `1830`, `3320`, `3340`, `3355` | `MENUES.C:1361`, `1608`, `1727`, `2502`, `2522`, `2537` | `menus` locks and draws the tiles `MAXTILES-3` and `MAXTILES-1` | tiles 6141, 6143 |
+| `G/menues.c:4615-4683` | `MENUES.C:3636-3708` | `playanm` draws to `MAXTILES-3-t`, `t` 1 to 11 by its callers | tiles 6130 to 6140 |
+| `G/script_dump.c:19` (6144, not the name) | `RECON: BUILD.H:10` | the dump's size | nothing |
+
+`RECON: GAMEDEF.C:70` (`actorLoadEventScrptr[MAXTILES]`) is under `#ifdef WW2` and `#ifdef EDUKE`:
+not the 1.5 build. `RECON: DUKE3D.H:344` (`extern char picsiz[MAXTILES];`) is `E/engine.h:150` in
+the tree.
+
+**What a play of the corpus sees** (question (c)), by a script of the drafting agent, which reads
+each version's GRP and loose files in memory and prints maxima only:
+
+| Version | Maps (GRP) | Largest tile of a map | ART files | Last tile of an ART header | CON tile arguments | Largest |
+|---|---|---|---|---|---|---|
+| 1.5 | 41, and 3 loose | 5119 (loose: 4890) | 20 | 5119 | 799 | 4887 |
+| 1.4 | 41, and 3 loose | 5119 (loose: 4890) | 20 | 5119 | 799 | 4887 |
+| 1.3D | 30 | 3450 | 15 | 3839 | 491 | 3999 |
+| shareware 1.3D | 6 | 3003 | 13 | 3327 | 491 | 3999 |
+
+The map fields are the sectors' `ceilingpicnum` and `floorpicnum`, the walls' `picnum` and
+`overpicnum`, the sprites' `picnum`, as signed shorts. The CON arguments are the tile of `actor`,
+`useractor` (its second), `shoot`, `spawn`, `ifwasweapon`, `debris`, `ifactor`, `guts`,
+`ifspawnedby` and `cactor`, from `GAME.CON` with its `include` files and every `define` of a number,
+each resolved (no argument left unresolved). The least value of a map field is -1: 165 walls'
+`overpicnum` of the 1.5 maps (the drafting agent counted 1.5 only); that is an index below the
+arrays and not this issue's. The stub of M3-45 gave 6143 for the largest `overpicnum`; this count
+gives 5080 on the same maps, and the drafting agent did not find where 6143 came from; a script of
+the coordinator gives 5080 too.
+
+The tiles the game makes itself, `MAXTILES-1` to `MAXTILES-14` (table above), are 9202 to 9215 on
+`d647ab2` and 6130 to 6143 on the spike, above the last ART tile of every version on both. They are
+written and read by `displayrooms`, `menus`, `loadpheader`, `loadplayer`, `saveplayer`, `playanm`
+and `nonsharedkeys`: drawing, menus and files. Under `domovethings` only `G/game.c:9466`, the
+`FIX_00058` block that saves a game when a packet asks for it in a game of several players, which
+no corpus line plays (`covered.py` below names no line of it as changed; it was not asked whether
+it ran). So no corpus line reads or writes a tile entry of 6144 or more, and no trace field holds
+one; the run below shows it.
+
+**Files** (question (d)).
+
+- `RECON: MENUES.C:390` `kdfread(&actortype[0],sizeof(char),MAXTILES,fil);` and `419`
+  `kdfread(&actorscrptr[0],4,MAXTILES,fil);` in `loadplayer`, `726` and `761` the same with
+  `dfwrite` in `saveplayer`, in no `#if` block. So a savegame of the 1.5 EXE holds 6144 bytes of
+  `actortype` and then, after the other records, 24576 bytes of `actorscrptr` as offsets.
+- The tree writes 9216 bytes of `actortype` (`G/menues.c:640`) and 36864 bytes taken from the start
+  of its `actorscrptr[]` of 8-byte pointers (`G/menues.c:675`: `4` by `MAXTILES` from an array of
+  `int32_t *`), and reads the same (`356`, `373`). After the change: 6144 and 24576, the counts of
+  the EXE's file; what the 24576 bytes hold is still the host's pointers cut, not offsets of 4 bytes
+  each. M6-02 makes the records the DOS ones ("The port writes the DOS savegame format"); this
+  change moves two sizes to the DOS ones and adds nothing that M6-02 must undo. No test of the tree
+  reads or writes a savegame (`git grep` of `saveplayer`, `loadplayer`, `.SAV` over `tests/`,
+  `tools/` and `CMakeLists.txt`: only `tools/tracespike/`, the harness).
+- A savegame of the tree before the change cannot be read after it: the reads are of other sizes.
+  The tree's savegames are not the DOS format and no test keeps one.
+- No demo, map or configuration holds a count of tiles. The script dump of `G/script_dump.c` already
+  writes 6144 entries (`EXE_TILES`), the size of `tools/trace/scriptlib.py:15-16`, and a cut of the
+  port's larger `actortype[]`; after the change the cut is the whole array, and the comment that
+  says the port's is larger is false. The drafting agent keeps the literal and makes the check exact
+  ("Decided by the coordinator"): the size is the dump format's, the same for every version.
+
+**Beyond the end** (question (e)). In the 1.5 EXE the arrays are followed by other variables (each
+by the code that uses it; M3-57 has the table): `actortype` 0x137888 by `actorscrptr`; `actorscrptr`
+0x139088 by `buf` 0x13f088 (`RECON: GLOBAL.C:51`); `tilefileoffs` 0x1df664 by the engine's `tempbuf`
+(`REF:136`); `tilefilenum` 0x1ea924 by `dotp1` (`REF:134`); `picsiz` 0x1ed3e4 by `lowrecip`
+(`REF:99`); `picanm` 0x206524 by `show2dwall`; `tilesizx` 0x20c924 by `tilesizy`; `tilesizy`
+0x20f924 by `gotsector`; `walock` 0x2129a4 by `gotpic`; `gotpic` 0x2141a4 by `nextspritestat`;
+`waloff` 0x2164a4 by `show2dsprite`. A CON file reaches `actorscrptr` and `actortype` with any
+number (`actor`, `RECON: GAMEDEF.C:5739-5741`; `useractor`, `5876-5881`; no check after `transnum`);
+a map's sprite reaches `actorscrptr`, `actortype`, `tilesizx`, `tilesizy` and `picanm` through
+`spawn` (`RECON: GAME.C:3263`), `badguy` (`GAME.C:1198`), `hitscan`, `neartag`, `clipmove`,
+`pushmove` and `getzrange` (`REF:6933`, `7131`, `7415`, `7705`, `8682` and the lines after each),
+`loadboard` reading the sprites raw (`REF:3044`); a user ART header reaches the three arrays
+`loadpics` reads (`REF:4196-4200`). On `d647ab2` such an index of 6144 to 9215 reads inside the
+tree's larger arrays (zeros, where the EXE reads the next variable); after the change it reads past
+a C array, which C leaves undefined. The reproduction is a stub of its own (M3-57); this issue adds
+no guard ("Decided by the coordinator").
+
+**The check** (question (f)). `converge.py` compares tokens: a line that names `MAXTILES` reads the
+same before and after. On `d647ab2` and on the spike `python3 -B tools/check/converge.py --check`
+exits 0 with `converge.py: the counts of tools/check/converge.json hold`; `--all` exits 1 with the
+same eight lines on both (`diff` empty: `Game/src/actors.c: 0 not allowed` to
+`Engine/src/engine.c: 5 not allowed`), and `converge.py` of `G/global.c`, `G/premap.c`, `G/game.c`
+and `E/engine.c` prints the same bytes on both. The rows whose compared lines name `MAXTILES` or an
+array it sizes: `G/global.c` (`(file)`, lines 146 and 150, no hunk), `G/premap.c` (line 322, no
+hunk), `G/gamedef.c` (864, 923-924), `G/game.c` (hunk dd1b7513d85fdc9e of `domovethings`, whose
+third line is `+ savetemp ( "duke3d.tmp" , waloff [ MAXTILES - 1 ] , 160 * 100 ) ;`, M6-02's) and
+`E/engine.c` (the units `hitscan`, `neartag`, `clipmove`, `pushmove`, `getzrange` read the tile
+arrays). No count of `converge.json` and no line of an allowlist moves. `E/build.h` is no row
+("Decided by the coordinator").
+
+**The change.** `Engine/src/build.h`, `Game/src/script_dump.c`. No other file; no count, allowlist
+or test changes.
+
+1. `E/build.h:15`, `#define MAXTILES 9216`, becomes:
+   - `#define MAXTILES 6144 // build/refs/recon-build/BUILD.H:12-13, LIBVER_BUILDREV 19961112`
+2. `E/build.h:135` becomes these two lines (one line would be 101 columns):
+   - `// loadboard reads a map's records as raw bytes:`
+   - `// build/refs/recon-build/ENGINE.C:3038, 3041 and 3044.`
+3. `G/script_dump.c`:
+   - line 19 becomes `    EXE_TILES = 6144,  // MAXTILES of RECON: BUILD.H:10`
+   - lines 23-24 become the one line `// The tables written whole have the EXE's sizes.`
+   - line 41 becomes `_Static_assert(sizeof actortype == EXE_TILES, "actortype");`
+
+The diff: 2 files, 6 insertions, 6 deletions. `E/build.h` is one line longer from line 136 on,
+`G/script_dump.c` one line shorter from line 24 on.
+
+**The proof** (AGENTS.md section 5, a fix toward vanilla). No corpus demo can diverge before the
+change: no shipped map, ART or CON file of any version names a tile of 6144 or more (the counts
+above), and the tiles the game makes are empty slots in both builds, under drawing and the menus.
+So the proof is the source and the EXE: the pull request gives `RB/BUILD.H:10-16`,
+`RB/DOBUILD.BAT:54-57`, `RB/MAKEFILE:14`, `RB/README.md:31-32`, `RECON: MAKEFILE.LNK:10` and
+`RECON: BUILD.H:10`, and the 1.5 addresses 0x6a77c, 0x6aa1d, 0x6a934, 0x6a0e2 and 0x17f58 with
+what each holds, and shows:
+
+- The traces of the port on BASE and on HEAD, kept by `DN3D_KEEP_TRACES=DIR` in the environment of
+  the `ctest` run, then `diff -r` of the two directories: nothing.
+- `python3 -B tools/check/covered.py BASE HEAD`: exit 0, 129 plays `identical`, no line named
+  (neither changed file is in `tools/check/simfiles.txt`).
+- `git diff --stat BASE HEAD -- tests/ tools/`: nothing.
+
+**Measured by the drafting agent**, 2026-12-28, `LC_ALL=C`, `nice -n 19`, GCC 16.2.1, the game
+files, `DISPLAY` and `WAYLAND_DISPLAY` unset, `TMPDIR` a plain absolute path under the agent's
+directory, other agents building and playing beside it.
+
+- The acceptance command on `d647ab2`, `build` holding only `refs` (no CMake cache): exit 1 in
+  0 s, no line (the first `grep`). On the spike, the same tree: exit 0 in 214 s,
+  `100% tests passed out of 194`; the same run kept 129 traces.
+- On `d647ab2` in that `build`: `cmake -B build -S .` exit 0 in 0 s, `cmake --build build -j8`
+  exit 0 in 3 s, the six labels exit 0 in 180 s, `100% tests passed out of 194`. On the spike:
+  configure exit 0 in 1 s, build exit 0 in 4 s, the six labels exit 0 in 176 s, the same line.
+- The traces: 129 files on each of the three runs; `diff -r` of the base's with each of the
+  spike's: exit 0, no output. All three directories were deleted.
+- On the spike, each exit 0 in at most 2 s: `tools/check/style.py --check d647ab2`
+  (`style: not worse than` and the hash), `baseline.py --check d647ab2`
+  (`baseline: not worse than d647ab2`), `layers.py` (`layers: no finding in 118 files`),
+  `licences.py` (`licences: no finding in 463 files`), `converge.py --check`,
+  `tools/backlog/check.py` (`12 milestones, 200 issues, 0 errors`), `tools/trace/status.py --check`,
+  `tools/frame/status.py --check`.
+- `covered.py d647ab2 HEAD` on the spike: exit 0 in 294 s, 129 plays `identical`, no changed line
+  named; `Engine/src/engine.c: 4040 of 5426 lines`.
+- The label `unit` on the spike: `build-clang` (`-DCMAKE_C_COMPILER=clang`) configure 23 s,
+  build 4 s, exit 0 in 43 s, `100% tests passed out of 44`; `build-uchar`
+  (`-DCMAKE_C_FLAGS=-funsigned-char`) 21 s, 7 s, exit 0 in 44 s, 44 of 44; `build-mingw` (as
+  `docs/backlog/SKEPTIC.md` step 4) 39 s, 9 s, exit 0 in 5 s, `100% tests passed out of 36`, then
+  `wineserver -k` exit 1 (none left). The three directories were deleted.
+
+**Measured by the coordinator**, 2026-12-28, `LC_ALL=C`, `nice -n 19`, the game files, `DISPLAY` and
+`WAYLAND_DISPLAY` unset, `TMPDIR` a plain absolute path, three other agents building and playing, on
+`e91c462` and on `0b07361` (the change, one commit on it, never pushed):
+
+- The change made from the bullets of steps 1 to 3 by a script:
+  `git diff --stat 390aa9e 0b07361 -- Engine Game Platform CMakeLists.txt tests` prints nothing, so
+  the two files are the spike's; `git diff --stat e91c462 0b07361`: 2 files, 6 insertions, 6
+  deletions.
+- The acceptance command on `e91c462`, no `build` directory: exit 1 in 0 s, nothing printed, no
+  `build` made. On `0b07361`: exit 0 in 223 s, `100% tests passed out of 194`; after the last break
+  again: exit 0 in 184 s, the same line. `git status --porcelain` empty after each.
+- The traces: the first run on `0b07361` kept its traces (`DN3D_KEEP_TRACES`), and a run of the
+  labels `retail`, `replay` and `own` in a build of `fe8f026`, whose files outside `docs/` are those
+  of `e91c462`, kept the base's (exit 0 in 149 s, `100% tests passed out of 143`): 129 files in
+  each, `diff -r` exit 0 with no output. Both directories were deleted.
+- The seven breaks of "Tested by the acceptance command", each alone on `0b07361` and undone: the
+  exit status of each bullet; the build of `actortype[9216]` stops at
+  `Game/src/script_dump.c:40:1: error: static assertion failed: "actortype"`; `tilesizx[9216]`
+  passes (exit 0 in 178 s, `100% tests passed out of 194`).
+- The sources, read: `RB/BUILD.H:10-16`, `169-171` and `192`; `RB/DOBUILD.BAT:54-57`;
+  `RB/BLDHLPR.BAT:7`; `RB/MAKEFILE:14`; `RB/README.md:15-16` and `31-32`; `RB/CACHE1D.C:38-44`;
+  `REF:144-146`, `3037-3044`, `3714-3716`, `4101`, `4146`, `4174`, `4222` and `4238`;
+  `RECON: MAKEFILE.LNK:10`, `MAKEF_14.LNK:10`, `BUILD.H:10`, `DUKE3D.H:39`, `344` and `441-442`,
+  `GLOBAL.C:51`, `112` and `115`, `PREMAP.C:349`, `MENUES.C:390`, `419-420`, `726`, `755` and
+  `761-762`, `GAME.C:2585`, `3018-3026`, `3032-3038` and `3158-3166`, `GAMEDEF.C:5739-5741` and
+  `5876-5881`. Each says what this text says of it.
+- The EXEs, read with `dis` of `tools/tracespike/ledis.py`: EXE 1.5 0x6a77c and 0x6aa1d
+  (`cmp dx, 0x1800`), 0x6a934 (`mov ecx, 0xc0`, then `mov edi, 0x2141a4`), 0x6a0e2
+  (`mov ecx, 0x1800`, then `mov edi, 0x2164a4`), 0x6a51c (`cmp eax, 0x1800`, then `jae`) and 0x17f58
+  (`mov eax, 0x17ff`); EXE 1.4 0x69e70 and 0x6a111 (`cmp dx, 0x1800`), 0x6a028 (`mov ecx, 0xc0`),
+  0x695ba (`mov ecx, 0x1800`) and 0x17b22 (`mov eax, 0x17ff`); EXE 1.3D 0x603cb and 0x6066c
+  (`cmp dx, 0x1000`). `tools/oracle/addr/1.5.json` has `actortype` at 0x137888 and `actorscrptr` at
+  0x139088. The other addresses of the table and of "Beyond the end" were not read by the
+  coordinator.
+- The table of "The uses", held by a script against `git grep -nw MAXTILES` over `Engine`, `Game`
+  and `Platform` on `e91c462`: 92 lines, each in a row of the table, and each line or range a row
+  names holds one.
+- The maxima of "What a play of the corpus sees", by a script of the coordinator that reads the maps
+  and ART headers of each GRP and of the loose files, and the ten CON commands' tile arguments
+  through the defines: the numbers of the table for the four versions, 5080 for the largest
+  `overpicnum` of 1.5 and 1.4, and no argument left unresolved. Three loose files of 1.5 and of 1.4
+  with the ending of a map are under 22 bytes and hold no map. The 165 walls were not counted.
+- The tree, read on `e91c462`: `E/build.h:15`, `135-138` and `180-183`; `G/script_dump.c:19`,
+  `23-24` and `41`; `G/global.c:146` and `150`; `G/duke3d.h:46` and `530-531`; `G/menues.c:356`,
+  `373-374`, `640` and `675-676`; `G/game.c:3312`, `3446` and `9466`; `E/engine.c:3540`;
+  `E/cache.c:57`; `G/gamedef.c:864` and `923-924`.
+- On `0b07361`, each exit 0: `python3 -B tools/check/style.py --check e91c462`, `licences.py`
+  (`licences: no finding in 465 files`), `layers.py` (`layers: no finding in 118 files`),
+  `tools/trace/status.py --check` and `tools/frame/status.py --check`.
+- Not run by the coordinator: `covered.py`, `baseline.py --check`, `converge.py --check`,
+  `build-clang`, `build-uchar` and `build-mingw`, the six labels on the base (the trace labels
+  alone), and the scan of the code objects for the immediates.
+
+**Tested by the acceptance command**, each break alone on the spike and undone by `git checkout`,
+judged by the whole command: its exit status and the last line it prints. A control before the
+first that builds and after the last: exit 0, `100% tests passed out of 194`.
+
+- `#define MAXTILES 9216` back at `E/build.h:15` (the comment kept): exit 1 in 0 s, no line (the
+  first `grep`).
+- `#define MAXTILES 4096`, the value of an engine before 19960724: exit 1 in 0 s, no line.
+- A second definition, `#undef MAXTILES` and `#define MAXTILES 9216` after `#include "build.h"`
+  (`G/duke3d.h:46`): exit 1 in 0 s, no line (the `test` of the count).
+- The comment of step 2 left as it was (`E/build.h:135` of the base): exit 1 in 0 s, no line (the
+  `grep -qxF`).
+- The two new lines of step 2 and the old line kept after them: exit 1 in 0 s, `137:` and the line
+  that still holds `ENGINE.C:3038-3044` (the last `grep` prints it; the drafting agent kept its
+  second half, the coordinator the whole old line)
+- One array left at another size, `actortype[9216]` at `G/global.c:150` and in its declaration
+  `G/duke3d.h:531`: exit 2 in 3 s, `make: *** [Makefile:101: all] Error 2`, after
+  `Game/src/script_dump.c:40:1: error: static assertion failed: "actortype"` (the check of step 3).
+- One array left at another size, `EXTERN short tilesizx[9216], tilesizy[MAXTILES];` at
+  `E/build.h:180`: exit 0 in 172 s, `100% tests passed out of 194`. This break passes: see "Not
+  tested by it".
+
+Controls: exit 0 in 171 s before the first that builds, and in 184 s after the last.
+
+**Not tested by it.**
+
+- An array of the engine left at another size (`tilesizx`, above, and so `tilesizy`, `walock`,
+  `picanm`, `waloff`, `picsiz`, `tilefilenum`, `tilefileoffs`, `gotpic`, and `actorscrptr`): no test
+  sees it, since no shipped file reaches an index of 6144 or more and a larger array changes no
+  trace or frame. What would show it: a compile-time check of each array's count against 6144
+  ("Decided by the coordinator"); only `actortype` has one, in `G/script_dump.c`.
+- An array given another macro, or a use given a literal (`9215` for `MAXTILES-1`): no `grep` of
+  the command looks for one; read in the diff. On the spike `git grep -n 9216` over `E/` and `G/`
+  finds `E/cache.c:57` alone, `#define MAXCACHEOBJECTS 9216`, another constant (next list).
+- The savegame's sizes: no test saves or loads a game (M6-02).
+- Drawing a picnum of 6144 to 9215 as tile 0, and `loadtile` and `allocatepermanenttile` refusing
+  them: no shipped file names one; read in the diff and in "The uses".
+- The comment of step 1: no `grep` asks for it (it may move with a later issue); read in the
+  diff.
+
+**Not here.**
+
+- A tile number of 6144 or more as the EXE reads and writes it (the variables behind each array,
+  "Beyond the end"): M3-57.
+- `walock[MAXTILES-1]` of the 1.4 branches at `G/game.c:3312` and `3446`, and the line
+  `RECON: GAME.C:2585` the tree has not: M3-58.
+- The savegame's records, its `actorscrptr` as offsets of 4 bytes, the `savetemp` block of
+  `domovethings` (hunk dd1b7513d85fdc9e): M6-02.
+- 1.3D, whose EXE has 4096 at the places above, and 1.4 (6144, as here): M8-05 and the run-time
+  branch of AGENTS.md section 5, which comes after a file has converged. `MAXTILES` stays a
+  compile-time constant here.
+- `loadpics` reading the ART header field by field (`E/tiles.c:240-250`) where `REF:4198-4200` reads
+  three runs: M3-54.
+- `E/cache.c:57` `#define MAXCACHEOBJECTS 9216`, where `build/refs/recon-build/CACHE1D.C:38-44`
+  gives 6144 for the 19961207 cache of 1.5 and the 19960724 one of 1.4: M3-59, found beside this
+  issue.
+- `E/engine.c:3540`, a loop where `REF:3716` calls `clearbuf`: the same values; M3-20 and the
+  `initengine` of `E/engine.c`, which `tools/check/engine-sim.txt` does not list.
+
+**Decided by the coordinator**; the owner may overturn each in a line:
+
+- The value is a compile-time 6144 for every version, as the 1.5 and 1.4 EXEs have it. The 4096 of
+  1.3D is M8-05's, which now says where the EXE has it.
+- No guard for a tile number of 6144 or more. A guard that aborts states more than the EXE
+  guarantees (AGENTS.md section 7); one that gives tile 0 changes what the EXE reads (section 2 rule
+  2); and on `e91c462` the tree already reads something other than the EXE there. Only a user's map,
+  ART or CON file reaches it. M3-57, which depends on this issue, reproduces the EXE by explicit
+  code.
+- `EXE_TILES` of `G/script_dump.c` stays the literal 6144, the size of the dump's format for every
+  version (`tools/trace/scriptlib.py:15-16`); its check of `actortype` becomes `==`.
+- No compile-time check of the other ten arrays' counts is added: each is declared with `MAXTILES`,
+  the command holds the one definition, and a literal in a declaration is read in the diff. The
+  break `tilesizx[9216]` passes and stands under "Not tested by it".
+- Step 1 carries its citation as a comment, in the form `E/build.h:135` and `179` already have.
+- Step 2 is two lines: the one line that the stub gave has 101 columns (AGENTS.md section 9).
+- `E/build.h` stays no row of `tools/check/converge.txt`. No issue asks for one; the owner is told.
+- The kind is fix and the traces may not change: no corpus demo reaches a tile of 6144 or more, so
+  the proof is the source and the EXE (AGENTS.md section 5).
+- The command builds and plays the six labels: the change is in a header that every file of the
+  engine and of the game reads. It pins no count and no hash. Runs on data.
+- This issue goes before M6-02: it moves two sizes of the savegame to those of the DOS file and adds
+  nothing M6-02 must undo; M6-02 now says so.
+
+Started on the `master` that first holds this paragraph, 2026-12-28; its files outside `docs/` are
+those of `fe8f026`.
 
 ## M3-46 nsqrtasm against its pragma
 
@@ -14234,3 +14608,105 @@ store the tile's sizes and pixels, which the tic reads. `allocatepermanenttile` 
 Missing: whether `setviewtotile` and `squarerotatetile` go on the list; how `setgotpic` is judged
 against its ten instructions (M3-46 asks the same of `nsqrtasm`); the split of the rest between a
 refactor and M5-23.
+
+## M3-57 Tile numbers beyond MAXTILES as the 1.5 EXE reads them
+
+- Kind: fix
+- Depends: M3-45
+- Traces: unchanged: no shipped map, ART or CON file names a tile of 6144 or more; to be measured
+- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
+- Runs on: data
+
+Not brought to standard. Known, by the drafting agent of M3-45 on `d647ab2` with the spike of
+M3-45 (`MAXTILES` 6144) on it:
+
+- In the 1.5 EXE each array sized by `MAXTILES` is followed in the data by another variable; an
+  index of 6144 or more reads or writes it. By the addresses of the code that uses them (`dis` of
+  `tools/tracespike/ledis.py`), each array with its first address and what lies at its end:
+
+| Array | EXE 1.5 | Bytes | At its end | Shown by |
+|---|---|---|---|---|
+| `actortype` | 0x137888 | 0x1800 | `actorscrptr` 0x139088 | `tools/oracle/addr/1.5.json` |
+| `actorscrptr` | 0x139088 | 0x6000 | `buf` 0x13f088 (`RECON: GLOBAL.C:51`) | stores 6 and 0x75 at 0x223b5, 0x223bc: `RECON: GAME.C:7886-7887` |
+| `tilefileoffs` | 0x1df664 | 0x6000 | engine `tempbuf` 0x1e5664 (`REF:136`) | clear and store 1 at 0x644e1-0x644f9: `REF:735-736` |
+| `tilefilenum` | 0x1ea924 | 0x1800 | `dotp1` 0x1ec124 (`REF:134`) | 0x7c0a0, `REF:10259` |
+| `picsiz` | 0x1ed3e4 | 0x1800 | `lowrecip` 0x1eebe4 (`REF:99`) | loop of `0xffffff / i` at 0x6a05a-0x6a074 |
+| `picanm` | 0x206524 | 0x6000 | `show2dwall` 0x20c524 | clear of 0x100 dwords in `initengine` at 0x6a10a |
+| `tilesizx` | 0x20c924 | 0x3000 | `tilesizy` 0x20f924 | `loadpics` 0x6a762-0x6a76a |
+| `tilesizy` | 0x20f924 | 0x3000 | `gotsector` 0x212924 | `mov edi, 0x212924` in `drawrooms` at 0x642de |
+| `walock` | 0x2129a4 | 0x1800 | `gotpic` 0x2141a4 | clear of 0xc0 dwords at 0x6a934 |
+| `gotpic` | 0x2141a4 | 0x300 | `nextspritestat` 0x2144a4 | `initspritelists`, 0x7066f and 0x70692 |
+| `waloff` | 0x2164a4 | 0x6000 | `show2dsprite` 0x21c4a4 | clear of 0x80 dwords in `initengine` at 0x6a101 |
+
+- Paths with no bounds check: a CON `actor N` stores `actorscrptr[N]` (`RECON: GAMEDEF.C:5739-5741`;
+  `G/gamedef.c:864`); `useractor T N` stores `actorscrptr[N]` and `actortype[N]`
+  (`GAMEDEF.C:5878-5881`; `G/gamedef.c:923-924`): for N of 6144 or more the first writes `buf`, then
+  `script[]` itself (0x13f0e8, 24 entries further), the second writes the bytes of `actorscrptr[]`.
+  A map sprite's `picnum` is read raw by `loadboard` (`REF:3044`) and used as an index of
+  `actorscrptr` by `spawn` (`RECON: GAME.C:3263-3268`), of `actortype` by `badguy`
+  (`GAME.C:1198`), and of `tilesizx`, `tilesizy` and `picanm` by `hitscan`, `neartag`, `clipmove`,
+  `pushmove` and `getzrange` (`REF:6933-7001`, `7131-7141`, `7415-7485`, `7705-7707`,
+  `8682-8722`) and by `sizeto` (`GAMEDEF.C:9634`). A user ART file whose header gives a
+  `localtileend` of 6144 or more makes `loadpics` write past `tilesizx`, `tilesizy` and `picanm`
+  (`REF:4196-4200`).
+- So in the EXE `tilesizx[6144 + k]` is `tilesizy[k]`, `actortype[6144 + k]` is byte k of
+  `actorscrptr[]`, `actorscrptr[6144 + k]` for k below 20 is four bytes of `buf`.
+- The tree after M3-45 reads past a C array there (undefined); before it, it read zeros inside its
+  larger arrays. `G/duke3d.h:575-595` (`HITTYPE_M1_*`, `sprite_m1`) is the form of explicit code
+  the tree already has for reads before `hittype[]` and `sprite[]` (AGENTS.md section 7).
+- Drawing clamps every picnum of 6144 or more to 0 (`(unsigned)globalpicnum >= MAXTILES`, 13
+  lines of `REF`, 13 of `E/engine.c`): only the simulation and `loadpics` reads are this issue's.
+
+Missing: every other read of the eleven arrays with an index from a map, an ART or a CON file
+(the game files `G/player.c`, `G/actors.c`, `G/premap.c`, the engine's `animateoffs`); what
+lies at 0x13f0d8 between `buf` and `script[]`; which reads reach farther than the next variable
+and what they meet there; whether a negative index (165 wall `overpicnum` of -1 in the 1.5
+maps, by the drafting agent of M3-45) reads before an array on a path the corpus runs; a demo the
+project makes with a user map or CON file, if the issue is to be a fix with a diverging demo;
+and how 1.4 (same 6144, other addresses) and 1.3D (4096, M8-05) branch.
+
+## M3-58 The tiles the game draws to as the 1.5 source
+
+- Kind: fix
+- Depends: M3-45
+- Traces: unchanged: cache locks and a screen capture tile, no simulation state; to be measured
+- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
+- Runs on: data
+
+Not brought to standard. Known, by the drafting agent of M3-45 on `d647ab2`:
+
+- `G/game.c:3312` has `walock[MAXTILES-1] = 254;`, the branch
+  `#elif (APPVER_DN3DREV < AV_DR_DN3D15)` of `RECON: GAME.C:3018-3023`; the 1.5 branch is
+  `walock[MAXTILES-1] = 199;` (`GAME.C:3022`). EXE 1.5 0x17f30 stores `ch` at 0x2141a3
+  (`walock` 0x2129a4 + 0x17ff): the value of `ch` there was not read.
+- `G/game.c:3446` has `walock[MAXTILES-1] = 1;`, the 1.4 branch of `GAME.C:3158-3166`; in the 1.5
+  branch that line is a comment.
+- `RECON: GAME.C:2585`, in `displayrest`, `walock[MAXTILES-1] = 199;` before `vscrn();`, in no
+  `#if` block: the tree has no such line (`grep -nw MAXTILES Game/src/game.c`).
+- `displayrooms` and `displayrest` are not units of `tools/check/game-sim.txt`.
+
+Missing: the frame or the cache state that shows each line (a lock decides what `allocache` may
+free); whether the lines belong with the convergence of the drawing of `G/game.c` instead.
+
+## M3-59 MAXCACHEOBJECTS as the 1996-12-07 cache has it
+
+- Kind: fix
+- Depends: M3-45
+- Traces: unchanged: expected, no corpus play is known to hold more than 6144 cache objects; to be measured
+- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
+- Runs on: data
+
+Not brought to standard. Known, by the drafting agent of M3-45 on `d647ab2`:
+
+- `E/cache.c:57` `#define MAXCACHEOBJECTS 9216`, sizing `cac[]` (`E/cache.c:71`) and bounding
+  `cacnum` at 155 and 163, where `reportandexit` ends the program.
+- `build/refs/recon-build/CACHE1D.C:38-44`: 4096 for `LIBVER_BUILDREV < 19960724L`, 6144 for
+  `< 20000614L`, 9216 after. The 1.5 game links the 19961207 `CACHE1D.OBJ`
+  (`build/refs/recon-build/DOBUILD.BAT:54-57`, `RECON: MAKEFILE.LNK:10`), the 1.4 game the
+  19960724 one (`RECON: MAKEF_14.LNK:10`): both take 6144. `CACHE1D.C:59-61` also size
+  `cacleng`, `lockptr` and `handptr` by it; the tree has none of the three names (not looked into).
+- So the EXE stops with "Too many objects in cache!" at 6145 objects where the tree goes on to 9216.
+
+Missing: the EXE's constant at its two checks (not read); the largest `cacnum` a corpus play
+reaches; whether `E/cache.c` is the M3-32 or M3-47 family's to converge, and the 1.3D value
+(M8-05).
