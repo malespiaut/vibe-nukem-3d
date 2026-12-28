@@ -13887,6 +13887,41 @@ after it is `mov edi, 0x2141a4` at 0x6a939, and the `rep stosd` stands at 0x6a94
 changed file it is line 40, the file being one line shorter from line 24 on. Nothing else was
 raised; the pull request states no departure.
 
+**Seen by its review** (pull request 323 on the head `162be1f`, accepted and merged as `d1aad8a`),
+2026-12-28: nothing against the change. The command by the coordinator on `master` at `d1aad8a`:
+exit 0 in 182 s, `100% tests passed out of 195` (pull request 317 added a unit test); the tree clean
+after it.
+
+- The command on the base: exit 1 in 0 s, nothing printed, no `build` made. On the head: exit 0 in
+  234 s and in 206 s, `100% tests passed out of 194`. In `merged` on `c612854`: exit 0 in 255 s, 195
+  tests.
+- The traces: 129 kept on the base, on the head and in `merged`, `diff -r` exit 0 with no output
+  each time. `covered.py` base head: exit 0, 129 plays `identical`, no line named. `build-clang` and
+  `build-uchar`: 187 of 187, the 4 of `exeframe` and the 3 of `selfframes`; `build-mingw` under
+  Wine: 178 of 178, 4 and 3. The eight checkers exit 0.
+- The change made again in a worktree of the base from steps 1 to 3, on bytes: the head's tree.
+  `git grep -nw MAXTILES` over `Engine`, `Game` and `Platform`: 92 lines on the base and on the
+  head, each in a row of "The uses". `git grep -n 9216` on the head: `E/cache.c:57` alone.
+- The sources of "The proof", each with the conditionals open before it, and `RB/MAKEFILE:2-17`: as
+  this text says. The EXEs: the six addresses of 1.5, the five of 1.4 and the two of 1.3D that this
+  text gives, and EXE 1.5 0x6a939, 0x6a940, 0x17fee, 0x17ffb and 0x18784: each holds the instruction
+  given. The maxima of "What a play of the corpus sees", by two scripts of the review: the numbers
+  of the table for the four versions.
+- The seven breaks between two controls: six fail with the status and the line of their bullet, and
+  `tilesizx[9216]` passes, as its bullet says. `actortype[9216]` again by hand in a clean worktree:
+  exit 2, the same two lines.
+- Notes. `docs/trace-format.md:69-70` says of the dump's 6144 entries "the port's is larger": no
+  longer true, and not a file of this change (M3-60 has the sentence). The value reaches three lines
+  that name no `MAXTILES` and that "The uses" does not hold:
+  `clearbufbyte(gotpic,sizeof(gotpic),0L);` at `G/premap.c:330` and `1387` and `G/menues.c:449`
+  clears 768 bytes now for 1152, as `RECON: PREMAP.C:357`, `1493` and `MENUES.C:522` do in the 1.5
+  build (read by the coordinator). The least tile number of a map is -1 in the 1.4 and the
+  registered 1.3D maps too, 0 in the shareware ones. For M3-58: EXE 1.5 0x17f28 is `mov ch, 0xc7`
+  (M3-58 now says so).
+- Not checked by the review: the savegame's sizes by a run; whether a corpus play indexes one of the
+  eleven arrays at 6144 or beyond, by a build that checks bounds (M3-57 has those reads); the
+  addresses of "Beyond the end"; the 165 walls.
+
 ## M3-46 nsqrtasm against its pragma
 
 - Kind: non-simulation
@@ -14776,8 +14811,9 @@ Not brought to standard. Known, by the drafting agent of M3-45 on `d647ab2`:
 
 - `G/game.c:3312` has `walock[MAXTILES-1] = 254;`, the branch
   `#elif (APPVER_DN3DREV < AV_DR_DN3D15)` of `RECON: GAME.C:3018-3023`; the 1.5 branch is
-  `walock[MAXTILES-1] = 199;` (`GAME.C:3022`). EXE 1.5 0x17f30 stores `ch` at 0x2141a3
-  (`walock` 0x2129a4 + 0x17ff): the value of `ch` there was not read.
+  `walock[MAXTILES-1] = 199;` (`GAME.C:3022`). EXE 1.5 0x17f30 stores `ch` at 0x2141a3 (`walock`
+  0x2129a4 + 0x17ff), and EXE 1.5 0x17f28 is `mov ch, 0xc7`, 199 (the review of M3-45; read again by
+  the coordinator).
 - `G/game.c:3446` has `walock[MAXTILES-1] = 1;`, the 1.4 branch of `GAME.C:3158-3166`; in the 1.5
   branch that line is a comment.
 - `RECON: GAME.C:2585`, in `displayrest`, `walock[MAXTILES-1] = 199;` before `vscrn();`, in no
@@ -14810,11 +14846,11 @@ Missing: the EXE's constant at its two checks (not read); the largest `cacnum` a
 reaches; whether `E/cache.c` is the M3-32 or M3-47 family's to converge, and the 1.3D value
 (M8-05).
 
-## M3-60 Three comments say what their sources say
+## M3-60 Three comments and a sentence of the docs say what holds
 
 - Kind: non-simulation
-- Depends: M3-46
-- Traces: unchanged: comments alone change
+- Depends: M3-45, M3-46
+- Traces: unchanged: comments and a sentence of `docs/` alone change
 - Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
 - Runs on: any
 
@@ -14830,6 +14866,9 @@ coordinator on `bf8e9bd`:
 - `tests/unit/test_nsqrt.c:15` cites `E/engine.c:3370` and `E/engine.c:4509`, the lines of
   `initksqrt` and `ksqrt` on `bf8e9bd`; README.md ("What the first autonomous run showed") asks that
   a new comment cite names of the tree and never its line numbers.
+- `docs/trace-format.md:69-70` says of the 6144 entries of the script dump "(`MAXTILES` of
+  `RECON: BUILD.H:10`; the port's is larger)". Since M3-45 the port's `MAXTILES` is 6144
+  (`E/build.h:15`): the review of M3-45 (pull request 323), read by the coordinator on `d1aad8a`.
 
 Missing: the words of each comment; a command that fails before the change and passes after it;
 whether other comments of new files cite line numbers of the tree (a search of `tests/` and

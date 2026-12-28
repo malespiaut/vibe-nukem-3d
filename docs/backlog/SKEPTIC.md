@@ -806,5 +806,10 @@ Notes: <observations that are not on the list>
   runs made before the slip and after it; the coordinator judges whether the round stands. A wait of
   the skeptic's takes the process it started from `$!`, never from `pgrep -f`, whose pattern the
   process of another agent may match. (Pull request 304.)
+- Where the acceptance command itself plays the corpus, its first run on `head` keeps the traces of
+  rows 2 and 3 (pull request 278): a brief that asks for a kept run beside the two runs of the
+  command asks for no third play. "A control before the first break" is one run of the whole command
+  before the first break, also where the issue says "before the first that builds". (Pull request
+  323.)
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.
