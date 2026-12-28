@@ -241,6 +241,15 @@ endif()
 add_test(NAME char_sign COMMAND test_char_sign ${CHAR_SIGN})
 set_tests_properties(char_sign PROPERTIES LABELS unit)
 
+# ksqrt of Engine/src/engine.c against the pragma nsqrtasm over every input of 32 bits. The
+# engine is linked without the game; the test defines the six names it takes from the game.
+add_executable(test_nsqrt tests/unit/test_nsqrt.c)
+set_target_properties(test_nsqrt PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")
+target_include_directories(test_nsqrt PRIVATE Platform/src)
+target_link_libraries(test_nsqrt PRIVATE Engine plat plat_sdl m)
+add_test(NAME nsqrt COMMAND test_nsqrt)
+set_tests_properties(nsqrt PROPERTIES LABELS unit)
+
 # Platform/src/plat_types.h. Not SYSTEM, so that a warning in the header stops the build.
 # NDEBUG shows that assert ignores it.
 add_executable(test_types tests/unit/test_types.c)
