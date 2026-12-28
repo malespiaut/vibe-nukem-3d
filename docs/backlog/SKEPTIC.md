@@ -794,5 +794,12 @@ Notes: <observations that are not on the list>
   the name of the tool that reads it over `head` without `docs/`.
   `git grep -n -e converge -e tools/check` over `CMakeLists.txt` prints its comment on
   `tools/check/covered.py` and names no test: that line is no finding. (Pull request 318.)
+- Worktrees of one repository share its refs: another agent's fetch moves `origin/master` under a
+  review. The commit is read with `git rev-parse origin/master` where it is used, and the verdict
+  names the one `merged` was made from. In `build-clang` the labels are those of `build-uchar`.
+  Where "The proof" of an issue asks for `ctest -L unit` in a build directory and says nothing of
+  `DN3D_GAMEFILES`, it runs with the variable unset. A column of seconds in an issue's table is no
+  result. The trace tests leave `__pycache__` under `tools/` in the tree they run in, which git
+  ignores, as `build-cov` (pull request 294). (Pull request 317.)
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.

@@ -2227,7 +2227,7 @@ after `sh tools/check/fetch_refs.sh`; `KEN:` is `build/refs/ken/SRC`.
 
 **What the original does.** The pragma `qinterpolatedown16short` is
 `RECON: PRAGMAS.H:3373-3405`, in the `#else` (1831) of `#if (LIBVER_BUILDREV < 19960531L)` (8);
-`converge.py` and `build/refs/recon-build/MAKEFILE:14` give the 1.5 engine `LIBVER_BUILDREV`
+`converge.py` and `build/refs/recon-build/MAKEFILE:16` give the 1.5 engine `LIBVER_BUILDREV`
 19961112, so this is the text the 1.5 build compiles. The text of the other branch (1520-1552) and
 `KEN: PRAGMAS.H:1539` are the same lines. Registers (`parm [eax][ecx][edx][esi]`): `eax` the
 address, `ecx` the count, `edx` the value, `esi` the step; `modify exact [eax ebx ecx edx edi]`,

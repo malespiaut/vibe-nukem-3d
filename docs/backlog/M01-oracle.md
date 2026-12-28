@@ -974,7 +974,7 @@ step 5 differs by side.
      `AV_DR_WW2GI10` 199902280, `AV_DR_EDK20021` 200006191, `AV_DR_EDK20023` 200006200 (RECON:
      `GAMEVER.H:12-19`); `APPVER_DN3DREV` 199612110, which is `AV_DR_DN3D15`, the 1.5 build
      (RECON: `GAMEVER.H:31`, `MAKEFILE:14` with `DN3D15`); `LIBVER_BUILDREV` 19961112, the engine
-     the 1.5 EXE links (`build/refs/recon-build/MAKEFILE:14`, `README.md:102`). Defined without a
+     the 1.5 EXE links (`build/refs/recon-build/MAKEFILE:16`, `README.md:102`). Defined without a
      value: `VOLUMEALL`, `PLUTOPAK` (RECON: `DUKE3D.H:42-43`).
    - `#define NAME` on a kept line defines `NAME` from there on: with a value when its body is one
      decimal integer (suffixes as below), without a value otherwise, a macro with parameters

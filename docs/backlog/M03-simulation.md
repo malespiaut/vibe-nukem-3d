@@ -13525,7 +13525,7 @@ this text holds on `e91c462`.
   `build/refs/recon/ENGINE.OBJ` and `CACHE1D.OBJ`; `RB/README.md:31-32` gives them as the 1.5
   objects, the engine "possibly prepared on 19961112". `RB/DOBUILD.BAT:54-57` builds that choice
   (`DN3D15`) with `bldhlpr engine.obj 19961112` and `cache1d.obj 19961207`; `RB/BLDHLPR.BAT:7`
-  passes the date as `BUILDREV`, and `RB/MAKEFILE:14` compiles with
+  passes the date as `BUILDREV`, and `RB/MAKEFILE:16` compiles with
   `-DLIBVER_BUILDREV=$(BUILDREV)`. `tools/check/converge.py` and M1-16 predefine the same
   19961112.
 - `RB/BUILD.H:10-16`: `#if (LIBVER_BUILDREV < 19960724L)` 4096,
@@ -13702,7 +13702,7 @@ The diff: 2 files, 6 insertions, 6 deletions. `E/build.h` is one line longer fro
 change: no shipped map, ART or CON file of any version names a tile of 6144 or more (the counts
 above), and the tiles the game makes are empty slots in both builds, under drawing and the menus.
 So the proof is the source and the EXE: the pull request gives `RB/BUILD.H:10-16`,
-`RB/DOBUILD.BAT:54-57`, `RB/MAKEFILE:14`, `RB/README.md:31-32`, `RECON: MAKEFILE.LNK:10` and
+`RB/DOBUILD.BAT:54-57`, `RB/MAKEFILE:16`, `RB/README.md:31-32`, `RECON: MAKEFILE.LNK:10` and
 `RECON: BUILD.H:10`, and the 1.5 addresses 0x6a77c, 0x6aa1d, 0x6a934, 0x6a0e2 and 0x17f58 with
 what each holds, and shows:
 
@@ -13758,7 +13758,7 @@ directory, other agents building and playing beside it.
   `Game/src/script_dump.c:40:1: error: static assertion failed: "actortype"`; `tilesizx[9216]`
   passes (exit 0 in 178 s, `100% tests passed out of 194`).
 - The sources, read: `RB/BUILD.H:10-16`, `169-171` and `192`; `RB/DOBUILD.BAT:54-57`;
-  `RB/BLDHLPR.BAT:7`; `RB/MAKEFILE:14`; `RB/README.md:15-16` and `31-32`; `RB/CACHE1D.C:38-44`;
+  `RB/BLDHLPR.BAT:7`; `RB/MAKEFILE:16`; `RB/README.md:15-16` and `31-32`; `RB/CACHE1D.C:38-44`;
   `REF:144-146`, `3037-3044`, `3714-3716`, `4101`, `4146`, `4174`, `4222` and `4238`;
   `RECON: MAKEFILE.LNK:10`, `MAKEF_14.LNK:10`, `BUILD.H:10`, `DUKE3D.H:39`, `344` and `441-442`,
   `GLOBAL.C:51`, `112` and `115`, `PREMAP.C:349`, `MENUES.C:390`, `419-420`, `726`, `755` and
@@ -13932,7 +13932,7 @@ spike proves a design: the author writes the change from this text.
 **What the original does.**
 
 1. The 1.5 engine is `LIBVER_BUILDREV` 19961112 (`build/refs/recon-build/DOBUILD.BAT:54-55`,
-   `BLDHLPR.BAT:7`, `MAKEFILE:14`); the 1.4 game engine 19960820 (`DOBUILD.BAT:39-40`). Both
+   `BLDHLPR.BAT:7`, `MAKEFILE:16`); the 1.4 game engine 19960820 (`DOBUILD.BAT:39-40`). Both
    compile `RECON: ENGINE.C:459-473`, in the `#else` (458) of `#if (LIBVER_BUILDREV < 19960427L)`
    (417): the text at 418-436 is the other routine. `KEN: ENGINE.C:337-351` holds the same
    instructions. The tables are `RECON: ENGINE.C:154` (the `#else` of 151).
@@ -14232,7 +14232,7 @@ never pushed):
   counts of `87708ea`). After the runs the tree was clean and the `TMPDIR` empty.
 - Read in the sources: `RECON: ENGINE.C:151-154`, `417-437`, `439-456`, `458-473`, `476-491`,
   `4638-4645`, `4652-4692` and `3109`; `DOBUILD.BAT:39-40` and `54-55`, `BLDHLPR.BAT:7`,
-  `MAKEFILE:14`; `KEN: ENGINE.C:337-351` and `353-368` (the draft had 367). They say what this text
+  `MAKEFILE:16`; `KEN: ENGINE.C:337-351` and `353-368` (the draft had 367). They say what this text
   says of them.
 - Read in the EXEs with `dis(addr, n)` of `tools/tracespike/ledis.py`: EXE 1.5 0x6b433 is
   `push ebx`, `push ecx`, the twelve instructions from 0x6b435 to 0x6b462 with the displacements
@@ -14352,6 +14352,50 @@ counts: the goal now says nine, and the pull request has the lines of "The chang
 "Tested by the acceptance command" has 18 rows: 16 breaks between two controls. A count of
 `tools/backlog/check.py` in this text is that of the commit its sentence names; commits of
 `docs/backlog/` since then add issues.
+
+**Seen by its review** (pull request 317 on the head `7cc7162`, accepted and merged as `bf8e9bd`),
+2026-12-28: nothing against the change. The command by the coordinator on `master` at `bf8e9bd`:
+exit 0 in 12 s, `1/1 Test #22: nsqrt` passed in 10.73 s, `100% tests passed out of 1`; the tree
+clean after it.
+
+- The command on the base: exit 8, `No tests were found!!!`. On the head twice: exit 0, `nsqrt` in
+  12.31 s and 12.98 s. In `merged` on `f487e42`: exit 0. `master` moved under the review with pull
+  request 318 (four files of `tools/check/`) and commits of `docs/`.
+- The traces: 129 kept in `build` on the base, on the head and in `merged`, `diff -r` exit 0 with no
+  line each time. The six labels list 194 tests on the base and 195 on the head. `ctest -L unit`,
+  `DN3D_GAMEFILES` unset: 45 of 45 in `build`, `build-clang` and `build-uchar`, 37 of 37 in
+  `build-mingw` under Wine (`nsqrt` 11.05 s, 9.82 s, 9.84 s, 16.00 s); the trace labels pass in the
+  four.
+- The change made again in a worktree of the base by a script from the bullets alone: the two files
+  are the head's. The test is compiled with the options of new files and linked with `libEngine.a`,
+  the platform libraries and SDL3, without `libGame.a`; an empty `main` linked the same way leaves
+  the six names undefined and no other.
+- The three models against `build/refs/recon-build/ENGINE.C`, statement by statement with the
+  conditional of each line: `pragma_nsqrtasm` 460-471 with `parm [eax]` (472), `pragma_msqrtasm`
+  477-489 with `parm [ecx]` (490), `fill_tables` 4681-4690. No statement differs from its
+  instruction or line.
+- The EXEs, read: EXE 1.5 0x6b433 pushes `ebx` and `ecx`, holds the twelve instructions from 0x6b435
+  to 0x6b462, pops and returns; EXE 1.4 0x6ab04 the same from 0x6ab06. Each of the 16 places of EXE
+  1.5 and of the 16 of EXE 1.4 that this text lists holds the twelve with the tables of its `ksqrt`;
+  a search of each code object for them with the three displacements masked finds those 16 and no
+  other, and none in EXE 1.3D, where 0x611b3 is `ksqrtasm`.
+- The 16 breaks between two controls: each exit status and line is the table's; the three that pass
+  are the three the table says pass. The break of line 284 again by hand in a clean worktree: exit
+  8. One break beyond the table passes, as the comment "only cx is read" says it must:
+  `u32 ecx = 0x12345678u;` for `0xffffffffu` in `pragma_nsqrtasm`.
+- Notes on this text. It cited `MAKEFILE:14` of `build/refs/recon-build` for `LIBVER_BUILDREV`: line
+  14 is the branch of `IS_LATE` 1, which `MAKEFILE:2-10` gives to three later revisions alone;
+  19961112 takes line 16, which passes the same `-DLIBVER_BUILDREV=$(BUILDREV)`. This text, M3-45,
+  M5-06 and M1-16 now say 16; `tools/check/converge.py:27` still says 14 (M3-60). The head comment
+  of the test, in the words of this text, says "Each instruction is one statement below": no
+  instruction takes more than one statement, but `cmp ecx, eax` and `jl` are one `if`, and
+  `jnz short over24` and `jmp short under24` one `if` with its `else`. The comment over the two
+  declarations cites `E/engine.c:3370` and `E/engine.c:4509`, lines of the tree that hold on
+  `bf8e9bd`; README.md ("What the first autonomous run showed") asks that a new comment cite names
+  of the tree and never its line numbers. M3-60 has the three comments.
+- Not checked by the review: the models against the EXE by a run (no emulator ran the routine);
+  `msqrtasm` from 2^31 up; the counts of `covered.py --reached`; the tests of `unit` on the base and
+  in `merged`. The seconds of the table are no results and were not compared.
 
 ## M3-47 Group files of E/filesystem.c as CACHE1D.C has them
 
@@ -14754,3 +14798,28 @@ Not brought to standard. Known, by the drafting agent of M3-45 on `d647ab2`:
 Missing: the EXE's constant at its two checks (not read); the largest `cacnum` a corpus play
 reaches; whether `E/cache.c` is the M3-32 or M3-47 family's to converge, and the 1.3D value
 (M8-05).
+
+## M3-60 Three comments say what their sources say
+
+- Kind: non-simulation
+- Depends: M3-46
+- Traces: unchanged: comments alone change
+- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
+- Runs on: any
+
+Not brought to standard. Known, by the review of M3-46 (pull request 317), each read by the
+coordinator on `bf8e9bd`:
+
+- `tools/check/converge.py:27` cites `build/refs/recon-build/MAKEFILE:14` for `LIBVER_BUILDREV`.
+  Line 14 is the branch of `IS_LATE` 1, which `MAKEFILE:2-10` gives to the revisions 20021107,
+  20000614 and 19971004 alone; 19961112 takes line 16, which passes the same
+  `-DLIBVER_BUILDREV=$(BUILDREV)`.
+- `tests/unit/test_nsqrt.c:6` says "Each instruction is one statement below": `cmp ecx, eax` and
+  `jl` are one `if`, `jnz short over24` and `jmp short under24` one `if` with its `else`.
+- `tests/unit/test_nsqrt.c:15` cites `E/engine.c:3370` and `E/engine.c:4509`, the lines of
+  `initksqrt` and `ksqrt` on `bf8e9bd`; README.md ("What the first autonomous run showed") asks that
+  a new comment cite names of the tree and never its line numbers.
+
+Missing: the words of each comment; a command that fails before the change and passes after it;
+whether other comments of new files cite line numbers of the tree (a search of `tests/` and
+`tools/`).
