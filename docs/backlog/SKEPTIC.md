@@ -741,5 +741,10 @@ Notes: <observations that are not on the list>
   and `baseline.py` writes `build/compile_commands.json`; git ignores both, and a clean tree is
   `git status --porcelain` printing nothing. A script that imports `tools/tracespike/ledis.py` and
   is kept outside that directory puts the directory on `sys.path` itself. (Pull request 294.)
+- `style.py --check BASE` holds a row of `tools/check/style-allow.txt` only where the count rose
+  above the base's: a row whose count fell is held against `style.py --print` on `head`, which gives
+  the row's number. A row of that file is a line of a data file, over 100 columns by its form: the
+  note of step 4 on a long line added to an older file is not owed for it. A break by hand in a file
+  that is not UTF-8 is made with `sed -i` by line number. (Pull request 295.)
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.

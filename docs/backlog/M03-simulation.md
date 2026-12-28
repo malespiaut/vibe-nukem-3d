@@ -11322,6 +11322,35 @@ then it stays not allowed and the count is 42.
 Started on the `master` that first holds this paragraph, 2026-12-28; its files outside `docs/` are
 those of `d7fefc1`.
 
+**Seen by its review** (pull request 295 on the head `24ea44b`, accepted and merged as `fa5a344`),
+2026-12-28: nothing against the change. The command by the coordinator on `master` at `fa5a344`:
+exit 0 in 172 s, `converge.py: the counts of tools/check/converge.json hold`,
+`100% tests passed out of 194`, the tree clean after it; `converge.py Engine/src/engine.c` ends
+`Engine/src/engine.c: 42 not allowed, 32 allowed`.
+
+- A script of the review applied steps 1 to 12 to the base's `Engine/src/engine.c`, each line by its
+  number and this text's words: byte for byte the head's. `converge.py --count` on the head changes
+  nothing; lines 1 and 3 of `tools/check/style-allow.txt` are the two rows of this text.
+- The pairs of unit and hash on the head are the base's less the 12, plus
+  `Engine/src/engine.c updatesector 9a06489936d93b2e`; the 32 allowed hashes are the same on both.
+- The three claims of the Traces line, read on the head: `cnt` and `sectnum` stand on changed lines
+  alone and no macro defines them; each `if`, `else` and `for` that lost its braces governs the one
+  statement the braces held; `bot` is stored once, before `if (bot <= 0) continue;`, and `t` and
+  `bot` are `int32_t`.
+- Nine breaks and no survivor, each with the lines this text gives; the braces of step 11 again by
+  hand through the whole command: exit 1 in 1 s,
+  `Engine/src/engine.c: 44 not allowed, committed 42`.
+- 129 traces kept on the base, on the head and in `merged`: the same bytes. `covered.py` with the
+  base and the head: exit 0 in 336 s, no line named.
+- In `merged` (the head on `ec2a072`, which holds pull request 294) the command passes.
+- Notes on this text. "Not tested by it" says `style.py --check BASE` judges the two rows: it holds
+  the `brace` row; the count of the `type` row fell, the tool asks for no row there, and `type 1205`
+  for 1206 still passes: that row is held against `style.py --print`. The `brace` row says "one-line
+  if, else and for": the `for` of `REF:7826` runs to 7831, and the words hold as "without braces".
+  Clang with the flags of `build-clang` gives 43 warnings for `Engine/src/engine.c` on the base and
+  on the head, the same messages; no checker counts them.
+
+
 ## M3-40 The engine's tile arrays under the source's names
 
 - Kind: fix
