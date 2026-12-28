@@ -12246,6 +12246,55 @@ Settled from what its author raised (pull request 300), before its review: the b
 `initengine`. The bullet under "Tested by the acceptance command" names the place now. Nothing else
 was raised.
 
+**Seen by its review** (pull request 300 on the head `30521ec`, accepted and merged as `164dac8`),
+2026-12-28: nothing against the change. The command by the coordinator on `master` at `164dac8`:
+exit 0 in 182 s, `converge.py: the counts of tools/check/converge.json hold`,
+`100% tests passed out of 194`, `Engine/src/engine.c: 5 not allowed, 35 allowed`, the tree clean
+after it.
+
+- The command on the base: exit 1 in 5 s, the six lines of the pinned hashes. On the head: exit 0 in
+  274 s and again in 207 s. `master` moved twice with code under the review (pull requests 299 and
+  298): `merged` on `f1ba0a9` exit 0 in 229 s, on `601965f` exit 0 in 210 s, 194 tests each, git
+  merging `Engine/src/engine.c` by itself.
+- The review made the change again in a worktree of the base, steps 1 to 8 and 10 by a script from
+  this text's words (each line by its number, each old line asserted first) and step 9 by
+  `converge.py --count`: `git diff` against the head prints nothing, the whole tree.
+- The hunks: the pairs of unit and hash of the head are those of the base less the six, plus
+  `b4c3e6e402f2c014`, `dfa7b2d4c15a6cc2` and `913d74b7895aba51`, each allowed. Each allowlist line
+  taken out in turn prints its own hash over the hunk its words describe; no allowlist line is
+  without a hunk; the seven other rows have the counts of the base.
+- The records: a program with `offsetof` over the 63 fields, GCC and Clang, with and without the two
+  pragma lines: sizes 40, 32 and 44 and the offsets of "The records". A script over the loops of the
+  base: 23, 17 and 23 reads, each field once, in the record's order and width.
+- The warnings as the tool takes them: the base has seven compiler lines in the two functions (3186,
+  and two at each of 3296 to 3298), the head five (3178, 3180, 3202, 3205, 3208); the 264 others are
+  the same messages.
+- 129 traces kept on the base, on the head and in each `merged`: the same bytes. `covered.py` with
+  the base and the head: exit 0 in 356 s, no line named. The other build directories: 187, 187 and
+  178 tests, and 4 and 3 frame tests in each.
+- Fourteen breaks and no survivor, each with the line this text gives; the two of the records by the
+  whole command: exit 8 in 216 s with `47% tests passed, 103 tests failed out of 194`, and exit 2 in
+  1 s at the static assertion. `kopen4load(filename,0)` again by hand through the whole command:
+  exit 1 in 1 s, `Engine/src/engine.c: 6 not allowed, committed 5`. Of "Not tested by it": the two
+  `#pragma pack` lines out pass the whole command (exit 0 in 296 s), the three old numbers in
+  `style-allow.txt` pass `style.py --check`.
+- Notes on this text. The comment of step 7 cites `build/refs/recon-build/ENGINE.C:3038-3044`: the
+  three reads of records are its lines 3038, 3041 and 3044; 3040 and 3043 read the two-byte counts
+  of the walls and the sprites, 3039 and 3042 are empty. The rows `Engine/src/engine.c brace 1028`
+  and `type 1183` keep their words: one of the 1028 is now the `else i = 0;` of `REF:3018` and one
+  of the 1183 the `(uint8_t)` of the cast, and the words name neither. `style.py --check` with the
+  base also exits 0 with each of the three rows one below its count: the numbers are held by
+  `style.py --print` alone. `docs/evidence/1a-departures.md:190-192` and `1a-64bit.md:99` describe
+  the reads field by field and `mapCRC`: both name the commit they read (`e1143cf`) and stay as they
+  are.
+- For a later issue. On `master` at `164dac8`, with M5-05 merged too, `style.py --print` gives
+  `Engine/src/engine.c type 1181` and the row says 1183 (measured by the coordinator): the next
+  issue that changes that count writes the row's number from `style.py --print`. M3-45, which
+  changes `Engine/src/build.h`, writes the comment over the size checks with the three line numbers.
+  A negative count of records was not measured: in the tree's `kread` a negative length reaches
+  `read` as a very large count (read by the review, not run): M3-44's, with
+  `Engine/src/filesystem.c`.
+
 ## M3-42 moustat as the source defines it
 
 - Kind: fix
@@ -12323,6 +12372,11 @@ source's loop also takes a name that is the start of a longer one. Read, not run
 what the EXE holds at 0xee68f and gives the read of an empty name explicit code (AGENTS.md section
 7), or says what is missing.
 
+Known since the review of M3-41 (pull request 300, 2026-12-28), read and not run: a map whose count
+of sectors, walls or sprites is negative gives the source's `kread` a negative length; in the tree's
+`kread` it reaches `read` as a very large count. This issue says what the source's `kread` does with
+it (`build/refs/recon-build/CACHE1D.C`) and what the tree's must do.
+
 ## M3-45 MAXTILES as the 1996-11-12 engine has it
 
 - Kind: fix
@@ -12347,6 +12401,11 @@ Missing: the tile numbers of the CON files (not counted); what the 1.5 EXE holds
 arrays at 6144 and beyond, which only a user map reaches (not read: the 19961112 objects are not
 among `build/refs/recon-build/origobjs/`); whether this follows M6-02, which owns the savegame's
 layout (a milestone may not depend on a later one, so the order is kept by hand).
+
+Known since the review of M3-41 (pull request 300, 2026-12-28): the comment over the three size
+checks of `Engine/src/build.h` cites `build/refs/recon-build/ENGINE.C:3038-3044`; the three reads of
+records are lines 3038, 3041 and 3044, and the lines between read two counts. This issue, which
+changes that file, writes `ENGINE.C:3038, 3041 and 3044` there.
 
 ## M3-46 nsqrtasm against its pragma
 

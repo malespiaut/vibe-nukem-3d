@@ -752,11 +752,19 @@ Notes: <observations that are not on the list>
   of it; where the issue says nothing, it is a note. The trace tests of step 3 may run as several
   `ctest` calls that share one `DN3D_KEEP_TRACES` directory. (Pull request 297.)
 - A range of EXE addresses that a comment cites for two or three instructions holds, where the EXE
-  interleaves, other instructions between them. When both ends of the range are instructions the
-  comment names and the issue gives the range, it is a note and no citation off its line. (Pull
-  request 299.)
+  interleaves, other instructions between them; a range of source lines can hold other lines between
+  the ones the comment speaks of. When both ends of the range show the claim and the issue gives the
+  range, it is a note and no citation off its line. (Pull requests 299 and 300.)
 - A listing an issue asks the pull request to show (`git diff --stat`, `git diff --name-status`) is
   held by what it prints against the skeptic's own; it owes no exit status, and row 18 is not read
   against it. (Pull request 298.)
+- A commit that reaches `master` between the fetch of step 9 and the merge shows in the squash's
+  parent. The final message names it with what `git diff --name-only` gives for it: under `docs/` or
+  `AGENTS.md` alone, `merged` stands; else the coordinator's run of the acceptance command on
+  `master` is the check, and the skeptic says so. `style.py --check BASE` passes a row of
+  `style-allow.txt` set under the tree's count where that count fell below the base's: the bullet of
+  pull request 276 speaks of a count above the base's, the one of pull request 295 of the rest. A
+  bounded wait for a script of the review: `timeout N tail --pid=PID -f /dev/null`. (Pull request
+  300.)
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.
