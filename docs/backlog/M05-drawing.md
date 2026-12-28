@@ -4837,3 +4837,28 @@ Missing: whether a relative `TMPDIR` is a fault of the tool or of its caller (th
 406 says "where mktemp -d puts it"); the change, in the tests' own directory names as M5-24 does it
 or in the tools; a break that leaves a process and shows the scan sees it under a `..` spelling; the
 acceptance command.
+
+## M5-27 setviewtotile steps ylookup by the tile's height
+
+- Kind: drawing
+- Depends: M3-43
+- Traces: unchanged: `ylookup` is drawing state, read by the drawing routines alone; to be measured
+- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
+- Runs on: data
+
+Not brought to standard. Known, by the drafting agent of M3-43 on `390b0c2`: hunk
+04ea627d123ff91a of `setviewtotile`, which is off the list of M3-43: `E/tiles.c:50-53` stores
+`ylookup[i] = j; j += tileWidth;`, `build/refs/recon-build/ENGINE.C:10831` has
+`j = 0; for(i=0;i<=xsiz;i++) { ylookup[i] = j, j += ysiz; }`. The view is `ysiz` wide
+(`E/tiles.c:47`, `REF:10829`) and the line `ysiz` bytes (`E/tiles.c:54`, `REF:10832`): for a tile
+that is not square the tree's rows overlap. The callers with such a tile: `G/game.c:3316` (100 by
+160, the picture of a savegame) and `3326` (200 by 320 at full detail, 100 by 160 at low detail,
+when `(tang&1023) == 0`); `xyzmirror` (`G/premap.c:337`) passes tiles 499 and 502, square in the
+GRP of 1.5, 1.4, 1.3D and shareware 1.3D. In 129 plays (covered.py) `G/game.c:3316` and `3326`
+did not run, `3328` (320 by 320) ran 47306 times: no frame of `tests/frames.txt` draws the case.
+`RECON: CONFIG.C:622` reads `Detail` of `[Screen Setup]`, which `tools/oracle/duke3d.cfg` leaves
+out (the port's default 1, `G/config.c:245`). M5-05 found the line ("Not here").
+
+Missing: a frame of the EXE that draws a tile that is not square (an own demo with a
+configuration of `Detail = 0`, or a tilt of 1024), and the frame test on it before and after;
+whether `setviewback` (`E/engine.c:8943-8963`) needs anything (read: as `REF:10836-10859`).

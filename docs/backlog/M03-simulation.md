@@ -12829,27 +12829,323 @@ on `master` at `cf370ef`: exit 0 in 171 s,
 ## M3-43 E/tiles.c a row of the check
 
 - Kind: non-simulation
-- Depends: M3-40
-- Traces: unchanged: a row, a list, an allowlist and a count
-- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
-- Runs on: data
+- Depends: M3-40, M3-44
+- Traces: unchanged: the change touches four files under `tools/check/`, which the build does not compile, and no line of `Engine/`, `Game/` or `Platform/`
+- Acceptance: `sh -c 'sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py Engine/src/tiles.c >/dev/null && grep -qx loadpics tools/check/tiles-sim.txt && grep -qx loadtile tools/check/tiles-sim.txt && grep -qx klseek tools/check/filesystem-sim.txt && python3 -B tools/check/converge.py --check'`
+- Runs on: any
 
-Known, by the drafting agent of M3-20 on `131c786`: `loadpics` (`E/tiles.c:204`, `REF:4167`)
-fills the sizes and `picanm` of every tile, which `clipmove`, `getzrange`, `hitscan`, `neartag`,
-`movesprite`, `shoot` and `parse` read; `loadtile` (`E/tiles.c:115`, `REF:4093`) is called by
-`cacheit`. Each ran (129 and 102706 times, gcov). The reference is `REF`: a row
-`Engine/src/tiles.c build/refs/recon-build/ENGINE.C LIST` is a row the tool takes, with its
-allowlist `tools/check/allowlist/tiles.c.txt`. M3-32 left the print of `loadtile` under
-`cachedebug` to M3-20.
+Goal: `Engine/src/tiles.c` becomes a row of `tools/check/converge.txt`, compared with
+`build/refs/recon-build/ENGINE.C` on the 2 units of a new `tools/check/tiles-sim.txt`: `loadtile`,
+which `movestandables` and `cacheit` call, and `loadpics`, which fills at start-up the sizes and
+`picanm` that the simulation reads. Their 14 hunks stay not allowed: none of them has, whole, one
+of the five reasons of AGENTS.md section 5, so no allowlist is made. `klseek`, whose one caller is
+`loadtile`, goes on the list of `Engine/src/filesystem.c`, as M3-44 decided, and its 6 hunks with
+it. `tools/check/converge.json` then holds 14 for `tiles.c` and 37 for `filesystem.c`. No line of
+code changes. The hunks left go to the stubs named under "Not here". The command reads no game
+file; `fetch_refs.sh` downloads the source releases.
 
-Missing: the list, the count, and whether `loadpics` (start-up) belongs on it.
+This issue is for the author who has read AGENTS.md and this text and nothing else. A drafting agent
+measured on `390b0c2` (`master` on 2026-12-28) and wrote the change as a commit of its own
+(`0072e95`, never pushed). `E/` is `Engine/src/`, `G/` is `Game/src/`, `REF` is
+`build/refs/recon-build/ENGINE.C` after `sh tools/check/fetch_refs.sh`, `CACHE1D` is
+`build/refs/recon-build/CACHE1D.C`. Line numbers are those of `390b0c2`. A spike proves a design:
+the author writes the change from this text and runs its own commands.
 
-Known since M5-05 was brought to standard (2026-12-28), found by its drafting agent and read by the
-coordinator: in `setviewtotile` (`E/tiles.c:52` on `e668caa`) the tree has `j += tileWidth;` where
-the source has `j += ysiz` (`RECON: ENGINE.C:10831`, the line
-`j = 0; for(i=0;i<=xsiz;i++) { ylookup[i] = j, j += ysiz; }`), so `ylookup` steps by the width while
-`setBytesPerLine(tileHeight)` sets the height. The two differ for a tile that is not square, as the
-one `G/game.c` draws a tilted screen to. Not measured: which frame shows it.
+The coordinator made the change again from steps 1 to 4 on `70ee685` (`210f348`, never pushed) and
+held this text against it and against the sources on 2026-12-28: "Measured by the coordinator".
+`git diff --stat 390b0c2 70ee685 -- . ':!docs'` prints nothing: every line number of this text holds
+on `70ee685`.
+
+**What the tree has**, at `390b0c2`, by the drafting agent:
+
+- `tools/check/converge.txt` has nine rows, none for `E/tiles.c`:
+  `python3 -B tools/check/converge.py Engine/src/tiles.c` prints
+  `converge.py: Engine/src/tiles.c is not a row of tools/check/converge.txt` and exits 2.
+- With the row `Engine/src/tiles.c build/refs/recon-build/ENGINE.C` and no list:
+  `Engine/src/tiles.c: 155 not allowed, 0 allowed`. By unit: `loadtile` 8, `loadpics` 6,
+  `setviewtotile` 5, `squarerotatetile` 4, `allocatepermanenttile` 4, `copytilepiece` 3, `(file)` 3,
+  `setgotpic` 1, `TILE_MakeAvailable` 1, `animateoffs` 1, and one for each of the 119 functions of
+  `REF` that the file does not hold (the tree has them in `E/engine.c`, which its own row compares).
+- The file defines nine functions (`E/tiles.c:28`, `61`, `98`, `113`, `169`, `202`, `306`, `312`,
+  `364`). `REF` defines seven of them with no return type (`REF:4093`, `4139`, `4167`, `4694`,
+  `6479`, `10812`, `10861`); `setgotpic` is a `#pragma aux` (`REF:512-524`), which the tool counts
+  in `(file)`; `TILE_MakeAvailable` has no counterpart.
+- `tools/check/simfiles.txt` does not name `E/tiles.c` (its ten lines on `390b0c2`), so
+  `covered.py` does not measure the file; its counts below are of `gcov` on the same build.
+- `tools/check/filesystem-sim.txt` holds 10 names, `klseek` not among them;
+  `Engine/src/filesystem.c: 31 not allowed, 8 allowed` (M3-44).
+
+**The source.** `REF` under the value `converge.py` predefines, `LIBVER_BUILDREV` 19961112 (M1-16,
+M3-20), takes in these units: `REF:4090-4092` (`char cachedebug = 0;`, `>= 19960427L`), `4101`
+(the `unsigned` bound test of `loadtile`, the `#else` of `< 19960427L`), `4212` (the art size
+rounded to 16, the `#else` of `< 19960320L`), `4235` (the `initcache` on `FP_OFF(pic)`, the
+`#else` of `< 19960320L`); it leaves out `4251-4254` (`qloadkvx`, only from 19960301 to before
+19960320) and `10819-10822` (`chainnumpages`, before 19960427). Read by the drafting agent with
+`grep -n LIBVER_BUILDREV` over `REF:4090-4256` and `10800-10880`.
+
+**How the list was made**, by the drafting agent, as M3-20 and M3-44 made theirs. The calls: every
+name of a unit of `E/tiles.c` followed by `(` in the canonical tokens of the units the nine rows
+compare (the whole file where a row has no list), with `converge.py`'s own `units`, then of the
+units of `E/tiles.c` so reached (script `callers.py` of the notes). Reached directly: `loadtile`
+from `movestandables` (`G/actors.c:2186`, in the tic), `cacheit` (`G/premap.c:325`, map loading)
+and `xyzmirror` (`G/premap.c:336`); `setviewtotile` and `squarerotatetile` from `xyzmirror` alone
+(`G/premap.c:337`, `344`). Inside the file `loadtile` calls no unit of it. `xyzmirror` is called
+by `animatecamsprite` alone (`G/sector.c:399`), which `displayrooms` calls (`G/game.c:3280`;
+`RECON: GAME.C:2985`, `RECON: SECTOR.C:380`, `RECON: PREMAP.C:361-372`): it draws the room into a
+tile, as `setview` and `setviewback`, which M3-20 left off by reading as drawing. So
+`setviewtotile` and `squarerotatetile` are off. `loadpics` is in for the tables it fills
+(`tilesizx`, `tilesizy`, `picanm`, `picsiz`, `tilefilenum`, `tilefileoffs`), as M3-20 took
+`loadtables` and M3-44 `initgroupfile`: `Startup` calls it once (`G/game.c:7802`;
+`RECON: GAME.C:7831`). Then `covered.py --reached` on eleven lines, seven of `G/` and four of
+`klseek` (129 plays, each `identical`; exit 1, as four lines did not run), and `gcov -f` on the
+`.gcda` files that run left in `build-cov`: `loadpics` ran 129 times, `loadtile` 102706
+(`E/tiles.c:113`), its `klseek` line 22538 (`E/tiles.c:157`); `G/premap.c:325` 94739,
+`G/game.c:7802` 129, `G/actors.c:2186`, `G/premap.c:336`, `G/game.c:3316` and `3326` not
+executed. Left off, each with its count of runs:
+
+- `setviewtotile` (5 hunks, 47306 runs, all from `G/game.c:3328`) and `squarerotatetile` (4 hunks, 0
+  runs): drawing, above. Each writes state the tic reads: `setviewtotile` stores the tile's sizes
+  (`E/tiles.c:33-34`, `REF:10817`), `squarerotatetile` its pixels. "Decided by the coordinator".
+- `setgotpic` (1 hunk, 7663669 runs), `TILE_MakeAvailable` (1, 7660621), `animateoffs` (1,
+  256183): called by drawing functions of `E/engine.c` alone (`git grep -nw`), none of which is a
+  name of `tools/check/engine-sim.txt`.
+- `allocatepermanenttile` (4 hunks) and `copytilepiece` (3): no caller in `Engine/src`, `Game/src`
+  or `Platform/` (`git grep -nw`); 0 runs.
+- `(file)`: 3 hunks of declarations; M3-19, M3-20 and M3-44 left the `(file)` of their rows off.
+- The 119 units of `REF` the file does not hold.
+
+The list gives 14. Measured on `0072e95` with the list file changed: `loadtile` alone 8;
+`loadpics` alone 6; with `setviewtotile` added 19; with `setviewtotile` and `squarerotatetile`
+23; the nine units 33; with `(file)` 36; no list 155.
+
+**The change**, in this order:
+
+1. `tools/check/converge.txt`: the row
+   `Engine/src/tiles.c build/refs/recon-build/ENGINE.C tools/check/tiles-sim.txt`, as the last row.
+2. `tools/check/tiles-sim.txt`, new, a data file with no SPDX line and no comment: 2 names, one per
+   line, in the order `LC_ALL=C sort` gives: `loadpics`, `loadtile`.
+3. `tools/check/filesystem-sim.txt`: the line `klseek` between `kfilelength` and `kopen4load`,
+   where `LC_ALL=C sort` puts it; the other 10 lines stay.
+4. `tools/check/converge.json`, written by `python3 -B tools/check/converge.py --count`:
+   `"Engine/src/filesystem.c": 37` for 31 and the new `"Engine/src/tiles.c": 14` after it, with
+   the empty line between the two that `--count` writes; no other count moves.
+
+No allowlist: no file `tools/check/allowlist/tiles.c.txt`, and `allowlist/filesystem.c.txt` keeps
+its 6 lines. The table below is every hunk of the 2 units and of `klseek`; the outcome of each is
+"not allowed", and the last column says why no line allows it and which stub takes it.
+
+| Unit | Hash | `E/tiles.c` | `REF` | What differs | Why not allowed; whose |
+|---|---|---|---|---|---|
+| loadpics | 3a014dadb75a9294 | 202-205 | 4167-4169 | `int loadpics(char *filename, char *gamedir)` for `loadpics(char *filename)`; the local `siz` dropped | a parameter of the other port and a local; only the return type alone would be `type`; M3-54 |
+| loadpics | 421c1b34eb36f087 | 231, 233 | 4191, 4193 | `TCkopen4load` for `kopen4load`; `kread32(fil,&artversion)` for `kread(fil,&artversion,4)` | no reason of the five; M3-54 |
+| loadpics | c4a54099bd95a691 | 236-250 | 4195-4200 | `kread32` of `numTiles`, `localtilestart`, `localtileend`; three loops of `kread16`, `kread16`, `kread32` for the three block reads of `tilesizx`, `tilesizy`, `picanm`; `numTiles` for `numtiles` | no reason; M3-54 |
+| loadpics | 33d95707e2eb1d40 | 257 | 4207 | `dasiz = tilesizx[i]*tilesizy[i];` without the cast `(long)` | a cast dropped, which no reason covers; M3-53 |
+| loadpics | a3e2200ca368b771 | 269, 271 | 4222 | `printf("Art files loaded\n");` added; `clearbuf(gotpic,(MAXTILES+31)>>5,0L)` for `clearbuf((long)(&gotpic[0]),(long)((MAXTILES+31)>>5),0L)` | the print is no reason; with it gone the rest is a `pointer` hunk; M3-54 |
+| loadpics | 8686570c08518128 | 281 | 4235 | `initcache(pic,cachesize)` for `initcache((FP_OFF(pic)+15)&0xfffffff0,(cachesize-((-FP_OFF(pic))&15))&0xfffffff0)` | the start and size of the cache rounded on the DOS address of `pic`; M3-55 |
+| loadtile | 71739a6dbdee07f9 | 113-114 | 4093-4094 | `void loadtile` for `loadtile` | `void` where the source leaves implicit int, in a function that holds `return;` (122, 127; `REF:4101`, `4104`): the question M3-38 left to the owner; M3-53 |
+| loadtile | fe38f5aba70b6ef4 | 116 | 4096 | the local `tileFilesize` for `dasiz` | a name; M3-53 |
+| loadtile | b4d522d410117cb8 | 124-127 | 4103-4104 | `tileFilesize` for `dasiz`, twice | a name; M3-53 |
+| loadtile | 6760663c9418a099 | 139, 141-145 | 4116 | `TCkopen4load` for `kopen4load`; a block that prints, calls `getchar()` and `exit(0)` when the open fails, where the source goes on with `artfil` -1 | no reason; M3-54 |
+| loadtile | 777002103118ddb7 | 150 | 4120, 4122 | the line `if (cachedebug) printf("Tile:%ld\n",tilenume);` missing; `== NULL` for `== 0` | M3-32 left the print; M3-53 |
+| loadtile | 5fc4a02845a7a3ef | 152 | 4125 | `tileFilesize` for `dasiz`; the cast `(uint8_t *)` on `&walock[tilenume]`, already a `uint8_t *` (`E/build.h:181`) | a name and a cast no reason covers; M3-53 |
+| loadtile | 7cef53f02b25e4d3 | 160, 162 | 4133-4134 | `ptr = waloff[tilenume];` without the cast `(char *)`; `tileFilesize` for `dasiz` | a name; the cast alone would be `pointer`; M3-53 |
+| loadtile | d4fdfbf7db3a086e | 164 | 4136 | `tileFilesize` for `dasiz` | a name; M3-53 |
+| klseek | a1a2c06a78992b33 | `E/filesystem.c:384-400` | `CACHE1D:616-629` | the opening: `openFiles[]`, `grpSet` and `plat_lseek`, a print, `getchar()` and `exit(0)` for an unused handle, for `filegrp`, `groupfil` and `lseek` | the other port's group-file code; M3-47 |
+| klseek | 00810d3b6977bb27 | `E/filesystem.c:403` | `CACHE1D:634` | `SEEK_SET` stores `openFiles[handle].cursor` for `filepos[handle]` | M3-47 |
+| klseek | a34f0d943015c2c8 | `E/filesystem.c:404` | `CACHE1D:635-641` | `SEEK_END` sets the cursor to the entry's size, without `offset`, where the source adds `offset` to it | M3-47 |
+| klseek | 76bf3aeab9b75a28 | `E/filesystem.c:405` | `CACHE1D:642` | `SEEK_CUR` adds to `openFiles[handle].cursor` for `filepos[handle]` | M3-47 |
+| klseek | 8c11d863fd6cc2ea | `E/filesystem.c:408` | `CACHE1D:644` | returns the cursor for `filepos[handle]` | M3-47 |
+| klseek | 9c593d5769c7caef | none | `CACHE1D:645-646` | `return(-1);` and the brace after it missing | M3-47 |
+
+M3-53 has `loadtile` and `loadpics` with the source's names, casts and lines (refactor, 8 hunks);
+M3-54 the two opening and reading as the source does (fix, 5 hunks); M3-55 the cache on the DOS
+address of `pic` (fix, 1 hunk).
+
+**The proof** (AGENTS.md section 5, non-simulation code): traces unchanged, since nothing compiled
+changes, and the test of its own is the acceptance command: `converge.py` compares the two texts,
+the three `grep` hold the names, `--check` holds the counts. The pull request shows, with output
+and exit status: the acceptance command on its base (it fails) and on its head;
+`git diff --stat BASE`, which names the four files and no other; the last line of
+`python3 -B tools/check/converge.py Engine/src/tiles.c` and of `... Engine/src/filesystem.c`;
+`tools/trace/status.py --check` and `tools/frame/status.py --check`; and the build and the six
+labels of `ctest` once on the head. The other build directories are not asked: no file they compile
+changes (SKEPTIC.md, "Limits").
+
+**Measured by the drafting agent**, 2026-12-28, `LC_ALL=C`, `nice -n 19`, GCC of the machine, other
+agents building and playing, on `390b0c2` and on `0072e95` (the change, one commit on it):
+
+- The acceptance command exits 2 in 6 s on `390b0c2` in a tree with no `build` directory (a copy
+  by `git archive`), and in 0 s again, with
+  `converge.py: Engine/src/tiles.c is not a row of tools/check/converge.txt`; 0 in 7 s on `0072e95`
+  in a tree with no `build` directory and in 1 s again, with
+  `converge.py: the counts of tools/check/converge.json hold`.
+- On `0072e95`: `converge.py Engine/src/tiles.c` exit 0, last line
+  `Engine/src/tiles.c: 14 not allowed, 0 allowed`, the 14 hashes of the table;
+  `converge.py Engine/src/filesystem.c` exit 0,
+  `Engine/src/filesystem.c: 37 not allowed, 8 allowed`, the 31 of M3-44 and the 6 of `klseek`.
+  `--check` exit 0; `--self-test` exit 0, `converge.py: self-test passed`;
+  `--all` exit 1, its ten rows ending
+  `Engine/src/filesystem.c: 37 not allowed` and `Engine/src/tiles.c: 14 not allowed`, the other
+  eight at their counts. `git diff --stat 390b0c2`: the four files, 7 insertions, 1 deletion.
+  `style.py --check 390b0c2` `style: not worse than 390b0c2c9ad8f1930792d91b8ba648c2d2826162`;
+  `licences.py` `licences: no finding in 466 files`; `layers.py`
+  `layers: no finding in 118 files`; `tools/backlog/check.py` `12 milestones, 200 issues, 0 errors`;
+  `tools/trace/status.py --check` and `tools/frame/status.py --check` print nothing; each exit 0 in
+  1 s or less.
+- On `0072e95` with `DN3D_GAMEFILES`: `cmake -B build -S .` exit 0 in 18 s;
+  `cmake --build build -j8` exit 0 in 6 s; the `ctest` of the six labels of "The proof"
+  (`-j8 --no-tests=error`) exit 0 in 210 s, `100% tests passed out of 194`.
+- The coverage of "How the list was made": `covered.py --reached` in the worktree at `390b0c2`
+  (with the trial row alone changed) with `DN3D_GAMEFILES`, exit 1 in 300 s; then `gcov -f` of
+  `E/tiles.c` and `E/filesystem.c` on the `.gcda` it left.
+
+**Measured by the coordinator**, 2026-12-28, `LC_ALL=C`, `nice -n 19`, no game file, on `70ee685`
+and on `210f348` (the change, one commit on it, never pushed):
+
+- The change made from steps 1 to 3 by a script and step 4 by `--count`:
+  `git diff --stat 0072e95 210f348` names files of `docs/` alone, so the four files are the spike's;
+  `git diff --stat 70ee685 210f348`: the four files, 7 insertions, 1 deletion.
+- The acceptance command on `70ee685`: exit 2 in 5 s,
+  `converge.py: Engine/src/tiles.c is not a row of tools/check/converge.txt`. On `210f348`: exit 0
+  twice, each in 1 s or less, `converge.py: the counts of tools/check/converge.json hold`.
+- `converge.py Engine/src/tiles.c`: `Engine/src/tiles.c: 14 not allowed, 0 allowed`, and the 14
+  hunks it prints, each read against its row of the table: the unit, the hash and what differs are
+  the row's. `converge.py Engine/src/filesystem.c`:
+  `Engine/src/filesystem.c: 37 not allowed, 8 allowed`, and the six hunks of `klseek` read likewise.
+  `--all`: exit 1, ten rows, the last two `Engine/src/filesystem.c: 37 not allowed` and
+  `Engine/src/tiles.c: 14 not allowed`, the other eight at the counts of
+  `tools/check/converge.json`. `--self-test`: exit 0.
+- Every break of "Tested by the acceptance command", each alone on `210f348` and undone: the exit
+  status and the line of its bullet. The two of "Not tested by it": exit 0 each. The command on the
+  clean tree afterwards: exit 0.
+- `python3 -B tools/check/style.py --check 70ee685` exit 0; `licences.py`:
+  `licences: no finding in 466 files`; `layers.py`: `layers: no finding in 118 files`;
+  `tools/backlog/check.py`: `12 milestones, 201 issues, 0 errors` (the drafting agent's 200 is a
+  count of `390b0c2`); `tools/trace/status.py --check` and `tools/frame/status.py --check` exit 0.
+- Read on `70ee685`: `G/actors.c:2186`, `G/premap.c:325`, `336`, `337`, `344` and `1394`,
+  `G/sector.c:399`, `G/game.c:3280`, `3316`, `3326`, `3328` and `7802`; the nine definitions of
+  `E/tiles.c` and its lines 136, 157 and 281; `REF:512`, `4090`, `4093`, `4101`, `4116`, `4120`,
+  `4139`, `4167`, `4212`, `4235`, `4694`, `6479`, `10812`, `10831` and `10861`. They say what this
+  text says of them.
+- Not run by the coordinator: `covered.py --reached` and the counts of `gcov`, the build and the 194
+  tests, the callers of the units off the list (`git grep -nw`), the ART headers of tiles 499 and
+  502, the hunks off the list, and the `RECON:` lines of the game.
+
+**Tested by the acceptance command**, each break alone on a copy of `0072e95`, with the exit status
+of the command and the line it then printed; a control passed before the first and after the last:
+
+- The row: taken out of `converge.txt`: exit 2,
+  `converge.py: Engine/src/tiles.c is not a row of tools/check/converge.txt`.
+- The list is read: `tiles-sim.txt` deleted: exit 2,
+  `converge.py: tools/check/tiles-sim.txt is missing`; `loadtile` taken off it: exit 1, nothing
+  printed (the `grep`; without it the line is `Engine/src/tiles.c: 6 not allowed, committed 14`);
+  `loadpics` taken off: exit 1, nothing printed (without the `grep`:
+  `Engine/src/tiles.c: 8 not allowed, committed 14`); `loadtile` taken off and `--count` run:
+  exit 1, nothing printed; `setviewtotile` added: exit 1,
+  `Engine/src/tiles.c: 19 not allowed, committed 14`.
+- The units are compared: `+48;` made `+49;` on `E/tiles.c:136` (`loadtile`): exit 1,
+  `Engine/src/tiles.c: 15 not allowed, committed 14`.
+- No hunk is allowed: an allowlist `tools/check/allowlist/tiles.c.txt` of one line: the hash
+  71739a6dbdee07f9, `type`, then `build/refs/recon-build/ENGINE.C:4093:` and the words of the
+  merged `type` lines on the return type: exit 1,
+  `Engine/src/tiles.c: 13 not allowed, committed 14`. Its reason made `style`: exit 2,
+  `converge.py:`, the whole path of the file, then
+  `:1: expected: hash, one of type, pointer, bug, platform, version, citation`.
+- The committed count: 15 for 14: exit 1, `Engine/src/tiles.c: 14 not allowed, committed 15`; the
+  count of `tiles.c` taken out: exit 1, `Engine/src/tiles.c: 14 not allowed, committed none`.
+- `klseek` (step 3): taken off `filesystem-sim.txt`: exit 1, nothing printed; the same with
+  `--count` run after it: exit 1, nothing printed; the count of `filesystem.c` left at 31 with
+  `klseek` on the list: exit 1, `Engine/src/filesystem.c: 37 not allowed, committed 31`.
+
+**Not tested by it**: an allowlist line for a hunk of the table with `--count` run after it (exit 0,
+the drafting agent on a copy of `0072e95` and the coordinator on `210f348`); a name added to the
+list with `--count` run after it (exit 0, the coordinator with `setviewtotile`; the drafting agent
+did not run it). The list and the allowlist are held in the diff against steps 2 and 4: the diff
+adds no file under `tools/check/allowlist/`. The order of the list's names, and a name that is no
+unit (`zzz`, not run: `read_names` keeps it, and no unit matches). No test of the tree tells this
+change from its base: nothing the build compiles changes.
+
+**The code the source has not**, read by the drafting agent; nothing is taken out here:
+
+- `TILE_MakeAvailable` (`E/tiles.c:306-310`): called by `copytilepiece` (327-328) and by 10 lines
+  of drawing functions of `E/engine.c` (`740`, `978`, `1246`, `1434`, `1765`, `3162`, `3837`,
+  `5542`, `8632`, `8816`: `git grep -nw`). `REF` has `if (waloff[N] == 0) loadtile(N);`
+  at each place (9 lines of `REF` with `globalpicnum`, and `REF:4704-4705` in `copytilepiece`).
+  M3-56.
+- `setgotpic` as C (`E/tiles.c:98-104`): `REF:512-524` is `#pragma aux setgotpic`, ten instructions;
+  called by drawing alone (`E/engine.c:730`, `965` and others). Judged against its instructions,
+  as M3-46 does for `nsqrtasm`. M3-56.
+- `loadtile`: the exit block (`E/tiles.c:141-145`), in hunk 6760663c9418a099. `loadpics`: the
+  parameter `gamedir` (202; its one caller `G/game.c:7802` passes `"\0"`, `RECON: GAME.C:7831`
+  passes none), the print (269), the loops of `kread16` and `kread32` with the source's `kread`
+  lines left as comments (240-250). M3-54.
+- `squarerotatetile`: the local `dimensions_t tileDim` (66) for `xsiz` and `ysiz` (`REF:10863`).
+  `animateoffs`: one parameter, where `REF:6479` has `fakevar` too. `allocatepermanenttile`: the
+  return type `uint8_t *`, the locals `tileDataSize`, `width`, `height` for `dasiz`, `xsiz`,
+  `ysiz`. M3-56.
+- `(file)`: `numTiles` (`E/tiles.c:20`) for `numtiles` (`build/refs/recon-build/BUILD.H:171`, which
+  M3-40 kept); `artfilename`, `artversion`, `pic` and `gotpic` are the source's (`REF:313`, `142`,
+  `143`, `BUILD.H:192`), `artfilename` without `static`. M3-56.
+
+**The two differences already known**, read by the drafting agent:
+
+- `setviewtotile`: hunk 04ea627d123ff91a (`E/tiles.c:50-53`, `REF:10831`). The tree stores
+  `ylookup[i] = i*tileWidth`, the source `i*ysiz`; both set the bytes per line to the height
+  (`E/tiles.c:54`, `REF:10832`). The view is `ysiz` wide (`setview(0,0,ysiz-1,xsiz-1)`), a row of
+  it is a column of the tile, `ysiz` bytes long: for a tile that is not square the tree's rows
+  overlap. Callers with such a tile: `G/game.c:3316` (100 by 160, the picture of a savegame),
+  `3326` (200 by 320 at full detail, 100 by 160 at low detail, when `(tang&1023) == 0`).
+  `xyzmirror` passes the sizes of tiles 499 and 502 (`VIEWSCREEN2`, `VIEWSCREEN`, `G/names.h:168`,
+  `170`), square in the GRP of 1.5, 1.4, 1.3D and shareware 1.3D (the drafting agent's script read
+  the ART headers). In the 129 plays `G/game.c:3316` and `3326` did not run and `3328` (320 by 320)
+  ran 47306 times: no play, so no frame of `tests/frames.txt` (all of `1.5/demo1` to `demo3` and
+  `own/scuba`, among those plays, whose simulation is the trace's and whose configuration differs
+  only in `ScreenGamma` and `Crosshairs`), draws a tile that is not square. A drawing fix: M5-27.
+- The print of `loadtile` under `cachedebug` (`REF:4120`): hunk 777002103118ddb7. `cachedebug` is
+  set only to 0 (`RECON: PREMAP.C:1500`, `G/premap.c:1394`), so the print never runs in the 1.5
+  game. M3-53, which restores it with `%d` for `%ld`, the merged words of `type` lines.
+
+**Not here**, each class of the hunks left with the stub that takes it:
+
+- M3-53, refactor: the names (`tileFilesize`), casts and `NULL` of `loadtile` and `loadpics`, the
+  print under `cachedebug`, `void loadtile`: 8 hunks.
+- M3-54, fix: `TCkopen4load`, the reads field by field, `gamedir`, the print and the exit of the
+  other port in `loadpics` and `loadtile`: 5 hunks, as M3-41 did for `loadtables`.
+- M3-55, fix: the cache rounded on the DOS address of `pic`: 1 hunk.
+- M5-27, drawing: `ylookup` of `setviewtotile` by the height.
+- M3-56, non-simulation: the units off the list, `(file)` and the code the source has not.
+- `klseek`'s 6 hunks: M3-47, with the other group-file code; M3-51, which counts them among the 31
+  off the list, then has 25.
+- `MAXTILES` (M3-45): `E/tiles.c:26`, `121`, `175`, `211`, `271`, `283` name it; of the hunks of
+  the list only a3e2200ca368b771 holds it (271). The tool compares the name, not its value: M3-45
+  changing `E/build.h` moves no hash of this row.
+
+**Decided by the coordinator**; the owner may overturn each in a line:
+
+- `setviewtotile` and `squarerotatetile` are off the list as drawing, as M3-20 left `setview` and
+  `setviewback`: `displayrooms` alone reaches them. The first stores the sizes of the tile, which
+  the tic reads; M3-56 asks whether they go on the list.
+- `loadpics` is on the list for the tables it fills, as `initgroupfile` (M3-44) and `loadtables`
+  (M3-20).
+- No allowlist is made: none of the 14 hunks has one of the five reasons whole.
+- `klseek` goes on the list of `Engine/src/filesystem.c` here, as M3-44 decided; its 6 hunks are
+  M3-47's, which then has 25, and M3-51 has 25 off the list.
+- `Depends: M3-40, M3-44`: steps 3 and 4 change lines M3-44 wrote. Both are merged.
+- `tools/check/simfiles.txt` gains no line here: M3-53, the refactor, needs `covered.py` to measure
+  `E/tiles.c` (AGENTS.md section 5) and adds the line as its first step.
+- The command names no hash and no count: no hunk is allowed, and M3-53 to M3-55 and M3-47 move the
+  counts. It holds the three names with `grep`, so that a name taken off the list with `--count` run
+  after it fails.
+- Runs on any: the command needs the source releases and no game file. The build and the six labels
+  of `ctest` that "The proof" asks once on the head need the game files; the author has them.
+
+The order with M3-47 and M3-48: this change writes `tools/check/converge.json:4`
+(`"Engine/src/filesystem.c": 31,` becomes 37) and inserts lines 5-6, and adds line 7 of
+`tools/check/filesystem-sim.txt`. M3-47 and M3-48 each write `converge.json:4` again: whichever
+merges second commits its count by `--count` on the new base.
+
+Started on the `master` that first holds this paragraph, 2026-12-28; its files outside `docs/` are
+those of `390b0c2`.
 
 ## M3-44 E/filesystem.c a row of the check
 
@@ -13659,6 +13955,17 @@ before its test; `REF:669` returns for every negative handle, the tree for -1 al
 `groupefil_crc32`, which the netgame's version packets carry (`G/game.c:742-745`, `8001-8008`,
 `8058-8076`; M3-10). `kclose`'s `void` holds `return;`: the question M3-38 left to the owner.
 
+Known since M3-43 was drafted (2026-12-28): M3-43 puts `klseek` on `tools/check/filesystem-sim.txt`,
+its one caller `loadtile` being on a row then, and the 6 hunks of `klseek` are this issue's, 25 with
+the 19: a1a2c06a78992b33 (`E/filesystem.c:384-400` against `REF:616-629`: `openFiles[]`, `grpSet`
+and `plat_lseek`, with a print, `getchar()` and `exit(0)` for a handle not in use, for `filegrp`,
+`groupfil` and `lseek`), 00810d3b6977bb27 (403, `REF:634`), a34f0d943015c2c8 (404, `REF:635-641`),
+76bf3aeab9b75a28 (405, `REF:642`), 8c11d863fd6cc2ea (408, `REF:644`) and 9c593d5769c7caef (the
+`return(-1);` of `REF:645-646`, which the tree has not). One differs in behaviour, read and not run:
+for `SEEK_END` the tree sets the cursor to the size of the entry, the source to that size plus
+`offset`. The count of `Engine/src/filesystem.c` in `tools/check/converge.json` is 37 once M3-43 is
+merged.
+
 Missing: whether a corpus demo reaches any of the behaviour differences (none known); what the
 source does with the netgame's CRC, which it does not have; the split between a refactor and a
 fix.
@@ -13768,6 +14075,9 @@ lie off its list: `klseek` 6 (only `loadtile`, `E/tiles.c:157`, calls it), `dfre
 (`E/filesystem.c:413-419`) stands under an `#if` the tool does not take. `kread8`
 has no caller in `Engine/src` and `Game/src` (the coordinator, `grep` on `87708ea`).
 
+Known since M3-43 was drafted (2026-12-28): M3-43 takes `klseek` onto the list, so 25 hunks lie off
+it once M3-43 is merged; the 6 of `klseek` are M3-47's.
+
 Missing: whether `E/cache.c` becomes a row of its own; who owns `TCkopen4load` and the CRC.
 
 ## M3-52 The quotients that do not fit: scale and divscale against idiv
@@ -13809,3 +14119,111 @@ call, if one can; the variable `divscale` of `RECON: PRAGMAS.H:2946-2953` (`neg 
 `sar edx, cl`: a shift of 0 or 32 gives another dividend), which `E/engine.c:4934` and `5088` call
 for `globalyscale` (drawing; the coordinator, by `git grep`) beside the `divscaleN`: not read
 further.
+
+## M3-53 loadtile and loadpics with the source's names and casts
+
+- Kind: refactor
+- Depends: M3-43
+- Traces: unchanged: expected, names, casts and a print under a flag that is always 0; to be measured
+- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
+- Runs on: data
+
+Not brought to standard. Known, by the drafting agent of M3-43 on `390b0c2`: 8 of the 14 hunks
+of the row of M3-43 against `build/refs/recon-build/ENGINE.C` (`REF`). In `loadtile`: the local
+`tileFilesize` for `dasiz` (fe38f5aba70b6ef4, `E/tiles.c:116`, `REF:4096`; b4d522d410117cb8,
+124-127, `REF:4103-4104`; d4fdfbf7db3a086e, 164, `REF:4136`); the same name and the cast
+`(uint8_t *)` on `&walock[tilenume]`, which is already a `uint8_t *` (`E/build.h:181`),
+5fc4a02845a7a3ef, 152, `REF:4125`; the name and no cast `(char *)` on `waloff[tilenume]`,
+7cef53f02b25e4d3, 160 and 162, `REF:4133-4134`; `== NULL` for `== 0` and the missing line
+`if (cachedebug) printf("Tile:%ld\n",tilenume);`, 777002103118ddb7, 150, `REF:4120`, `4122`
+(M3-32 left it); `void loadtile`, 71739a6dbdee07f9, 113, `REF:4093`, a function with two
+`return;` (122, 127; `REF:4101`, `4104`): the question on `void` that M3-38 left to the owner
+(C17 6.8.6.4). In `loadpics`: no cast `(long)` on `tilesizx[i]*tilesizy[i]`, 33d95707e2eb1d40,
+257, `REF:4207`. `cachedebug` is stored only as 0 (`RECON: PREMAP.C:1500`, `G/premap.c:1394`), so
+the print never runs; `%ld` of a `short` on the host is the `type` hunk of merged lines
+("%ld of a 32-bit value printed %d (%hd of a short)"). `loadtile` ran 102706 times and
+`loadpics` 129 in 129 plays (gcov). `tools/check/simfiles.txt` does not name `E/tiles.c`, so
+`covered.py` does not measure it; a refactor needs each changed line executed (AGENTS.md
+section 5).
+
+Missing: the line `Engine/src/tiles.c` of `tools/check/simfiles.txt`, which this issue adds as its
+first step (M3-43, "Decided by the coordinator"); a demo that runs the `printf` line, which no
+corpus play can (`cachedebug` is 0); the owner's answer on `void` with `return;`; the allowlist
+lines the casts then need (`pointer`, as 15f3e7122278a187 of `premap.c.txt`) and their words.
+
+## M3-54 loadpics and loadtile open and read as the source does
+
+- Kind: fix
+- Depends: M3-43
+- Traces: unchanged: expected, the reads fill the same bytes and no play misses an ART file; to be measured
+- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
+- Runs on: data
+
+Not brought to standard. Known, by the drafting agent of M3-43 on `390b0c2`: 5 of the 14 hunks of
+the row of M3-43 against `build/refs/recon-build/ENGINE.C` (`REF`). `loadpics`: the parameter
+`gamedir` and the local `siz` dropped, 3a014dadb75a9294 (`E/tiles.c:202-205`, `REF:4167-4169`;
+the one caller `G/game.c:7802` passes `"\0"`, `RECON: GAME.C:7831` passes no second argument);
+`TCkopen4load` and `kread32` of `artversion`, 421c1b34eb36f087 (231, 233; `REF:4191`, `4193`);
+`kread32` of `numTiles`, `localtilestart`, `localtileend` and three loops of `kread16`, `kread16`,
+`kread32` for the block reads of `tilesizx`, `tilesizy`, `picanm`, c4a54099bd95a691 (236-250;
+`REF:4195-4200`), `numTiles` for `numtiles` (`build/refs/recon-build/BUILD.H:171`); the print
+`Art files loaded` before `clearbuf`, whose pointer arguments are then the `pointer` form of
+913d74b7895aba51, a3e2200ca368b771 (269, 271; `REF:4222`). `loadtile`: `TCkopen4load`, and a
+print, `getchar()` and `exit(0)` when the open fails, where `REF:4116-4117` goes on with the
+handle -1, 6760663c9418a099 (139, 141-145). M3-41 did the same for `loadtables` (`TCkopen4load`
+puts the `-game_dir` directory first, which no test sets). In 129 plays the open of `loadtile` ran
+4986 times and its failure branch 0 (gcov, `E/tiles.c:139`, `142`).
+
+Missing: what the 1.5 build does after a failed open in `loadtile` (`klseek` and `kread` of handle
+-1 read `filegrp[-1]`, `CACHE1D.C:626`; the EXE's layout there, not read); that the block reads
+fill the same bytes on the host (the arrays' types, little-endian); whether the print to stdout is
+something the player sees.
+
+## M3-55 The cache of loadpics on the DOS address of pic
+
+- Kind: fix
+- Depends: M3-43
+- Traces: unchanged: expected, the cache holds every tile of the GRP; to be measured
+- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
+- Runs on: data
+
+Not brought to standard. Known, by the drafting agent of M3-43 on `390b0c2`: hunk
+8686570c08518128 of `loadpics`: `initcache(pic,cachesize)` (`E/tiles.c:281`) where
+`build/refs/recon-build/ENGINE.C:4235` (the `#else` of `LIBVER_BUILDREV < 19960320L`, taken by
+19961112) passes `(FP_OFF(pic)+15)&0xfffffff0` and `(cachesize-((-FP_OFF(pic))&15))&0xfffffff0`:
+the start rounded up to 16 and the size cut by as much and rounded down to 16. AGENTS.md section 7
+asks that such a result come from the DOS address. `cachesize` is `max(artsize,1048576)`
+(`E/tiles.c:275`, `REF:4226`), `artsize` the sum of the tiles rounded to 16 (`REF:4212`).
+
+Missing: the DOS address `kkmalloc` gives `pic` in each version (`REF:45-51`: `kmalloc`
+calls `malloc` of Watcom's library, which no fetched source holds: an EXE question); whether
+the shorter size ever makes the cache evict a tile in a corpus play; `initcache` and `allocache`
+of `E/cache.c`, which no row compares (M3-51).
+
+## M3-56 The rest of E/tiles.c against ENGINE.C
+
+- Kind: non-simulation
+- Depends: M3-43
+- Traces: unchanged: expected, the units are those the tic does not call; to be measured
+- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
+- Runs on: data
+
+Not brought to standard. Known, by the drafting agent of M3-43 on `390b0c2`: with the row of M3-43
+and no list, 141 hunks lie off its list: `setviewtotile` 5 (f91aa1e03988e1c9, 67b2da132f1d9269,
+b9dd5feb15b407f6, 04ea627d123ff91a, 4764001b49c91ac0), `squarerotatetile` 4 (5b7fab400387d4ac,
+97c7c6c2ef141d30, b3f03891c701bfdf, e57265f55f6fe323), `allocatepermanenttile` 4
+(73e9bfdf2490a883, ecea4b84a59bea1c, 6b6df58a4693f041, 49c4dac180af3819), `copytilepiece` 3
+(879de51b5a8dbc18, f2f8cc22d67ea23c, e08fda7668e5a8f3), `(file)` 3 (e7265f92215e5951,
+cae7fee1bf2a325a, 7b480385d53daedb), `setgotpic` 0ba28c6da98425b1 (C at `E/tiles.c:98-104` for
+the `#pragma aux` of `build/refs/recon-build/ENGINE.C:512-524`), `TILE_MakeAvailable`
+cf051bdb503da515 (306-310; the source tests `waloff[N] == 0` and calls `loadtile` at each place),
+`animateoffs` 318dd56b6e138728 (`i32` and one parameter for `REF:6479`'s two), and one for each of
+the 119 functions of `REF` the file does not hold. `setviewtotile` and `squarerotatetile` run only
+under `displayrooms` (through `xyzmirror`, `G/premap.c:334-345`, and `G/game.c:3316-3328`) but
+store the tile's sizes and pixels, which the tic reads. `allocatepermanenttile` and
+`copytilepiece` have no caller. Their names: `tileWidth`, `tileHeight`, `tileDim`, `width`,
+`height`, `tileDataSize`, `numTiles`. 04ea627d123ff91a is the drawing fix of M5-27.
+
+Missing: whether `setviewtotile` and `squarerotatetile` go on the list; how `setgotpic` is judged
+against its ten instructions (M3-46 asks the same of `nsqrtasm`); the split of the rest between a
+refactor and M5-23.
