@@ -16,12 +16,11 @@
 enum {
     DUMP_MAGIC = 0x43534e44,
     NAME_BYTES = 24,
-    EXE_TILES = 6144,  // MAXTILES of RECON: BUILD.H:10; the port's is larger
+    EXE_TILES = 6144,  // MAXTILES of RECON: BUILD.H:10
     STARTUP_WORDS = 31,
 };
 
-// The tables written whole have the EXE's sizes. The port's actortype[] is larger and is written
-// cut to EXE_TILES entries.
+// The tables written whole have the EXE's sizes.
 _Static_assert(sizeof volume_names == 4 * 33, "volume_names");
 _Static_assert(sizeof skill_names == 5 * 33, "skill_names");
 _Static_assert(sizeof level_names == 44 * 33, "level_names");
@@ -38,7 +37,7 @@ _Static_assert(sizeof soundvo == 450 * 2, "soundvo");
 _Static_assert(sizeof soundm == 450, "soundm");
 _Static_assert(sizeof soundpr == 450, "soundpr");
 _Static_assert(sizeof betaname == 80, "betaname");
-_Static_assert(sizeof actortype >= EXE_TILES, "actortype");
+_Static_assert(sizeof actortype == EXE_TILES, "actortype");
 
 static FILE *file;
 static const char *path;

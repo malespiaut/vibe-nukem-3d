@@ -12,7 +12,7 @@
 #define MAXSECTORS 1024
 #define MAXWALLS 8192
 #define MAXSPRITES 4096
-#define MAXTILES 9216
+#define MAXTILES 6144 // build/refs/recon-build/BUILD.H:12-13, LIBVER_BUILDREV 19961112
 
 #define MAXSTATUS 1024
 #define MAXPLAYERS 16
@@ -132,7 +132,8 @@ typedef struct
 
 #pragma pack()
 
-// loadboard reads a map's records as raw bytes: build/refs/recon-build/ENGINE.C:3038-3044.
+// loadboard reads a map's records as raw bytes:
+// build/refs/recon-build/ENGINE.C:3038, 3041 and 3044.
 _Static_assert(sizeof(sectortype) == 40, "sectortype: one record of a map is 40 bytes");
 _Static_assert(sizeof(walltype) == 32, "walltype: one record of a map is 32 bytes");
 _Static_assert(sizeof(spritetype) == 44, "spritetype: one record of a map is 44 bytes");
