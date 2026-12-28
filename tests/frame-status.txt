@@ -5,7 +5,7 @@
 1.5/demo1 180 equal
 1.5/demo1 200 equal
 1.5/demo1 220 equal
-1.5/demo1 260 indexes
+1.5/demo1 260 equal
 1.5/demo1 300 equal
 1.5/demo1 340 equal
 1.5/demo1 380 equal
@@ -15,9 +15,9 @@
 1.5/demo1 540 equal
 1.5/demo1 580 equal
 1.5/demo1 600 equal
-1.5/demo1 620 indexes
+1.5/demo1 620 equal
 1.5/demo1 660 equal
-1.5/demo1 700 indexes
+1.5/demo1 700 equal
 1.5/demo1 740 equal
 1.5/demo1 780 equal
 1.5/demo1 820 equal
@@ -70,7 +70,7 @@
 1.5/demo1 2540 equal
 1.5/demo1 2580 equal
 1.5/demo1 2600 equal
-1.5/demo1 2620 indexes
+1.5/demo1 2620 equal
 1.5/demo1 2660 equal
 1.5/demo1 2680 equal
 1.5/demo1 2700 equal
