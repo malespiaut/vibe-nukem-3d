@@ -4775,6 +4775,36 @@ same `cd`: M5-26 has it. The head of the file (lines 12-15) says what exit 2 mea
 the shell's own `cd:` line: it stays, the failure is a set-up that failed. The comment names no
 Python version: "Not tested by it" does.
 
+**Seen by its review** (pull request 304: `REJECT` on the head `53db213`, then `ACCEPT` on the head
+`f7094a1`, merged as `1189815`), 2026-12-28. The command by the coordinator on `master` at
+`d4c7197`, whose `tools/oracle/` is that of `1189815`: exit 0 in 44 s, ten `ok`; `build/m524` gone
+and the tree clean after it.
+
+- First round: one reason, row 13, settled above. Besides it: the command on the base exit 1 in 40 s
+  with nine `ok` and `FAIL frames: run of E1L1:`; on the head exit 0 twice with ten; the four breaks
+  fail; `tmp=$tmp_real` deleted: exit 1, nine `ok`.
+- Second round, the same skeptic resumed on one commit of three comment lines: the file made again
+  from the six bullets is the head's byte for byte, `git diff --numstat` against the base `6 0`.
+  Lines 1 to 69 with one `printf` of `$tmp`, fifteen spellings of `TMPDIR` under `sh`, `bash` and
+  `dash`: 45 runs, exit 0 each, `$tmp` its own `os.path.abspath` with no symbolic link in it. Where
+  `TMPDIR` begins with exactly two `/`, `$tmp` begins with `//` under `sh` and `bash` and with one
+  `/` under `dash`; with three, one under the three.
+- The command on `f7094a1`: exit 0 in 42 s and 43 s, ten `ok`, the same bytes. In `merged`, made
+  twice because `master` moved with code under the round (pull requests 317 and 318): exit 0 with
+  ten `ok` on `e91c462` and on `bf8e9bd`. The test alone with nine spellings: exit 0 and ten `ok`
+  each. The `cd` of line 68 made to fail, under `sh` and `dash`: exit 2, one line on stderr, nothing
+  left.
+- `ctest -L unit` on the head after a new `cmake -B`: 44 of 44. `style.py --check`, `licences.py`,
+  `layers.py`, `tools/backlog/check.py`, the two `status.py --check` and `converge.py --check`: exit
+  0 each. `shellcheck -s sh` of the file: exit 0, nothing printed.
+- Note of the second verdict: the parenthesis of the comment, "(. or .., a doubled / but a leading
+  //)", does not list all that `os.path.abspath` takes out: it also takes a `/` from the end of a
+  name and makes three leading `/` one. `$tmp` has neither, the comment does not say the list is
+  whole, and the clause before it holds. It stays.
+- Not checked by the review: `TMPDIR` unset by a run of the test alone (it would write in the
+  machine's `/tmp`); the breaks of `tools/oracle/regen.py` on the new head, which has the same
+  bytes; a `/bin/sh` that is neither bash nor dash; the unit tests and the checkers in `merged`.
+
 ## M5-25 Frames of the EXE that tell where a span starts
 
 - Kind: non-simulation

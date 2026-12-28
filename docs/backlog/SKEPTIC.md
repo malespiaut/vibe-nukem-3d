@@ -801,5 +801,10 @@ Notes: <observations that are not on the list>
   `DN3D_GAMEFILES`, it runs with the variable unset. A column of seconds in an issue's table is no
   result. The trace tests leave `__pycache__` under `tools/` in the tree they run in, which git
   ignores, as `build-cov` (pull request 294). (Pull request 317.)
+- A resumed skeptic that has slipped (a commit message of the branch read at step 7, where the title
+  and the `Co-Authored-By:` lines of step 9 are all it may read) says so in the verdict, with the
+  runs made before the slip and after it; the coordinator judges whether the round stands. A wait of
+  the skeptic's takes the process it started from `$!`, never from `pgrep -f`, whose pattern the
+  process of another agent may match. (Pull request 304.)
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.
