@@ -1265,7 +1265,7 @@ static void wallscan(int32_t x1, int32_t x2,
     while ((umost[x] > dmost[x]) && (x <= x2))
         x++;
 
-    for(; (x<=x2)&&((x+frameoffset-(uint8_t*)NULL)&3); x++)
+    for(; (x<=x2)&&(dos_frame_address(x+frameoffset)&3); x++)
     {
         y1ve[0] = max(uwal[x],umost[x]);
         y2ve[0] = min(dwal[x],dmost[x]);
@@ -1455,7 +1455,7 @@ static void maskwallscan(int32_t x1, int32_t x2,
 
     p = x+frameoffset;
 
-    for(; (x<=x2)&&((p-(uint8_t*)NULL)&3); x++,p++)
+    for(; (x<=x2)&&(dos_frame_address(p)&3); x++,p++)
     {
         y1ve[0] = max(uwal[x],startumost[x+windowx1]-windowy1);
         y2ve[0] = min(dwal[x],startdmost[x+windowx1]-windowy1);
