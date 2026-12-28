@@ -13085,6 +13085,12 @@ its base: nothing the build compiles changes.
 Started on the `master` that first holds this paragraph, 2026-12-28; its `Engine/src/filesystem.c`,
 `tools/check/converge.txt` and `tools/check/converge.json` are those of `cf370ef`.
 
+Settled from what its author raised (pull request 310), before its review: `tools/backlog/check.py`
+printed 194 issues on the drafting agent's commit and prints 200 on the base of the pull request,
+where M3-47 to M3-51 and M5-26 stand: a count of its day, which this issue does not hold. The five
+bullets of "Tested by the acceptance command" hold twelve breaks, and the author made twelve.
+Nothing else was raised.
+
 ## M3-45 MAXTILES as the 1996-11-12 engine has it
 
 - Kind: fix
