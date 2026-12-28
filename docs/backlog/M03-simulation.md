@@ -13164,21 +13164,469 @@ changes that file, writes `ENGINE.C:3038, 3041 and 3044` there.
 
 ## M3-46 nsqrtasm against its pragma
 
-- Kind: fix
+- Kind: non-simulation
 - Depends: M3-20
-- Traces: unchanged: a test of its own, no line of the simulation changes unless the test finds a difference
-- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
+- Traces: unchanged: no file the game is built from changes but `CMakeLists.txt`, which adds a test target; 129 traces of the port identical on `87708ea` and on the spike (`diff -r`)
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -R "^nsqrt$" -L unit --no-tests=error --output-on-failure'`
 - Runs on: any
 
-Known, by the drafting agent of M3-20 on `131c786`: `nsqrtasm` (`E/engine.c:280-296`) is C; the
-1.5 engine has `#pragma aux nsqrtasm` (`REF:459-472`, `LIBVER_BUILDREV >= 19960427L`), 12
-instructions over `shlookup` and `sqrtable`. It runs under `ksqrt`, `getceilzofslope`,
-`getflorzofslope`, `getzsofslope`, `clipmove`, `hitscan` (9665954 calls in the corpus, gcov). Read
-side by side by the drafting agent, the C does what the instructions do; not tested.
+Goal: a unit test holds `nsqrtasm` of `E/engine.c`, through `ksqrt`, against the 12 instructions
+of the pragma of the 1.5 engine, written out register by register in the test over tables filled
+as the source fills them, for each of the 2^32 inputs. Measured on `87708ea`, no input differs
+(with GCC and with Clang), so no line of the simulation changes: the change is the test and its
+four lines of `CMakeLists.txt`. The other pragmas that the stub named go to the issues of
+"Not here".
 
-Missing: a test that compares the two over every input (2^32) or a reason why a sample suffices;
-the same for the other pragmas of `PRAGMAS.H` the simulation calls (`E/fixedPoint_math.h`),
-which `simfiles.txt` names and no row compares.
+This issue is for the author who has read AGENTS.md and this text and nothing else. A drafting
+agent read the pragma, the tables and their fill in the source, the place of the routine in the
+1.5, 1.4 and 1.3D EXEs, ran models over every input, counted the calls of the corpus by gcov, wrote
+a spike on `87708ea` (`master`; a local commit that is never pushed, `ad78098`) and measured it
+there on 2026-12-28. Line numbers are those of `87708ea`, by `grep -n`. `E/` is `Engine/src/`,
+`G/` is `Game/src/`. A `RECON:` line of `ENGINE.C` or `PRAGMAS.H` is a line of
+`build/refs/recon-build` after `sh tools/check/fetch_refs.sh`; `KEN:` is `build/refs/ken/SRC`.
+
+The coordinator held this text on 2026-12-28 against a trial of its own (`378d5d7` on `390b0c2`,
+never pushed), the sources and the 1.5 EXE: "Measured by the coordinator".
+`git diff --stat 87708ea d5f3abe -- . ':!docs'` (`master` on that day) names four files of
+`tools/check/`, the merge of M3-44, and no other: every line number of this text holds there. A
+spike proves a design: the author writes the change from this text.
+
+**What the tree has**, at `87708ea`.
+
+- `E/engine.c:81`: `static uint16_t sqrtable[4096], shlookup[4096+256];`.
+- `E/engine.c:277-293`, `static __inline int32_t nsqrtasm(uint32_t  param)`: the word of
+  `shlookup` at `(param>>24)+4096` when `param & 0xff000000` (283-284), else at `param>>12`
+  (286); `param >> (cx&0xff)` (288); `(param&0xffff0000)|sqrtable_a[param]` (289);
+  `param >> ((cx&0xff00)>>8)` (290). It is called by `ksqrt` (4509-4512, declared in
+  `E/engine.h:95`) and at 764, 1008, 1770, 1791, 2044, 6164, 6212, 6782, 8653, 8669, 9054, 9072,
+  9109, 9133 and 9152.
+- `E/engine.c:3370-3386`, `int initksqrt()`: the source's loop line for line, `int32_t i, j, k`;
+  it returns no value and no header declares it. Its one caller is `loadtables` (3395).
+  `msqrtasm` is `E/fixedPoint_math.h:26-50`.
+- `nsqrtasm` is no unit of `tools/check/engine-sim.txt`; `ksqrt` and `initksqrt` are.
+  `converge.py --check` passes on `87708ea` and on the spike; the change touches no file that
+  `tools/check/converge.txt` compares.
+- `tests/unit/` has no test of engine code, and no target of `CMakeLists.txt` links `Engine` but
+  `duke3d`. The game's `main` is in `G/game.c`, which `E/` needs (`faketimerhandler`), so a test
+  that links `Game` defines `main` twice. Linking `Engine`, `plat` and `plat_sdl` alone leaves six
+  names of the game undefined: `BFullScreen`, `ScreenMode` (`E/display.h:45-46`), `Error`
+  (`E/build.h:317`), `faketimerhandler` (`E/engine.h:31`), `keyhandler` (`E/display.h:79`) and
+  `SafeFileExists` (`E/filesystem.c:705`).
+- In the corpus, `nsqrtasm` runs 9665954 times (line 283) and the fill 528384 times (line 3382,
+  4096 times in each of 129 plays), by `covered.py --reached` on `87708ea`.
+
+**What the original does.**
+
+1. The 1.5 engine is `LIBVER_BUILDREV` 19961112 (`build/refs/recon-build/DOBUILD.BAT:54-55`,
+   `BLDHLPR.BAT:7`, `MAKEFILE:14`); the 1.4 game engine 19960820 (`DOBUILD.BAT:39-40`). Both
+   compile `RECON: ENGINE.C:459-473`, in the `#else` (458) of `#if (LIBVER_BUILDREV < 19960427L)`
+   (417): the text at 418-436 is the other routine. `KEN: ENGINE.C:337-351` holds the same
+   instructions. The tables are `RECON: ENGINE.C:154` (the `#else` of 151).
+2. The instructions, `parm nomemory [eax]`, `modify exact [eax ebx ecx]`, the result in `eax`:
+   `test eax, 0xff000000`; `mov ebx, eax`; `jnz short over24`; `shr ebx, 12`;
+   `mov cx, word ptr shlookup[ebx*2]`; `jmp short under24`; `over24: shr ebx, 24`;
+   `mov cx, word ptr shlookup[ebx*2+8192]`; `under24: shr eax, cl`; `mov cl, ch`;
+   `mov ax, word ptr sqrtable[eax*2]`; `shr eax, cl`. `mov ax` writes the low half alone: the high
+   half is what `shr eax, cl` left, 0 for every input (the index is under 4096).
+3. `initksqrt` (`RECON: ENGINE.C:4652-4692`) fills the tables at 4681-4690, in the `#else` (4680)
+   of `#if (LIBVER_BUILDREV < 19960427L)` (4654), with `msqrtasm` (476-491, in no conditional
+   block; `KEN: ENGINE.C:353-368` the same). `jl skip` of `msqrtasm` compares signed; the fill
+   gives it 4096 inputs, 131072 to 0x3ffe0000. `ksqrt` returns `nsqrtasm` (4643, the `#else` of
+   4640). `loadtables` calls `initksqrt` (3109).
+4. EXE 1.5 0x6b433 is `ksqrt`: `push ebx`, `push ecx`, then the twelve instructions at
+   0x6b435-0x6b462 (`shlookup` 0x1c6964, `shlookup+8192` 0x1c8964, `sqrtable` 0x1d57e4), then
+   `pop ecx`, `pop ebx`. With the three displacements masked, the 47 bytes stand at 16 places of
+   EXE 1.5 and 16 of EXE 1.4 (0x6ab06 in `ksqrt` at 0x6ab04; tables 0x1d39a4, 0x1d59a4,
+   0x1d8824), one byte string in the 32. EXE 1.3D holds none of them: it has the routine of
+   `RECON: ENGINE.C:418-436` (`sub bl, 0x44` at 0x5be4f and 7 more places) and its `ksqrt` at
+   0x611b3 is `ksqrtasm` (439-456): that is a stub of "Not here".
+
+**The change.** Files: `tests/unit/test_nsqrt.c` (new) and `CMakeLists.txt`. No other file.
+
+1. `tests/unit/test_nsqrt.c`, the 183 lines below, word for word: each bullet is one line,
+   with spaces and no tab; the file ends with the last `}` and its newline.
+
+   - `// SPDX-License-Identifier: GPL-2.0-or-later`
+   - `// ksqrt of E/engine.c, which returns nsqrtasm, against the pragma nsqrtasm of the 1.5`
+   - `// engine over every input of 32 bits. The pragma is RECON: ENGINE.C:459-473, in the #else`
+   - `// (458) of #if (LIBVER_BUILDREV < 19960427L) (417); the 1.5 engine is 19961112`
+   - `// (DOBUILD.BAT:55). Its tables are filled as initksqrt fills them (4681-4690, the #else at`
+   - `// 4680), with the pragma msqrtasm (476-491). Each instruction is one statement below, on`
+   - `// 32-bit registers; a table is read as the instructions read it, a word at a byte offset.`
+   - `// EXE 1.5 0x6b435-0x6b462 in ksqrt (0x6b433), and 15 more places, hold these 12`
+   - `// instructions; EXE 1.4 holds them too (0x6ab06 in ksqrt).`
+   - `#include <stdio.h>`
+   - `#include <stdlib.h>`
+   - (an empty line)
+   - `#include "plat_types.h"`
+   - (an empty line)
+   - `// The tree's functions under test (E/engine.c:3370, E/engine.c:4509). No header declares`
+   - `// initksqrt.`
+   - `i32 initksqrt(void);`
+   - `i32 ksqrt(i32 num);`
+   - (an empty line)
+   - `// static unsigned short sqrtable[4096], shlookup[4096+256]; (RECON: ENGINE.C:154)`
+   - `#define SQRTABLE_WORDS 4096`
+   - `#define SHLOOKUP_WORDS (4096 + 256)`
+   - (an empty line)
+   - `// Every input of 32 bits.`
+   - `#define INPUTS ((u64)1 << 32)`
+   - (an empty line)
+   - `typedef struct {`
+   - `    u8 sqrtable[SQRTABLE_WORDS * 2];`
+   - `    u8 shlookup[SHLOOKUP_WORDS * 2];`
+   - `} tables;`
+   - (an empty line)
+   - `// The word at a byte offset, low byte first, as mov cx and mov ax read it.`
+   - `static u16 word_at(const u8 *table, u32 byte_offset)`
+   - `{`
+   - `    return (u16)(table[byte_offset] | (u32)table[byte_offset + 1] << 8);`
+   - `}`
+   - (an empty line)
+   - `static void put_word(u8 *table, u32 byte_offset, u16 value)`
+   - `{`
+   - `    table[byte_offset] = (u8)(value & 0xffu);`
+   - `    table[byte_offset + 1] = (u8)(value >> 8);`
+   - `}`
+   - (an empty line)
+   - `// msqrtasm (RECON: ENGINE.C:476-491): parm [ecx], the result in eax. jl compares signed.`
+   - `static u32 pragma_msqrtasm(u32 ecx)`
+   - `{`
+   - `    u32 eax = 0x40000000u;`
+   - `    u32 ebx = 0x20000000u;`
+   - `    u32 carry = 0;`
+   - `    i32 round = 0;`
+   - (an empty line)
+   - `    // begit to jnz begit: 15 rounds, ebx from 0x20000000 down to 0 by shr ebx, 2.`
+   - `    do {`
+   - `        if ((i32)ecx >= (i32)eax) {`
+   - `            ecx = ecx - eax;`
+   - `            eax = eax + ebx * 4u;`
+   - `        }`
+   - `        eax = eax - ebx;`
+   - `        eax = eax >> 1;`
+   - `        ebx = ebx >> 2;`
+   - `        round++;`
+   - `    } while (ebx != 0);`
+   - `    assert(round == 15);`
+   - (an empty line)
+   - `    // cmp ecx, eax sets the carry when ecx is below eax, unsigned; sbb eax, -1 adds 1 less`
+   - `    // the carry.`
+   - `    carry = ecx < eax ? 1u : 0u;`
+   - `    eax = eax + 1u - carry;`
+   - `    eax = eax >> 1;`
+   - `    return eax;`
+   - `}`
+   - (an empty line)
+   - `// The loop of initksqrt (RECON: ENGINE.C:4681-4690), long i, j, k.`
+   - `static void fill_tables(tables *t)`
+   - `{`
+   - `    i32 j = 1;`
+   - `    i32 k = 0;`
+   - (an empty line)
+   - `    for (i32 i = 0; i < SQRTABLE_WORDS; i++) {`
+   - `        if (i >= j) {`
+   - `            j <<= 2;`
+   - `            k++;`
+   - `        }`
+   - `        u32 root = pragma_msqrtasm((u32)((i << 18) + 131072));`
+   - `        put_word(t->sqrtable, (u32)i * 2u, (u16)(root << 1));`
+   - `        put_word(t->shlookup, (u32)i * 2u, (u16)((k << 1) + ((10 - k) << 8)));`
+   - `        if (i < 256) {`
+   - `            put_word(t->shlookup, (u32)(i + 4096) * 2u,`
+   - `                     (u16)(((k + 6) << 1) + ((10 - (k + 6)) << 8)));`
+   - `        }`
+   - `    }`
+   - `    assert(j == 4096);`
+   - `    assert(k == 6);`
+   - `}`
+   - (an empty line)
+   - `// nsqrtasm (RECON: ENGINE.C:459-473): parm [eax], the result in eax. ecx starts as whatever`
+   - `// the caller left; only cx is read, after mov cx writes it. shr masks its count to 5 bits.`
+   - `static u32 pragma_nsqrtasm(const tables *t, u32 eax)`
+   - `{`
+   - `    u32 ebx = 0;`
+   - `    u32 ecx = 0xffffffffu;`
+   - `    b32 zero = (eax & 0xff000000u) == 0;`
+   - (an empty line)
+   - `    ebx = eax;`
+   - `    if (zero) {`
+   - `        ebx = ebx >> 12;`
+   - `        ecx = (ecx & 0xffff0000u) | word_at(t->shlookup, ebx * 2u);`
+   - `    } else {`
+   - `        ebx = ebx >> 24;`
+   - `        ecx = (ecx & 0xffff0000u) | word_at(t->shlookup, ebx * 2u + 8192u);`
+   - `    }`
+   - `    eax = eax >> (ecx & 31u);`
+   - `    ecx = (ecx & 0xffffff00u) | ((ecx >> 8) & 0xffu);`
+   - `    assert(eax < SQRTABLE_WORDS);`
+   - `    eax = (eax & 0xffff0000u) | word_at(t->sqrtable, eax * 2u);`
+   - `    eax = eax >> (ecx & 31u);`
+   - `    return eax;`
+   - `}`
+   - (an empty line)
+   - `// The six names that the engine's files take from the game. The test links the engine`
+   - `// without the game, which holds main; nothing calls them.`
+   - `i32 BFullScreen = 0;`
+   - `i32 ScreenMode = 0;`
+   - (an empty line)
+   - `static void not_called(const char *name)`
+   - `{`
+   - `    fprintf(stderr, "test_nsqrt: %s called\n", name);`
+   - `    abort();`
+   - `}`
+   - (an empty line)
+   - `void faketimerhandler(void)`
+   - `{`
+   - `    not_called("faketimerhandler");`
+   - `}`
+   - (an empty line)
+   - `void keyhandler(void)`
+   - `{`
+   - `    not_called("keyhandler");`
+   - `}`
+   - (an empty line)
+   - `void Error(i32 error_type, char *error, ...)`
+   - `{`
+   - `    (void)error_type;`
+   - `    (void)error;`
+   - `    not_called("Error");`
+   - `}`
+   - (an empty line)
+   - `i32 SafeFileExists(const char *filename)`
+   - `{`
+   - `    (void)filename;`
+   - `    not_called("SafeFileExists");`
+   - `    return 0;`
+   - `}`
+   - (an empty line)
+   - `static tables pragma_tables;`
+   - (an empty line)
+   - `i32 main(void)`
+   - `{`
+   - `    u64 checked = 0;`
+   - (an empty line)
+   - `    initksqrt();`
+   - `    fill_tables(&pragma_tables);`
+   - (an empty line)
+   - `    // Every input, the pragma's result against the tree's.`
+   - `    for (u64 n = 0; n < INPUTS; n++) {`
+   - `        u32 input = (u32)n;`
+   - `        u32 want = pragma_nsqrtasm(&pragma_tables, input);`
+   - `        u32 got = (u32)ksqrt((i32)input);`
+   - (an empty line)
+   - `        if (want != got) {`
+   - `            printf("test_nsqrt: first difference at 0x%08x: the pragma %u, ksqrt %u\n",`
+   - `                   input, want, got);`
+   - `            return 1;`
+   - `        }`
+   - `        checked++;`
+   - `    }`
+   - `    if (checked != INPUTS) {`
+   - `        printf("test_nsqrt: the loop checked other than 2^32 inputs\n");`
+   - `        return 1;`
+   - `    }`
+   - `    printf("test_nsqrt: ksqrt gives the pragma's result for each of the 2^32 inputs\n");`
+   - `    return 0;`
+   - `}`
+
+2. `CMakeLists.txt`: after line 242 (`set_tests_properties(char_sign PROPERTIES LABELS unit)`)
+   come an empty line and these 8 lines:
+
+   - `# ksqrt of Engine/src/engine.c against the pragma nsqrtasm over every input of 32 bits. The`
+   - `# engine is linked without the game; the test defines the six names it takes from the game.`
+   - `add_executable(test_nsqrt tests/unit/test_nsqrt.c)`
+   - `set_target_properties(test_nsqrt PROPERTIES COMPILE_OPTIONS "${NEW_C_OPTIONS}")`
+   - `target_include_directories(test_nsqrt PRIVATE Platform/src)`
+   - `target_link_libraries(test_nsqrt PRIVATE Engine plat plat_sdl m)`
+   - `add_test(NAME nsqrt COMMAND test_nsqrt)`
+   - `set_tests_properties(nsqrt PROPERTIES LABELS unit)`
+
+   They stand before `if(NOT CMAKE_CROSSCOMPILING)` (line 320), so that `build-mingw` builds the
+   test and runs it under Wine.
+
+**The proof** (AGENTS.md section 5, non-simulation code: traces unchanged, plus a test of its
+own). The pull request shows, with output and exit status: the acceptance command on its base (it
+fails: `No tests were found!!!`) and on its head; the traces of the port on BASE and on HEAD, kept
+by `DN3D_KEEP_TRACES=DIR` in the environment of
+`ctest --test-dir build -L "retail|replay|own|unit|selfframes|exeframe" -j8 --no-tests=error`,
+then `diff -r` of the two directories; `ctest -L unit` in `build-clang`, `build-uchar` and
+`build-mingw`, with the seconds of `nsqrt` in each;
+`python3 -B tools/check/baseline.py --check BASE`, `style.py --check BASE`, `layers.py`,
+`licences.py`, `converge.py --check`, `python3 -B tools/backlog/check.py`; `git diff --stat BASE`.
+
+**Measured by the drafting agent**, on 2026-12-28, other agents on the machine, under
+`nice -n 19`:
+
+- The models over every input, before the spike (`w346/tmp/b/model.c`, with the tree's lines
+  `E/fixedPoint_math.h:26-50`, `E/engine.c:81`, 277-293 and 3370-3386 copied by `sed -n`):
+  `fill: 0 differences` (the 4096 inputs of `msqrtasm` and every entry of both tables);
+  `nsqrtasm all 2^32: 0 differ`, 7.4 s with GCC and 7.2 s with Clang, both at
+  `-O2 -fwrapv -fno-strict-aliasing`. `msqrtasm` over 2^32: 2147483648 differ, the first
+  2147483648 (the pragma 1, the tree 46340), every input of 2^31 and up.
+- The spike was first `8883bc3`; `ad78098` rewraps five comment lines and one `printf` of the
+  test to 92 columns and changes nothing else. The breaks below, `build-mingw` and the checkers
+  ran on `ad78098`, the other runs on `8883bc3`.
+- The acceptance command on `87708ea`, no build directory: exit 8 in 21 s,
+  `No tests were found!!!`, `Errors while running CTest`.
+- On the spike: exit 0 in 8 to 12 s with `build` made, `100% tests passed out of 1`, `nsqrt`
+  7.45 s; the first build of the spike from no build directory, exit 0, `nsqrt` 7.52 s.
+- `ctest --test-dir build -L unit --no-tests=error`, `DN3D_GAMEFILES` unset: exit 0 in 97 s,
+  `100% tests passed out of 45`, `nsqrt` 7.97 s. `build-clang`: build exit 0 in 24 s, the same
+  command exit 0 in 107 s, 45 of 45, `nsqrt` 8.73 s. `build-uchar`: build exit 0 in 27 s, exit 0
+  in 107 s, 45 of 45, `nsqrt` 10.74 s.
+- `build-mingw` (the recipe of SKEPTIC.md step 4): build exit 0 in 39 s, `ctest -L unit`
+  under Wine exit 0 in 145 s, `100% tests passed out of 37`, `nsqrt` 12.29 s; then
+  `wineserver -k` with `WINEPREFIX` the `wineprefix` of `build-mingw`, exit 0.
+- Traces, `DN3D_GAMEFILES` and `DN3D_KEEP_TRACES` set, by this command:
+  `ctest --test-dir build -L "retail|replay|own|unit|selfframes|exeframe" -j8 --no-tests=error`
+  On `87708ea` exit 0 in 178 s, `100% tests passed out of 194`, 129 trace files; on the spike
+  (`8883bc3`, see below) exit 0 in 192 s, `100% tests passed out of 195`, 129 trace files,
+  `nsqrt` 10.46 s. `diff -r` of the two
+  directories: exit 0, no line.
+- On the spike against `87708ea`: `baseline.py --check 87708ea` exit 0,
+  `baseline: not worse than 87708ea`; `style.py --check 87708ea` exit 0; `layers.py`
+  `layers: no finding in 119 files`; `licences.py` `licences: no finding in 464 files`;
+  `converge.py --check` `converge.py: the counts of tools/check/converge.json hold`;
+  `tools/trace/status.py --check` and `tools/frame/status.py --check` exit 0;
+  `tools/backlog/check.py` `12 milestones, 195 issues, 0 errors`.
+- `git diff --stat 87708ea`: `CMakeLists.txt` 9 lines added, `tests/unit/test_nsqrt.c` 183.
+- Coverage on `87708ea`, exit 0 in 275 s, by `python3 -B tools/check/covered.py --reached`
+  with the arguments `"Engine/src/engine.c:283=if (param & 0xff000000)"` and
+  `Engine/src/engine.c:3382`:
+  `Engine/src/engine.c:283: 9665954`, `Engine/src/engine.c:3382: 528384`.
+
+**Measured by the coordinator**, 2026-12-28, `LC_ALL=C`, `nice -n 19`, `DN3D_GAMEFILES` unset, two
+drafting agents and an oracle run on the machine, on a trial (`378d5d7`: `390b0c2` with the change,
+never pushed):
+
+- The change made by a script from the bullets of "The change", each bullet a line:
+  `tests/unit/test_nsqrt.c` and `CMakeLists.txt` are those of the spike `ad78098` byte for byte
+  (`cmp`). The test has 183 lines, none over 100 columns, no tab.
+- The acceptance command on the files of `390b0c2`, a `build` directory already made: exit 8 in 1 s,
+  `No tests were found!!!`, `Errors while running CTest`. On the trial with no `build` directory:
+  exit 0 in 34 s, `100% tests passed out of 1`; again: exit 0 in 8 s.
+- The sixteen breaks of "Tested by the acceptance command", each alone on the trial and undone with
+  `git checkout`: for each row the exit status and the line of the table (the three that pass pass,
+  the one of `-Werror` exits 2), in 1 to 14 s; then the command on the clean tree: exit 0.
+- `ctest --test-dir build -L unit --no-tests=error`: exit 0 in 114 s, `100% tests passed out of 45`,
+  `nsqrt` 12.13 s.
+- On the trial: `python3 -B tools/check/style.py --check 390b0c2` exit 0; `licences.py`:
+  `licences: no finding in 466 files`; `layers.py`: `layers: no finding in 119 files`;
+  `converge.py --check`: the counts hold; `tools/backlog/check.py`:
+  `12 milestones, 200 issues, 0 errors` (the 464 files and 195 issues of the drafting agent are
+  counts of `87708ea`). After the runs the tree was clean and the `TMPDIR` empty.
+- Read in the sources: `RECON: ENGINE.C:151-154`, `417-437`, `439-456`, `458-473`, `476-491`,
+  `4638-4645`, `4652-4692` and `3109`; `DOBUILD.BAT:39-40` and `54-55`, `BLDHLPR.BAT:7`,
+  `MAKEFILE:14`; `KEN: ENGINE.C:337-351` and `353-368` (the draft had 367). They say what this text
+  says of them.
+- Read in the EXEs with `dis(addr, n)` of `tools/tracespike/ledis.py`: EXE 1.5 0x6b433 is
+  `push ebx`, `push ecx`, the twelve instructions from 0x6b435 to 0x6b462 with the displacements
+  0x1c6964, 0x1c8964 and 0x1d57e4, `pop ecx`, `pop ebx`, `ret`. EXE 1.3D 0x611b3 is the routine of
+  `RECON: ENGINE.C:439-456` and 0x5be38 that of 418-437, both over a table at 0x192b00.
+- Read in the tree on `390b0c2`: `E/engine.c:81`, `277-293`, `3370-3386`, `3395`, `4509-4512` and
+  the fifteen other lines that call `nsqrtasm`; `E/engine.h:31` and `95`, `E/build.h:317`,
+  `E/display.h:45-46` and `79`, `E/filesystem.c:705`; `E/fixedPoint_math.h:26-50` and `57-80`.
+- Not run by the coordinator: the drafting agent's models outside the test (`msqrtasm` from 2^31 up,
+  `klabs`, `ksgn`, `sgn`, `getclipmask`, the 1.3D routines), the counts of `covered.py --reached`,
+  the kept traces and their `diff -r`, `build-clang`, `build-uchar`, `build-mingw`, `baseline.py`,
+  the search of the sixteen places in each EXE, and the rows of "Not here" but those named under
+  "Decided by the coordinator".
+
+**Tested by the acceptance command.** The drafting agent made each break alone on the spike, ran the
+acceptance command with `build` already made, and undid it; the controls ran before the first and
+after the last. Seconds are those of the whole command, the build included. The coordinator made the
+sixteen again on its trial: the same exit status and the same line for each.
+
+| Break | Exit | Seconds | The line the command prints |
+|---|---|---|---|
+| none (control before) | 0 | 11 | `100% tests passed out of 1` |
+| test: `ebx = ebx >> 13;` for `>> 12` | 8 | 3 | `test_nsqrt.c:114: assertion failed: eax < SQRTABLE_WORDS` |
+| test: `ebx * 2u + 8190u` for `+ 8192u` | 8 | 4 | `test_nsqrt.c:114: assertion failed: eax < SQRTABLE_WORDS` |
+| test: first `shr eax, cl` by 2 less | 8 | 4 | `test_nsqrt: first difference at 0x00000001: the pragma 0, ksqrt 1` |
+| test: `mov cl, ch` from `ecx >> 9` | 8 | 4 | `test_nsqrt: first difference at 0x00000000: the pragma 22, ksqrt 0` |
+| test: `sqrtable` read at `(eax ^ 1u) * 2u` | 8 | 3 | `test_nsqrt: first difference at 0x00000000: the pragma 1, ksqrt 0` |
+| test: last `shr eax, cl` by 1 more | 8 | 4 | `test_nsqrt: first difference at 0x00000001: the pragma 0, ksqrt 1` |
+| test: `msqrtasm` compares unsigned, `if (ecx >= eax) {` | 0 | 13 | `100% tests passed out of 1` (the fill gives no input of 2^31 and up) |
+| test: `sbb` carry dropped, `- (carry & 0u)` | 8 | 4 | `test_nsqrt: first difference at 0x105c0000: the pragma 16571, ksqrt 16570` |
+| test: `sbb` carry dropped, `eax = eax + 1u;` | 2 | 3 | `error: variable 'carry' set but not used [-Werror=unused-but-set-variable=]` |
+| test: fill `((11 - k) << 8)` | 8 | 3 | `test_nsqrt: first difference at 0x00000001: the pragma 0, ksqrt 1` |
+| test: loop to `INPUTS - 1u` | 8 | 12 | `test_nsqrt: the loop checked other than 2^32 inputs` |
+| tree: `if (param & 0xff800000)` (283) | 0 | 12 | `100% tests passed out of 1` (see below) |
+| tree: `shlookup_a[(param>>24)+4095]` (284) | 8 | 3 | `test_nsqrt: first difference at 0x01000000: the pragma 4096, ksqrt 0` |
+| tree: `((cx&0x0700)>>8)` (290) | 8 | 3 | `test_nsqrt: first difference at 0x00000000: the pragma 0, ksqrt 181` |
+| tree: `(param&0)` for `(param&0xffff0000)` (289) | 0 | 11 | `100% tests passed out of 1` (the high half is 0 for every input) |
+| tree: fill to `i<4095` (3376) | 8 | 3 | `test_nsqrt: first difference at 0x00000fff: the pragma 63, ksqrt 0` |
+| none (control after) | 0 | 12 | `100% tests passed out of 1` |
+
+The three breaks that pass change no result: with `0xff800000` the inputs 2^23 to 2^24-1 read
+`shlookup[4096]`, which the fill writes as for i = 0 and which gives the same root there; the
+other two are stated in the table. The assertion at line 114 is printed with the path of the
+file before it.
+
+**Not tested by it**:
+
+- The test's models against the EXE: they are written from the `RECON:` lines; the EXE was read
+  at one place of each version ("What the original does", step 4) and no emulator ran them.
+- 1.3D: the test holds the 1.5 text, which the 1.4 EXE has and the 1.3D EXE does not.
+- `msqrtasm` for inputs the fill does not give: the break `if (ecx >= eax) {` passes (see the
+  table). Its difference for inputs of 2^31 and over is in "Not here".
+- The comments of the test: read in the diff.
+
+**Not here** (each a stub of the drafting agent; its evidence in the stub):
+
+| Function | Source | Tree | Under `domovethings` | Verdict |
+|---|---|---|---|---|
+| `nsqrtasm` | `RECON: ENGINE.C:459-473` | `E/engine.c:277-293` | 8 lines, 8045052 | same over 2^32 (this issue) |
+| `msqrtasm` | `RECON: ENGINE.C:476-491` | `E/fixedPoint_math.h:26-50` | no; start-up fill, 528384 | same on the 4096 fill inputs; differs from 2^31 up, no caller gives one |
+| `ksqrt` | `RECON: ENGINE.C:4638-4644` | `E/engine.c:4509-4512` | `processinput`, 264209 | same (returns `nsqrtasm`) |
+| `krecipasm` | `RECON: ENGINE.C:494-509` | `E/engine.c:295-300` | no (drawing), 29965492 | not simulation; FPU rounding not decided |
+| `getclipmask` | `RECON: ENGINE.C:526-539` | `E/engine.c:304-308` | no, 0 | same on 2401 sign sets; not simulation |
+| `scale` | `RECON: PRAGMAS.H:1847-1852` | `E/fixedPoint_math.h:61-64` | 25 lines, 14585646 | same where the quotient fits; EXE faults where not (stub) |
+| `mulscale`, `mulscale1` to `mulscale32` | `RECON: PRAGMAS.H:1853-2050` | `E/fixedPoint_math.h:65-68, 117` | 5 of them, 25 lines; e.g. `mulscale16` 9240960 | same (read) |
+| `dmulscale`, `dmulscale1` to `dmulscale32` | `RECON: PRAGMAS.H:2051-2446` | `E/fixedPoint_math.h:69-72, 123` | 5 of them; e.g. `dmulscale14` 42983988 | same (read) |
+| `tmulscale1` to `tmulscale32` | `RECON: PRAGMAS.H:2447-2926` | `E/fixedPoint_math.h:73-76, 129` | 0 | same (read) |
+| `divscale1` to `divscale32` | `RECON: PRAGMAS.H:2946-3206` | `E/fixedPoint_math.h:77-80, 134-138` | 5 of them; e.g. `divscale24` 2392175 | same where the quotient fits; EXE faults where not (stub) |
+| `klabs`, `ksgn` | `RECON: PRAGMAS.H:3515, 3522` | `E/fixedPoint_math.h:140-152` | 71 and 10 lines | same over 2^32 |
+| `sgn` | `RECON: DUKE3D.H:116-121` | `E/fixedPoint_math.h:147` | 15 lines, 368245 | same over 2^32 |
+| `clearbuf`, `clearbufbyte` | `RECON: PRAGMAS.H:3256, 3261` | `E/fixedPoint_math.c:11, 17` | loading only | same for every call made (value 0 or 0x01010101) |
+| `copybufbyte` | `RECON: PRAGMAS.H:3296` | `E/fixedPoint_math.c:35` | `G/game.c:9541`, 406971 | same for that call (no overlap) |
+| `copybuf`, `copybufreverse`, `qinterpolatedown16`, `qinterpolatedown16short`, `swap*`, `sqr`, `mul3`, `mul5`, `mul9`, `setgotpic` | `RECON: PRAGMAS.H` and `ENGINE.C:512` | `E/fixedPoint_math.*`, `E/tiles.c:98` | no | drawing or 0 executions; not listed further |
+
+The square roots of 1.3D (the routines before 19960427, which the 1.3D EXE holds) are a paragraph of
+M8-06, "Known since M3-46 was drafted": a 1.3D branch comes after `E/engine.c` has converged. The
+quotients that do not fit (`scale` and `divscale` against `idiv`) are M3-52, a decision of the
+owner: the EXE stops there. The rows "same" need no issue; the rows that are not simulation stay
+with M5-23 and the drawing issues.
+
+**Decided by the coordinator**; the owner may overturn each in a line:
+
+- Kind `non-simulation`, not the `fix` of the stub: no input differs, so no line of the simulation
+  changes and the change is the test (AGENTS.md section 5: traces unchanged, a test of its own).
+- The test runs each of the 2^32 inputs, 8 to 12 s in a build directory. A set of inputs (31744, one
+  for each pair of `shlookup` word and `sqrtable` index) would hold only while the tree's C keeps
+  the form of the pragma.
+- The test links `Engine`, `plat` and `plat_sdl` without the game and defines the six names the
+  engine takes from it, each stopping the test if called. Not taken: linking `Game` (two `main`), a
+  header for `initksqrt`, a `static` made visible, an `#include` of `E/engine.c` in the test.
+- `initksqrt` is declared in the test: no header declares it and this issue adds none.
+- The test compares results, not tables: the tables are `static`, and every entry the pragma reads
+  is read by some input.
+- The names of the test (`tables`, `word_at`, `put_word`, `pragma_msqrtasm`, `pragma_nsqrtasm`,
+  `fill_tables`, `not_called`, `pragma_tables`, `checked`, `want`, `got`, and the test `nsqrt`) are
+  the drafting agent's, kept.
+- Four assertions in ten functions, under the average of AGENTS.md section 9: the six stand-ins stop
+  the test when called and the sweep compares every result. None is added for the count.
+- The other pragmas get no test here. A row "same (read)" is a reading: `shrd` gives bits N to N+31
+  of the 64-bit product or sum (`RECON: PRAGMAS.H:1853-1857`, `1859-1863` and `2051-2061`, read by
+  the coordinator), which is what `E/fixedPoint_math.h:57-76` gives by the shift of an `int64_t`
+  cast to `int`; the sum wraps under `-fwrapv` (AGENTS.md section 6). The rows "same over 2^32" are
+  the drafting agent's models, which this change does not commit.
+- The square roots of 1.3D are no issue of their own: M8-06 has them, where the 1.3D branches are
+  written. `Depends: M3-20` is kept; M3-20 is merged.
+
+Started on the `master` that first holds this paragraph, 2026-12-28; its files outside `docs/` and
+`tools/check/` are those of `87708ea`.
 
 ## M3-47 Group files of E/filesystem.c as CACHE1D.C has them
 
@@ -13317,3 +13765,43 @@ lie off its list: `klseek` 6 (only `loadtile`, `E/tiles.c:157`, calls it), `dfre
 has no caller in `Engine/src` and `Game/src` (the coordinator, `grep` on `87708ea`).
 
 Missing: whether `E/cache.c` becomes a row of its own; who owns `TCkopen4load` and the CRC.
+
+## M3-52 The quotients that do not fit: scale and divscale against idiv
+
+- Kind: fix
+- Depends: M3-46
+- Traces: unchanged: no corpus call has a quotient outside 32 bits, or the EXE would have stopped
+- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
+- Runs on: any
+
+Not brought to standard. Known, by the drafting agent of M3-46 on `87708ea`, by reading; the
+coordinator read the lines of `scale`, `divscale`, `divscale1` and `divscale32` and those of the
+tree:
+
+- `scale` is `imul edx` then `idiv ecx` (`RECON: PRAGMAS.H:1847-1851`); `divscale1` to `divscale32`
+  build `edx:eax` as the dividend shifted left by N and end in `idiv ebx`
+  (`RECON: PRAGMAS.H:2955-3206`, read by the drafting agent for N 1, 2, 3, 31 and 32 and in their
+  pattern for the others). The text is the `#else` (1831) of `#if (LIBVER_BUILDREV < 19960531L)`
+  (8), that of the 1.5 build. The game's `build/refs/recon/PRAGMAS.H` has the same 34 pragmas
+  (`scale`, `divscale`, `divscale1` to `divscale32`) line for line (the coordinator, by a script).
+- The tree: `E/fixedPoint_math.h:61-64` (`scale`: the 64-bit product divided as `int64_t`, then cast
+  to `int`) and `77-80` (`divscale`: `((int64_t)i1<<i3)/i2` cast to `int32_t`); the `divscaleN` of
+  134-138 call it with N.
+- Where the quotient fits 32 bits both give the same value (both truncate toward 0). Where it does
+  not, `idiv` raises a divide error in the EXE and the tree keeps the low 32 bits. The smallest by
+  magnitude: `scale(65536, 32768, 1)`, a quotient of 2^31: the EXE faults, the tree gives
+  -2147483648. A divisor of 0 faults in the EXE; in the tree it is what C17 6.5.5 leaves undefined
+  (the `idiv` of x86-64 traps; no other host tried). `(int64_t)i1<<i3` of a negative `i1` is what
+  C17 6.5.7 leaves undefined; GCC and Clang shift it as the processor does (not proven here).
+- In the plays of `covered.py --reached` on `87708ea`, by a call graph by name over the simulation
+  units: 25 executed lines call `scale` (14585646 executions of the lines), and `divscale15`, `16`,
+  `20`, `24` and `30` run under `domovethings` (`hitscan`, `rintersect`, `clipmove`, `cansee`,
+  `lintersect`, `pushmove`).
+
+Missing: the owner's decision. Where the EXE stops on a divide error, does the port stop there too,
+with a message of its own, or keep the value the tree returns today (AGENTS.md section 4, priority
+4)? Then: what the EXE prints and how it leaves (no emulator ran it); a demo that reaches such a
+call, if one can; the variable `divscale` of `RECON: PRAGMAS.H:2946-2953` (`neg cl` then
+`sar edx, cl`: a shift of 0 or 32 gives another dividend), which `E/engine.c:4934` and `5088` call
+for `globalyscale` (drawing; the coordinator, by `git grep`) beside the `divscaleN`: not read
+further.
