@@ -7,6 +7,7 @@
 /* FCS: However did that work: This is far from perfect but you have my eternal respect !!! */
 
 #include "platform.h"
+#include "plat_types.h"
 #include "build.h"
 #include "draw.h"
 
@@ -50,38 +51,133 @@ void sethlinesizes(int32_t i1, int32_t _bits, uint8_t * textureAddress)
 
 
 
-//FCS:   Draw ceiling/floors
-//Draw a line from destination in the framebuffer to framebuffer-numPixels
-void hlineasm4(int32_t numPixels, int32_t shade, uint32_t i4, uint32_t i5, uint8_t *dest){
+// hlineasm4 of A.ASM (RECON: A_MASM/A.ASM:140-367, the branch LIBVER_BUILDREV GE 19960319;
+// EXE 1.5 0xb5720, and the same instructions in 1.4 at 0xb45b0 and in 1.3D at 0xa9070).
+// A span of up to 8 pixels is exact. A longer one is exact until its address is 3 modulo
+// 4 (0 to 3 pixels); from there x keeps its integer bits in the low byte of y, so y and
+// its step lose their low 8 bits and every borrow out of that byte takes 256 from y.
 
-    int32_t shifter = ((256-machxbits_al) & 0x1f);
-    uint32_t source;
-    
-    uint8_t * texture = textureSetup;
-    uint8_t bits = bitsSetup;
-    
-    shade = shade & 0xffffff00;
-    numPixels++;
-    
-	if (!RENDER_DRAW_CEILING_AND_FLOOR)
-		return;
+// The frame buffer's address in the 1.5 EXE at 320x200 (docs/evidence/README.md, 1c,
+// cause 2). A tile drawn to through setviewtotile starts at a multiple of 16 (RECON:
+// CACHE1D.C:98, ENGINE.C:4235): its low two bits, all hlineasm4 reads, are these too.
+#define DOS_FRAMEPLACE 0x18c8038u
 
-    while (numPixels) {
+// The longest span that is exact throughout: cmp ebp, 8 (EXE 1.5 0xb5724).
+#define HLINE_EXACT_MAX 8
 
-	    source = i5 >> shifter;
-	    source = shld(source,i4,bits);
-	    source = texture[source];
-        
-		*dest = globalpalwritten[shade|source];
-        
-	    dest--;
-        
-	    i5 -= asm1;
-	    i4 -= asm2;
-        
-	    numPixels--;
-		
+// The low byte of a register.
+#define LOW_BYTE 0xffu
+
+extern u8 *frameplace;
+
+// The registers esi (x) and edx (y) of hlineasm4.
+typedef struct {
+    u32 x;
+    u32 y;
+} hline_pos;
+
+// rol of the EXE: the count is taken modulo 32, and 0 leaves the value.
+static u32 rol32(u32 value, u32 count)
+{
+    u32 n = count & 31u;
+
+    if (n == 0) {
+        return value;
     }
+    return (value << n) | (value >> (32u - n));
+}
+
+// The DOS address of a pixel: the EXE's frame buffer plus the pixel's offset in this one.
+static u32 hline_dos_address(const u8 *pixel)
+{
+    i64 offset = pixel - frameplace;
+
+    assert(offset >= 0);
+    assert(offset <= UINT32_MAX);
+    return DOS_FRAMEPLACE + (u32)offset;
+}
+
+// One pixel with exact coordinates: shr eax, 32-xbits then shld eax, edx, ybits
+// (EXE 1.5 0xb5735). x and y then step by asm1 and asm2.
+static void hline_exact(hline_pos *pos, u8 *pixel, u32 palette_row)
+{
+    u32 xbits = machxbits_al & 31u;
+    u32 ybits = bitsSetup & 31u;
+    u32 index = pos->x >> ((32u - xbits) & 31u);
+
+    // shld by 0 leaves eax as it is; a shift by 32 is not defined here.
+    if (ybits != 0) {
+        index = (index << ybits) | (pos->y >> (32u - ybits));
+    }
+    *pixel = globalpalwritten[palette_row | textureSetup[index]];
+
+    pos->x -= (u32)asm1;
+    pos->y -= (u32)asm2;
+}
+
+// The pixels from an address that is 3 modulo 4 leftwards (EXE 1.5 0xb57ae-0xb58d2).
+// x keeps its fraction shifted up by xbits; its integer bits replace the low byte of y.
+// The steps are built the same way, and y takes the borrow of x. The EXE writes four
+// pixels at a time; the order of the writes changes no pixel, so they go one by one.
+static void hline_packed(hline_pos pos, u8 *pixel, i32 count, u32 palette_row)
+{
+    u32 xbits = machxbits_al & 31u;
+    u32 ybits = bitsSetup & 31u;
+    u32 x = pos.x << xbits;
+    u32 y = (pos.y & ~LOW_BYTE) | ((pos.x >> ((32u - xbits) & 31u)) & LOW_BYTE);
+    u32 step_x = rol32((u32)asm1, xbits);
+    u32 step_y = ((u32)asm2 & ~LOW_BYTE) | (step_x & LOW_BYTE);
+    u32 mask = UINT32_MAX >> ((0u - xbits - ybits) & 31u);
+
+    for (i32 i = 0; i < count; i++) {
+        u32 borrow = x < step_x;
+        u32 index = rol32(y, ybits) & mask;
+
+        *(pixel - i) = globalpalwritten[palette_row | textureSetup[index]];
+        x -= step_x;
+        y = y - step_y - borrow;
+    }
+}
+
+// Draws count_less_1+1 pixels of a floor or ceiling row from dest leftwards. The EXE's
+// second argument (ebx) is not taken: 0 from hline, -1 from fillpolygon, it only chooses
+// whether the steps come from asm1 and asm2 now or from setuphlineasm4, which fillpolygon
+// calls with the same asm1 and asm2 (RECON: ENGINE.C:3499, 10316, 10389).
+void hlineasm4(i32 count_less_1, i32 shade, u32 y, u32 x, u8 *dest)
+{
+    hline_pos pos = {0};
+    i32 count = count_less_1 + 1;
+    u32 palette_row = (u32)shade & ~LOW_BYTE;
+
+    pos.x = x;
+    pos.y = y;
+    if (!RENDER_DRAW_CEILING_AND_FLOOR) {
+        return;
+    }
+
+    // A short span is exact throughout (EXE 1.5 0xb5724, 0xb58d4).
+    if (count <= HLINE_EXACT_MAX) {
+        for (i32 i = 0; i < count; i++) {
+            hline_exact(&pos, dest - i, palette_row);
+        }
+        return;
+    }
+
+    // One exact pixel when the DOS address is even, then two when it is 1 modulo 4
+    // (EXE 1.5 0xb572d, 0xb575a): the next pixel is then 3 modulo 4.
+    if ((hline_dos_address(dest) & 1u) == 0) {
+        hline_exact(&pos, dest, palette_row);
+        dest -= 1;
+        count -= 1;
+    }
+    if ((hline_dos_address(dest) & 2u) == 0) {
+        hline_exact(&pos, dest, palette_row);
+        hline_exact(&pos, dest - 1, palette_row);
+        dest -= 2;
+        count -= 2;
+    }
+
+    hline_packed(pos, dest, count, palette_row);
 }
 
 static int32_t rmach_eax;
