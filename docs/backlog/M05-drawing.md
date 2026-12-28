@@ -2391,7 +2391,7 @@ of `tests/frame-status.txt` changes. The pull request shows, with output and exi
 acceptance command on its base (it fails at its `test`) and on its head;
 `python3 -B tools/frame/status.py --improved BASE`;
 `python3 -B tools/check/baseline.py --check BASE` and
-`python3 -B tools/check/style.py --check BASE`, and the three lines of
+`python3 -B tools/check/style.py --check BASE`, and the four lines of
 `python3 -B tools/check/style.py --print` that name `Engine/src/engine.c`;
 `python3 -B tools/check/covered.py BASE HEAD`
 (`E/engine.c` and `E/fixedPoint_math.h` are files of `tools/check/simfiles.txt`);
@@ -2597,6 +2597,15 @@ again, on its trial:
 
 Started on the `master` that first holds this paragraph, 2026-12-28; its files outside `docs/` are
 those of `164dac8`.
+
+Settled from what its author raised (pull request 301), before its review:
+`python3 -B tools/check/style.py --print` has four lines that name `Engine/src/engine.c` (`column`,
+`brace`, `goto` and `type`), where "The proof" said three; it says four now, and the pull request
+gives the four. The command names the four frames; that no other line of `tests/frame-status.txt`
+changes is what `git diff --stat BASE -- tests` and `tools/frame/status.py --improved BASE` show, as
+"The proof" asks. The author's first run of the tests of `build-uchar` failed the test `start` while
+a break stood in its worktree (the build holds what `git describe --dirty` prints); the test alone
+and the run again on the clean tree passed. Nothing else was raised.
 
 ## M5-07 Reads past a tile or table
 
