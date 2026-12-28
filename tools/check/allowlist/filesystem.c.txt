@@ -1,0 +1,6 @@
+302b7b0c412f226b type build/refs/recon-build/CACHE1D.C:808: the return type the source leaves to implicit int
+a16678de84a604c5 type build/refs/recon-build/CACHE1D.C:914: the return type the source leaves to implicit int
+65cf3e299439c175 pointer build/refs/recon-build/CACHE1D.C:825-826: clearbuf takes lzwbuf2 and lzwoutbuf as pointers where the source passes FP_OFF of each, a 32-bit address
+fc0ce54c133e51d0 pointer build/refs/recon-build/CACHE1D.C:930: copybuf takes lzwinbuf+4 and lzwoutbuf as pointers where the source passes FP_OFF of each, a 32-bit address
+95bdae70f5df2b4c pointer build/refs/recon-build/CACHE1D.C:699-703: the source passes (long *)&lzwbuf1 to (long *)&lzwbuf5, 32-bit pointers of the EXE; the tree keeps 64-bit pointers in lzwbuf1 to lzwbuf5 and allocache takes their address
+a5db3ba701aaf0cc platform build/refs/recon-build/CACHE1D.C:786, 796, 803: fwrite of dfwrite through plat_fwrite
