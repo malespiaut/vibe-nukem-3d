@@ -4530,12 +4530,12 @@ int inside(int32_t x, int32_t y, short sectnum)
 {
     walltype *wal;
     int32_t i, x1, y1, x2, y2;
-    uint32_t  wallCrossed;
+    uint32_t  cnt;
 
     //Quick check if the sector ID is valid.
     if ((sectnum < 0) || (sectnum >= numsectors)) return(-1);
 
-    wallCrossed = 0;
+    cnt = 0;
     wal = &wall[sector[sectnum].wallptr];
     i = sector[sectnum].wallnum;
     do
@@ -4553,19 +4553,15 @@ int inside(int32_t x, int32_t y, short sectnum)
 
             //If (x1^x2) >= 0 x1 and x2 have identic sign bit: x is on the left or the right of both wal->x and wall[wal->point2].x.
             if ((x1^x2) >= 0)
-            {
                 // If (x,y) is totally on the left or on the right, just count x1 (which indicate if we are on
                 // on the left or on the right.
-                wallCrossed ^= x1;
-            }
+                cnt ^= x1;
             else
-            {
                 // This is the most complicated case: X is between x1 and x2, we need a fine grained test.
                 // We need to know exactly if it is on the left or on the right in order to know if the ray
                 // is crossing the wall or not,
                 // The sign of the Cross-Product can answer this case :) !
-                wallCrossed ^= (x1*y2-x2*y1)^y2;
-            }
+                cnt ^= (x1*y2-x2*y1)^y2;
         }
 
         wal++;
@@ -4575,7 +4571,7 @@ int inside(int32_t x, int32_t y, short sectnum)
 
     //Just return the sign. If the position vector cut the sector walls an odd number of time
     //it is inside. Otherwise (even) it is outside.
-    return(wallCrossed>>31);
+    return(cnt>>31);
 }
 
 
@@ -6101,10 +6097,10 @@ int cansee(int32_t x1, int32_t y1, int32_t z1, short sect1,
                 continue;
             
             t = y21*x31-x21*y31;
-            if ((uint32_t)t >= (uint32_t)bot)
+            if ((t < 0) || (t >= bot))
                 continue;
             t = y31*x34-x31*y34;
-            if ((uint32_t)t >= (uint32_t)bot)
+            if ((t < 0) || (t >= bot))
                 continue;
 
             nexts = wal->nextsector;
@@ -7321,7 +7317,7 @@ int pushmove(int32_t *x, int32_t *y, int32_t *z, short *sectnum,
 
 /*
  FCS:  x and y are the new position of the entity that has just moved:
- lastKnownSector is an hint (the last known sectorID of the entity).
+ sectnum is an hint (the last known sectorID of the entity).
 
  Thanks to the "hint", the algorithm check:
  1. Is (x,y) inside sectors[sectnum].
@@ -7331,30 +7327,28 @@ int pushmove(int32_t *x, int32_t *y, int32_t *z, short *sectnum,
  Note: Inside uses cross_product and return as soon as the point switch
  from one side to the other.
  */
-void updatesector(int32_t x, int32_t y, short *lastKnownSector)
+void updatesector(int32_t x, int32_t y, short *sectnum)
 {
     walltype *wal;
     int32_t i, j;
 
     //First check the last sector where (old_x,old_y) was before being updated to (x,y)
-    if (inside(x,y,*lastKnownSector) == 1)
-    {
+    if (inside(x,y,*sectnum) == 1)
         //We found it and (x,y) is still in the same sector: nothing to update !
         return;
-    }
 
     // Seems (x,y) moved into an other sector....hopefully one connected via a portal. Let's flood in each portal.
-    if ((*lastKnownSector >= 0) && (*lastKnownSector < numsectors))
+    if ((*sectnum >= 0) && (*sectnum < numsectors))
     {
-        wal = &wall[sector[*lastKnownSector].wallptr];
-        j = sector[*lastKnownSector].wallnum;
+        wal = &wall[sector[*sectnum].wallptr];
+        j = sector[*sectnum].wallnum;
         do
         {
             i = wal->nextsector;
             if (i >= 0)
                 if (inside(x,y,(short)i) == 1)
                 {
-                    *lastKnownSector = i;
+                    *sectnum = i;
                     return;
                 }
             wal++;
@@ -7364,15 +7358,13 @@ void updatesector(int32_t x, int32_t y, short *lastKnownSector)
 
     //Damn that is a BIG move, still cannot find which sector (x,y) belongs to. Let's search via linear search.
     for(i=numsectors-1; i>=0; i--)
-    {
         if (inside(x,y,(short)i) == 1)
         {
-            *lastKnownSector = i;
+            *sectnum = i;
             return;
         }
-    }
     // (x,y) is contained in NO sector. (x,y) is likely out of the map.
-    *lastKnownSector = -1;
+    *sectnum = -1;
 }
 
 
