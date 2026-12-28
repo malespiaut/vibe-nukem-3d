@@ -1553,8 +1553,10 @@ holds the change as "The change" gives it.
   `status.py: no line better than in ff3ce28`, as for every change that leaves the traces.
 - GCC and Clang with `-std=c17 -Wall -Wextra -Wpedantic -Wconversion -fsyntax-only` on the trial's
   `E/draw.c`: no warning on its lines 54 to 181, the new ones.
+- `covered.py ff3ce28 HEAD` on the trial: exit 0 in 294 s, 129 plays `identical`, no changed line
+  named: `E/draw.c` is no file of `tools/check/simfiles.txt`, so the tool counts none of its lines.
 - Not run by the coordinator: `build-clang`, `build-uchar`, `build-mingw`, the kept traces,
-  `converge.py --check`, `covered.py`.
+  `converge.py --check`.
 
 **Tested by the acceptance command**, each break alone on the coordinator's trial, judged by the
 seven frame tests of the command (`cmake --build build -j8`, then
@@ -1565,7 +1567,7 @@ undone. The seven are `exeframe_1.5/demo1`, `demo2` and `demo3`, `exeframe_own/s
 
 | Break | Tests that fail, of 7 | Lines it prints |
 |---|---|---|
-| `HLINE_EXACT_MAX` 0 for 8 | 6: all but `exeframe_own/scuba` | the port stops early: `equal for 126 tics, then lengths differ: 2706 vs 126` and three like it; `status.py: tests/frame-status.txt has equal for 1.5/demo2 200, the port gives indexes` |
+| `HLINE_EXACT_MAX` 0 for 8 | 6: all but `exeframe_own/scuba` | the port stops early: `equal for 126 tics, then lengths differ: 2706 vs 126` and three like it; `status.py: tests/frame-status.txt has equal for 1.5/demo2 200, the port gives indexes`; `1.5/demo2: first difference at frame 1, tic 6: indexes` |
 | `y = y - step_y;` for `y = y - step_y - borrow;` | 7 | `status.py: tests/frame-status.txt has equal for own/scuba 220, the port gives indexes`, the like for `1.5/demo1 180`, `1.5/demo3 1800` and `1.5/demo2 200`; `1.5/demo1: first difference at frame 7, tic 24: indexes`, `1.5/demo3` frame 0, tic 3, `1.5/demo2` frame 1, tic 6 |
 | `i < (count & ~3)` for `i < count` in `hline_packed` | 7 | the same lines |
 | `0u` for `(step_x & LOW_BYTE)` in `step_y` | 7 | the same, but `1.5/demo2` frame 2, tic 9 |
@@ -1627,6 +1629,10 @@ undone. The seven are `exeframe_1.5/demo1`, `demo2` and `demo3`, `exeframe_own/s
 
 Started on the `master` that first holds this paragraph, 2026-12-28; its files outside `docs/` are
 those of `36d1981`.
+
+Settled from what its author raised (pull request 294), before its review: the first row of the
+table of breaks lacked one line the break prints,
+`1.5/demo2: first difference at frame 1, tic 6: indexes`; the row has it now.
 
 ## M5-05 Wall columns four at a time
 
