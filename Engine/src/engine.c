@@ -273,8 +273,6 @@ static int32_t mirrorsx1, mirrorsy1, mirrorsx2, mirrorsy2;
 
 int32_t totalclocklock;
 
-uint16_t mapCRC;
-
 #include "draw.h"
 
 static __inline int32_t nsqrtasm(uint32_t  param)
@@ -3175,21 +3173,17 @@ static void transmaskwallscan(int32_t x1, int32_t x2)
 int loadboard(char  *filename, int32_t *daposx, int32_t *daposy,
               int32_t *daposz, short *daang, short *dacursectnum)
 {
-    int x;
     short fil, i, numsprites;
-    sectortype *sect;
-    spritetype *s;
-    walltype *w;
 
-    x = 0;
-
-    if ((fil = kopen4load(filename, 0)) == -1)
+    i = strlen(filename)-1;
+    if ((uint8_t)filename[i] == 255) { filename[i] = 0; i = 1; } else i = 0;
+    if ((fil = kopen4load(filename,i)) == -1)
     {
         mapversion = 7L;
         return(-1);
     }
 
-    kread32(fil,&mapversion);
+    kread(fil,&mapversion,4);
     if (mapversion != 7L) return(-1);
 
     initspritelists();
@@ -3198,90 +3192,20 @@ int loadboard(char  *filename, int32_t *daposx, int32_t *daposy,
     clearbuf(&show2dsprite[0],(int32_t)((MAXSPRITES+3)>>5),0L);
     clearbuf(&show2dwall[0],(int32_t)((MAXWALLS+3)>>5),0L);
 
-    kread32(fil,daposx);
-    kread32(fil,daposy);
-    kread32(fil,daposz);
-    kread16(fil,daang);
-    kread16(fil,dacursectnum);
-    kread16(fil,&numsectors);
+    kread(fil,daposx,4);
+    kread(fil,daposy,4);
+    kread(fil,daposz,4);
+    kread(fil,daang,2);
+    kread(fil,dacursectnum,2);
 
-    for (x = 0, sect = &sector[0]; x < numsectors; x++, sect++)
-    {
-        kread16(fil,&sect->wallptr);
-        kread16(fil,&sect->wallnum);
-        kread32(fil,&sect->ceilingz);
-        kread32(fil,&sect->floorz);
-        kread16(fil,&sect->ceilingstat);
-        kread16(fil,&sect->floorstat);
-        kread16(fil,&sect->ceilingpicnum);
-        kread16(fil,&sect->ceilingheinum);
-        kread8(fil,(uint8_t *)&sect->ceilingshade);
-        kread8(fil,(uint8_t *)&sect->ceilingpal);
-        kread8(fil,(uint8_t *)&sect->ceilingxpanning);
-        kread8(fil,(uint8_t *)&sect->ceilingypanning);
-        kread16(fil,&sect->floorpicnum);
-        kread16(fil,&sect->floorheinum);
-        kread8(fil,(uint8_t *)&sect->floorshade);
-        kread8(fil,(uint8_t *)&sect->floorpal);
-        kread8(fil,(uint8_t *)&sect->floorxpanning);
-        kread8(fil,(uint8_t *)&sect->floorypanning);
-        kread8(fil,(uint8_t *)&sect->visibility);
-        kread8(fil,(uint8_t *)&sect->filler);
-        kread16(fil,&sect->lotag);
-        kread16(fil,&sect->hitag);
-        kread16(fil,&sect->extra);
-    }
+    kread(fil,&numsectors,2);
+    kread(fil,&sector[0],sizeof(sectortype)*numsectors);
 
-    kread16(fil,&numwalls);
-    for (x = 0, w = &wall[0]; x < numwalls; x++, w++)
-    {
-        kread32(fil,&w->x);
-        kread32(fil,&w->y);
-        kread16(fil,&w->point2);
-        kread16(fil,&w->nextwall);
-        kread16(fil,&w->nextsector);
-        kread16(fil,&w->cstat);
-        kread16(fil,&w->picnum);
-        kread16(fil,&w->overpicnum);
-        kread8(fil,(uint8_t *)&w->shade);
-        kread8(fil,&w->pal);
-        kread8(fil,&w->xrepeat);
-        kread8(fil,&w->yrepeat);
-        kread8(fil,&w->xpanning);
-        kread8(fil,&w->ypanning);
-        kread16(fil,&w->lotag);
-        kread16(fil,&w->hitag);
-        kread16(fil,&w->extra);
-    }
+    kread(fil,&numwalls,2);
+    kread(fil,&wall[0],sizeof(walltype)*numwalls);
 
-    kread16(fil,&numsprites);
-    for (x = 0, s = &sprite[0]; x < numsprites; x++, s++)
-    {
-        kread32(fil,&s->x);
-        kread32(fil,&s->y);
-        kread32(fil,&s->z);
-        kread16(fil,&s->cstat);
-        kread16(fil,&s->picnum);
-        kread8(fil,(uint8_t *)&s->shade);
-        kread8(fil,(uint8_t *)&s->pal);
-        kread8(fil,(uint8_t *)&s->clipdist);
-        kread8(fil,(uint8_t *)&s->filler);
-        kread8(fil,(uint8_t *)&s->xrepeat);
-        kread8(fil,(uint8_t *)&s->yrepeat);
-        kread8(fil,(uint8_t *)&s->xoffset);
-        kread8(fil,(uint8_t *)&s->yoffset);
-        kread16(fil,&s->sectnum);
-        kread16(fil,&s->statnum);
-        kread16(fil,&s->ang);
-        kread16(fil,&s->owner);
-        kread16(fil,&s->xvel);
-        kread16(fil,&s->yvel);
-        kread16(fil,&s->zvel);
-        kread16(fil,&s->lotag);
-        kread16(fil,&s->hitag);
-        kread16(fil,&s->extra);
-    }
-
+    kread(fil,&numsprites,2);
+    kread(fil,&sprite[0],sizeof(spritetype)*numsprites);
 
     for(i=0; i<numsprites; i++)
         insertsprite(sprite[i].sectnum,sprite[i].statnum);
@@ -3290,13 +3214,6 @@ int loadboard(char  *filename, int32_t *daposx, int32_t *daposy,
     updatesector(*daposx,*daposy,dacursectnum);
 
     kclose(fil);
-
-    // FIX_00009: Show map CRC and GRP file version of each player in case of Out Of Synch
-
-    mapCRC = crc16((uint8_t *)sector, numsectors*sizeof(sectortype));
-    mapCRC += crc16((uint8_t *)wall, numwalls*sizeof(walltype));
-    mapCRC += crc16((uint8_t *)sprite, numsprites*sizeof(spritetype));
-
     return(0);
 }
 
@@ -3480,14 +3397,10 @@ int loadtables()
 
         for(i=0; i<2048; i++) reciptable[i] = divscale30(2048L,i+2048);
 
-        if ((fil = TCkopen4load("tables.dat",0)) != -1)
+        if ((fil = kopen4load("tables.dat",0)) != -1)
         {
-            for (i = 0; i < 2048; i++)
-                kread16(fil,&sintable[i]);
-
-            for (i = 0; i < 640; i++)
-                kread16(fil,&radarang[i]);
-
+            kread(fil,sintable,2048*2);
+            kread(fil,radarang,640*2);
             for(i=0; i<640; i++) radarang[1279-i] = -radarang[i];
             kread(fil,textfont,1024);
             kread(fil,smalltextfont,1024);

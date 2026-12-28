@@ -30,3 +30,6 @@ a2df7103f9ef1ad8 type build/refs/recon-build/ENGINE.C:4652: the return type the 
 aa7b55bd27df72d9 type build/refs/recon-build/ENGINE.C:7635: the return type the source leaves to implicit int
 bd81e00ce8abf552 type build/refs/recon-build/ENGINE.C:7836: the return type the source leaves to implicit int
 27960dcd4ce9f6ec type build/refs/recon-build/ENGINE.C:6461: the return type the source leaves to implicit int
+b4c3e6e402f2c014 type build/refs/recon-build/ENGINE.C:3012: the return type the source leaves to implicit int
+dfa7b2d4c15a6cc2 type build/refs/recon-build/ENGINE.C:3018, EXE 1.5 0x68f85: the byte of the name compared as the unsigned char of Watcom, which a cast keeps where plain char is signed (AGENTS.md section 7)
+913d74b7895aba51 pointer build/refs/recon-build/ENGINE.C:3027-3029: clearbuf takes the address of each show2d array as a pointer where the source casts it to a long

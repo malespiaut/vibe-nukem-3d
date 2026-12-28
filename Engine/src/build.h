@@ -132,11 +132,14 @@ typedef struct
 
 #pragma pack()
 
+// loadboard reads a map's records as raw bytes: build/refs/recon-build/ENGINE.C:3038-3044.
+_Static_assert(sizeof(sectortype) == 40, "sectortype: one record of a map is 40 bytes");
+_Static_assert(sizeof(walltype) == 32, "walltype: one record of a map is 32 bytes");
+_Static_assert(sizeof(spritetype) == 44, "spritetype: one record of a map is 44 bytes");
+
 EXTERN sectortype sector[MAXSECTORS];
 EXTERN walltype wall[MAXWALLS];
 EXTERN spritetype sprite[MAXSPRITES];
-
-EXTERN uint16_t mapCRC;
 
 EXTERN int32_t spritesortcnt;
 EXTERN spritetype tsprite[MAXSPRITESONSCREEN];
