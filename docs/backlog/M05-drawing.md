@@ -4515,25 +4515,232 @@ the loop; "a count under 0 as one over 2^31" is 2^31 itself for -2^31; "the last
 count" means the count left when the pairs begin. The issue that next changes that file words them
 exactly.
 
-## M5-24 regen_test's case frames whatever the spelling of TMPDIR
+## M5-24 regen_test holds its paths whatever the spelling of TMPDIR
 
 - Kind: non-simulation
 - Depends: M5-01
-- Traces: unchanged
-- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
+- Traces: unchanged: the change is in `tools/oracle/regen_test.sh`, a test of a tool; no file the port builds or a trace test reads changes
+- Acceptance: `mkdir -p build/m524/a build/m524/b && TMPDIR=$PWD/build/m524/a/../b sh tools/oracle/regen_test.sh && rmdir build/m524/b build/m524/a build/m524`
 - Runs on: any
 
-Not brought to standard. Known, by the coordinator on `c5aba2c`, 2026-12-27: the case `frames` of
-`tools/oracle/regen_test.sh` holds the path of a run against `$tmp`, the name `mktemp -d` printed
-(`tools/oracle/regen_test.sh:29`, `543`), where the run has the same directory as Python's
-`tempfile` spells it. `sh tools/oracle/regen_test.sh` alone: with `TMPDIR` a plain absolute path,
-exit 0 and ten lines `ok`; with a `/` after it, the same; with `DIR/a/../b`, exit 1, nine `ok` and
-`FAIL frames: run of E1L1: ...`. The same case failed in whole `ctest` runs of three drafting
-agents: for M5-22, where this cause was found; for M3-38, where the coordinator found it again; and
-for M3-20, where the load was blamed and the cause was not looked for.
+Goal: `sh tools/oracle/regen_test.sh` gives the same ten `ok` lines whatever the spelling of
+`TMPDIR` it is started with, and its cases still fail when `regen.sh` passes a wrong path to a run
+or leaves a run behind (AGENTS.md section 2, rule 3). The change is one block of the test;
+`tools/oracle/regen.sh` and `tools/oracle/regen.py` do not change.
 
-Missing: the acceptance command (the test with such a `TMPDIR`, which fails before the change);
-whether another case or another test of `tools/` compares a path the same way.
+This issue is for the author who has read AGENTS.md and this text and nothing else. Measured by a
+drafting agent on 2026-12-28 on `a3f1770` and on a local commit on it, `14defe5`, never pushed;
+Python 3.14, `/bin/sh` bash, `LC_ALL=C`, other agents building and running emulators on the
+machine. `TMPDIR` is written below with `D` for a directory the agent made for the run, and `R` for
+`D/b` written relative to the top of the tree. `D/b`, `D/a` and `D/real` exist, `D/link` is a
+symbolic link to `real`, `D/lk` one to `c/x`, with `D/c/x` and `D/c/b`.
+
+The coordinator read every cited line on `8a2222c` (`master` on 2026-12-28;
+`git diff --stat a3f1770 8a2222c -- tools/oracle` prints nothing, so the line numbers hold there)
+and ran the acceptance command there and on a trial commit of its own ("Measured by the
+coordinator"). The drafting agent's commit and the coordinator's prove the text; the author writes
+the change from the text and runs its own commands.
+
+**What the tree has**, on `a3f1770`, read and run by the drafting agent:
+
+- `tools/oracle/regen_test.sh:29`: `tmp=$(mktemp -d 2>/dev/null)`. `mktemp -d` prints `TMPDIR` as
+  given, a `/` at its end taken away: for `D/a/../b` it printed `D/a/../b/tmp.XXXXXXXXXX`.
+- The test starts the copy of `regen.sh` with `TMPDIR=$tmp/rtmp` (lines 190, 207, 229).
+  `regen.py` makes its directory with `tempfile.mkdtemp(dir=os.environ.get("TMPDIR") or "/tmp")`
+  (`tools/oracle/regen.py:408`), after `os.chdir(ROOT)` (line 417), and each run's paths are joined
+  to it (lines 217-220, 228). `tempfile.mkdtemp` of Python 3.12 and later returns
+  `os.path.abspath` of the name it made, which takes out `.`, `..` and a doubled `/` as text and
+  leaves a symbolic link. Python 3.14 gave `D/b/tmpXXXXXXXX` for `dir=D/a/../b`, `D/./b` and
+  `D//b`, `D/link/tmpXXXXXXXX` for `dir=D/link`.
+- `regen_test.sh:543`, the case `frames`, holds each run's command line against
+  `*" --frames ${tics%:*} --frames-out $tmp/rtmp/"*"/${t##*:}.frames"*`: `$tmp` in the spelling of
+  `mktemp`, the run's path in that of `os.path.abspath`.
+- `regen_test.sh:37`, `scan`, finds a process by `$tmp` in its command line. A stand-in's command
+  line names the tree only by `--out` and `--frames-out`, in the spelling of `os.path.abspath`:
+  with `..` in `TMPDIR`, `scan` does not see the stand-ins and their children. So `finish`
+  (line 261) counts none left whatever is left, and `stop_all` does not kill them.
+
+`sh tools/oracle/regen_test.sh` alone on `a3f1770`, once each:
+
+| `TMPDIR` | Exit | `ok` | Seconds | `FAIL` lines |
+|---|---|---|---|---|
+| unset | 0 | 10 | 45 | none |
+| `D/b` | 0 | 10 | 44 | none |
+| `D/a/../b` | 1 | 9 | 44 | `FAIL frames: run of E1L1: ... --frames-out D/b/tmp.X/rtmp/tmpY/1.frames; run of E1L3: ...` |
+| `D/./b` | 1 | 9 | 45 | the same, `D/b/tmp.X` in each run |
+| `D//b` | 1 | 9 | 44 | the same, `D/b/tmp.X` in each run |
+| `D/b/` | 0 | 10 | 44 | none: `mktemp` takes the `/` away |
+| `D/link` | 0 | 10 | 43 | none: both sides keep the link |
+| `R`, relative | 1 | 3 | 1037 | seven: `failing run`, `silent run`, `no corpus`, `check`, `replay`, `own`, `frames` |
+| `D/lk/../b` | 1 | 3 | 1038 | the same seven |
+
+- The relative path: `regen.py` reads it after `os.chdir(ROOT)` of the copy's tree, so its `mkdtemp`
+  fails:
+  `regen.sh: no temporary directory: [Errno 2] No such file or directory: 'TMP/rtmp/tmpXXXXXXXX'` in
+  each case. `signal`, `early signal` and `late signal` pass because exit 1 is what they want;
+  `late signal` waits 10 s for a mark in each of its 100 rounds.
+- `D/lk/../b`: `mktemp` makes the directory in `D/c/b`, where the kernel goes; `os.path.abspath`
+  names `D/b`, which is another directory. `regen.py` then fails at its import of `tracelib`
+  (`ModuleNotFoundError`): its `ROOT` is `os.path.abspath(__file__)` (`regen.py:72`). The test's
+  `snap` prints `cd: D/lk/../b/tmp.X/tree: No such file or directory` (line 176, bash).
+- A `scan` that sees nothing, measured: with `os.killpg` of `regen.py:388` written `os.kill` (the
+  stand-in killed, its child left), `TMPDIR` `D/b` gives
+  `FAIL signal: 2 stand-ins or children left`,
+  `FAIL early signal: 37 ms: 4 stand-ins or children left`, `failing run`, `silent run`, exit 1, six
+  `ok`; `TMPDIR` `D/a/../b` gives seven `ok`: `signal` and `early signal` pass, and the children
+  were left running after the test ended.
+- `ctest --test-dir build -L unit --no-tests=error` on `a3f1770`: `TMPDIR` unset,
+  `100% tests passed out of 44`, exit 0, 110 s; `TMPDIR` `D/a/../b`,
+  `98% tests passed, 1 tests failed out of 44`, `regen_test` alone failed, exit 8, 105 s. Every
+  other unit test makes its directories with `tempfile`, whose spelling is the one its children get.
+
+**The change**, in `tools/oracle/regen_test.sh` alone, after line 63
+(`trap 'exit 130' HUP INT TERM`) and its empty line 64: six lines come, the last empty. No line
+goes.
+
+- `# $tmp with no symbolic link, no . or .. and no doubled /: regen.py names what it makes under`
+- `# it by os.path.abspath (tempfile.mkdtemp), which takes . and .. out as text. The case frames`
+- `# holds the path of a run against $tmp, and scan looks for $tmp in command lines.`
+- `tmp_real=$(cd -P "$tmp" && pwd -P) || exit 2`
+- `tmp=$tmp_real`
+- an empty line
+
+The new lines come after the traps, so that `cleanup` removes the directory `mktemp` made when
+`cd` fails; that failure is exit 2, a set-up that failed, which the head of the script already
+names. `-P` is needed: `pwd` alone keeps a symbolic link, and dash's `cd` refuses `D/lk/../b/q`
+where bash goes to `D/c/b/q`. A name with no link, no `.`, no `..` and no doubled `/` is its own
+`os.path.abspath`, so `regen.py` then spells every path under `$tmp` as the test does.
+
+**The proof**: the pull request shows the acceptance command on the base, exit 1 with
+`FAIL frames: run of E1L1: ...` (the path in that line is the machine's: give its form, not the
+path), and twice on its head, exit 0 with ten `ok`; `sh -n tools/oracle/regen_test.sh`;
+`sh tools/oracle/regen_test.sh` once with the `TMPDIR` the author works with;
+`ctest --test-dir build -L unit --no-tests=error` after a new `cmake -B build -S .` (the test
+`start` holds the commit the build was configured on);
+`python3 -B tools/check/style.py --check BASE`, `licences.py`, `layers.py`; the three breaks of
+"Tested by the acceptance command" between two controls. No trace can change: no file the port
+builds from, no corpus line and no trace test is touched, so no corpus run is asked.
+
+**Measured by the drafting agent**, 2026-12-28, on `14defe5`, which is `a3f1770` with the change:
+
+- `sh tools/oracle/regen_test.sh` alone, once each: exit 0, ten `ok`, 44 to 46 s, with `TMPDIR`
+  unset, `D/b`, `D/a/../b`, `D/./b`, `D//b`, `D/b/`, `D/link`, `R`, `D/lk/../b` and
+  `/D/b` (a leading `//`, not run on `a3f1770`). Each `TMPDIR` empty afterwards.
+- `sh -n`: exit 0. `shellcheck -s sh`: exit 0, nothing printed, as on `a3f1770` (no test of the
+  tree runs it). No line over 100 columns.
+- `cmake -B build -S .` exit 0, `cmake --build build -j8` exit 0;
+  `ctest --test-dir build -L unit --no-tests=error`: `100% tests passed out of 44`, exit 0, 99 s
+  with `TMPDIR` unset, 90 s with `D/a/../b`. The first run after the commit, without a new
+  `cmake -B`, failed `start` alone (`AssertionError: vibe-nukem-3d a3f1770`: the version is taken
+  at configure time); after `cmake -B build -S .` it passed.
+- `python3 -B tools/check/style.py --check a3f1770`: `style: not worse than a3f1770...`;
+  `licences.py`: `no finding in 463 files`; `layers.py`: `no finding in 118 files`;
+  `tools/backlog/check.py`: `12 milestones, 194 issues, 0 errors`; exit 0 each.
+- The case is not weaker, each break alone in `tools/oracle/regen.py` and undone, with `TMPDIR`
+  `D/b` and `D/a/../b`, exit 1 and nine `ok` in each unless said:
+  - `"%d.frames"` written `"%d.frm"` at lines 220 and 368 (the tool works, the name is wrong):
+    `FAIL frames: run of E1L1: ... --frames-out D/b/tmp.X/rtmp/tmpY/1.frm; run of E1L3: ...`;
+  - `os.path.join(tmp, "%d.frames" % i)` written `os.path.join(ROOT, "build", "%d.frames" % i)`
+    at lines 220 and 368 (the frames outside the run's directory):
+    `FAIL frames: run of E1L1: ... --frames-out D/b/tmp.X/tree/build/1.frames; run of E1L3: ...`;
+  - `"%d.frames"` written `"%d.frame"` at line 220 alone:
+    `FAIL frames: exit 1, want 0; stdout: fr/a: identical: 5 tics|; run of E1L1: ...`;
+  - `os.killpg` of line 388 written `os.kill`: six `ok`,
+    `FAIL signal: 2 stand-ins or children left`,
+    `FAIL early signal: 43 ms: 4 stand-ins or children left` (46 ms with `D/b`), `failing run` and
+    `silent run`, under both spellings; on `a3f1770` the `..` spelling passed `signal` and
+    `early signal` (above).
+- Not run by the drafting agent: an acceptance command as a whole. The one it wrote made its
+  directory with `mktemp -d` and ended with an `rm -rf` of a shell variable inside `sh -c`, which
+  this machine's permission check refuses. The coordinator wrote the command above, which removes
+  with `rmdir` alone.
+
+**Measured by the coordinator**, 2026-12-28, `LC_ALL=C`, `nice -n 19`, Python 3.14, `/bin/sh` bash,
+no game file and no emulator, one agent building beside it; on `8a2222c` and on a local commit of it
+that is never pushed and holds "The change" (`4979715`). Each run is the acceptance command whole,
+in a worktree with no `build` directory before the first.
+
+- On `8a2222c`: exit 1 in 44 s, nine `ok`, `FAIL frames: run of E1L1: ...`. The test removed its own
+  directory: `build/m524/b` is empty; `build/m524` stays, because the `rmdir` is not reached, and
+  the next run takes it as it is (`mkdir -p`). `git status --porcelain` prints nothing: `build/` is
+  ignored.
+- The six lines put after line 64 by a script from the bullets of "The change": the file is byte for
+  byte the drafting agent's (`cmp` with `14defe5`); `git diff --numstat`: 6 and 0; `sh -n`: exit 0.
+- On `4979715`: exit 0 in 44 s, ten `ok`, and again exit 0 in 44 s. After each: no `build/m524`,
+  nothing under the `TMPDIR` the run was started with, `git status --porcelain` empty, no process
+  that names `build/m524`.
+- `python3 -c` with `tempfile.mkdtemp(dir=...)` for `D/a/../b`, `D/./b` and `D//b`: each directory
+  is made in `D/b` and named as its own `os.path.abspath`.
+- Not run by the coordinator: `ctest -L unit`, the checkers, `shellcheck`, dash as `/bin/sh`, the
+  test under the other spellings of the table (the drafting agent's, above).
+
+**Tested by the acceptance command**, each break alone on the coordinator's trial and undone with
+`git checkout`, judged by the whole command: its exit status and the `FAIL` lines of the test. A
+control before the first and after the last: exit 0, ten `ok` (44 s and 38 s). After a break
+`build/m524` stays, empty of files; the next run takes it.
+
+- The line `tmp=$tmp_real` of the change taken away (`tools/oracle/regen_test.sh:69` on the head):
+  exit 1 in 39 s, nine `ok`, `FAIL frames: run of E1L1: ...`. The six lines taken away give the
+  same: it is the base.
+- `"%d.frames"` written `"%d.frm"` at `tools/oracle/regen.py:220` and `368` (the tool works, the
+  name it gives the run is wrong): exit 1 in 39 s, nine `ok`, `FAIL frames: run of E1L1: ...`.
+- `os.killpg(` written `os.kill(` at `tools/oracle/regen.py:388` (the stand-in killed, its child
+  left): exit 1 in 57 s, six `ok`, `FAIL signal: 2 stand-ins or children left`,
+  `FAIL early signal: 30 ms: 4 stand-ins or children left` (the milliseconds vary), and
+  `FAIL failing run: still running after 10 s; ...` and
+  `FAIL silent run: still running after 10 s; ...`. On the base under this `TMPDIR` the first two
+  passed (the drafting agent, above): `scan` saw nothing.
+- `rm -rf "$tmp"` of `tools/oracle/regen_test.sh:60` written `:` (the test leaves its directory):
+  the test prints its ten `ok` and `rmdir` fails, first line
+  `rmdir: failed to remove 'build/m524/b': Directory not empty`, exit 1 in 43 s. The directory left
+  is then removed by hand. Shown here so that the author need not make it: the three breaks above
+  are the author's.
+
+**Not tested by it**: `-P` taken from `cd` and from `pwd` (tried by the coordinator: exit 0 in 40 s,
+ten `ok`; the command's `TMPDIR` holds no symbolic link, and bash's `cd` and `pwd` take the `..` out
+by themselves); a `TMPDIR` with a symbolic link, a relative one, `.`, a doubled `/` (each run once
+by the drafting agent, above, not by the command); Python before 3.12, whose `mkdtemp` returns the
+name unchanged, so that the case passed there whatever the spelling (read in the Python
+documentation of `tempfile.mkdtemp`, not run); dash as `/bin/sh` (its `cd` read by one command,
+`dash -c 'cd "$1" && pwd'`, not by a run of the test); a run that is killed before its `rmdir`:
+`build/m524` then stays and is removed by hand.
+
+**Not here**:
+
+- `tools/oracle/roundtrip_test.sh:26` and `:115` and `tools/oracle/selftest.sh:76` find the
+  processes of a run by the `mktemp -d` spelling (`roundtrip_test.sh:21`, `selftest.sh:31`) while
+  the emulator's command line holds what `dostrace.py`'s `tempfile` gives: with `..` in `TMPDIR`
+  their check of no process left would see nothing. Read, not run: both start an emulator. M5-26
+  has them.
+- `tools/check/gitenv_test.sh` exports its `mktemp -d` as `TMPDIR` and holds no path of it against
+  a command line or a tool's output (read, lines 25-34 and its cases); not run, its first step is
+  `fetch_refs.sh`, which downloads.
+- `regen.py` with such a `TMPDIR` given by hand: a relative one is read after `os.chdir(ROOT)`
+  (`regen.py:417`, `408`), and one with a symbolic link before `..` names another directory than
+  the one `mkdtemp` made. Both are the tool's own; not changed here (AGENTS.md section 2, rule 6):
+  M5-26 has them.
+- M1-28 (`mkboot.sh --check` of two runs at once): its lines are `tools/oracle/mkboot.sh:45-47`
+  and `regen.py:192`; this change touches neither.
+
+**Decided by the coordinator**; the owner may overturn each in a line:
+
+- The cut is the test's own directory made canonical with `cd -P` and `pwd -P`, after the traps. Not
+  taken: the pattern of line 543 holding only `*"/rtmp/"*"/1.frames"*` (two lines changed; it stops
+  testing that the frames lie under the test's directory, the break that puts them elsewhere would
+  pass, and `scan` stays blind); `TMPDIR=$(cd -P ...)` in each `start` (three places for one, and
+  the stand-ins `once` and `want_rp` keep the old spelling).
+- `pwd -P` and not `pwd`: a plain `pwd` keeps a link that `regen.py` keeps too, but dash's `cd`
+  refuses `D/lk/../b`. No test of the tree tells the two apart ("Not tested by it"); the `-P` stays.
+- The acceptance command makes its two directories under `build/`, which the tree ignores, and
+  removes them with `rmdir`, which is also its check that the test left nothing. It holds no
+  `mktemp` and no `rm`: a command that removes a directory named by a variable is one this machine
+  refuses to run. It runs the test once, with the `..` spelling; the plain spelling is the CTest
+  test `regen_test` of every build.
+- The scans of `roundtrip_test.sh` and `selftest.sh` and `regen.py` with a relative `TMPDIR` or a
+  link before `..` are M5-26, not this issue: the first two need an emulator, the third is the tool.
+
+Started on the `master` that first holds this paragraph, 2026-12-28; its files under `tools/oracle/`
+are those of `a3f1770`.
 
 ## M5-25 Frames of the EXE that tell where a span starts
 
@@ -4562,3 +4769,33 @@ of the seven frame tests fail (M5-05, the last row of its table): the frames of 
 tell the low two bits of the address now. The other three (the one pixel, the two pixels, the short
 span of 7) and the tics (27, 345, 156; 45, 951, 156) were not measured again on a tree with M5-05
 and M5-06.
+
+## M5-26 Oracle tools and tests whatever the spelling of TMPDIR
+
+- Kind: non-simulation
+- Depends: M5-24
+- Traces: unchanged
+- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
+- Runs on: data
+
+Not brought to standard. Known, by the drafting agent of M5-24 on `a3f1770`, 2026-12-28, each line
+read again by the coordinator on `8a2222c`:
+
+- `tools/oracle/roundtrip_test.sh:26` and `:115` and `tools/oracle/selftest.sh:76` find the
+  processes of a run by the name `mktemp -d` printed (`roundtrip_test.sh:21`, `selftest.sh:31`),
+  while the emulator's command line holds what the `tempfile` of `dostrace.py` gives: with a `..` in
+  `TMPDIR` their check that no process is left would see nothing. Read, not run: both start an
+  emulator.
+- `tools/oracle/regen.py:408` reads `TMPDIR` after `os.chdir(ROOT)` (line 417): a relative `TMPDIR`
+  is taken from the top of the tree and not from where `regen.sh` was started, and the run stops
+  with `regen.sh: no temporary directory: [Errno 2] No such file or directory`. With a symbolic link
+  before a `..` in `TMPDIR`, `os.path.abspath` names another directory than the one `mkdtemp` made,
+  and `ROOT` (`regen.py:72`, `os.path.abspath(__file__)`) another tree: the import of `tracelib`
+  fails. Seen by the drafting agent through `regen_test.sh` on `a3f1770`: exit 1 and three `ok` in
+  1037 s with either. Since M5-24 the test hands the tool a canonical directory and passes with
+  both.
+
+Missing: whether a relative `TMPDIR` is a fault of the tool or of its caller (the docstring of line
+406 says "where mktemp -d puts it"); the change, in the tests' own directory names as M5-24 does it
+or in the tools; a break that leaves a process and shows the scan sees it under a `..` spelling; the
+acceptance command.
