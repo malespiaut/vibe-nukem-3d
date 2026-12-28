@@ -12780,6 +12780,52 @@ undone by `git checkout`. Each of the first three is stopped by a `grep` of the 
 Started on the `master` that first holds this paragraph, 2026-12-28; its files outside `docs/` are
 those of `164dac8`.
 
+**Seen by its review** (pull request 302 on the head `12947ca`, accepted and merged as `cf370ef`),
+2026-12-28: nothing against the change and nothing against this text. The command by the coordinator
+on `master` at `cf370ef`: exit 0 in 171 s,
+`converge.py: the counts of tools/check/converge.json hold`, `100% tests passed out of 194`,
+`Game/src/global.c: 2 not allowed, 3 allowed`, the tree clean after it.
+
+- The command on the base: exit 1 in 6 s, the one line of the pinned hash. On the head: exit 0 in
+  249 s and again in 207 s; in `merged`, the head merged into `2af3a11`: exit 0 in 235 s; 194 tests
+  each. `master` did not move under the review.
+- The review made the change again in a worktree of the base, steps 1 to 6 by a script from this
+  text's line numbers and words and step 7 by `converge.py --count`: `git diff` against the head
+  prints nothing, the whole tree.
+- The hunks over the eight rows: the pairs of unit and hash of the head (199) are those of the base
+  (200) less `Game/src/global.c (file) 4ef2b2c70a3e461a`; none new, the allowed ones the same.
+- The source, each line with the nesting of the conditionals before it, 0 at each:
+  `RECON: GLOBAL.C:38`, `DUKE3D.H:421-422`, `REF:105` and `REF:7848-7858` are as this text quotes
+  them.
+- The Traces line: `Game/src/trace.c` names no `moustat`; `grep -rnw moustat Game/src` finds the
+  definition and the declaration alone; `G/game.c:9445-9643` names none of the five functions; every
+  tool and test that starts the port sets the dummy video driver itself or goes through
+  `tools/trace/port.py`, which sets it, and the cross build sets it in the registry of its prefix.
+- A debugger again, on `1.5/demo1`, `identical: 2706 tics` both times. On the base the byte goes 0
+  to 1 in `_setgamemode`, and `initmouse` and `setupmouse` are not entered; on the head `initmouse`
+  is entered from `_setgamemode`, `setupmouse` from it, and the byte is written 1 in `initmouse`.
+  The first `getmousevalues` finds 1 and returns 0, 0, 0 on both. One write of the engine's byte in
+  the whole play, none of the game's `short`.
+- `nm -S`: one `moustat` (`B`, 1 byte) on the base; `b` of 1 byte and `B` of 2 on the head and in
+  `merged`, the same two in `build-clang` and `build-uchar`; `b` and `B` in the cross build, whose
+  `nm` prints no sizes.
+- 129 traces kept on the base, on the head and in `merged`: the same bytes. `covered.py` with the
+  base and the head: exit 0 in 335 s, no line named. `covered.py --reached` with the four lines of
+  "The proof": exit 1 in 290 s, `7298: 129`, `7304: 135701`, `7305: not executed`, `7310: 135701`.
+  The other build directories: 187, 187 and 178 tests, and 4 and 3 frame tests in each.
+- Twelve breaks and no survivor, each with the status and the line this text gives;
+  `    setupmouse();` back in `init_new_res_vars` again by hand through the whole command: exit 1 in
+  1 s, no build made. Of "Not tested by it", the first again: `static` off the engine's line builds
+  with the one warning of `ld`, `nm -S` shows one `moustat` of 1 byte, and the six labels exit 0 in
+  222 s, 194 of 194.
+- Notes. `PLATFORM_DOS` is named on 25 lines of `G/` and `E/` on the base and on 23 on the head.
+  `tools/frame/status.py --improved` with the base exits 1 with `no frame better than` on this
+  change, as `tools/trace/status.py --improved` does with `no line better than`.
+- Not checked by the review: a real window and a real mouse, and a change of video mode while the
+  game runs (no test makes one; the port still reading the mouse after a mode set in play rests on
+  the diff, the gcov counts and the two debugger runs); the link trials of "The link" but the one
+  above; the second and third of "Not tested by it" with a build.
+
 ## M3-43 E/tiles.c a row of the check
 
 - Kind: non-simulation

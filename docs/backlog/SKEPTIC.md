@@ -766,5 +766,12 @@ Notes: <observations that are not on the list>
   pull request 276 speaks of a count above the base's, the one of pull request 295 of the rest. A
   bounded wait for a script of the review: `timeout N tail --pid=PID -f /dev/null`. (Pull request
   300.)
+- For a fix or a refactor whose issue says `Traces: unchanged`,
+  `tools/frame/status.py --improved base` exits 1 with `no frame better than`, as
+  `tools/trace/status.py --improved base` does with `no line better than` (row 5): neither is a
+  finding, and the text shows each without calling it passed. The pid of a bounded wait is the one
+  the shell gave for the run (`$!` in the call that started it) or one found by a pattern that names
+  the review's own directory: a pattern that is a bare command line (`ctest`) can find another
+  agent's process. (Pull request 302.)
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.
