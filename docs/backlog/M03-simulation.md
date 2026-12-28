@@ -12955,7 +12955,7 @@ its 6 lines. The table below is every hunk of the 2 units and of `klseek`; the o
 | klseek | a34f0d943015c2c8 | `E/filesystem.c:404` | `CACHE1D:635-641` | `SEEK_END` sets the cursor to the entry's size, without `offset`, where the source adds `offset` to it | M3-47 |
 | klseek | 76bf3aeab9b75a28 | `E/filesystem.c:405` | `CACHE1D:642` | `SEEK_CUR` adds to `openFiles[handle].cursor` for `filepos[handle]` | M3-47 |
 | klseek | 8c11d863fd6cc2ea | `E/filesystem.c:408` | `CACHE1D:644` | returns the cursor for `filepos[handle]` | M3-47 |
-| klseek | 9c593d5769c7caef | none | `CACHE1D:645-646` | `return(-1);` and the brace after it missing | M3-47 |
+| klseek | 9c593d5769c7caef | none | `CACHE1D:646-647` | `return(-1);` and the brace after it missing | M3-47 |
 
 M3-53 has `loadtile` and `loadpics` with the source's names, casts and lines (refactor, 8 hunks);
 M3-54 the two opening and reading as the source does (fix, 5 hunks); M3-55 the cache on the DOS
@@ -13146,6 +13146,50 @@ merges second commits its count by `--count` on the new base.
 
 Started on the `master` that first holds this paragraph, 2026-12-28; its files outside `docs/` are
 those of `390b0c2`.
+
+**Seen by its review** (pull request 318 on the head `4a84c60`, accepted and merged as `e0508d0`),
+2026-12-28: nothing against the change. The command by the coordinator on `master` at `e0508d0`, in
+a tree that held `build/refs`: exit 0 in 1 s,
+`converge.py: the counts of tools/check/converge.json hold`; `converge.py Engine/src/tiles.c` ends
+`Engine/src/tiles.c: 14 not allowed, 0 allowed` and `converge.py Engine/src/filesystem.c` ends
+`Engine/src/filesystem.c: 37 not allowed, 8 allowed`; the tree clean after it.
+
+- The command on the base: exit 2 in 5 s,
+  `converge.py: Engine/src/tiles.c is not a row of tools/check/converge.txt`. On the head: exit 0 in
+  6 s (the fetch) and again in 0 s. In `merged` on `9c671b5`: exit 0 in 6 s. `master` moved twice
+  under the review, in `docs/backlog/` alone.
+- `git grep` of `converge`, `tiles-sim` and `filesystem-sim` over the head without `docs/` names
+  `tools/check/converge.py`, `tools/check/converge.txt` and prose of `AGENTS.md` alone: no build
+  compiles the four files and no test reads them, so the trace tests were judged by the diff. The
+  build and the six labels once on the head: exit 0 in 209 s, `100% tests passed out of 194`.
+- The hunks, by a script of the review that calls `converge.compare`: the 14 of `Engine/src/tiles.c`
+  are the units and hashes of the table in its order and no other; of the 45 of
+  `Engine/src/filesystem.c` the 8 allowed are those of its six allowlist lines, the six of `klseek`
+  carry the table's hashes, and the other 31 are the 19 of M3-47 and the 12 of M3-48. With no list
+  the row gives 155 hunks, as "What the tree has" says. `--self-test` exit 0; `--all` exit 1 with
+  the two last lines this text gives.
+- The four hunks whose row states a difference in behaviour, each beside `REF` or `CACHE1D.C` and
+  the tree with its conditional: 8686570c08518128 (`E/tiles.c:281` against `REF:4235`, the `#else`
+  of 4234), 6760663c9418a099 (`E/tiles.c:139` and `141-145` against `REF:4116-4117`),
+  777002103118ddb7 (`REF:4120` missing, `E/tiles.c:150` against `REF:4122`) and a34f0d943015c2c8
+  (`E/filesystem.c:404` against `CACHE1D.C:635-641`, the `#else` of 636): as the rows say.
+  `cachedebug` is stored as 0 alone (`G/premap.c:1394`, `RECON: PREMAP.C:1500`).
+- The change made again in a worktree of the base from the words of steps 1 to 3, step 4 by
+  `--count`: the four files are the head's byte for byte; both lists pass `LC_ALL=C sort -c`; no
+  `tools/check/allowlist/tiles.c.txt`. The list derived again with the tool's units over the nine
+  other rows: `movestandables`, `cacheit` and `xyzmirror` call `loadtile`, `xyzmirror` alone
+  `setviewtotile` and `squarerotatetile`, `Startup` alone `loadpics` (`G/game.c:7802`); `klseek` is
+  called in `E/tiles.c:157` alone. `loadtile` has a fourth caller, `TILE_MakeAvailable`
+  (`E/tiles.c:308`), a unit on no list that "The code the source has not" names.
+- Fourteen breaks between two controls and no survivor, each with the status and the line this text
+  gives; the seventh again by hand in a clean worktree: exit 1. Of "Not tested by it",
+  `setviewtotile` added with `--count` run after it: exit 0, as said.
+- Note on this text, corrected with this paragraph: the row of 9c593d5769c7caef gave
+  `CACHE1D:645-646`. The tool's hunk holds `return(-1);` and the brace after it, lines 646 and 647;
+  line 645 is the brace that closes the `if`. The row and M3-47 now say 646-647.
+- Not checked by the review: `tools/check/baseline.py --check` and `covered.py` (the diff changes no
+  C file); the counts of `gcov` and of `covered.py --reached` of "How the list was made"; the
+  `RECON:` lines of the game; the second change of "Not tested by it"; no EXE was read.
 
 ## M3-44 E/filesystem.c a row of the check
 
@@ -14342,10 +14386,10 @@ the 19: a1a2c06a78992b33 (`E/filesystem.c:384-400` against `REF:616-629`: `openF
 and `plat_lseek`, with a print, `getchar()` and `exit(0)` for a handle not in use, for `filegrp`,
 `groupfil` and `lseek`), 00810d3b6977bb27 (403, `REF:634`), a34f0d943015c2c8 (404, `REF:635-641`),
 76bf3aeab9b75a28 (405, `REF:642`), 8c11d863fd6cc2ea (408, `REF:644`) and 9c593d5769c7caef (the
-`return(-1);` of `REF:645-646`, which the tree has not). One differs in behaviour, read and not run:
-for `SEEK_END` the tree sets the cursor to the size of the entry, the source to that size plus
-`offset`. The count of `Engine/src/filesystem.c` in `tools/check/converge.json` is 37 once M3-43 is
-merged.
+`return(-1);` of `REF:646` and the brace of 647, which the tree has not). One differs in behaviour,
+read and not run: for `SEEK_END` the tree sets the cursor to the size of the entry, the source to
+that size plus `offset`. The count of `Engine/src/filesystem.c` in `tools/check/converge.json` is 37
+once M3-43 is merged.
 
 Missing: whether a corpus demo reaches any of the behaviour differences (none known); what the
 source does with the netgame's CRC, which it does not have; the split between a refactor and a

@@ -790,5 +790,9 @@ Notes: <observations that are not on the list>
   263), whatever list of checkers a brief gives; the worktree in which the change is made again gets
   a copy of `build/refs` of `head`, so that the network is asked once for each tree of step 1. (Pull
   request 310.)
+- That no test reads a data file of `tools/check` is shown by `git grep` of the file's name and of
+  the name of the tool that reads it over `head` without `docs/`.
+  `git grep -n -e converge -e tools/check` over `CMakeLists.txt` prints its comment on
+  `tools/check/covered.py` and names no test: that line is no finding. (Pull request 318.)
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.
