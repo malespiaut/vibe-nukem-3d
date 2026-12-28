@@ -59,7 +59,7 @@ void sethlinesizes(int32_t i1, int32_t _bits, uint8_t * textureAddress)
 
 // The frame buffer's address in the 1.5 EXE at 320x200 (docs/evidence/README.md, 1c,
 // cause 2). A tile drawn to through setviewtotile starts at a multiple of 16 (RECON:
-// CACHE1D.C:98, ENGINE.C:4235): its low two bits, all hlineasm4 reads, are these too.
+// CACHE1D.C:98, ENGINE.C:4235): its low two bits, all that is read of it, are these too.
 #define DOS_FRAMEPLACE 0x18c8038u
 
 // The longest span that is exact throughout: cmp ebp, 8 (EXE 1.5 0xb5724).
@@ -88,7 +88,8 @@ static u32 rol32(u32 value, u32 count)
 }
 
 // The DOS address of a pixel: the EXE's frame buffer plus the pixel's offset in this one.
-static u32 hline_dos_address(const u8 *pixel)
+// hlineasm4 here and wallscan and maskwallscan of engine.c read its low two bits.
+u32 dos_frame_address(const u8 *pixel)
 {
     i64 offset = pixel - frameplace;
 
@@ -116,8 +117,10 @@ static void hline_exact(hline_pos *pos, u8 *pixel, u32 palette_row)
 }
 
 // The pixels from an address that is 3 modulo 4 leftwards (EXE 1.5 0xb57ae-0xb58d2).
-// x keeps its fraction shifted up by xbits; its integer bits replace the low byte of y.
-// The steps are built the same way, and y takes the borrow of x. The EXE writes four
+// x is shifted up by xbits, and the low byte of y becomes that of x >> (32-xbits), x's
+// integer bits (A.ASM:222-225). step_x is asm1 rotated left by xbits, its integer bits in
+// its low xbits bits; the low byte of step_y is that of step_x, so under 8 xbits it holds
+// fraction bits of asm1 too (A.ASM:237-245). y takes the borrow of x. The EXE writes four
 // pixels at a time; the order of the writes changes no pixel, so they go one by one.
 static void hline_packed(hline_pos pos, u8 *pixel, i32 count, u32 palette_row)
 {
@@ -165,12 +168,12 @@ void hlineasm4(i32 count_less_1, i32 shade, u32 y, u32 x, u8 *dest)
 
     // One exact pixel when the DOS address is even, then two when it is 1 modulo 4
     // (EXE 1.5 0xb572d, 0xb575a): the next pixel is then 3 modulo 4.
-    if ((hline_dos_address(dest) & 1u) == 0) {
+    if ((dos_frame_address(dest) & 1u) == 0) {
         hline_exact(&pos, dest, palette_row);
         dest -= 1;
         count -= 1;
     }
-    if ((hline_dos_address(dest) & 2u) == 0) {
+    if ((dos_frame_address(dest) & 2u) == 0) {
         hline_exact(&pos, dest, palette_row);
         hline_exact(&pos, dest - 1, palette_row);
         dest -= 2;
@@ -478,37 +481,127 @@ void setupvlineasm(int32_t i1)
     mach3_al = (i1&0x1f);
 }
 
-//FCS This is used to fill the inside of a wall (so it draws VERTICAL column, always).
-void vlineasm4(int32_t columnIndex, intptr_t framebuffer)
+// vlineasm4 of A.ASM (RECON: A_MASM/A.ASM:653-798, the branch LIBVER_BUILDREV GE 19960319;
+// EXE 1.5 0xb5b90, and the same instructions in 1.4 at 0xb4a20 and in 1.3D at 0xa94e0).
+// Four columns share three registers (A.ASM:689-695): columns 2 and 0 lose the low 9 bits
+// of position and step, columns 3 and 1 keep 16 bits of fraction and carry into 2 and 0,
+// and vplce[] is written back from that form.
+
+// The low bits of columns 2 and 0 that hold those of columns 3 and 1: and esi, 0fffffe00h
+// (EXE 1.5 0xb5c14).
+#define VLINE_LOW_BITS 0x1ffu
+
+// The halves of a register.
+#define HIGH_HALF 0xffff0000u
+#define LOW_HALF 0xffffu
+
+// The registers edx, esi and ebp of vlineasm4. edx: the top 16 fraction bits of columns 3
+// and 1; esi: column 2 and the low 9 bits of column 3; ebp: column 0 and the low 9 bits of
+// column 1. Columns 3 and 1 are rotated so that their integer bits come lowest.
+typedef struct {
+    u32 frac31;
+    u32 col23;
+    u32 col01;
+} vline_regs;
+
+// Packs four positions or four steps (A.ASM:697-713 and 723-739, EXE 1.5 0xb5bfd and
+// 0xb5c68): rol by 32-shift, then edx, esi and ebp as above.
+static vline_regs vline_pack(const i32 value[4], u32 shift)
 {
+    vline_regs regs = {0};
+    u32 rot3 = rol32((u32)value[3], 0u - shift);
+    u32 rot1 = rol32((u32)value[1], 0u - shift);
 
-	if (!RENDER_DRAW_WALL_INSIDE)
-		return ;
+    regs.frac31 = (rot3 & HIGH_HALF) + (rot1 >> 16);
+    regs.col23 = ((u32)value[2] & ~VLINE_LOW_BITS) + (rot3 & VLINE_LOW_BITS);
+    regs.col01 = ((u32)value[0] & ~VLINE_LOW_BITS) + (rot1 & VLINE_LOW_BITS);
+    return regs;
+}
 
-    {
-        int i;
-        uint32_t temp;
-        
-        uintptr_t index = (framebuffer + ylookup[columnIndex]);
-        uint8_t  *dest= (uint8_t *)(-ylookup[columnIndex]);
-        //uint8_t  *dest= (uint8_t *)framebuffer;
-        
-        //uint32_t index = 0;
-        do {
-            for (i = 0; i < 4; i++)
-            {
-				
-        	    temp = ((uint32_t)vplce[i]) >> mach3_al;
-        	    temp = (((uint8_t *)(bufplce[i]))[temp]);
-                
-				dest[index+i] = palookupoffse [i] [temp];
-                
-	            vplce[i] += vince[i];
-            }
-            dest += bytesperline;
-        } while (((uint32_t)dest - bytesperline) < ((uint32_t)dest));
+// One texel and its palette entry (EXE 1.5 0xb5cda, 0xb5ceb). The EXE's mov cl, [ecx+pal]
+// reads at the texel plus the index without its low byte: from texel row 256 on, a later
+// row of the palette table or past its end. Here the texel alone is read.
+static u8 vline_pixel(u32 index, i32 column)
+{
+    const u8 *texture = (const u8 *)bufplce[column];
+    u8 texel = texture[index];
+
+    return palookupoffse[column][texel];
+}
+
+// Steps the registers by one row (EXE 1.5 0xb5cce, 0xb5cd4, 0xb5d02-0xb5d14). add edx then
+// adc esi carry out of the fraction of column 3; add dl, adc dh then adc ebp, a 16-bit add,
+// out of that of column 1. A carry out of esi or ebp is lost.
+static void vline_step(vline_regs *regs, const vline_regs *step)
+{
+    u32 high = regs->frac31 + (step->frac31 & HIGH_HALF);
+    u32 carry_high = high < regs->frac31;
+    u32 low = (regs->frac31 & LOW_HALF) + (step->frac31 & LOW_HALF);
+    u32 carry_low = low >> 16;
+
+    regs->col23 = regs->col23 + step->col23 + carry_high;
+    regs->col01 = regs->col01 + step->col01 + carry_low;
+    regs->frac31 = (high & HIGH_HALF) | (low & LOW_HALF);
+}
+
+// One row (EXE 1.5 0xb5cc3-0xb5d26): the four indexes are those before the step. All four
+// texels are read before the dword write, as there, in case the texture is the buffer.
+static void vline_row(vline_regs *regs, const vline_regs *step, u32 shift, u8 *pixel)
+{
+    u32 mask = (1u << ((0u - shift) & 31u)) - 1u;
+    u8 col2 = vline_pixel(regs->col23 >> shift, 2);
+    u8 col3 = vline_pixel(regs->col23 & mask, 3);
+    u8 col0 = vline_pixel(regs->col01 >> shift, 0);
+    u8 col1 = vline_pixel(regs->col01 & mask, 1);
+
+    vline_step(regs, step);
+    pixel[0] = col0;
+    pixel[1] = col1;
+    pixel[2] = col2;
+    pixel[3] = col3;
+}
+
+// Writes vplce[] back (A.ASM:782-795, EXE 1.5 0xb5d36-0xb5d60): columns 2 and 0 as esi and
+// ebp, with the low 9 bits of 3 and 1; column 3's bits under its 16 of fraction are the top
+// bits of column 1's fraction; column 1's are 0.
+static void vline_unpack(const vline_regs *regs, u32 shift)
+{
+    u32 col3 = (regs->col23 << shift) + (regs->frac31 >> ((0u - shift) & 31u));
+    u32 col1 = (regs->col01 << shift) + ((regs->frac31 & LOW_HALF) << ((shift - 16u) & 31u));
+
+    vplce[2] = (i32)regs->col23;
+    vplce[0] = (i32)regs->col01;
+    vplce[3] = (i32)col3;
+    vplce[1] = (i32)col1;
+}
+
+// Draws rows of four wall columns down from framebuffer, the pixel of column 0 (RECON:
+// ENGINE.C:2567, 9199). edi runs from -ylookup[count] up by bytesperline and the loop ends
+// on the carry of add edi (EXE 1.5 0xb5b91-0xb5b9f, 0xb5d2c-0xb5d34): count rows where
+// ylookup[count] is count*bytesperline. The callers pass a count of 1 or more.
+void vlineasm4(i32 count, intptr_t framebuffer)
+{
+    u32 shift = mach3_al & 31u;
+    vline_regs step = vline_pack(vince, shift);
+    vline_regs regs = vline_pack(vplce, shift);
+    u8 *pixel = (u8 *)framebuffer;
+    u32 offset = 0u - (u32)ylookup[count];
+    u32 carry = 0;
+
+    if (!RENDER_DRAW_WALL_INSIDE) {
+        return;
     }
-} 
+
+    // Four pixels a row, then edi steps on; its carry ends the loop.
+    while (carry == 0) {
+        vline_row(&regs, &step, shift, pixel);
+        pixel += bytesperline;
+        carry = offset + (u32)bytesperline < offset;
+        offset += (u32)bytesperline;
+    }
+
+    vline_unpack(&regs, shift);
+}
 
 
 void setupmvlineasm(int32_t i1)

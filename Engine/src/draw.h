@@ -9,6 +9,7 @@
 #define _INCLUDE_A_H_
 
 #include <inttypes.h>
+#include "plat_types.h"
 
 
 //C++ linker friendly
@@ -30,6 +31,7 @@ void sethlinesizes(int32_t,int32_t,uint8_t *);
 
 
 void hlineasm4(int32_t,int32_t,uint32_t,uint32_t,uint8_t*);
+u32 dos_frame_address(const u8 *pixel);
 void setuprhlineasm4(int32_t,int32_t,int32_t,int32_t,int32_t,int32_t);
 void rhlineasm4(int32_t,uint8_t*,int32_t,uint32_t,uint32_t,int32_t);
 void setuprmhlineasm4(int32_t,int32_t,int32_t,int32_t,int32_t,int32_t);
