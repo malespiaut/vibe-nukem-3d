@@ -62,6 +62,12 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' HUP INT TERM
 
+# $tmp with no symbolic link, no . or .. and no doubled /: regen.py names what it makes under
+# it by os.path.abspath (tempfile.mkdtemp), which takes . and .. out as text. The case frames
+# holds the path of a run against $tmp, and scan looks for $tmp in command lines.
+tmp_real=$(cd -P "$tmp" && pwd -P) || exit 2
+tmp=$tmp_real
+
 # The tree: copies of regen.sh, regen.py, frames.py and tools/trace/, the stand-ins, an empty game
 # directory. A missing regen.py is said on stderr and not copied: the cases then show what
 # regen.sh does without it.
