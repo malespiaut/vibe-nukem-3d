@@ -11355,56 +11355,410 @@ exit 0 in 172 s, `converge.py: the counts of tools/check/converge.json hold`,
 
 - Kind: fix
 - Depends: M3-39
-- Traces: unchanged: the five arrays hold the values the five fields held, read at the same indexes; measured on a spike
-- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
+- Traces: unchanged: the five arrays hold what the five fields held, at the same indexes, with the same types; 129 traces of the port identical before and after on a spike
+- Acceptance: `sh -c 'sh tools/check/fetch_refs.sh && ! grep -rlE "tiles\[|tile_t" Engine/src Game/src Platform && python3 -B tools/check/converge.py Game/src/actors.c Game/src/gamedef.c Game/src/player.c Game/src/premap.c Game/src/game.c Engine/src/engine.c >/dev/null && ! python3 -B tools/check/converge.py Game/src/actors.c Game/src/gamedef.c Game/src/player.c Game/src/premap.c Game/src/game.c Engine/src/engine.c | grep -E "2e1dd8a84e1b0a51|9a24f4140af107d7|e04d764ca97f96af|f3ea5188eb8d8fef|c725b9d3a2793f22|a84ac1ef6ffae102|a022a6ef1ae89691|aebd22ba22ff5af9|4d2cf0f91f5298bc|4da9dcddd0eefac4|a44f996be240cd2f" && python3 -B tools/check/converge.py --check && cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L "retail|replay|own|unit|selfframes|exeframe" -j8 --no-tests=error --output-on-failure'`
 - Runs on: data
 
-Known, by the drafting agent of M3-20 on `131c786`: the tree keeps the tile arrays of the source
-(`build/refs/recon-build/BUILD.H:169-171`: `short tilesizx[MAXTILES], tilesizy[MAXTILES];`,
-`char walock[MAXTILES];`, `long numtiles, picanm[MAXTILES], waloff[MAXTILES];`) as one array of
-structs, `tile_t tiles[MAXTILES]` (`E/tiles.h:46-54`, `E/tiles.c:20`), with `dim.width`,
-`dim.height`, `lock`, `animFlags`, `data`. 279 lines hold `tiles[` (`grep -c`): `E/engine.c`
-125, `E/tiles.c` 44, `E/tiles.h` 2, `G/actors.c` 1, `G/game.c` 22, `G/gamedef.c` 1,
-`G/menues.c` 34, `G/player.c` 10, `G/premap.c` 40.
+Goal: the tree's one array of structs `tiles[]` becomes the five arrays of the source,
+`tilesizx`, `tilesizy`, `walock`, `picanm` and `waloff`, in every file that names it. Of the 66
+hunks the tool prints that hold the token `tiles` (64 hashes, some printed more than once), 64 go;
+one, in `cacheit`, takes a new hash and an allowlist line of reason `pointer`; one, the `savetemp`
+block of `domovethings`, takes a new hash and stays M6-02's. The counts fall: `Engine/src/engine.c`
+42 to 11, `Game/src/actors.c` 1 to 0, `gamedef.c` 5 to 4, `player.c` 10 to 2, `premap.c` 24 to 0.
 
-Hunks that rest on the names alone (the tree's tokens rewritten to the source's names make them
-the reference lines; `w320/tmp/names.py` of the drafting agent, not kept): `E/engine.c` 31
-(`clipmove` 9, `getzrange` 9, `hitscan` 10, `neartag` 3), `G/actors.c` 1 (movesprite
-2e1dd8a84e1b0a51), `G/gamedef.c` 1 (parse 9a24f4140af107d7), `G/player.c` 8 (displaymasks
-e04d764ca97f96af, 1902b61f07ac5585; shoot 518b3dbc03e8b271, dffe39dfe8b2d6c0 twice,
-3407184d3542270e, 104c27e611e4b4ac, f3ea5188eb8d8fef), `G/premap.c` 23. Two hunks hold the names
-and something else: `cacheit` c725b9d3a2793f22 (`== (uint8_t *) LA`) and `domovethings`
-a022a6ef1ae89691 (the `savetemp` block M3-19 gives to M6-02).
+This issue is for the author who has read AGENTS.md and this text and nothing else. A drafting agent
+measured on 2026-12-28 on `685b460`, a local commit, never pushed, that held the change of M3-39
+before its merge. Its files outside `docs/` are those of the branch of pull request 295 (M3-39),
+byte for byte; the `master` that holds M3-39, `fa5a344`, differs from it outside `docs/` in the five
+files of M5-04 alone (`Engine/src/draw.c`, `tests/frame-status.txt` and three files under
+`tests/selfframes/`), none of which names a tile array, so the line numbers of this text hold there.
+The coordinator made the change again on `685b460` from the words of "The change" alone, got the
+drafting agent's 13 files byte for byte, and ran it ("Measured by the coordinator"). `E/` is
+`Engine/src/`, `G/` is `Game/src/`, `REF` is `build/refs/recon-build/ENGINE.C` after
+`sh tools/check/fetch_refs.sh`; a `RECON:` line is a line of `build/refs/recon/`. Line numbers are
+those of `685b460`, by `grep -n`.
 
-The spike (on `25b3909`, not committed): `tiles[X].dim.width`, `.dim.height`, `.animFlags`,
-`.data`, `.lock` rewritten by a `perl` substitution to `tilesizx[X]`, `tilesizy[X]`, `picanm[X]`,
-`waloff[X]`, `walock[X]` in the eight files, `waloff[X] == NULL` to `waloff[X] == 0` in
-`G/premap.c`, and the struct replaced by `short tilesizx[MAXTILES], tilesizy[MAXTILES];`,
-`uint8_t walock[MAXTILES];`, `int32_t picanm[MAXTILES];`, `uint8_t *waloff[MAXTILES];`
-(declared in `E/tiles.h`, defined in `E/tiles.c`): 276 lines changed in 8 files and the two
-declarations. The build passes. The count lines: `Engine/src/engine.c: 36 not allowed, 24
-allowed` (67 before), `Game/src/actors.c: 1 not allowed`, `gamedef.c: 4`, `player.c: 2`,
-`premap.c: 1`, `game.c: 4`. What stays of the names: `cacheit` 15f3e7122278a187,
-`waloff[...] == (u8 *) LA` against `waloff[...] == LA`, a comparison of the address the source
-keeps in a `long` with a tile number, which a 64-bit pointer cannot make without a cast (reason
-`pointer`, to be argued); and `domovethings` dd1b7513d85fdc9e, a022a6ef1ae89691 with the new
-name, still M6-02's. On the spike `tools/trace/status.py --check` and
-`tools/frame/status.py --check` exit 0; `ctest -L "retail|replay|own|unit|selfframes|exeframe"`
-gives `99% tests passed, 1 tests failed out of 194`, the one `regen_test` at its case `frames`,
-which runs stand-ins and not the port, and which failed alike on `25b3909` without the rename at a
-load average of 27 (that case fails on a `TMPDIR` that is no normalised path, M5-24; the load is
-not shown to be the cause);
-`baseline.py --check 25b3909` passes; `style.py --check 25b3909` exits 1 with
-`Engine/src/tiles.c type 53 was 49` and `Engine/src/tiles.h type 30 was 29`, the type names of the
-new declarations.
+**What the tree has**, by the drafting agent on `685b460`.
 
-Missing: where the declarations go (the source has them in `BUILD.H`; the tree's `E/build.h` or
-`E/tiles.h`); the reason and words of the `LA` line; that `waloff` is `uint8_t *` where the
-source has `long` (64-bit pointer storage: a declaration of `E/tiles.h`, not a compared file);
-the frame tests on frames the menus draw with `MAXTILES-3`; the warnings (`baseline.py`); M3-19's
-"What stays" and M6-02 told the new hash of the `savetemp` block. Decided by the coordinator
-(2026-12-27): this rename makes the text the source's, which AGENTS.md section 5 asks first; the
-freeze of section 10 keeps a name from moving away from the source.
+- `E/tiles.h:41-54`: `typedef struct dimensions_s{ short width; short height; } dimensions_t;`,
+  the struct `tile_s` with the fields `dimensions_t dim;`, `uint8_t lock;`, `int32_t animFlags;`
+  and `uint8_t* data;`, typed `tile_t`, and `extern tile_t tiles[MAXTILES];`; `E/tiles.h:20-36` a
+  block comment that holds the old arrays and `dimensions_t tiles[MAXTILES];`. `E/tiles.c:20`
+  `tile_t tiles[MAXTILES];`.
+- No other name goes with the struct: `tile_t` is named on `E/tiles.h:51`, `54` and `E/tiles.c:20`
+  alone; `dimensions_t` also types the locals `E/tiles.c:68` (`squarerotatetile`) and
+  `E/engine.c:4807` (`drawsprite`), which name no tile array, and it stays. No function takes or
+  returns a `tile_t`; no `sizeof`, `memset` or `clearbuf` covers `tiles` (`grep -rn` over `E/`,
+  `G/`, `Platform/`). No file reads or writes the struct as raw bytes: the ART loader
+  `loadpics` reads each field with `kread16` and `kread32` (`E/tiles.c:243-252`), and no savegame
+  line names `tiles[`.
+- 279 lines name `tiles[` (`grep -rc`): `E/engine.c` 125, `E/tiles.c` 44, `E/tiles.h` 2,
+  `G/actors.c` 1, `G/game.c` 22, `G/gamedef.c` 1, `G/menues.c` 34, `G/player.c` 10, `G/premap.c` 40;
+  none in `Platform/`. The forms, counted per use with the perl pattern of
+  step 2: `E/engine.c` `.animFlags` 43, `.data` 17, `.dim.height` 41, `.dim.width` 34; `E/tiles.c`
+  11, 10, 10, 10 and `.lock` 6; `G/game.c` 1, 7, 1, 10, `.lock` 6; `G/menues.c` 3, 9, 5, 11, `.lock`
+  8; `G/premap.c` `.data` 39, `.dim.height` 1, `.dim.width` 1; `G/actors.c`, `G/gamedef.c` one
+  `.dim.height` each; `G/player.c` ten `.dim.height`. Pointers to an element: `&tiles[X].data` and
+  `&tiles[X].lock` passed to `allocache` (`E/tiles.c:154`, `183`, `G/game.c:3314`, `3324`,
+  `G/menues.c:211`, `323`, `4618`), `&tiles[i].dim.width`, `.dim.height`, `.animFlags` passed to
+  `kread16` and `kread32` (`E/tiles.c:244`, `248`, `252`). No line breaks a `tiles[...]` in two
+  (`grep` of a line that ends inside one: none); indexes hold a `]` or a `->` (`E/engine.c:5746`,
+  `5748`, `G/player.c:497`, `G/premap.c:288` among others).
+- `numtiles` of the source (`build/refs/recon-build/BUILD.H:171`) is `int32_t numTiles` of
+  `E/tiles.c:22`, written by `loadpics` and read nowhere else; no hunk names it, and it stays.
+- `python3 -B tools/check/converge.py FILE` on the eight compared files, each exit 0, ends:
+  `Game/src/actors.c: 1 not allowed, 19 allowed`, `Game/src/gamedef.c: 5 not allowed, 62 allowed`,
+  `Game/src/global.c: 3 not allowed, 3 allowed`, `Game/src/player.c: 10 not allowed, 20 allowed`,
+  `Game/src/premap.c: 24 not allowed, 3 allowed`, `Game/src/sector.c: 0 not allowed, 8 allowed`,
+  `Game/src/game.c: 4 not allowed, 31 allowed`, `Engine/src/engine.c: 42 not allowed, 32 allowed`.
+
+The hunks that hold the token `tiles`, by a script of the drafting agent that rewrites in each
+hunk's tree lines `tiles [ X ] . dim . width` to `tilesizx [ X ]` (and `. dim . height`, `. lock`,
+`. animFlags`, `. data` to `tilesizy`, `walock`, `picanm`, `waloff`), `waloff [ X ] == NULL` to
+`waloff [ X ] == 0`, and compares the result with the hunk's reference lines. "goes": equal after
+the rewrite. The lines are the `tiles[` lines of the unit; a hash printed more than once is one
+line repeated in the unit.
+
+| File | Unit | Hashes | `tiles[` lines | Outcome |
+|---|---|---|---|---|
+| `G/actors.c` | movesprite | 2e1dd8a84e1b0a51 | 631 | goes |
+| `G/gamedef.c` | parse | 9a24f4140af107d7 | 2162 | goes |
+| `G/player.c` | displaymasks | e04d764ca97f96af, 1902b61f07ac5585 | 1227-1228, 1232-1233 | goes |
+| `G/player.c` | shoot | 518b3dbc03e8b271, dffe39dfe8b2d6c0 (twice), 3407184d3542270e, 104c27e611e4b4ac, f3ea5188eb8d8fef | 339, 497, 726, 814, 995, 1086 | goes |
+| `G/premap.c` | cachespritenum | d3c82b996acfa6c4 (three times), d41cf22e7a1847c7, a299402c8ff6370c, ebeb20a9761a681d, 9fa1083077b7d906, 741020231f6e6616 | 55, 60, 65, 83, 86, 93, 126, 136, 158 | goes |
+| `G/premap.c` | cachegoodsprites | c42fbf9f7a885ab8, 08e37319236ae7d1, 7f0b436373123c31, 7bcd69610acfad04, 9a81daae4ce8fa3b | 168-231, 14 lines | goes |
+| `G/premap.c` | cacheit | 8af2786a75a33c1d, ccea00f54d545e9e, a84ac1ef6ffae102, 042a9121ff671b13 | 288, 290, 292, 298, 300, 314, 323 | goes |
+| `G/premap.c` | cacheit | c725b9d3a2793f22 | 303 | becomes 15f3e7122278a187, allowed `pointer` |
+| `G/premap.c` | xyzmirror | 4c90200626e0c8f2 | 336-337 | goes |
+| `G/premap.c` | prelevel | aef9d4996163dc4f, 20918e765d69fd12, 364602002d10ecbf, dd0eef32aa61a4bc, 44fd10da54c76702 | 677, 681, 856, 884, 890, 904 | goes |
+| `G/game.c` | domovethings | a022a6ef1ae89691 | 9466 | becomes dd1b7513d85fdc9e, stays: M6-02 |
+| `E/engine.c` | hitscan | dbfc45e4cb7e6a1f, e6c46c18ecc128ab, c58c15023cc93f04, 6852a3e74979d600, 5bc20043dfacb8b1, 4047a4dab4bcb1df, cfa728f7a3a07a0a, fc0ed6b516cc04bd, 44dfb2b311eee293, 4da9dcddd0eefac4 | 6403-6500 | goes |
+| `E/engine.c` | neartag | de0c5df139d6c9a1, 4f4b842984205786, a44f996be240cd2f | 6656-6668 | goes |
+| `E/engine.c` | clipmove | aebd22ba22ff5af9, 5d3e642bd4d1548f (twice), 221a067dc910b1f2, 8f3b386ffba864e0, 87296063118fbcae, 3b86a02370407507, 41215580f3aa50ec, dff248bf144c87ff | 6972-7067 | goes |
+| `E/engine.c` | getzrange | 4cab18688fd24bfc (twice), f48283e57f935bb8 (twice), b27766b88f176422, 4eadd10dca415f8f, f53e377107690477, 1470416ad88b29a2, 4d2cf0f91f5298bc | 7831-7885 | goes |
+
+By file: `E/engine.c` 31 printed hunks (`clipmove` 9, `getzrange` 9, `hitscan` 10, `neartag` 3),
+`G/actors.c` 1, `G/gamedef.c` 1, `G/player.c` 8, `G/premap.c` 24, `G/game.c` 1; `G/global.c` and
+`G/sector.c` none. On `131c786` the counts of `E/engine.c` were 67 before and 36
+after; M3-38 and M3-39 took 25 since, and they are now 42 and 11. The 11 that stay in `E/engine.c`
+are the 42 less the 31 (sorted lists,
+`comm`, by the drafting agent): the `void` lines of `alignflorslope`, `getzrange`, `getzsofslope`,
+`keepaway`, `updatesector`, five of `loadboard`, one of `loadtables` (M3-38, M3-39, M3-41).
+
+**What the source has.** `build/refs/recon-build/BUILD.H:169-171`, under `EXTERN`, which
+`BUILD.H:29-33` defines empty under `ENGINE` (set by `REF`) and `extern` elsewhere:
+`EXTERN short tilesizx[MAXTILES], tilesizy[MAXTILES];`, `EXTERN char walock[MAXTILES];`,
+`EXTERN long numtiles, picanm[MAXTILES], waloff[MAXTILES];`. Under Watcom `short` is 16 bits signed,
+`char` unsigned 8 bits, `long` 32 bits; `waloff` holds the address of a tile's pixels as a `long`
+(`REF:3716` `clearbuf((long)(&waloff[0]),(long)MAXTILES,0L);`). `REF` names the five arrays on
+190 lines, `RECON: PREMAP.C` on 41, `MENUES.C` 30, `GAME.C` 29, `PLAYER.C` 10, `ACTORS.C` 1,
+`GAMEDEF.C` 1 (`grep -cw`). The tree's `E/build.h:34-38` has the same `EXTERN` and
+`E/build.h:172-174` the three lines that come before `BUILD.H:169`.
+
+**The types**, by the drafting agent. Each array keeps the type of its field: `tilesizx`,
+`tilesizy` `short` (field `short`, source `short`); `walock` `uint8_t` (field `uint8_t`, source
+`char`, unsigned under Watcom: AGENTS.md section 7); `picanm` `int32_t` (field `int32_t`, source
+`long`); `waloff` `uint8_t *` (field `uint8_t*`, source `long` that holds an address: 64-bit
+pointer storage, AGENTS.md section 5). No width or sign changes, so no stored value changes. The
+spelling is that of the lines around them in `E/build.h` (`short`, `uint8_t`, `int32_t`), which
+`converge.py` reads as `i16`, `u8`, `i32`.
+
+**The stores**, by the drafting agent (`grep -rnP` of an assignment or of `&` before one of the
+five names on the spike). Each writes the element the field was, with the same type, so the same
+bytes: `setviewtotile` (`E/tiles.c:35-36`), `setgotpic` (102-103), `loadtile` (153-154: `walock`
+then `allocache(&waloff[..],..,&walock[..])`), `allocatepermanenttile` (182-187), `loadpics`
+(215-217 zero `tilesizx`, `tilesizy`, `picanm` for every tile, 244-252 `kread16`, `kread32` from
+the ART header, as `REF:4176-4178` and the `kread` comments of 242-250), `initengine`
+(`E/engine.c:3628-3629`, `waloff[i] = NULL` for every tile, where `REF:3716` clears `MAXTILES`
+longs), `G/game.c:3312-3324`, `3446`, `3453`, `3458`, `7807`
+(`tilesizx[MIRROR] = tilesizy[MIRROR] = 0;`, `RECON: GAME.C:7840`), `G/menues.c:193`, `211-213`,
+`320-326`, `1462`, `4615-4625`,
+`4666`, `4683` (`RECON: MENUES.C:175`, `192-193` the same text), and `E/cache.c`, which writes
+through the pointers `allocache` was given (`*cac[].hand = 0`, `*cac[].lock`): the same elements.
+The arrays are zero at start as the struct was (static storage).
+
+**The layout.** On DOS the five arrays lie one after another as `BUILD.H` declares them; in the
+tree today each tile's fields lie together in one struct of 16 bytes. A read at an index outside 0
+to `MAXTILES-1` read the next tile's fields in the tree and reads, after the change, whatever the
+compiler puts behind the array; it was undefined and stays so. The change adds and removes no
+index: every line keeps its index expression, and the bounds checks of `loadtile` and
+`allocatepermanenttile` (`E/tiles.c:123`, `177`) stay. Reads past a tile's pixels are M5-07's; what
+lies behind `waloff[]` at 6144 and beyond is M3-45's. Neither changes here.
+
+**The change.** `E/build.h`, `E/tiles.h`, `E/tiles.c`, `E/engine.c`, `G/actors.c`, `G/game.c`,
+`G/gamedef.c`, `G/menues.c`, `G/player.c`, `G/premap.c`, `tools/check/allowlist/premap.c.txt`,
+`tools/check/converge.json`, `tools/check/style-allow.txt`. No other file.
+
+1. `E/build.h`: after line 174
+   (`EXTERN short nextspritesect[MAXSPRITES], nextspritestat[MAXSPRITES];`) come an empty
+   line and these five lines, word for word:
+   - `// build/refs/recon-build/BUILD.H:169-171; waloff holds an address in a long there.`
+   - `EXTERN short tilesizx[MAXTILES], tilesizy[MAXTILES];`
+   - `EXTERN uint8_t  walock[MAXTILES];`
+   - `EXTERN int32_t picanm[MAXTILES];`
+   - `EXTERN uint8_t  *waloff[MAXTILES];`
+
+   `E/engine.c:11` defines `ENGINE` before it includes `build.h`, so the arrays are defined there,
+   as `REF` defines them; every other file sees them `extern` (`E/tiles.h:16` includes `build.h`).
+2. The substitution: a file `rename.sh` in the author's scratch directory, outside the tree, with
+   the ten lines below, run once from the root of the worktree with `sh` and the file's path, and
+   not committed. It changes 276 lines in 8 files on `685b460`.
+   - `set -e`
+   - `F="Engine/src/engine.c Engine/src/tiles.c Game/src/actors.c Game/src/game.c"`
+   - `F="$F Game/src/gamedef.c Game/src/menues.c Game/src/player.c Game/src/premap.c"`
+   - `I='(\[(?:[^][]++|(?-1))*\])'`
+   - `perl -pi -e 's/\btiles'"$I"'\.dim\.width\b/tilesizx$1/g' $F`
+   - `perl -pi -e 's/\btiles'"$I"'\.dim\.height\b/tilesizy$1/g' $F`
+   - `perl -pi -e 's/\btiles'"$I"'\.lock\b/walock$1/g' $F`
+   - `perl -pi -e 's/\btiles'"$I"'\.animFlags\b/picanm$1/g' $F`
+   - `perl -pi -e 's/\btiles'"$I"'\.data\b/waloff$1/g' $F`
+   - `perl -pi -e 's/(\bwaloff'"$I"' *== *)NULL\b/${1}0/g' Game/src/premap.c`
+
+   The pattern takes an index with brackets inside it (`tiles[sector[i].ceilingpicnum]`,
+   `tiles[tspriteptr[k]->picnum]`). The last line writes `== 0` for `== NULL` on the 38 lines of
+   `G/premap.c` that test `waloff`, as `RECON: PREMAP.C` writes them; `NULL` stays in the other
+   files (`E/tiles.c:152`, `309`, `G/game.c:3313`, `3323`, `G/menues.c:210`, `322`), which no hunk
+   holds.
+3. What the script cannot do, by hand: `E/tiles.h:18-40` (the empty lines and the block comment of
+   the old arrays) and `E/tiles.h:45-54` (an empty line, `typedef struct tile_s{` to `} tile_t;`,
+   two empty lines, `extern tile_t tiles[MAXTILES];`) go; the `dimensions_t` typedef at 41-44 stays,
+   with one empty line before and after it. `E/tiles.c:20` `tile_t tiles[MAXTILES];` and the empty
+   line 21 go. No other line: the drafting agent's `grep -rn` of `tiles[` and `tile_t` after the
+   script and these deletions prints nothing.
+4. `G/premap.c:303` becomes `            if( waloff[sector[i].ceilingpicnum] == (uint8_t*)LA)` by
+   the script and keeps its cast. `RECON: PREMAP.C:322` is
+   `if( waloff[sector[i].ceilingpicnum] == LA)`, a `long` that holds an address compared with the
+   tile number `LA` (89, `G/names.h:84`, `RECON: NAMES.H:58`). With `waloff` a `uint8_t *` the
+   comparison with an integer other than a null pointer constant breaks a constraint of C17 6.5.9
+   paragraph 2, so it needs the cast: the hunk is 64-bit pointer storage. Its line goes at the end
+   of `tools/check/allowlist/premap.c.txt`, word for word:
+
+   | Line of `tools/check/allowlist/premap.c.txt` |
+   |---|
+   | `15f3e7122278a187 pointer RECON: PREMAP.C:322: waloff[] holds a 64-bit pointer where the source keeps the address in a long, and C17 6.5.9 compares a pointer with the tile number LA only through a cast` |
+
+5. `python3 -B tools/check/converge.py --count` writes `"Engine/src/engine.c": 11`,
+   `"Game/src/actors.c": 0`, `"Game/src/gamedef.c": 4`, `"Game/src/player.c": 2`,
+   `"Game/src/premap.c": 0`; `game.c` 4, `global.c` 3, `sector.c` 0 do not move.
+6. `tools/check/style-allow.txt`. `style.py --print` on `685b460` counts
+   `Engine/src/build.h type 60`, `Engine/src/engine.c column 296`, `Engine/src/tiles.h type 29`;
+   after the change 64, 279 and 26 (four type words come with the declarations of step 1; 17
+   lines of `E/engine.c` fall to 100 columns or fewer; the struct takes three). `build.h` has no
+   row, so `style.py --check 685b460`
+   exits 1 with `Engine/src/build.h type 64 was 60`. The row below comes first in the file, before
+   the rows of `Engine/src/engine.c`, and the row
+   `Engine/src/engine.c column 296 casts of the strict build` becomes
+   `Engine/src/engine.c column 279 casts of the strict build`, word for word:
+
+   | Row of `tools/check/style-allow.txt` |
+   |---|
+   | `Engine/src/build.h type 64 the tile arrays of build/refs/recon-build/BUILD.H:169-171, which the source declares short, char and long` |
+
+After it `converge.py` prints for `G/premap.c` `Game/src/premap.c: 0 not allowed, 4 allowed`, and
+for `G/game.c` `Game/src/game.c domovethings dd1b7513d85fdc9e` over four `+` lines, the third
+`+ savetemp ( "duke3d.tmp" , waloff [ MAXTILES - 1 ] , 160 * 100 ) ;`.
+
+**The warnings.** `python3 -B tools/check/baseline.py --print`, by the drafting agent, on
+`685b460` and on the spike: the same warnings for every file (`E/engine.c` 271, `E/tiles.c` 29,
+`G/actors.c` 248, `G/game.c` 344, `G/gamedef.c` 123, `G/menues.c` 172, `G/player.c` 204,
+`G/premap.c` 29), totals 1964 and 122 long functions on both; the one line that differs is the
+long function `loadpics`, `Engine/src/tiles.c:206 100` before and `:204 100` after. The compiler's
+warnings of the eight changed C files with `-Wall -Wextra -Wpedantic -Wconversion`, file and message
+without the line number, sorted under `LC_ALL=C`: 1420 lines on each commit, `diff` exit 0.
+`baseline.py --check 685b460` on the spike: exit 0, `baseline: not worse than 685b460`.
+
+**The proof** (AGENTS.md section 5, a fix toward vanilla). No corpus line diverges before the
+change: the same values at the same indexes are read. The pull request shows, for the 37 changed
+lines no corpus play runs (below), the line of the source beside each, and the runs below. It is
+no rename-only change: the compiled code addresses five arrays where it addressed one, so the
+bytes differ. The lines of `G/menues.c`, `E/tiles.c` and of the units of `E/engine.c` and `G/game.c`
+that `converge.py` does not compare are held by the script alone: the review makes steps 1 to 6
+again on the base, from the words of this text, and holds the 13 files against the head. Where a
+line of the 37 differs from the source's in more than the array's name (a cast, a line the tree
+splits in two, `NULL` for 0), the pull request gives the source line that names the same array
+at that place and says what else differs. `G/game.c:9466` has no line in the source (the
+`savetemp` block of "Not here"): the pull request says so.
+
+- `python3 -B tools/check/covered.py BASE HEAD`: on the spike it exits 1, 129 plays `identical`,
+  and prints 37 lines no play runs: `G/player.c` 4 (`shoot` 726, 995; `displaymasks` 1232, 1233),
+  `G/premap.c` 5 (`cachespritenum` 136; `cachegoodsprites` 172, 175; `xyzmirror` 336, 337),
+  `G/game.c` 11 (`gametextpal` 228, 247; `gametextpart` 277, 303; `displayrooms` 3312-3314, 3446;
+  `nonsharedkeys` 6877, 6949; `domovethings` 9466), `E/engine.c` 17 (`hitscan` 6465; `rotatesprite`
+  8074, 8077, 8098, 8100; `drawmapview` 8714, 8715, 8717, 8722, 8814, 8815, 8825, 8827, 8897, 8898,
+  8901, 8906). For a fix no demo reaches, section 5 asks the `RECON:` lines.
+- The traces of the port on BASE and on HEAD, kept by `DN3D_KEEP_TRACES=DIR` in the environment of
+  the `ctest` run, then `diff -r` of the two directories: nothing.
+- `git diff --stat BASE HEAD -- tests/`: nothing.
+
+**Measured by the drafting agent**, 2026-12-28, `LC_ALL=C`, `nice -n 19`, GCC 16.2.1, the game
+files, `TMPDIR` a plain absolute path under the agent's directory, other agents building and
+playing (load average 11 to 23). The spike is the local commit `b3817ce` on `685b460`, never
+pushed: the change above, 13 files, 290 insertions, 317 deletions.
+
+- The acceptance command on `685b460`: exit 1 in 0 s at its first `grep`, which prints the nine
+  file names that hold `tiles[`. On the spike: exit 0 in 191 s,
+  `converge.py: the counts of tools/check/converge.json hold`, `100% tests passed out of 194`.
+- On `685b460` the build and the six labels: `ctest` exit 0 in 208 s,
+  `100% tests passed out of 194`; on the spike exit 0 in 207 s, the same line.
+- `converge.py FILE` on the spike, each exit 0: `Game/src/actors.c: 0 not allowed, 19 allowed`,
+  `Game/src/gamedef.c: 4 not allowed, 62 allowed`, `Game/src/global.c: 3 not allowed, 3 allowed`,
+  `Game/src/player.c: 2 not allowed, 20 allowed`, `Game/src/premap.c: 0 not allowed, 4 allowed`,
+  `Game/src/sector.c: 0 not allowed, 8 allowed`, `Game/src/game.c: 4 not allowed, 31 allowed`,
+  `Engine/src/engine.c: 11 not allowed, 32 allowed`.
+- `converge.py --check`, `--self-test` (`converge.py: self-test passed`), `layers.py`
+  (`layers: no finding in 118 files`), `licences.py` (`licences: no finding in 404 files`),
+  `tools/backlog/check.py`, `tools/trace/status.py --check`, `tools/frame/status.py --check`,
+  `style.py --check 685b460` (`style: not worse than` and the hash): each exit 0 in under 2 s.
+  `baseline.py --print` and `--check 685b460`: exit 0 in 2 s each.
+- The parts of the commands of M3-20, M3-38 and M3-39 up to their `converge.py --check`, on the
+  spike: exit 0 each (their hashes stay gone).
+- `covered.py 685b460 HEAD`: exit 1 in 301 s, 129 plays `identical`, the 37 lines above.
+- Clang 23 (`cmake -B build-clang -S . -DCMAKE_C_COMPILER=clang`): configure exit 0 in 26 s,
+  build exit 0 in 5 s; `ctest -L "unit|retail|replay|own" -j8 --no-tests=error` exit 0 in 138 s,
+  `100% tests passed out of 187`; `-L "^exeframe$"` exit 0, 4 tests; `-L "^selfframes$"` exit 0, 3
+  tests. `-funsigned-char` (`build-uchar`): configure exit 0 in 17 s, build exit 0 in 6 s, the same
+  labels exit 0 in 335 s, 23 s and 20 s, the same lines. No `build-mingw`: its tests run under Wine;
+  the author and the review make it.
+- The traces: `ctest` of the six labels with `DN3D_KEEP_TRACES` on `685b460` and on the spike, 129
+  files each, `diff -r` exit 0 with no output. Both directories were deleted.
+- The frames: `own/scuba` 220 and 250 (`exeframe`, `selfframes`) draw `displaymasks`, whose lines
+  1227-1228 read `tilesizy[SCUBAMASK]` after the change; no frame of `tests/frames.txt` is a menu,
+  so no test draws the tiles of `MAXTILES-3` that `G/menues.c` fills.
+
+**Measured by the coordinator**, 2026-12-28, on `685b460` and on the change made again from this
+text (a local commit on `685b460`, never pushed), `LC_ALL=C`, `nice -n 19`, GCC 16.2.1, the game
+files, other agents building and playing:
+
+- Steps 1, 3, 4 and 6 by a script that takes each line from "The change", step 2 by a `rename.sh`
+  written from its ten bullets, step 5 by `converge.py --count`: `git diff` against the drafting
+  agent's spike prints nothing; 13 files, 290 insertions, 317 deletions.
+- The acceptance command on `685b460`: exit 1 in 0 s; its first `grep` prints nine file names,
+  `Engine/src/tiles.h`, `Engine/src/tiles.c`, `Engine/src/engine.c`, `Game/src/premap.c`,
+  `Game/src/player.c`, `Game/src/menues.c`, `Game/src/gamedef.c`, `Game/src/game.c`,
+  `Game/src/actors.c`, which hold `tiles[` on 2, 44, 125, 40, 10, 34, 1, 22 and 1 lines (`grep -c`).
+  `converge.py` with the six files of the command prints the eleven pinned hashes there, one line
+  each.
+- On the change: exit 0 in 273 s, `converge.py: the counts of tools/check/converge.json hold`,
+  `100% tests passed out of 194`; `git status --porcelain` prints nothing and `TMPDIR` is empty
+  after it.
+- `converge.py FILE`, the last line of each: on `685b460` 1, 5, 3, 10, 24, 0, 4 and 42 not allowed
+  for `actors.c`, `gamedef.c`, `global.c`, `player.c`, `premap.c`, `sector.c`, `game.c` and
+  `engine.c`; on the change 0, 4, 3, 2, 0, 0, 4 and 11, with
+  `Game/src/premap.c: 0 not allowed, 4 allowed` (3 allowed before) and the other counts of allowed
+  hunks as before.
+- `converge.py Game/src/game.c` on the change prints `Game/src/game.c domovethings dd1b7513d85fdc9e`
+  with four lines, the third `+ savetemp ( "duke3d.tmp" , waloff [ MAXTILES - 1 ] , 160 * 100 ) ;`.
+- `style.py --check 685b460`, `baseline.py --check 685b460`, `layers.py`
+  (`layers: no finding in 118 files`), `licences.py` (`licences: no finding in 404 files`),
+  `tools/trace/status.py --check`, `tools/frame/status.py --check`, `converge.py --self-test`: each
+  exit 0. `style.py --print` has `Engine/src/build.h type 64`, `Engine/src/engine.c column 279` and
+  `Engine/src/tiles.h type 26`; `baseline.py --print` has the eight warning counts of "The
+  warnings".
+- `covered.py 685b460 HEAD`: exit 1 in 336 s, 129 plays `identical`, and the 37 lines of "The
+  proof", each number the same.
+- On `fa5a344`, the `master` that holds M3-39, and on the same change put on it (`git cherry-pick`,
+  no conflict; 13 files, 290 insertions, 317 deletions): the command exits 1 in 0 s on `fa5a344`
+  with the nine file names, and 0 in 178 s on the change with the same two lines; the eight last
+  lines of `converge.py` are those above; `style.py --check fa5a344`, `baseline.py --check fa5a344`,
+  `tools/trace/status.py --check` and `tools/frame/status.py --check` exit 0. With the new row of
+  `style-allow.txt` taken out, `style.py --check fa5a344` exits 1 with
+  `Engine/src/build.h type 64 was 60`; with `column 296` left in the lowered row it exits 0.
+- Read in the sources: `BUILD.H:29-33` and `169-171`, `REF:3716` and `4176-4178`,
+  `RECON: PREMAP.C:322`, `NAMES.H:58`, `GAME.C:7840`, `MENUES.C:175` and `192-193`, and the seven
+  `grep -cw` counts; in the tree at `685b460`: `E/build.h:15`, `34-38` and `172-174`,
+  `E/engine.c:11`, `G/names.h:84`, `G/premap.c:303`. Each is as this text says.
+- Not run by the coordinator: `build-clang`, `build-uchar`, `build-mingw`; the kept traces of the
+  two commits; the warnings by kind.
+
+**Tested by the acceptance command**, each break alone on the change, by the coordinator, judged by
+the part of the command before the build (from `fetch_refs.sh` to `converge.py --check`): its exit
+status and the one line it then prints. A break of the first six puts one line back as it was and
+nothing else (the tree would not compile; the command stops before the build). For those the second
+line is what the part from the first `converge.py` on prints when it is run alone: the hash the
+command pins. A control before the first and after the last: exit 0,
+`converge.py: the counts of tools/check/converge.json hold`.
+
+- `G/actors.c:631` with `tiles[sprite[spritenum].picnum].dim.height` for
+  `tilesizy[sprite[spritenum].picnum]`: exit 1, `Game/src/actors.c`; alone,
+  `Game/src/actors.c movesprite 2e1dd8a84e1b0a51`.
+- `G/gamedef.c:2162` with `tiles[g_sp->picnum].dim.height` for `tilesizy[g_sp->picnum]`: exit 1,
+  `Game/src/gamedef.c`; alone, `Game/src/gamedef.c parse 9a24f4140af107d7`.
+- `G/player.c:1086` with `tiles[sprite[j].picnum].dim.height` for `tilesizy[sprite[j].picnum]`: exit
+  1, `Game/src/player.c`; alone, `Game/src/player.c shoot f3ea5188eb8d8fef`.
+- `G/premap.c:314` with `tiles[sprite[j].picnum].data == NULL` for `waloff[sprite[j].picnum] == 0`:
+  exit 1, `Game/src/premap.c`; alone, `Game/src/premap.c cacheit a84ac1ef6ffae102`.
+- `G/game.c:9466` with `tiles[MAXTILES-1].data` for `waloff[MAXTILES-1]`: exit 1, `Game/src/game.c`;
+  alone, `Game/src/game.c domovethings a022a6ef1ae89691`.
+- `E/engine.c:6668` with `tiles[spr->picnum].dim.width` for `tilesizx[spr->picnum]`: exit 1,
+  `Engine/src/engine.c`; alone, `Engine/src/engine.c neartag a44f996be240cd2f`.
+- `G/premap.c:314` with `== NULL` for `== 0`, the name kept: exit 1,
+  `Game/src/premap.c: 1 not allowed, committed 0`.
+- `E/engine.c:6668` with `(tilesizx[spr->picnum])` in parentheses: exit 1,
+  `Engine/src/engine.c: 12 not allowed, committed 11`.
+- The allowlist line of step 4 taken out: exit 1, `Game/src/premap.c: 1 not allowed, committed 0`.
+- `"Engine/src/engine.c": 12` for `11` in `tools/check/converge.json`: exit 1,
+  `Engine/src/engine.c: 11 not allowed, committed 12`.
+
+**Not tested by it.** The two names swapped in a file no play runs and no row compares:
+`G/menues.c:212` written `tilesizy[MAXTILES-3] = 100;` and `213` `tilesizx[MAXTILES-3] = 160;`,
+where the change gives `tilesizx` and then `tilesizy` (`RECON: MENUES.C:193`); the whole command
+exits 0 in 208 s, `100% tests passed out of 194` (the drafting agent, tried and undone). The new row
+of `style-allow.txt`: `style.py --check BASE` judges it, outside the command (without it exits 1
+with `Engine/src/build.h type 64 was 60`, tried). The lowered row, `Engine/src/engine.c column 279`:
+`style.py --print` gives that count; with 296 left in the row `style.py --check BASE` still exits 0,
+since the count fell (the coordinator, tried). The warnings: `baseline.py`, outside the command. The
+declarations of step 1 and their comment, the deletions of step 3: read in the diff. The 37 lines
+no play runs: their source lines, in the pull request. The tests show that the tree plays as
+before; no test tells this change from its base, and no break of the `ctest` part was tried.
+
+**Not here.**
+
+- `domovethings` dd1b7513d85fdc9e (a022a6ef1ae89691 before): the `savetemp` block that M3-19
+  ("What stays") gives to M6-02, with `waloff [ MAXTILES - 1 ]` for `tiles [ MAXTILES - 1 ] . data`.
+  M6-02's text cites a022a6ef1ae89691 and has a note with the new hash; M3-19's text is a record of
+  its day and stays.
+- `numTiles` of `E/tiles.c:22` for the source's `numtiles`: no hunk names it.
+- `initengine` (`E/engine.c:3628-3629`) clears `waloff` with a loop where `REF:3716` calls
+  `clearbuf` on `MAXTILES` longs: `initengine` is on no list of `converge.py`, and a pointer is 8
+  bytes; M5-23's.
+- M3-41: `loadboard` and `loadtables`, none of whose lines names a tile array (on `685b460`
+  `loadboard` opens at `E/engine.c:3175` and `loadtables` at 3473; the changed lines nearest
+  are in `transmaskwallscan`, 3158 onwards, and in `initengine`, 3626 onwards). M3-43 makes
+  `E/tiles.c` a row: after this issue its lines name the source's arrays.
+- M3-45 (`MAXTILES`): the arrays keep `MAXTILES` as `E/build.h:15` defines it.
+- Lines of the drawing issues, on `685b460` by content: `wallscan` 1268 and `maskwallscan` 1458
+  (M5-05), the calls of `qinterpolatedown16short` at 2006, 2177, 3914, 3919, 5543, 5559 (M5-06),
+  `hline` 680, 2874, `fillpolygon` 8335-8336 and `setviewback` 9031 (M5-04): none of the 125 changed
+  lines of `E/engine.c` lies within three lines of one of them (a script of the drafting agent over
+  the changed line numbers). `E/tiles.c:42`, which M5-04 cites (`frameplace = tiles[tilenume].data;`
+  in `setviewtotile`), is changed here and becomes `E/tiles.c:40`. M5-15 and M5-23 name no line of
+  `E/engine.c`.
+
+**Decided by the coordinator**, 2026-12-28; the owner may overturn each:
+
+- The arrays are declared in `E/build.h` after its line 174, where `BUILD.H:169-171` has them, and
+  defined by `EXTERN` in `E/engine.c`, as the source defines them; not in `E/tiles.h` and
+  `E/tiles.c`.
+- Their types are spelled `short`, `uint8_t`, `int32_t`, as the lines around them in `E/build.h`,
+  not `i16`, `u8`, `i32`: `E/build.h` includes no header that defines those, the file has not
+  converged (AGENTS.md section 10), and `converge.py` reads the two spellings as one. The cost is
+  the row `Engine/src/build.h type 64`.
+- The block comment `E/tiles.h:20-36` goes with the struct: it describes the declarations that go,
+  and it holds the text `tiles[`, which the command's `grep` finds.
+- `dimensions_t` stays: two locals use it and neither names a tile array.
+- `== NULL` becomes `== 0` in `G/premap.c` alone, where the hunks need it; the six `NULL` of
+  `E/tiles.c`, `G/game.c` and `G/menues.c` stay.
+- The row `Engine/src/engine.c column` falls from 296 to 279 with the count: a row is a ceiling, and
+  it allows what the file has and no more (as M3-39 decided for its `type` row).
+- The command pins eleven hashes, one or more for each compared file that changes, and no count, as
+  M3-20's, M3-38's and M3-39's do. Every pinned hash holds the token `tiles`: none comes back but by
+  a tile struct put back.
+- The kind is fix, as M3-38 and M3-39: the file is made equal to the 1.5 source text, no corpus line
+  can show it, and for the 37 changed lines no play runs the pull request gives the source's line
+  beside each (AGENTS.md section 5).
+
+Started on the `master` that first holds this paragraph, 2026-12-28; its files outside `docs/` are
+those of `fa5a344`.
 
 ## M3-41 loadboard and loadtables read as the source reads
 

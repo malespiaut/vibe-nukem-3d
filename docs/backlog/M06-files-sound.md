@@ -61,6 +61,11 @@ the 1.5 source does not have, the `savetemp` copy under FIX_00058 (hunk a022a6ef
 `G/game.c`, left not allowed). Without it `saveplayer` writes tile data that was never drawn. This
 issue says whether the original has that state and what the port writes there.
 
+Known since M3-40 was brought to standard (2026-12-28): M3-40 gives the tile arrays the source's
+names, and the hunk of the `savetemp` block, a022a6ef1ae89691 above, is dd1b7513d85fdc9e once M3-40
+is merged: its third line is then
+`+ savetemp ( "duke3d.tmp" , waloff [ MAXTILES - 1 ] , 160 * 100 ) ;`.
+
 ## M6-03 The port loads a DOS savegame
 
 - Kind: fix
