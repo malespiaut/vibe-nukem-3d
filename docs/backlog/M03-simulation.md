@@ -13523,15 +13523,19 @@ never pushed):
 - Read in the EXEs with `dis(addr, n)` of `tools/tracespike/ledis.py`: EXE 1.5 0x6b433 is
   `push ebx`, `push ecx`, the twelve instructions from 0x6b435 to 0x6b462 with the displacements
   0x1c6964, 0x1c8964 and 0x1d57e4, `pop ecx`, `pop ebx`, `ret`. EXE 1.3D 0x611b3 is the routine of
-  `RECON: ENGINE.C:439-456` and 0x5be38 that of 418-437, both over a table at 0x192b00.
+  `RECON: ENGINE.C:439-456` and 0x5be38 that of 418-437, both over a table at 0x192b00. By a search
+  of the code object of each EXE for the 47 bytes of the twelve instructions, the three
+  displacements masked: 16 places in EXE 1.5 (0x667c0, 0x670ee, 0x6b435, 0x70e94, 0x7119d, 0x728f6,
+  0x7a2a6, 0x7a421, 0x7cfda, 0x7d0b8, 0x7d1ae, 0x7d2be, 0x7d38c, 0x7d9aa, 0x7e3bd, 0x7e613), 16 in
+  EXE 1.4 (0x66132, 0x6689e, 0x6ab06, 0x70063, 0x7036c, 0x71ac5, 0x794dd, 0x79658, 0x7c29b, 0x7c379,
+  0x7c46f, 0x7c57f, 0x7c64d, 0x7cc6b, 0x7d67e, 0x7d8d4) and none in EXE 1.3D.
 - Read in the tree on `390b0c2`: `E/engine.c:81`, `277-293`, `3370-3386`, `3395`, `4509-4512` and
   the fifteen other lines that call `nsqrtasm`; `E/engine.h:31` and `95`, `E/build.h:317`,
   `E/display.h:45-46` and `79`, `E/filesystem.c:705`; `E/fixedPoint_math.h:26-50` and `57-80`.
 - Not run by the coordinator: the drafting agent's models outside the test (`msqrtasm` from 2^31 up,
   `klabs`, `ksgn`, `sgn`, `getclipmask`, the 1.3D routines), the counts of `covered.py --reached`,
   the kept traces and their `diff -r`, `build-clang`, `build-uchar`, `build-mingw`, `baseline.py`,
-  the search of the sixteen places in each EXE, and the rows of "Not here" but those named under
-  "Decided by the coordinator".
+  and the rows of "Not here" but those named under "Decided by the coordinator".
 
 **Tested by the acceptance command.** The drafting agent made each break alone on the spike, ran the
 acceptance command with `build` already made, and undid it; the controls ran before the first and
