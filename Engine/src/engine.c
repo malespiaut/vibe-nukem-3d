@@ -2000,7 +2000,7 @@ static int owallmost(short *mostbuf, int32_t w, int32_t z)
 
     y = (scale(z,xdimenscale,iy1)<<4);
     yinc = ((scale(z,xdimenscale,iy2)<<4)-y) / (ix2-ix1+1);
-    qinterpolatedown16short((int32_t *)&mostbuf[ix1],ix2-ix1+1,y+(globalhoriz<<16),yinc);
+    qinterpolatedown16short(mostbuf,ix1,ix2-ix1+1,y+(globalhoriz<<16),yinc);
 
     if (mostbuf[ix1] < 0) mostbuf[ix1] = 0;
     if (mostbuf[ix1] > ydimen) mostbuf[ix1] = ydimen;
@@ -2171,7 +2171,7 @@ static int wallmost(short *mostbuf, int32_t w, int32_t sectnum, uint8_t  dastat)
 
     y = (scale(z1,xdimenscale,iy1)<<4);
     yinc = ((scale(z2,xdimenscale,iy2)<<4)-y) / (ix2-ix1+1);
-    qinterpolatedown16short((int32_t *)&mostbuf[ix1],ix2-ix1+1,y+(globalhoriz<<16),yinc);
+    qinterpolatedown16short(mostbuf,ix1,ix2-ix1+1,y+(globalhoriz<<16),yinc);
 
     if (mostbuf[ix1] < 0)
         mostbuf[ix1] = 0;
@@ -3823,12 +3823,12 @@ static void dorotatesprite (int32_t sx, int32_t sy, int32_t z, short a, short pi
             if (dax2 > dax1)
             {
                 yplc = y1 + mulscale16((dax1<<16)+65535-x1,yinc);
-                qinterpolatedown16short((int32_t *)(&uplc[dax1]),dax2-dax1,yplc,yinc);
+                qinterpolatedown16short(uplc,dax1,dax2-dax1,yplc,yinc);
             }
             else
             {
                 yplc = y2 + mulscale16((dax2<<16)+65535-x2,yinc);
-                qinterpolatedown16short((int32_t *)(&dplc[dax2]),dax1-dax2,yplc,yinc);
+                qinterpolatedown16short(dplc,dax2,dax1-dax2,yplc,yinc);
             }
         }
         nextv = v;
@@ -5452,7 +5452,7 @@ static void drawsprite (int32_t snum)
             {
                 yinc = divscale16(ysi[zz]-ysi[z],xsi[zz]-xsi[z]);
                 y = ysi[z] + mulscale16((dax1<<16)-xsi[z],yinc);
-                qinterpolatedown16short((int32_t *)(&uwall[dax1]),dax2-dax1,y,yinc);
+                qinterpolatedown16short(uwall,dax1,dax2-dax1,y,yinc);
             }
         }
 
@@ -5468,7 +5468,7 @@ static void drawsprite (int32_t snum)
             {
                 yinc = divscale16(ysi[zz]-ysi[z],xsi[zz]-xsi[z]);
                 y = ysi[zz] + mulscale16((dax1<<16)-xsi[zz],yinc);
-                qinterpolatedown16short((int32_t *)(&dwall[dax1]),dax2-dax1,y,yinc);
+                qinterpolatedown16short(dwall,dax1,dax2-dax1,y,yinc);
             }
         }
 

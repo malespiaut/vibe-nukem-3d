@@ -9,6 +9,7 @@
 #define __PRAGMAS_H__
 
 #include "platform.h" 
+#include "plat_types.h"
 
 static __inline void swapchar(uint8_t  *p1, uint8_t  *p2)
 { uint8_t  tmp = *p1; *p1 = *p2; *p2 = tmp; }
@@ -160,7 +161,7 @@ void clearbufbyte(void *D, int32_t c, int32_t a);
 void copybufbyte(void *S, void *D, int32_t c);
 
 void qinterpolatedown16 (int32_t* bufptr, int32_t num, int32_t val, int32_t add);
-void qinterpolatedown16short (int32_t* bufptr, int32_t num, int32_t val, int32_t add);
+void qinterpolatedown16short(i16 *buffer, i32 index, i32 count, i32 value, i32 step);
 
 #endif /* !defined _INCLUDE_PRAGMAS_H_ */
 
