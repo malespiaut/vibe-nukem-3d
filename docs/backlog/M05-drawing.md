@@ -4598,18 +4598,21 @@ the change from the text and runs its own commands.
 (`trap 'exit 130' HUP INT TERM`) and its empty line 64: six lines come, the last empty. No line
 goes.
 
-- `# $tmp with no symbolic link, no . or .. and no doubled /: regen.py names what it makes under`
-- `# it by os.path.abspath (tempfile.mkdtemp), which takes . and .. out as text. The case frames`
-- `# holds the path of a run against $tmp, and scan looks for $tmp in command lines.`
+- `# $tmp with no symbolic link and nothing os.path.abspath takes out (. or .., a doubled / but a`
+- `# leading //): regen.py names what it makes under it by os.path.abspath (tempfile.mkdtemp). The`
+- `# case frames holds the path of a run against $tmp, and scan looks for $tmp in command lines.`
 - `tmp_real=$(cd -P "$tmp" && pwd -P) || exit 2`
 - `tmp=$tmp_real`
 - an empty line
 
-The new lines come after the traps, so that `cleanup` removes the directory `mktemp` made when
-`cd` fails; that failure is exit 2, a set-up that failed, which the head of the script already
-names. `-P` is needed: `pwd` alone keeps a symbolic link, and dash's `cd` refuses `D/lk/../b/q`
-where bash goes to `D/c/b/q`. A name with no link, no `.`, no `..` and no doubled `/` is its own
-`os.path.abspath`, so `regen.py` then spells every path under `$tmp` as the test does.
+The new lines come after the traps, so that `cleanup` removes the directory `mktemp` made when `cd`
+fails; that failure is exit 2, a set-up that failed, which the head of the script already names.
+`-P` is needed: `pwd` alone keeps a symbolic link, and `cd` without it refuses `D/lk/../b/q` under
+dash and under bash started as `sh`, where bash started as `bash` goes to `D/c/b/q`; `cd -P` goes
+there under the three. `cd -P` and `pwd -P` give a name with no link, no `.`, no `..` and no doubled
+`/` but one: where `TMPDIR` begins with exactly two `/`, bash keeps the two and dash gives one
+(three become one under both). `os.path.abspath` leaves such a name as it is, the two leading `/`
+too, so `regen.py` then spells every path under `$tmp` as the test does.
 
 **The proof**: the pull request shows the acceptance command on the base, exit 1 with
 `FAIL frames: run of E1L1: ...` (the path in that line is the machine's: give its form, not the
@@ -4689,7 +4692,10 @@ control before the first and after the last: exit 0, ten `ok` (44 s and 38 s). A
   `FAIL early signal: 30 ms: 4 stand-ins or children left` (the milliseconds vary), and
   `FAIL failing run: still running after 10 s; ...` and
   `FAIL silent run: still running after 10 s; ...`. On the base under this `TMPDIR` the first two
-  passed (the drafting agent, above): `scan` saw nothing.
+  passed (the drafting agent, above): `scan` saw nothing. The review of pull request 304 made the
+  break three times: exit 1 each time, with five, six and five `ok`; with five,
+  `FAIL late signal: N us: 2 stand-ins or children left` comes too: under this break `late signal`
+  fails by chance.
 - `rm -rf "$tmp"` of `tools/oracle/regen_test.sh:60` written `:` (the test leaves its directory):
   the test prints its ten `ok` and `rmdir` fails, first line
   `rmdir: failed to remove 'build/m524/b': Directory not empty`, exit 1 in 43 s. The directory left
@@ -4749,6 +4755,26 @@ break, and the text of the pull request says so: "between two controls" asks no 
 base of the pull request, where M5-26 stands: a count of its day, which this issue does not hold.
 Nothing else was raised.
 
+Settled after the first review of pull request 304 (`REJECT` on the head `53db213`, one reason, row
+13): the first comment line of the change said "no doubled /", and under bash, which is `/bin/sh` on
+the machine of the review, a `TMPDIR` that begins with `//` leaves `$tmp` beginning with `//` (the
+review: lines 1 to 69 of the head and one `printf`; the coordinator: `cd -P "//tmp" && pwd -P`
+prints `//tmp` under `sh` and `bash` and `/tmp` under `dash`, and `os.path.abspath("//tmp/x")` is
+`//tmp/x`). The words were this issue's: the cause is the issue. "The change" now gives the three
+comment lines anew, and the paragraph under it says what `cd -P` and `pwd -P` give. The two code
+lines and the empty line stay; the runs of this text were made with the former words of the three
+lines and hold for the code, which does not change. The author answers with one commit that changes
+those three lines of `tools/oracle/regen_test.sh` and nothing else, and replaces the text of the
+pull request. Two more sentences of this text were corrected in place from the runs of the review:
+the break of `os.killpg` gives five or six `ok`; and the `cd` that refuses a link before `..` is
+dash's and that of bash started as `sh` (the coordinator ran `cd` and `cd -P` on `D/lk/../b/q` under
+`sh`, `bash` and `dash`). Three notes of the review stay as they are. With `CDPATH` exported and a
+relative `TMPDIR` that does not begin with `.`, `cd` prints the directory it found and `tmp_real`
+holds two lines (the review, line 68 alone); line 20 of the file, older than this change, has the
+same `cd`: M5-26 has it. The head of the file (lines 12-15) says what exit 2 means and does not name
+the shell's own `cd:` line: it stays, the failure is a set-up that failed. The comment names no
+Python version: "Not tested by it" does.
+
 ## M5-25 Frames of the EXE that tell where a span starts
 
 - Kind: non-simulation
@@ -4801,6 +4827,11 @@ read again by the coordinator on `8a2222c`:
   fails. Seen by the drafting agent through `regen_test.sh` on `a3f1770`: exit 1 and three `ok` in
   1037 s with either. Since M5-24 the test hands the tool a canonical directory and passes with
   both.
+
+Known since the review of M5-24 (pull request 304), seen by its skeptic and not by the coordinator:
+with `CDPATH` exported and a relative `TMPDIR` that does not begin with `.`, the `cd` of
+`tools/oracle/regen_test.sh:68` prints the directory it found, and `tmp_real` then holds two lines;
+line 20, `ROOT=$(cd ... && pwd)`, has the same `cd`. The whole test was not run so.
 
 Missing: whether a relative `TMPDIR` is a fault of the tool or of its caller (the docstring of line
 406 says "where mktemp -d puts it"); the change, in the tests' own directory names as M5-24 does it
