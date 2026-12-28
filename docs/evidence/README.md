@@ -347,7 +347,8 @@ and 11 a tinted one (`pals_time > 0`).
 | The 27 again after the menu and fade work | traces identical on 9879 tics; 26 identical, the same one pixel in the 27th |
 | The 27 again with `rand()` held (cause 6) | the same |
 
-Causes, each confirmed by changing the scratch build and comparing again:
+Causes, each confirmed by changing the scratch build and comparing again. The lines and the words on the tree are those of that day: cause 1 is
+merged since (M5-03, pull request 258) and cause 2 too (M5-04, pull request 294).
 
 1. `G/player.c`, `displayweapon`, rocket launcher: the tree has `sintable[(768+(((*kb)<<7)&2047))]` where the original has
    `sintable[(768+((*kb)<<7)&2047)]` (2003: `PLAYER.C:1420`). The tree's form reads past the 2048 entries of `sintable[]` while

@@ -733,5 +733,13 @@ Notes: <observations that are not on the list>
   held against the lines of the hunks; where another cited line lies in a branch the 1.5 build
   leaves out, that is a note when the claim holds on the line the build compiles. (Pull request
   292.)
+- A sentence that an issue gives word for word for a comment, with two plain readings, one that the
+  code bears out and one that a run shows false, is a note with that run; the coordinator has the
+  comment corrected by a later issue. An EXE address that a comment cites for a sequence of
+  instructions is held as the address where the sequence starts: "one line off" of step 6 is for an
+  address outside what the comment describes. `covered.py` leaves `build-cov` in the tree it runs in
+  and `baseline.py` writes `build/compile_commands.json`; git ignores both, and a clean tree is
+  `git status --porcelain` printing nothing. A script that imports `tools/tracespike/ledis.py` and
+  is kept outside that directory puts the directory on `sys.path` itself. (Pull request 294.)
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.

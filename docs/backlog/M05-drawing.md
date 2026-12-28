@@ -1634,6 +1634,44 @@ Settled from what its author raised (pull request 294), before its review: the f
 table of breaks lacked one line the break prints,
 `1.5/demo2: first difference at frame 1, tic 6: indexes`; the row has it now.
 
+**Seen by its review** (pull request 294 on the head `11d70c8`, accepted and merged as `ec2a072`),
+2026-12-28: nothing against the change. The command by the coordinator on `master` at `ec2a072`:
+exit 0 in 203 s, `100% tests passed out of 194`, 57 lines `equal` in `tests/frame-status.txt`, the
+tree clean after it.
+
+- By script: lines 54 to 181 of `Engine/src/draw.c` on the head are the 128 bullets of step 2 byte
+  for byte; `tests/frame-status.txt` has the twenty frames `indexes` on the base and `equal` on the
+  head, and no other line differs; each changed line of the three self frame files differs from the
+  base's line of the same tic in INDEXES alone.
+- `status.py --write --exe build/duke3d` and `selfframes.py 1.5/demoN --exe build/duke3d --write`
+  for the three demos, on the head's build, leave `git status --porcelain` empty: the committed
+  files are what the port gives.
+- Eight breaks and no survivor, each with the count and the lines of the table; `y = y - step_y;`
+  again by hand through the whole command (exit 8, 7 of 194 fail). The three changes marked
+  "(tried)" pass the seven tests, as this text says.
+- `A.ASM:140-367` read beside the 128 lines, with `sethlinesizes` (34-78) and `setuphlineasm4`
+  (117-128), in each `IF` the branch `GE 19960319`. By `ledis.py`: 128 instructions in 0x1e5 bytes
+  at EXE 1.5 0xb5720, 1.4 0xb45b0 and 1.3D 0xa9070, the three listings the same with the addresses
+  masked.
+- 129 traces kept on the base, on the head and in `merged`: the same bytes. `covered.py` with the
+  base and the head: exit 0 in 434 s, no changed line named.
+- In `merged` (the head on `198f2d1`) the command passes and `converge.py Engine/src/engine.c` ends
+  `Engine/src/engine.c: 53 not allowed, 32 allowed`.
+- Notes on this text and on the code it gives. The comment line `Engine/src/draw.c:120`, "The steps
+  are built the same way", holds for the layout (the fraction shifted up by `xbits`, the integer
+  bits in the low byte of the y step) and not for the operations: x is `pos.x << xbits` and its step
+  is `rol32((u32)asm1, xbits)`, so the step keeps the integer bits of `asm1` in its low `xbits`
+  bits, and for `xbits` under 8 the low byte of the y step also holds the lowest `8 - xbits` bits of
+  `asm1`. With the step built as x is, 6 of the 7 frame tests fail: the code is right and the
+  sentence is not. M5-05 gives the comment its words.
+- The comment cites 0xb5735 for the exact pixel: that is the `mov eax, esi` that opens it, and the
+  `shr` is at 0xb5737.
+- The port reads each texel after it has written the pixels before it; the EXE reads two or four
+  texels and then writes them. A pixel can differ only where the texture of a span is the tile being
+  drawn to (`setviewtotile`); "the order of the writes changes no pixel" holds everywhere else. Not
+  looked into: M5-07 has it.
+
+
 ## M5-05 Wall columns four at a time
 
 - Kind: drawing
@@ -1666,6 +1704,13 @@ source reads the DOS address, `(x+frameoffset)&3` and `(p&3)` (`RECON: ENGINE.C:
 be computed from `DOS_FRAMEPLACE` of M5-04 and the offset (AGENTS.md section 7). On the trial
 machine the host buffer had the same two low bits, so no frame shows the difference; the diff does.
 The draft of this issue says whether that is this pull request's or one of its own.
+
+Known since the review of M5-04 (pull request 294, 2026-12-28): the comment of
+`Engine/src/draw.c:118-121` says of `hline_packed` "The steps are built the same way", which holds
+for the layout and not for the operations: x is `pos.x << xbits`, its step `rol32((u32)asm1, xbits)`
+(`A.ASM:222-249`). The code is right. This issue, which changes the same file, gives those comment
+lines words that say what lines 126 to 129 do; the compiled code of `hlineasm4` stays the same
+bytes.
 
 Missing: the port's own code word for word, read against `A.ASM` and the EXE by a second reader; the
 acceptance command (the frames named as M5-04's command names its twenty, read again on the base of
@@ -1739,6 +1784,13 @@ list of M5-01 and comes back here with its pixels. For whoever brings this issue
 - In the author's guest `waloff` was at linear 0x3e44a4 and `gotpic` + 70 at 0x3e21ea (its
   offsets of load: data 0x1ce000, code 0x1e7000); neither is in
   `tools/oracle/addr/1.5.json`.
+
+Known since the review of M5-04 (pull request 294, 2026-12-28), read by the reviewer and not looked
+into: `hline_packed` of `Engine/src/draw.c` reads each texel after it has written the pixels before
+it; the EXE reads two or four texels and then writes them (the loop at EXE 1.5 0xb57ae-0xb58d2). A
+pixel can differ only where the texture of a span is the tile being drawn to (`setviewtotile`, a
+view drawn into a tile). This issue says whether a map can show such a span and, if one can, gives
+the reads the EXE's order.
 
 ## M5-08 Main menu with its seven entries
 
