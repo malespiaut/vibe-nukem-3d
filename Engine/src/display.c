@@ -110,7 +110,7 @@ static void init_new_res_vars(int32_t davidoption)
     int i = 0;
     int j = 0;
 
-    setupmouse();
+    initmouse();
 
     xdim = xres = plat_video_width();
     ydim = yres = plat_video_height();
@@ -578,12 +578,6 @@ int setupmouse(void)
     plat_video_grab(PLAT_GRAB_ON);
 
     plat_mouse_clear();
-
-        /*
-         * this global usually gets set by BUILD, but it's a one-shot
-         *  deal, and we may not have an SDL surface at that point. --ryan.
-         */
-    moustat = 1;
 
 	// FIX_00063: Duke's angle changing or incorrect when using toggle fullscreen/window mode
 	plat_input_drain(); // Empying the various pending events (especially the mouse one)

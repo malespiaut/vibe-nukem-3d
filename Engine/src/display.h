@@ -20,7 +20,6 @@ extern int32_t xres, yres, bytesperline, imageSize, maxpages;
 extern uint8_t  *screen, vesachecked;
 extern int32_t buffermode, origbuffermode, linearmode;
 extern uint8_t  permanentupdate, vgacompatible;
-extern uint8_t  moustat;
 extern int32_t *horizlookup, *horizlookup2, horizycent;
 extern int32_t oxdimen, oviewingrange, oxyaspect;
 extern int32_t curbrightness;

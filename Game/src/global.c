@@ -69,13 +69,7 @@ int32_t gc,neartaghitdist,lockclock,max_player_health,max_armour_amount,max_ammo
 
 // int32_t temp_data[MAXSPRITES][6];
 struct weaponhit hittype[MAXSPRITES];
-short spriteq[1024],spriteqloc,spriteqamount=64;
-
-// ported build engine has this, too.  --ryan.
-#if PLATFORM_DOS
-short moustat = 0;
-#endif
-
+short spriteq[1024],spriteqloc,spriteqamount=64,moustat;
 struct animwalltype animwall[MAXANIMWALLS];
 short numanimwalls;
 int32_t *animateptr[MAXANIMATES], animategoal[MAXANIMATES], animatevel[MAXANIMATES], animatecnt;

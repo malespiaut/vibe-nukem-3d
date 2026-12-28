@@ -45,8 +45,7 @@ uint8_t  oa1, o3c2, ortca, ortcb, overtbits, laststereoint;
 #define MAXWALLSB 2048
 #define MAXCLIPDIST 1024
 
-/* used to be static. --ryan. */
-uint8_t  moustat = 0;
+static uint8_t  moustat = 0;
 
 int32_t transarea = 0, beforedrawrooms = 1;
 
