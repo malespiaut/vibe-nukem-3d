@@ -12299,19 +12299,486 @@ after it.
 
 - Kind: fix
 - Depends: M3-20
-- Traces: unchanged: expected, the mouse state is no simulation state; to be measured
-- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
+- Traces: unchanged: no trace field holds either `moustat`, the game's has no reader, `domovethings` (`G/game.c:9445-9643`) calls none of the callers of `getmousevalues` (grep of its body), and under the dummy video driver of every test `getmousevalues` gives 0, 0, 0 on both commits (a debugger); 129 traces of the port identical before and after on the coordinator's trial
+- Acceptance: `sh -c 'sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py Game/src/global.c >/dev/null && ! python3 -B tools/check/converge.py Game/src/global.c | grep -F 4ef2b2c70a3e461a && test "$(grep -cw moustat Game/src/global.c)" = 1 && grep -B1 -xF "extern short int moustat;" Game/src/duke3d.h | grep -qxF "extern struct user_defs ud;" && grep -qxF "static uint8_t  moustat = 0;" Engine/src/engine.c && grep -qxF "    return(moustat = setupmouse());" Engine/src/engine.c && ! grep -nw moustat Engine/src/display.c Engine/src/display.h && grep -A5 -xF "static void init_new_res_vars(int32_t davidoption)" Engine/src/display.c | grep -qxF "    initmouse();" && python3 -B tools/check/converge.py --check && cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L "retail|replay|own|unit|selfframes|exeframe" -j8 --no-tests=error --output-on-failure'`
 - Runs on: data
 
-Known, by the drafting agent of M3-20 on `131c786`: `RECON: GLOBAL.C:38` defines `short moustat`
-with `spriteq`, and `REF:105` defines the engine's own `static char moustat = 0;`. The tree has
-`uint8_t moustat = 0;` not static (`E/engine.c:49`), declared `extern` in `E/display.h:23` and set
-by `E/display.c:586`; `G/global.c:76` `short moustat = 0;` and `G/duke3d.h:512` stand under
-`#if PLATFORM_DOS`, which nothing defines (M3-30, row 2). The hunk is `G/global.c` (file)
-4ef2b2c70a3e461a, which M3-30 left to M3-20.
+Goal: the game defines `short moustat` on the line of `spriteq` and declares it in `duke3d.h`, as
+`RECON: GLOBAL.C:38` and `RECON: DUKE3D.H:422` do; the engine keeps its own `moustat`, `static`,
+as `build/refs/recon-build/ENGINE.C:105` has it. The hunk
+`Game/src/global.c (file) 4ef2b2c70a3e461a` goes and no new one comes: the count of
+`Game/src/global.c` falls from 3 to 2. Once the engine's variable is `static`,
+`Engine/src/display.c` can no longer store 1 in it; the engine's own `initmouse` stores what
+`setupmouse` returns, as `ENGINE.C:7850` does, and the call of `setupmouse` in `init_new_res_vars`
+becomes a call of `initmouse`. The port reads the mouse where and when it read it before (in every
+corpus play, by gcov; a real mouse is not measured).
 
-Missing: how `E/display.c` reaches the engine's variable once it is `static` (the platform layer);
-whether the `(file)` unit of `E/engine.c` is compared by then.
+This issue is for the author who has read AGENTS.md and this text and nothing else. A drafting agent
+measured on 2026-12-28 on `c27074b`, a local commit that is never pushed: `601965f` with the change
+of pull request 300 (M3-41) on it. Pull request 300 merged as it was: the files of `c27074b` outside
+`docs/` are those of `a50920f` (`master` when the coordinator measured; `git diff --quiet`), and the
+commits since change `docs/` alone. The coordinator read the lines of the source and of the tree
+again, made the spike again on `a50920f` from the steps of the draft by a script (the same bytes),
+made the command ask where the call of `initmouse` stands ("Decided by the coordinator") and ran the
+result ("Measured by the coordinator"). `E/` is `Engine/src/`, `G/` is `Game/src/`, `REF` is
+`build/refs/recon-build/ENGINE.C` after `sh tools/check/fetch_refs.sh`; a `RECON:` line is a line of
+`build/refs/recon/`. Line numbers are those of `a50920f`, by `grep -n`.
+
+**What the tree has**, by the drafting agent on `c27074b`, read again by the coordinator on
+`a50920f`.
+
+`python3 -B tools/check/converge.py Game/src/global.c` exits 0 and ends
+`Game/src/global.c: 3 not allowed, 3 allowed`:
+
+| Unit | Hash | Tree lines | Source lines | What differs | Whose |
+|---|---|---|---|---|---|
+| (file) | 267503b008f7139b | 42-50, 57, 58, 60, 61, 63 | none | `crc32lookup`, `BYTEVERSION_27`, `116`, `28`, `117`, and `BYTEVERSION` as a variable | M6-02 to M6-04 and M10 (M3-30, "What stays"; M3-11, "Settled when M3-30 was brought to standard": the hash was 96131e39c40f1a66 before M3-31 took `29` and `118`) |
+| (file) | 4ef2b2c70a3e461a | 72 | `RECON: GLOBAL.C:38` | the tree's line has no `,moustat` | this issue |
+| (file) | 2f3384fcb4b5b33b | 350, 654-657, 769, 807 | none | `#error`, four `#undef`, `ApogeePath`, `shutdown_func` | M6-13 (M3-30, row 9) |
+
+The tool reads `#if PLATFORM_DOS` as false (no file defines the name, and `converge.py` does not
+predefine it), so it does not see the tree's own definition:
+
+- `G/global.c:72-79`: `short spriteq[1024],spriteqloc,spriteqamount=64;`, an empty line,
+  `// ported build engine has this, too.  --ryan.`, `#if PLATFORM_DOS`, `short moustat = 0;`,
+  `#endif`, an empty line, `struct animwalltype animwall[MAXANIMWALLS];`.
+- `G/duke3d.h:508-515`: `extern struct user_defs ud;`, an empty line, the same comment,
+  `#if PLATFORM_DOS`, `extern short int moustat;`, `#endif`, an empty line,
+  `extern short int global_random;`.
+
+`PLATFORM_DOS` is named on 25 lines of `G/` and `E/` (`git grep -n`), and no file of the tree
+defines it (`git grep` of `define PLATFORM_DOS` and `-DPLATFORM_DOS`: nothing);
+`CMakeLists.txt:42` defines `PLATFORM_UNIX`. The other two blocks of these files,
+`G/global.c:225` (`_dos_findfirst`) and `G/duke3d.h:58` (`<dos.h>`, `<bios.h>`, `<io.h>`), are not
+this issue's.
+
+The engine's variable, every line that names it (`grep -rnw moustat` over `E/`, `G/`, `Platform/`,
+`tests/`, `tools/`, `CMakeLists.txt`):
+
+- `E/engine.c:48-49`: `/* used to be static. --ryan. */` and `uint8_t  moustat = 0;`, outside every
+  `#if`.
+- `E/display.h:23`: `extern uint8_t  moustat;`. `E/engine.h:137` includes `display.h`, and
+  `G/duke3d.h:150` includes `engine.h`: every file of `G/` that includes `duke3d.h` sees it.
+- `E/display.c:582-586`, in `setupmouse` (573-594): a comment of four lines, then
+  `    moustat = 1;`.
+- `E/engine.c:7297-7300`, `initmouse`: `    return(moustat = setupmouse());`.
+- `E/engine.c:7303-7313`, `getmousevalues`: `if (moustat == 0)` gives 0, 0, 0 and returns; else
+  `readmousexy` and `readmousebstatus` (`E/display.c`), which read `plat_mouse_take` and
+  `plat_mouse_buttons` of the platform layer (M2-06).
+
+The callers, by `grep -rn` of the three names:
+
+- `initmouse`: none. `E/engine.h:38` declares it.
+- `setupmouse`: `E/display.c:113`, the first statement of `init_new_res_vars` (108), after its two
+  declarations and an empty line. `go_to_new_vid_mode` (187) calls `init_new_res_vars` at 197, after
+  `plat_video_open` has succeeded (190-195; a failure ends the program through `Error`).
+  `go_to_new_vid_mode` is called by `_setgamemode` (351, the call at 376), which `setgamemode`
+  (`E/engine.c:3509-3513`), `fullscreen_toggle_and_change_driver` (`E/display.c:215`) and
+  `G/menues.c:3181` call; `setgamemode` is called by `G/game.c:2479`, `8389`, `8395` and
+  `G/menues.c:3173`.
+- `getmousevalues`: `G/control.c:889`, in `updateMouse` (885), which `MOUSE_GetDelta` (909) calls,
+  which `CONTROL_GetInput` (480, the call at 492) calls.
+
+`setupmouse` returns 0 when `plat_video_pixels()` is NULL, else holds the mouse, clears its count,
+sets `moustat` to 1, drops the pending events and returns 1 (`E/display.c:573-594`).
+`plat_video_pixels` is NULL before the first `plat_video_open` and after `plat_video_close`, and
+not NULL after a `plat_video_open` that succeeded (`Platform/src/plat_video.c:49-79`). So in the
+tree the call of `E/display.c:113` always finds a window and returns 1.
+
+**What the source has.**
+
+- `RECON: GLOBAL.C:38`, in no `#if` block:
+  `short spriteq[1024],spriteqloc,spriteqamount=64,moustat;`. The next line is
+  `struct animwalltype animwall[MAXANIMWALLS];`.
+- `RECON: DUKE3D.H:418-423`, in no `#if` block:
+  `extern short spriteq[1024],spriteqloc,spriteqamount;`,
+  `extern struct player_struct ps[MAXPLAYERS];`, `extern struct player_orig po[MAXPLAYERS];`,
+  `extern struct user_defs ud;`, `extern short int moustat;`, `extern short int global_random;`.
+- Nothing of the 1.5 game reads or writes the game's `moustat`. `grep -rniw moustat` over
+  `build/refs/recon/` finds `GLOBAL.C:38`, `DUKE3D.H:422` and `ASTUB.C:2362`, a comment
+  (`// if (option[3] != 0) moustat =`) before the line `initmouse();` (2363). `ASTUB.C` is the
+  editor's: `RECON: MAKEFILE:34` builds `build.exe` from it, and the game's link
+  (`RECON: MAKEFILE.LNK:9-11`) names `game`, `actors`, `gamedef`, `global`, `menues`, `player`,
+  `premap`, `sector`, `sounds`, `rts`, `config`, `engine`, `cache1d`, `mmulti`, `a`, `animlib` and
+  three libraries, not `astub`.
+- `REF:105`, in no `#if` block (the one before it ends at 103): `static char moustat = 0;`.
+- `REF:7848-7858`, in no `#if` block: `initmouse()` with `return(moustat = setupmouse());`, and
+  `getmousevalues(short *mousx, short *mousy, short *bstatus)` with
+  `if (moustat == 0) { *mousx = 0; *mousy = 0; *bstatus = 0; return; }`,
+  `readmousexy(mousx,mousy);`, `readmousebstatus(bstatus);`. `setupmouse` is the pragma of
+  `build/refs/recon-build/PRAGMAS.H:3215`, in the `#else` (1831) of
+  `#if (LIBVER_BUILDREV < 19960531L)` (8), the same text as at 1346 (`int 33h` with `ax` 0, then
+  `and eax, 0x0000ffff`): the mouse driver's reset, which gives 0xffff with a driver and 0 without,
+  so `moustat` is 255 or 0 there. The tree's `setupmouse` gives 1; only `== 0` reads it.
+- Who calls the engine's `initmouse` in the 1.5 game: no file of `build/refs/recon/` (`grep -rn`).
+  `build/refs/recon-build/GAME.C:338` (Ken's sample game, `if (option[3] != 0) initmouse();` before
+  `initengine`) and `build/refs/recon-build/BSTUB.C:121` (the editor) are no files of the game's
+  link. Of the objects and libraries that link names, only `build/refs/recon/ENGINE.OBJ` holds the
+  strings `initmouse_` and `getmousevalues_` (`strings -a` of each, by the drafting agent);
+  `MACT386.LIB` holds `MOUSE_Init_`, `MOUSE_GetDelta_`, `MOUSE_GetButtons_` and none of the
+  engine's three names. So the source shows no caller of the engine's `initmouse` or
+  `getmousevalues` in the 1.5 game; MACT has mouse routines of its own, whose code is not read
+  here. No disassembly was made; no sentence here rests on what the EXE calls.
+
+Where the tree's two functions differ from `REF`: the return types `int` and `void` where the source
+leaves implicit `int`, and the braces of `getmousevalues`, split over six lines. Neither function is
+on `tools/check/engine-sim.txt`, and its `(file)` unit is not either (M3-20; M5-23 has them): not
+here.
+
+**The mouse state at start-up**, by the drafting agent, `gdb` on `build/duke3d` (no debug
+information: a hardware watchpoint on the byte of the engine's `moustat` and breakpoints on the
+three functions) under the dummy drivers, through `tools/trace/port.py 1.5/demo1` with a wrapper as
+`--exe`; each run `identical: 2706 tics`.
+
+- On `c27074b`: `moustat` 0 at the start. The first write stores 1, in `_setgamemode` called from
+  `main` (`setupmouse` is inlined there; its breakpoint is not hit), after
+  `Loading palette/lookups.` is printed, which is `G/game.c:8388` before the call of 8389.
+  `initmouse` is never entered. The first `getmousevalues` comes after it, from `CONTROL_GetInput`,
+  called by `nonsharedkeys` in `playback`, with `moustat` 1, and gives x 0, y 0, buttons 0 (the
+  three shorts read at its return).
+- On the spike: `moustat` 0 at the start; `initmouse` is entered from `_setgamemode`, calls
+  `setupmouse`, and stores 1 on its return; the first `getmousevalues`, from the same caller, finds
+  1 and gives x 0, y 0, buttons 0. The game's `moustat` is never written.
+- Before the first `getmousevalues` nothing else writes the engine's byte in either run; after it
+  nothing writes it before the end of the play.
+- In the corpus: `covered.py --reached` on the spike, all 129 plays: `initmouse`'s line
+  (`E/engine.c:7298` on the spike) ran 129 times, `if (moustat == 0) {` 135701 times, its
+  `*mousx = 0;` not once, `readmousexy(mousx,mousy);` 135701 times. On `c27074b` (lines 7299, 7305,
+  7306, 7311): `initmouse`'s line not executed, `if (moustat == 0) {` 135701, `*mousx = 0;` not
+  executed, `readmousexy(mousx,mousy);` 135701. So in every play of the corpus the mouse is read
+  from the platform at every call, before the change and after it.
+
+Under the dummy video driver no mouse event comes, so `plat_mouse_take` gives 0, 0 and
+`plat_mouse_buttons` 0: the values are the same whether `moustat` is 0 or 1. No test of the tree
+moves a mouse: `grep -rli mouse` over `tests/`, `tools/` and `CMakeLists.txt` finds
+`tests/unit/test_input.c` and `test_input_sdl.c`, which test `plat_mouse_clear`, `plat_mouse_take`
+and `plat_mouse_buttons` through a host of their own and link `plat` (and `plat_sdl`) alone, not the
+engine (M2-06), and `tools/trace/record.py`, which writes `GameMouseAiming` into a configuration.
+No test program links `libEngine.a` but `duke3d` (`CMakeLists.txt:104-111`).
+
+**The link**, question (a), by the drafting agent with GCC 16.2.1, Clang 23.1.7 and GNU ld 2.47.
+The build compiles every file with `-fcommon` (`CMakeLists.txt:41`, and `63` for new files).
+
+- The game's two places alone as the source has them (steps 1 and 2 below), the engine's untouched:
+  the compile stops. GCC, `cmake --build build -j8` exit 2,
+  `Game/src/duke3d.h:509:18: error: conflicting types for 'moustat'; have 'short int'` with
+  `note: previous declaration of 'moustat' with type 'uint8_t'` at `Engine/src/display.h:23`, in
+  every file of `G/` that it reached (9 errors). Clang, `build-clang`, exit 2,
+  `error: redeclaration of 'moustat' with a different type: 'short' vs 'uint8_t'` and the `aka`.
+- To reach the link, the same with `E/display.h:23` taken out and `extern uint8_t  moustat;` put
+  before `setupmouse` in `E/display.c` (a stand-in, not a proposal): GCC and Clang both build, exit
+  0, and `ld` prints one warning of it (and its `NOTE:` line): the size of symbol `moustat` changed
+  from 2 in `libGame.a(global.c.o)` to 1 in `libEngine.a(engine.c.o)` (the line quotes the name
+  between a backquote and a quote, which a code span cannot hold). `nm -S build/duke3d` shows one
+  `moustat`, `B`, of 1 byte: the game's tentative `short` became a common symbol, and `ld` gave it
+  the engine's definition. Two variables of the source would be one byte of the port, and a store of
+  the game's `short` would write the byte after it. A program of two files with the same two lines
+  gives the same with both compilers, and an alignment warning too (1 against 2); with
+  `-fno-common`, `multiple definition of 'moustat'`, exit 1.
+- With the engine's `static` and nothing else of this change (steps 1 to 4): GCC exit 2,
+  `Engine/src/display.c:586:5: error: 'moustat' undeclared (first use in this function)`.
+- With the whole change: `nm -S build/duke3d` shows two, the engine's `b` of 1 byte and the game's
+  `B` of 2 bytes, and no warning of `ld`.
+- If `E/display.c` declared `extern uint8_t  moustat;` again and stored 1 (tried on the spike):
+  GCC builds, exit 0, no warning, and the store lands in the game's `short`, since the engine's is
+  `static`: the engine's stays 0 and `getmousevalues` gives zeros. The command's
+  `! grep -nw moustat Engine/src/display.c Engine/src/display.h` is there for that.
+
+So the engine's variable becomes `static` in the same change: with `E/display.h:23` the game's
+declaration does not compile, and without the `static` the two names are one variable.
+
+**The cut**, question (b). AGENTS.md section 8 keeps a variable `static` unless another file needs
+it; section 11 lets a file talk to its own layer and the one below; section 2 rule 2 forbids a
+change of what the original does: the mouse the port reads before the change is read after it.
+
+- Chosen: `E/display.c:113` calls `initmouse()` in place of `setupmouse()`, and the store of 1 in
+  `setupmouse` goes with its comment. `initmouse` is `E/engine.c`, the same layer; it is declared in
+  `E/engine.h:38`, which `E/display.c:39` includes. The store comes after `plat_input_drain` where
+  it came before it; nothing between reads `moustat`. Where `setupmouse` returns 0 (no window) the
+  engine's `moustat` becomes 0 where the tree left it as it was; that call never finds no window
+  (above). Cost: 1 line changed and 6 lines taken out of `E/display.c`; the store is the source's
+  `REF:7850`, and `initmouse` gets its first caller.
+- Not chosen: `G/game.c` calls `initmouse()` after `setgamemode` (8389), as Ken's sample game calls
+  it before `initengine`. `setupmouse` would run twice at start, holding the mouse and dropping the
+  pending events twice, and `fullscreen_toggle_and_change_driver` and `G/menues.c:3181` would set a
+  mode without it. It adds a line to `G/game.c`, whose `main` the 1.5 source does not have so (no
+  call of `initmouse` in `RECON: GAME.C`). The store of `E/display.c` still has to go.
+- Not chosen: a new engine function that sets the variable (`setmoustat(1)`) called by
+  `E/display.c`. A name the source has not, for what `initmouse` already does.
+- Not chosen: `E/display.c` keeps the store through its own `extern`: it then binds to the game's
+  variable (above).
+
+**The change.** `G/global.c`, `G/duke3d.h`, `E/engine.c`, `E/display.h`, `E/display.c`,
+`tools/check/converge.json`. No other file. The white space as each file has it; no tab is added.
+
+1. `G/global.c:72-78`, from `short spriteq[1024],spriteqloc,spriteqamount=64;` to the empty line
+   after `#endif`, become this one line; line 79 (`struct animwalltype animwall[MAXANIMWALLS];`)
+   follows:
+   - `short spriteq[1024],spriteqloc,spriteqamount=64,moustat;`
+2. `G/duke3d.h:509-514`, from the empty line after `extern struct user_defs ud;` to the empty line
+   after `#endif`, become this one line; line 515 (`extern short int global_random;`) follows:
+   - `extern short int moustat;`
+3. `E/engine.c:48-49`, `/* used to be static. --ryan. */` and `uint8_t  moustat = 0;`, become this
+   one line, with the two spaces after `uint8_t` that the file writes (`E/engine.c:59`,
+   `static uint8_t  globalpolytype;`); the empty lines 47 and 50 stay:
+   - `static uint8_t  moustat = 0;`
+4. `E/display.h:23`, `extern uint8_t  moustat;`, goes.
+5. `E/display.c:113`, `    setupmouse();`, becomes:
+   - `    initmouse();`
+6. `E/display.c:582-587`, the four lines of the comment from `        /*` to `         */`,
+   `    moustat = 1;` and the empty line after it, go: `    plat_mouse_clear();` (580) and the empty
+   line 581 are followed by the comment line that starts with a tab at 588.
+7. `python3 -B tools/check/converge.py --count` writes `"Game/src/global.c": 2`; the other counts
+   do not move.
+8. `tools/check/style-allow.txt` does not change: `style.py --print` gives on the base
+   `Engine/src/display.h type 58` and `Game/src/global.c type 148`, after the change 57 and 147 (the
+   `uint8_t` of step 4, the `short` of the `#if` block of step 1, which the tool counts), and no row
+   names either file. Every other count is the same; `Engine/src/engine.c type 1181` before and
+   after (M5-06 lowers that count and its row; this change moves neither).
+
+After it `converge.py Game/src/global.c` ends `Game/src/global.c: 2 not allowed, 3 allowed` and
+prints 267503b008f7139b and 2f3384fcb4b5b33b, the same hashes as before;
+`converge.py Engine/src/engine.c` ends `Engine/src/engine.c: 5 not allowed, 35 allowed`
+before and after. The diff: 6 files, 4 insertions, 23 deletions. `E/engine.c` is one line shorter
+from line 49 on.
+
+**The warnings**, by the drafting agent: `python3 -B tools/check/baseline.py --print` on `c27074b`
+and on the spike. `Engine/src/display.c warnings 32`, `Engine/src/engine.c warnings 269`,
+`Game/src/global.c warnings 34`, `total warnings 1951`, `total long functions 121`, the same on
+both; only the line numbers of the long functions move (`E/display.c:749` becomes 743, each of
+`E/engine.c` one less). By kind, the compile line of `build/compile_commands.json` with
+`-Wall -Wextra -Wpedantic -Wconversion -fsyntax-only`, GCC and Clang: nothing on `G/global.c:72`,
+`E/engine.c:48` or `E/display.c:113` of the spike. `E/engine.c:7299` (7298 on the spike),
+`return(moustat = setupmouse());`, has `-Wconversion` (GCC) and `-Wimplicit-int-conversion` (Clang)
+from `int` to `uint8_t` on both commits: the line does not change. `baseline.py --check c27074b` on
+the spike: exit 0, `baseline: not worse than c27074b`.
+
+**The proof** (AGENTS.md section 5, a fix toward vanilla). No corpus demo can diverge before the
+change: neither variable is in the trace; `domovethings` (`G/game.c:9445-9643`) names none of
+`nonsharedkeys`, `getinput`, `CONTROL_GetInput`, `MOUSE_GetDelta` and `getmousevalues` (`grep` of
+its body; what it calls further was not followed); and the dummy driver gives the same zeros
+either way ("The mouse state at start-up"). The pull request gives the `RECON:` lines `GLOBAL.C:38`,
+`DUKE3D.H:422`, and `build/refs/recon-build/ENGINE.C:105` and `7848-7858`, and shows:
+
+- The traces of the port on BASE and on HEAD, kept by `DN3D_KEEP_TRACES=DIR` in the environment of
+  the `ctest` run, then `diff -r` of the two directories: nothing.
+- `python3 -B tools/check/covered.py BASE HEAD`: exit 0, 129 plays `identical`, no line named. The
+  changed lines of the two simulation files of the change are a definition each
+  (`G/global.c:72`, `E/engine.c:48`), which gcov does not call executable; `E/display.c` and the
+  headers are no files of `tools/check/simfiles.txt`.
+- `python3 -B tools/check/covered.py --reached` with the four lines of `initmouse` and
+  `getmousevalues` on HEAD (`Engine/src/engine.c:7298=return(moustat = setupmouse());`,
+  `Engine/src/engine.c:7304=if (moustat == 0) {`, `Engine/src/engine.c:7305=*mousx = 0;`,
+  `Engine/src/engine.c:7310=readmousexy(mousx,mousy);`): exit 1, the line 7305 `not executed` and
+  the three others run. That is the mouse read from the platform in every play, as on BASE.
+- `nm -S build/duke3d | grep -w moustat` on HEAD: two lines, `b` of size 1 and `B` of size 2.
+- `git diff --stat BASE HEAD -- tests/`: nothing.
+
+**Measured by the drafting agent**, 2026-12-28, `LC_ALL=C`, `nice -n 19`, GCC 16.2.1, the game
+files, `DISPLAY` and `WAYLAND_DISPLAY` unset, `TMPDIR` a plain absolute path under the agent's
+directory, other agents building and playing. The spike is the local commit `b677cf9` on
+`c27074b`, never pushed: the change above, steps 1 to 7.
+
+- The acceptance command on `c27074b`: exit 1 in 0 s, one line,
+  `Game/src/global.c (file) 4ef2b2c70a3e461a`. On the spike: exit 0 in 173 s,
+  `converge.py: the counts of tools/check/converge.json hold`, `100% tests passed out of 194`.
+- On `c27074b`: `cmake -B build -S .` exit 0 in 22 s, `cmake --build build -j8` exit 0 in 7 s, the
+  six labels exit 0 in 190 s, `100% tests passed out of 194`. On the spike, in the same directory:
+  configure exit 0, build exit 0 in 2 s, the six labels exit 0 in 168 s, the same line.
+- `converge.py Game/src/global.c`: exit 0 on both, the last line `3 not allowed, 3 allowed` before
+  and `2 not allowed, 3 allowed` after. `converge.py Engine/src/engine.c`: exit 0 on both,
+  `Engine/src/engine.c: 5 not allowed, 35 allowed`.
+- On the spike, each exit 0 in under 2 s: `converge.py --check`
+  (`converge.py: the counts of tools/check/converge.json hold`), `converge.py --self-test`
+  (`converge.py: self-test passed`), `layers.py` (`layers: no finding in 118 files`),
+  `licences.py` (`licences: no finding in 463 files`), `tools/backlog/check.py`
+  (`12 milestones, 194 issues, 0 errors`), `tools/trace/status.py --check`,
+  `tools/frame/status.py --check`, `style.py --check c27074b` (`style: not worse than` and the
+  hash). `baseline.py --check c27074b`: exit 0 in 3 s, `baseline: not worse than c27074b`.
+- `covered.py c27074b HEAD` on the spike: exit 0 in 289 s, 129 plays `identical`,
+  `Game/src/global.c: 45 of 259 lines`, `Engine/src/engine.c: 4039 of 5426 lines`, no changed line
+  named. `covered.py --reached` with the four lines of "The proof": exit 1 in 252 s,
+  `Engine/src/engine.c:7298: 129`, `Engine/src/engine.c:7304: 135701`,
+  `Engine/src/engine.c:7305: not executed`, `Engine/src/engine.c:7310: 135701`. On `c27074b` with
+  its lines 7299, 7305, 7306 and 7311: exit 1 in 240 s, `Engine/src/engine.c:7299: not executed`,
+  `Engine/src/engine.c:7305: 135701`, `Engine/src/engine.c:7306: not executed`,
+  `Engine/src/engine.c:7311: 135701`; 129 plays `identical` in each run.
+- Clang 23.1.7 (`build-clang`, `-DCMAKE_C_COMPILER=clang`): configure exit 0 in 26 s, build exit 0;
+  `ctest -L "unit|retail|replay|own" -j8 --no-tests=error` exit 0 in 139 s,
+  `100% tests passed out of 187`; `-L "^exeframe$"` exit 0 in 7 s, 4 tests; `-L "^selfframes$"` exit
+  0 in 8 s, 3 tests. `-funsigned-char` (`build-uchar`): configure exit 0 in 19 s, build exit 0 in
+  6 s, the same labels exit 0 in 190 s, 16 s and 18 s, the same counts. In both, `nm -S` shows the
+  two symbols of "The proof" and the build log no warning that names `moustat`. No `build-mingw`:
+  its tests run under Wine; the author and the review make it.
+- The traces: the six labels with `DN3D_KEEP_TRACES` on `c27074b` and on the spike, 129 files each,
+  `diff -r` exit 0 with no output. Both directories were deleted.
+  `git diff --stat c27074b b677cf9 -- tests/`: nothing.
+
+**Measured by the coordinator**, 2026-12-28, GCC 16.2.1, the game files, no emulator of its own,
+`LC_ALL=C`, `TMPDIR` a plain path, `nice -n 19`, two agents building and playing beside it, on
+`a50920f` (`master` then; its files outside `docs/` are those of `164dac8`) and on a local commit of
+it that is never pushed and holds "The change" (`b27b8ea`).
+
+- Steps 1 to 6 applied to `a50920f` by a script from the draft's text, then step 7: the six files
+  are byte for byte those of the spike `b677cf9` (`cmp`). `git diff --numstat` of the trial: 1 and 7
+  (`E/display.c`), 0 and 1 (`E/display.h`), 1 and 2 (`E/engine.c`), 0 and 5 (`G/duke3d.h`), 1 and 7
+  (`G/global.c`), 1 and 1 (`tools/check/converge.json`).
+- The command on `a50920f`: exit 1 in 6 s, its last line
+  `Game/src/global.c (file) 4ef2b2c70a3e461a`. On the trial: exit 0 in 168 s,
+  `converge.py: the counts of tools/check/converge.json hold`, `100% tests passed out of 194`; no
+  warning of the build names `moustat`. After it `git status --porcelain` printed nothing and
+  `TMPDIR` was empty.
+- The traces: the six labels with `DN3D_KEEP_TRACES` on `a50920f` (exit 0 in 188 s, 194 of 194) and,
+  in the environment of the command, on the trial; `diff -r` of the two directories, 129 files each,
+  exit 0.
+- `nm -S build/duke3d`: on `a50920f` one `moustat`, `B`, 1 byte; on the trial two, `b` of 1 byte and
+  `B` of 2 bytes.
+- On the trial: `converge.py Game/src/global.c` ends `Game/src/global.c: 2 not allowed, 3 allowed`,
+  `converge.py Engine/src/engine.c` `Engine/src/engine.c: 5 not allowed, 35 allowed`. Each exit 0:
+  `converge.py --check`, `converge.py --self-test`, `tools/frame/status.py --check`,
+  `tools/trace/status.py --check`, `style.py --check a50920f` (`style: not worse than` and the
+  hash), `baseline.py --check a50920f` (`baseline: not worse than a50920f`), `layers.py`
+  (`layers: no finding in 118 files`), `licences.py` (`licences: no finding in 463 files`),
+  `tools/backlog/check.py`. `style.py --print`: `Engine/src/display.h type 57`,
+  `Game/src/global.c type 147`, `Engine/src/engine.c type 1181`. `baseline.py --print`:
+  `Engine/src/display.c warnings 32`, `Engine/src/engine.c warnings 269`,
+  `Game/src/global.c warnings 34`, `total warnings 1951`, `total long functions 121`.
+- `covered.py a50920f HEAD` on the trial: exit 0 in 290 s, 129 plays `identical`,
+  `Game/src/global.c: 45 of 259 lines`, `Engine/src/engine.c: 4039 of 5426 lines`, no changed line
+  named. `covered.py --reached` with the four lines of "The proof": exit 1 in 258 s,
+  `Engine/src/engine.c:7298: 129`, `Engine/src/engine.c:7304: 135701`,
+  `Engine/src/engine.c:7305: not executed`, `Engine/src/engine.c:7310: 135701`.
+- The twelve breaks of the list below, each alone on the trial, with a control before and after: the
+  exit status and the line the list gives.
+- The source, read by the coordinator: `RECON: GLOBAL.C:38-39`, `DUKE3D.H:418-423`,
+  `ASTUB.C:2362-2363`, `MAKEFILE:34`, `MAKEFILE.LNK:9-11`, `REF:99-105` and `7848-7858`,
+  `build/refs/recon-build/PRAGMAS.H:3215-3219`, `build/refs/recon-build/GAME.C:338` and
+  `BSTUB.C:121` are as this text quotes them; no file of `build/refs/recon/` but `ASTUB.C` names
+  `initmouse` or `getmousevalues` (`grep -rn`); `strings -a` finds the two names in `ENGINE.OBJ` and
+  not in `MACT386.LIB`, which holds `MOUSE_GetDelta_` and `MOUSE_GetButtons_`.
+- M5-06, in work beside this issue, changes six lines of `E/engine.c` in place (2004, 2175, 3827,
+  3832, 5456, 5472) and line 2 of `tools/check/style-allow.txt`. The two trials on one tree
+  (`git cherry-pick` of this trial on that of M5-06, no conflict): this command exits 0 in 239 s and
+  that of M5-06 exits 0 in 181 s, `100% tests passed out of 194` each; `style.py --print` there
+  gives `Engine/src/engine.c type 1175`.
+- Not run by the coordinator: `build-clang`, `build-uchar` (the drafting agent ran both on its
+  spike) and `build-mingw`; the debugger and the link trials of the drafting agent.
+
+**Tested by the acceptance command**, each break alone on the coordinator's trial, judged by the
+part of the command before the build (from `fetch_refs.sh` to `converge.py --check`), with the lines
+of `fetch_refs.sh` left out: its exit status and the one line it then prints. A control before the
+first and after the last: exit 0, `converge.py: the counts of tools/check/converge.json hold`. The
+drafting agent had the same for the first eleven on its spike.
+
+- `,moustat` taken off `G/global.c:72` (the base's line): exit 1,
+  `Game/src/global.c (file) 4ef2b2c70a3e461a`.
+- `#if PLATFORM_DOS`, `short moustat = 0;` and `#endif` put back after that line: exit 1, no line
+  (the `test` of the count).
+- `moustat` on a line of its own, `short moustat;`, after `spriteqamount=64;`: exit 1,
+  `Game/src/global.c: 3 not allowed, committed 2`.
+- The declaration of `G/duke3d.h` put back between `#if PLATFORM_DOS` and `#endif`: exit 1, no line
+  (the `grep -B1`).
+- `static` taken off `E/engine.c:48` (`uint8_t  moustat = 0;`): exit 1, no line.
+- `static char moustat = 0;`, the source's spelling, for `static uint8_t  moustat = 0;`: exit 1, no
+  line.
+- `    return(setupmouse());` for `    return(moustat = setupmouse());` in `initmouse` (the state
+  never set): exit 1, no line.
+- `    setupmouse();` back for `    initmouse();` in `init_new_res_vars` (the state never set): exit
+  1, no line.
+- `extern uint8_t  moustat;` put before `int setupmouse(void)` in `E/display.c`: exit 1,
+  `Engine/src/display.c:573:extern uint8_t  moustat;`.
+- `extern uint8_t  moustat;` put back as `E/display.h:23`: exit 1,
+  `Engine/src/display.h:23:extern uint8_t  moustat;`.
+- `"Game/src/global.c": 3` for `2` in `tools/check/converge.json`: exit 1,
+  `Game/src/global.c: 2 not allowed, committed 3`.
+- `    initmouse();` taken out of `init_new_res_vars` and put in `go_to_new_vid_mode` before
+  `if (!plat_video_open(w, h).ok)` (the state set before a window exists): exit 1, no line (the
+  `grep -A5`).
+
+**Not tested by it.**
+
+What the tests of the command do not see, each tried alone on the spike by the drafting agent and
+undone by `git checkout`. Each of the first three is stopped by a `grep` of the command alone.
+
+- `static` taken off the engine's line: the `grep -qxF` above alone stops it. The build exits 0
+  with the one warning of `ld` of "The link", `nm -S build/duke3d` shows one `moustat` of 1 byte,
+  and the six labels exit 0 in 172 s, `100% tests passed out of 194`.
+- The state never set (`    setupmouse();` back in `init_new_res_vars`): the `grep -qxF` of
+  `    initmouse();` alone stops it. The build and the six labels exit 0 in 175 s, 194 of 194.
+- The state set too early: `    initmouse();` taken out of `init_new_res_vars` and put in
+  `go_to_new_vid_mode` before `if (!plat_video_open(w, h).ok)`. The `grep -A5` of the command alone
+  stops it: the call must stand within five lines of the head of `init_new_res_vars`. With the
+  command as the draft had it (`grep -qxF "    initmouse();" Engine/src/display.c`) the whole
+  command exited 0 in 172 s, `100% tests passed out of 194`. A debugger on that build: the first
+  `getmousevalues` of `1.5/demo1` finds the engine's `moustat` 0 (`setupmouse` found no window), so
+  the port reads no mouse at all. `covered.py --reached` of "The proof" was not run on that build.
+- A real mouse, held or free, and a change of video mode while the game runs
+  (`fullscreen_toggle_and_change_driver`, `G/menues.c:3173`, `3181`): no test makes one
+  (`docs/backlog/README.md`, "No test covers"); read in the diff, the call stays the first line of
+  `init_new_res_vars` and runs at every mode set as `setupmouse` did.
+- The branch of `setupmouse` that returns 0: never taken from `init_new_res_vars` ("What the tree
+  has").
+- The comment lines that go, and the lines of `G/duke3d.h` and `G/global.c` that are no hunk of the
+  tool's: read in the diff. The warnings: `baseline.py`, outside the command.
+
+**Not here.**
+
+- The two other hunks of `G/global.c`: 267503b008f7139b (M6-02 to M6-04, M10) and 2f3384fcb4b5b33b
+  (M6-13).
+- The other blocks of `PLATFORM_DOS`: `G/global.c:225`, `G/duke3d.h:58`, and those of
+  `G/sounds.c`, `G/game.c`, `G/config.c`, `E/engine.c:3249`, `E/multi.c`.
+- `initmouse` and `getmousevalues` as the source writes them (implicit `int`, the one-line `if`):
+  units off the list of `tools/check/engine-sim.txt`, M5-23; so is the `(file)` unit of `E/engine.c`
+  that holds line 48. `converge.py` reads `uint8_t` and `char` both as `u8`, so line 48 gives no
+  hunk once that unit is compared.
+- The value of the engine's `moustat` (1 in the tree, 255 under DOS with a mouse driver): only
+  `== 0` reads it. `setupmouse`, `readmousexy`, `readmousebstatus` of `E/display.c` stay.
+- M6-10, mouse and joystick scaling as MACT: the 1.5 game reads the mouse through MACT, not through
+  `getmousevalues`. This change keeps the engine's state private to `E/engine.c` and set where the
+  video mode is set; when M6-10 takes `G/control.c:889` away from `getmousevalues`, nothing here
+  stands in its way, and nothing here reads `G/control.c`.
+- 1.3D and 1.4: no `#if` of the version stands at `RECON: GLOBAL.C:38`, `DUKE3D.H:422`, `REF:105` or
+  `7848-7858`; what the 1.3D EXE does is M8's.
+- The lines of M5-06, in work beside this issue: the six calls of `qinterpolatedown16short` in
+  `E/engine.c` (2004, 2175, 3827, 3832, 5456, 5472), none within three lines of `E/engine.c:48-49`;
+  each is one line higher after this change. The two changes merge without a conflict ("Measured by
+  the coordinator"). M5-23 names `moustat` among the declarations of the `(file)` unit of
+  `E/engine.c`: this issue takes it.
+
+**Decided by the coordinator**; the owner may overturn each in a line:
+
+- The cut: `init_new_res_vars` calls `initmouse`, and `setupmouse` stores nothing (`E/display.c`, 1
+  line changed, 6 removed). The store is then the source's line `REF:7850`, in the engine's own
+  file. Not taken: the call in `G/game.c` after `setgamemode` (it would run `setupmouse` twice at
+  start, leave the two other mode sets without it and add a line the 1.5 `main` has not); a setter
+  of the engine's (a name the source has not); an `extern` in `E/display.c` (it binds to the game's
+  variable).
+- The engine's line is `static uint8_t  moustat = 0;`: `uint8_t` for the source's `char` (AGENTS.md
+  section 7), as the file spells its other `static` byte variables, and not `u8`, which `E/engine.c`
+  does not use. The comment `/* used to be static. --ryan. */` goes: it is false after the change.
+- `G/duke3d.h`, which `converge.py` does not compare, is made the source's text too: its block and
+  comment go, and the declaration follows `extern struct user_defs ud;` as at
+  `RECON: DUKE3D.H:421-422`.
+- No test of its own. Under the dummy driver `getmousevalues` gives zeros whatever `moustat` holds;
+  no test program links the engine; a test of the state would need the window of `plat_video_open`
+  and mouse events through the host. In its place the pull request shows `covered.py --reached` on
+  its head ("The proof"): with the state never set or set too early `moustat` stays 0, so
+  `*mousx = 0;` would run and `readmousexy` would not. It is not in the command: its line numbers
+  move with later issues, and it takes some 250 s more.
+- The command asks where the call stands (the `grep -A5` after the head of `init_new_res_vars`): the
+  drafting agent found that a call moved before `plat_video_open` passed every test and left the
+  port without a mouse. The `grep` holds as long as the two declarations and the empty line before
+  the call stay; an issue that changes them changes the command's number with them.
+- The kind stays fix, as the stub has it: `G/global.c` is a simulation file made equal to its source
+  line, and no demo can show the change; the proof is the `RECON:` lines. The traces may not change.
+- The command pins the hash that goes and no count, asks for the game's two lines, for the engine's
+  `static` line and for the store of `initmouse`, and that `E/display.c` and `E/display.h` name no
+  `moustat`.
+- The stub called `E/display.c` the platform layer: it is of the engine's layer (`layers.py`, the
+  layers of `Engine/src` and `Platform/src`), and reaches the variable through `initmouse` alone.
+
+Started on the `master` that first holds this paragraph, 2026-12-28; its files outside `docs/` are
+those of `164dac8`.
 
 ## M3-43 E/tiles.c a row of the check
 
