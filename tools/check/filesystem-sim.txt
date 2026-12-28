@@ -4,6 +4,7 @@ initgroupfile
 kclose
 kdfread
 kfilelength
+klseek
 kopen4load
 kread
 uncompress
