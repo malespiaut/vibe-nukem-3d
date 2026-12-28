@@ -751,5 +751,9 @@ Notes: <observations that are not on the list>
   line stands in a branch that the build of that version leaves out is judged by what the issue says
   of it; where the issue says nothing, it is a note. The trace tests of step 3 may run as several
   `ctest` calls that share one `DN3D_KEEP_TRACES` directory. (Pull request 297.)
+- A range of EXE addresses that a comment cites for two or three instructions holds, where the EXE
+  interleaves, other instructions between them. When both ends of the range are instructions the
+  comment names and the issue gives the range, it is a note and no citation off its line. (Pull
+  request 299.)
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.

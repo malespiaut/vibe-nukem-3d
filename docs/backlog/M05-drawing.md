@@ -2129,6 +2129,42 @@ on the trial ("Measured by the coordinator"):
 Started on the `master` that first holds this paragraph, 2026-12-28; its files outside `docs/` are
 those of `e668caa`.
 
+**Seen by its review** (pull request 299 on the head `8b07e2c`, accepted and merged as `4f9aa18`),
+2026-12-28: nothing against the change. The command by the coordinator on `master` at `4f9aa18`:
+exit 0 in 255 s, `100% tests passed out of 194`, the tree clean after it.
+
+- The review made `Engine/src/draw.c`, `Engine/src/draw.h` and `Engine/src/engine.c` again from the
+  base's by a script that follows steps 1 to 5 of this text: the head's byte for byte. The four
+  tools of step 6 write the committed bytes of the four files under `tests/`.
+- The 35 frames are `indexes` on the base and `equal` on the head; 57 and 92 of the 96 lines are
+  `equal`; the four left are `1.5/demo1` 260, 620, 700 and 2620.
+- 129 traces kept on the base, on the head and in `merged` (the head on `9e625e3`): the same bytes.
+  In `merged` the command passes, exit 0 in 296 s.
+- Eleven breaks and no survivor, each with the count and the lines of the table; the first again by
+  hand through the whole command: exit 8 in 244 s, `96% tests passed, 7 tests failed out of 194`.
+  What "Not tested by it" gives as tried passes the seven tests, as it says.
+- The three EXEs: `vlineasm4` is 113 instructions from 0xb5b90 to the `ret` at 0xb5d67 in 1.5, from
+  0xb4a20 in 1.4 and from 0xa94e0 in 1.3D, `setupvlineasm` 24 instructions at 0xb5910, 0xb47a0 and
+  0xa9260; with immediates and addresses masked the three listings are the same instructions of the
+  same lengths (by a script of the review; the 1.4 and 1.3D listings were not read line by line).
+- `covered.py` with the base and the head: exit 0 in 318 s, no changed line named. The other build
+  directories: 187, 187 and 178 tests, and 4 and 3 frame tests in each.
+- Notes on this text. The comment over `vline_pack` says "four positions or four steps" and cites
+  `A.ASM:697-713` and 0xb5bfd first, which pack the steps, then `723-739` and 0xb5c68, the
+  positions: read pair by pair the two are crossed. Two ranges the comments cite hold other
+  instructions between the ones they name, which the EXE interleaves: 0xb5d02-0xb5d14 (`add dl`,
+  `adc dh`, `adc ebp`, with the texel reads of two columns between) and 0xb5d2c-0xb5d34 (`add edi`,
+  `jae`, with a `mov` between). "With 0x18c803a and 0x18c803b the same six fail" holds for the
+  tests; the lines they print are other than those of 0x18c8039. The compile line of
+  `build/compile_commands.json` cannot be given to Clang as it is: Clang refuses
+  `-fno-aggressive-loop-optimizations`. On the head the two new blocks of `Engine/src/draw.c` are
+  lines 54-186 and 484-604.
+- For a later issue: `dos_frame_address` keeps its two assertions, and `wallscan` and `maskwallscan`
+  run them since this change; M5-04 decided them for `hline` and `fillpolygon` (AGENTS.md section 7
+  on an assertion in original code). None failed in a play of the four build directories. M5-07,
+  which changes `vline_pixel` beside it, puts the citations of the comment over `vline_pack` in its
+  sentence's order.
+
 ## M5-06 Edge arrays two columns per write
 
 - Kind: drawing
@@ -2219,6 +2255,11 @@ of 256 or more, in 51 of the 129 plays, none in `1.5/demo1`, `demo2` and `demo3`
 `tests/frames.txt` shows the read. Not counted: how many of them lie behind the table. This issue
 gives the read the EXE's address inside the table, says what the EXE reads behind it, and adds a
 frame that shows a row of 256 or more.
+
+Known since the review of M5-05 (pull request 299, 2026-12-28): the comment over `vline_pack` of
+`Engine/src/draw.c` says "four positions or four steps" and cites the lines and the address of the
+steps first (`A.ASM:697-713`, EXE 1.5 0xb5bfd), then those of the positions (`723-739`, 0xb5c68).
+This issue puts the citations in the sentence's order.
 
 ## M5-08 Main menu with its seven entries
 
