@@ -755,5 +755,8 @@ Notes: <observations that are not on the list>
   interleaves, other instructions between them. When both ends of the range are instructions the
   comment names and the issue gives the range, it is a note and no citation off its line. (Pull
   request 299.)
+- A listing an issue asks the pull request to show (`git diff --stat`, `git diff --name-status`) is
+  held by what it prints against the skeptic's own; it owes no exit status, and row 18 is not read
+  against it. (Pull request 298.)
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.
