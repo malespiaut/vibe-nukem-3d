@@ -4742,6 +4742,13 @@ documentation of `tempfile.mkdtemp`, not run); dash as `/bin/sh` (its `cd` read 
 Started on the `master` that first holds this paragraph, 2026-12-28; its files under `tools/oracle/`
 are those of `a3f1770`.
 
+Settled from what its author raised (pull request 304), before its review: the control before the
+first break is the second run of the acceptance command on the head, made straight before that
+break, and the text of the pull request says so: "between two controls" asks no third run.
+`tools/backlog/check.py` printed 194 issues on the drafting agent's commit and prints 195 on the
+base of the pull request, where M5-26 stands: a count of its day, which this issue does not hold.
+Nothing else was raised.
+
 ## M5-25 Frames of the EXE that tell where a span starts
 
 - Kind: non-simulation
