@@ -773,5 +773,13 @@ Notes: <observations that are not on the list>
   the shell gave for the run (`$!` in the call that started it) or one found by a pattern that names
   the review's own directory: a pattern that is a bare command line (`ctest`) can find another
   agent's process. (Pull request 302.)
+- `origin/master` can move with code after `merged` was made and before the verdict, not only at
+  step 9: `merged` is then made again on the new `origin/master` and run again, as step 9 says for
+  its own moment, and the final message names both. In the shell of this machine (zsh) `status` is a
+  read-only name: an exit status is kept as `rc=$?`, or in an `sh` script. `wineserver -k` exits 1
+  when no server is left under its prefix: that is the expected status. A comment that the issue
+  gives word for word and that holds in one reading of two is a note (the bounds of rows 13 and 21:
+  the words are the issue's); the verdict gives both readings, and the coordinator has the next
+  issue that changes the file word it. (Pull request 301.)
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.

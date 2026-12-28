@@ -2607,6 +2607,56 @@ changes is what `git diff --stat BASE -- tests` and `tools/frame/status.py --imp
 a break stood in its worktree (the build holds what `git describe --dirty` prints); the test alone
 and the run again on the clean tree passed. Nothing else was raised.
 
+**Seen by its review** (pull request 301 on the head `2a292ae`, accepted and merged as `1f12909`),
+2026-12-28: nothing against the change. The command by the coordinator on `master` at `1f12909`:
+exit 0 in 169 s, `100% tests passed out of 194`, 96 of the 96 lines of `tests/frame-status.txt`
+`equal`, `Engine/src/engine.c type 1175` as its row says, the six calls at 2003, 2174, 3826, 3831,
+5455 and 5471 (M3-42 merged first), the tree clean after it.
+
+- The command on the base: exit 1 in 25 s, at its `test` after the build. On the head: exit 0 in 236
+  s and again in 169 s. `master` moved with code under the review (pull request 302, M3-42):
+  `merged` on `2af3a11` exit 0 in 228 s, on `cf370ef` exit 0 in 217 s, 194 tests each; the tree of
+  the squash is the tree of the second.
+- The four lines `indexes` on the base and `equal` on the head, 96 of 96, no other line different;
+  `tools/frame/status.py --improved` with the base: exit 0, no output; `status.py --write` and the
+  three `selfframes.py ... --write` on the head's build leave nothing changed.
+- By scripts of the review: the 66 bullets of step 1 in place of lines 53-58 give the head's
+  `E/fixedPoint_math.c` byte for byte, and steps 2, 3 and 4 the three other files. The numstat and
+  the changed lines of the self frames (32, 2 and 16, INDEXES alone, first tics 153, 405 and 390)
+  are this text's.
+- The source and the EXEs: `RECON: PRAGMAS.H:3373-3405` in the `#else` (1831) of the `#if` of line
+  8; lines 1520-1552 and `KEN: PRAGMAS.H:1539-1571` the same bytes; the six calls of
+  `RECON: ENGINE.C` in no conditional block; the 29 instructions at EXE 1.5 0x6e6a8-0x6e6ec are the
+  pragma's, and each address a comment cites holds what the comment says; the 71 bytes stand five
+  times in each EXE, at the fifteen addresses; the twelve array addresses are multiples of 4, each
+  read in the instruction before each place and before each of the thirty calls. 0x77bd3, which
+  "Measured by the coordinator" left unread, is `add eax, 0x1b9e64`, then `mov ecx, edi` and
+  `jmp 0x77c07`.
+- A model of the review: the head's routine against the pragma's instructions written out register
+  by register, 400000 random calls (a count of 0 to 40, an index of 0 to 7, the twelve array
+  addresses), with GCC and with Clang: the same shorts in every call. A count of 2 at an even index
+  with the value -1 and the step 0 gives -1 and -2.
+- 129 traces kept on the base, on the head and in each `merged`: the same bytes. `covered.py` with
+  the base and the head: exit 0 in 287 s, no changed line named. The other build directories, on a
+  clean tree: 187, 187 and 178 tests, and 4 and 3 frame tests in each.
+- Thirteen breaks and no survivor, each with the count of tests and the lines its row gives; the two
+  "(tried)" pass the seven. `u32 pair = (first & 0xffffu) + second;` again by hand through the whole
+  command: exit 8 in 284 s, `98% tests passed, 4 tests failed out of 194`. The `test` of the
+  command, which the table does not list, tried by the review: line 8 of `tests/frame-status.txt`
+  set back to `indexes` makes the command exit 1 at its `test`, and `exeframe_1.5/demo1` alone exit
+  8.
+- Notes on this text: four sentences of the comments it gives word for word hold in one reading of
+  two. "(the add eax and mov eax before each place and call)": in EXE 1.3D the address of `uwall`
+  before the place 0x6448a stands in `add ebx, 0x172f80` (0x6447c), which step 6 of "What the
+  original does" names and the comment does not. "It writes count shorts of value >> 16": the second
+  short of a pair whose first value is negative is one less, as the comment over the loop says. "a
+  count under 0 as one over 2^31": a count of -2^31 is 2^31 itself. "the last short of an odd
+  count": the count is the one left when the pairs begin. The next issue that changes
+  `E/fixedPoint_math.c` words them (M5-23, "Known since the review of M5-06").
+- Not checked by the review: frames of 1.4 and 1.3D and other screen sizes (no test compares one);
+  in the 1.4 and 1.3D EXEs the functions around the five places were not read whole; the counters of
+  the drafting agent were not made again.
+
 ## M5-07 Reads past a tile or table
 
 - Kind: drawing
@@ -4456,6 +4506,14 @@ name; M5-06 makes the first the pragma's. The second, the 32-bit routine
 (`RECON: PRAGMAS.H:3352-3371`, `shr ecx, 1` then `jz skipbegcalc`) writes one value and the tree
 none. Its one caller is `E/engine.c:4943`, with the count `rx-lx+1`. Not counted: how often a call
 passes 0, and what lies at `lwall[lx]` then. This issue has it, or cuts an issue for it.
+
+Known since the review of M5-06 (pull request 301, 2026-12-28): four sentences of the comments over
+`qinterpolatedown16short` in `E/fixedPoint_math.c` hold in one reading of two (M5-06, "Seen by its
+review"). "(the add eax and mov eax before each place and call)" leaves out the `add ebx, 0x172f80`
+of EXE 1.3D 0x6447c; "It writes count shorts of value >> 16" has its exception in the comment over
+the loop; "a count under 0 as one over 2^31" is 2^31 itself for -2^31; "the last short of an odd
+count" means the count left when the pairs begin. The issue that next changes that file words them
+exactly.
 
 ## M5-24 regen_test's case frames whatever the spelling of TMPDIR
 
