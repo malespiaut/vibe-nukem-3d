@@ -12161,7 +12161,8 @@ exit status and the one line it then prints. A control before the first and afte
 - `TCkopen4load("tables.dat",0)` for `kopen4load("tables.dat",0)`: exit 1, the same line.
 - `sizeof(sectortype)*(numsectors-1)` for `sizeof(sectortype)*numsectors`: exit 1, the same line.
 - `kread(fil,sintable,2047*2);` for `2048*2`: exit 1, the same line.
-- `clearbuf((int32_t)(intptr_t)(&show2dwall[0]),...` for `clearbuf(&show2dwall[0],...`: exit 1, the
+- `clearbuf((int32_t)(intptr_t)(&show2dwall[0]),...` for `clearbuf(&show2dwall[0],...` in
+  `loadboard` (line 3193 after the change; `initengine` holds the same line at 3546): exit 1, the
   same line.
 - The cast taken off (`if (filename[i] == 255)`, the source's line; `converge.py` alone then ends
   `5 not allowed, 34 allowed` and `--check` exits 0, with an allowlist line that no hunk has): exit
@@ -12239,6 +12240,11 @@ old numbers `style.py --check BASE` still exits 0. The warnings: `baseline.py`, 
 
 Started on the `master` that first holds this paragraph, 2026-12-28; its files outside `docs/` are
 those of `e668caa`.
+
+Settled from what its author raised (pull request 300), before its review: the break of the
+`clearbuf` cast named a line that `Engine/src/engine.c` holds twice, in `loadboard` and in
+`initengine`. The bullet under "Tested by the acceptance command" names the place now. Nothing else
+was raised.
 
 ## M3-42 moustat as the source defines it
 
