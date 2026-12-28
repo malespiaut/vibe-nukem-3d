@@ -1,5 +1,6 @@
+Engine/src/build.h type 64 the tile arrays of build/refs/recon-build/BUILD.H:169-171, which the source declares short, char and long
 Engine/src/engine.c type 1206 casts of the strict build, and the return type int of build/refs/recon-build/ENGINE.C:3103, 4652, 6506, 7221 and 7836, which the source leaves to implicit int
-Engine/src/engine.c column 296 casts of the strict build
+Engine/src/engine.c column 279 casts of the strict build
 Engine/src/engine.c brace 1029 one-line if, else and for of build/refs/recon-build/ENGINE.C:4612, 7806 and 7826
 Engine/src/engine.h type 314 the return type int of the prototypes of initspritelists, rotatepoint and dragpoint, which build/refs/recon-build/ENGINE.C:6506, 7836 and 7221 leave to implicit int
 Game/src/game.c brace 842 one-line if, for and while of RECON: GAME.C:6986, 8525, 8528, 8652, 8679, 8686, 8740, 8799 and 8808

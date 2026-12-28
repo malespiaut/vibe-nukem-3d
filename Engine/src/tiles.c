@@ -17,8 +17,6 @@
 
 char  artfilename[20];
 
-tile_t tiles[MAXTILES];
-
 int32_t numTiles;
 
 int32_t artversion;
@@ -32,14 +30,14 @@ void setviewtotile(short tilenume, int32_t tileWidth, int32_t tileHeight)
     int32_t i, j;
     
     /* DRAWROOMS TO TILE BACKUP&SET CODE */
-    tiles[tilenume].dim.width = tileWidth;
-    tiles[tilenume].dim.height = tileHeight;
+    tilesizx[tilenume] = tileWidth;
+    tilesizy[tilenume] = tileHeight;
     bakxsiz[setviewcnt] = tileWidth;
     bakysiz[setviewcnt] = tileHeight;
     bakvidoption[setviewcnt] = vidoption;
     vidoption = 2;
     bakframeplace[setviewcnt] = frameplace;
-    frameplace = tiles[tilenume].data;
+    frameplace = waloff[tilenume];
     bakwindowx1[setviewcnt] = windowx1;
     bakwindowy1[setviewcnt] = windowy1;
     bakwindowx2[setviewcnt] = windowx2;
@@ -67,8 +65,8 @@ void squarerotatetile(short tilenume)
     
     dimensions_t tileDim;
     
-    tileDim.width = tiles[tilenume].dim.width;
-    tileDim.height = tiles[tilenume].dim.height;
+    tileDim.width = tilesizx[tilenume];
+    tileDim.height = tilesizy[tilenume];
     
     /* supports square tiles only for rotation part */
     if (tileDim.width == tileDim.height)
@@ -76,7 +74,7 @@ void squarerotatetile(short tilenume)
         k = (tileDim.width<<1);
         for(i=tileDim.width-1; i>=0; i--)
         {
-            ptr1 = tiles[tilenume].data+i*(tileDim.width+1);
+            ptr1 = waloff[tilenume]+i*(tileDim.width+1);
             ptr2 = ptr1;
             if ((i&1) != 0) {
                 ptr1--;
@@ -99,8 +97,8 @@ void squarerotatetile(short tilenume)
 //2. Mark it as used in the bitvector tracker.
 void setgotpic(int32_t tilenume)
 {
-    if (tiles[tilenume].lock < 200)
-        tiles[tilenume].lock = 199;
+    if (walock[tilenume] < 200)
+        walock[tilenume] = 199;
     
     gotpic[tilenume>>3] |= pow2char[tilenume&7];
 }
@@ -123,7 +121,7 @@ void loadtile(short tilenume)
     if ((uint32_t)tilenume >= (uint32_t)MAXTILES)
         return;
     
-    tileFilesize = tiles[tilenume].dim.width * tiles[tilenume].dim.height;
+    tileFilesize = tilesizx[tilenume] * tilesizy[tilenume];
     
     if (tileFilesize <= 0)
         return;
@@ -149,9 +147,9 @@ void loadtile(short tilenume)
         faketimerhandler();
     }
     
-    if (tiles[tilenume].data == NULL){
-        tiles[tilenume].lock = 199;
-        allocache(&tiles[tilenume].data,tileFilesize,(uint8_t  *) &tiles[tilenume].lock);
+    if (waloff[tilenume] == NULL){
+        walock[tilenume] = 199;
+        allocache(&waloff[tilenume],tileFilesize,(uint8_t  *) &walock[tilenume]);
     }
     
     if (artfilplc != tilefileoffs[tilenume])
@@ -159,7 +157,7 @@ void loadtile(short tilenume)
         klseek(artfil,tilefileoffs[tilenume]-artfilplc,SEEK_CUR);
         faketimerhandler();
     }
-    ptr = tiles[tilenume].data;
+    ptr = waloff[tilenume];
     
     kread(artfil,ptr,tileFilesize);
     faketimerhandler();
@@ -179,12 +177,12 @@ uint8_t* allocatepermanenttile(short tilenume, int32_t width, int32_t height)
     
     tileDataSize = width * height;
     
-    tiles[tilenume].lock = 255;
-    allocache(&tiles[tilenume].data,tileDataSize,(uint8_t  *) &tiles[tilenume].lock);
+    walock[tilenume] = 255;
+    allocache(&waloff[tilenume],tileDataSize,(uint8_t  *) &walock[tilenume]);
     
-    tiles[tilenume].dim.width = width;
-    tiles[tilenume].dim.height = height;
-    tiles[tilenume].animFlags = 0;
+    tilesizx[tilenume] = width;
+    tilesizy[tilenume] = height;
+    picanm[tilenume] = 0;
     
     j = 15;
     while ((j > 1) && (pow2long[j] > width))
@@ -196,7 +194,7 @@ uint8_t* allocatepermanenttile(short tilenume, int32_t width, int32_t height)
         j--;
     picsiz[tilenume] += ((uint8_t )(j<<4));
     
-    return(tiles[tilenume].data);
+    return(waloff[tilenume]);
 }
 
 
@@ -212,9 +210,9 @@ int loadpics(char  *filename, char * gamedir)
     
     for(i=0; i<MAXTILES; i++)
     {
-        tiles[i].dim.width = 0;
-        tiles[i].dim.height = 0;
-        tiles[i].animFlags = 0L;
+        tilesizx[i] = 0;
+        tilesizy[i] = 0;
+        picanm[i] = 0L;
     }
     
     artsize = 0L;
@@ -241,22 +239,22 @@ int loadpics(char  *filename, char * gamedir)
             
             /*kread(fil,&tilesizx[localtilestart],(localtileend-localtilestart+1)<<1);*/
             for (i = localtilestart; i <= localtileend; i++)
-                kread16(fil,&tiles[i].dim.width);
+                kread16(fil,&tilesizx[i]);
             
             /*kread(fil,&tilesizy[localtilestart],(localtileend-localtilestart+1)<<1);*/
             for (i = localtilestart; i <= localtileend; i++)
-                kread16(fil,&tiles[i].dim.height);
+                kread16(fil,&tilesizy[i]);
             
             /*kread(fil,&picanm[localtilestart],(localtileend-localtilestart+1)<<2);*/
             for (i = localtilestart; i <= localtileend; i++)
-                kread32(fil,&tiles[i].animFlags);
+                kread32(fil,&picanm[i]);
             
             offscount = 4+4+4+4+((localtileend-localtilestart+1)<<3);
             for(i=localtilestart; i<=localtileend; i++)
             {
                 tilefilenum[i] = k;
                 tilefileoffs[i] = offscount;
-                dasiz = tiles[i].dim.width*tiles[i].dim.height;
+                dasiz = tilesizx[i]*tilesizy[i];
                 offscount += dasiz;
                 artsize += ((dasiz+15)&0xfffffff0);
             }
@@ -285,13 +283,13 @@ int loadpics(char  *filename, char * gamedir)
     for(i=0; i<MAXTILES; i++)
     {
         j = 15;
-        while ((j > 1) && (pow2long[j] > tiles[i].dim.width)) 
+        while ((j > 1) && (pow2long[j] > tilesizx[i])) 
             j--;
         
         picsiz[i] = ((uint8_t )j);
         j = 15;
         
-        while ((j > 1) && (pow2long[j] > tiles[i].dim.height)) 
+        while ((j > 1) && (pow2long[j] > tilesizy[i])) 
             j--;
         
         picsiz[i] += ((uint8_t )(j<<4));
@@ -306,7 +304,7 @@ int loadpics(char  *filename, char * gamedir)
 
 
 void TILE_MakeAvailable(short picID){
-    if (tiles[picID].data == NULL) 
+    if (waloff[picID] == NULL) 
         loadtile(picID);
 
 }
@@ -317,11 +315,11 @@ void copytilepiece(int32_t tilenume1, int32_t sx1, int32_t sy1, int32_t xsiz, in
     uint8_t  *ptr1, *ptr2, dat;
     int32_t xsiz1, ysiz1, xsiz2, ysiz2, i, j, x1, y1, x2, y2;
     
-    xsiz1 = tiles[tilenume1].dim.width;
-    ysiz1 = tiles[tilenume1].dim.height;
+    xsiz1 = tilesizx[tilenume1];
+    ysiz1 = tilesizy[tilenume1];
     
-    xsiz2 = tiles[tilenume2].dim.width;
-    ysiz2 = tiles[tilenume2].dim.height;
+    xsiz2 = tilesizx[tilenume2];
+    ysiz2 = tilesizy[tilenume2];
     
     
     if ((xsiz1 > 0) && (ysiz1 > 0) && (xsiz2 > 0) && (ysiz2 > 0))
@@ -339,8 +337,8 @@ void copytilepiece(int32_t tilenume1, int32_t sx1, int32_t sy1, int32_t xsiz, in
                 y2 = sy2+j;
                 if ((x2 >= 0) && (y2 >= 0) && (x2 < xsiz2) && (y2 < ysiz2))
                 {
-                    ptr1 = tiles[tilenume1].data + x1*ysiz1 + y1;
-                    ptr2 = tiles[tilenume2].data + x2*ysiz2 + y2;
+                    ptr1 = waloff[tilenume1] + x1*ysiz1 + y1;
+                    ptr2 = waloff[tilenume2] + x2*ysiz2 + y2;
                     dat = *ptr1;
                     
                     
@@ -369,23 +367,23 @@ int animateoffs(int16_t tilenum)
     
     offs = 0;
     
-    i = (totalclocklock>>((tiles[tilenum].animFlags>>24)&15));
+    i = (totalclocklock>>((picanm[tilenum]>>24)&15));
     
-    if ((tiles[tilenum].animFlags&63) > 0){
-        switch(tiles[tilenum].animFlags&192)
+    if ((picanm[tilenum]&63) > 0){
+        switch(picanm[tilenum]&192)
         {
             case 64:
-                k = (i%((tiles[tilenum].animFlags&63)<<1));
-                if (k < (tiles[tilenum].animFlags&63))
+                k = (i%((picanm[tilenum]&63)<<1));
+                if (k < (picanm[tilenum]&63))
                     offs = k;
                 else
-                    offs = (((tiles[tilenum].animFlags&63)<<1)-k);
+                    offs = (((picanm[tilenum]&63)<<1)-k);
                 break;
             case 128:
-                offs = (i%((tiles[tilenum].animFlags&63)+1));
+                offs = (i%((picanm[tilenum]&63)+1));
                 break;
             case 192:
-                offs = -(i%((tiles[tilenum].animFlags&63)+1));
+                offs = -(i%((picanm[tilenum]&63)+1));
         }
     }
     

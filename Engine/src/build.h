@@ -173,6 +173,12 @@ EXTERN short headspritesect[MAXSECTORS+1], headspritestat[MAXSTATUS+1];
 EXTERN short prevspritesect[MAXSPRITES], prevspritestat[MAXSPRITES];
 EXTERN short nextspritesect[MAXSPRITES], nextspritestat[MAXSPRITES];
 
+// build/refs/recon-build/BUILD.H:169-171; waloff holds an address in a long there.
+EXTERN short tilesizx[MAXTILES], tilesizy[MAXTILES];
+EXTERN uint8_t  walock[MAXTILES];
+EXTERN int32_t picanm[MAXTILES];
+EXTERN uint8_t  *waloff[MAXTILES];
+
 
 
     /*
