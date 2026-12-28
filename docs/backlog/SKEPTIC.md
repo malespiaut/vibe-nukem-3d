@@ -746,5 +746,10 @@ Notes: <observations that are not on the list>
   the row's number. A row of that file is a line of a data file, over 100 columns by its form: the
   note of step 4 on a long line added to an older file is not owed for it. A break by hand in a file
   that is not UTF-8 is made with `sed -i` by line number. (Pull request 295.)
+- The `git fetch origin` and the `git worktree add` of step 1 run from the main checkout, as the
+  `gh` call that reads the head sha does: they change no file of it. A changed line whose one source
+  line stands in a branch that the build of that version leaves out is judged by what the issue says
+  of it; where the issue says nothing, it is a note. The trace tests of step 3 may run as several
+  `ctest` calls that share one `DN3D_KEEP_TRACES` directory. (Pull request 297.)
 - A skeptic that accepts what a later check shows to be wrong is a defect of this file: the fix is
   a new line in the table.

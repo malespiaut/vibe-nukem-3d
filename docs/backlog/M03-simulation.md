@@ -11771,6 +11771,42 @@ of `RECON: GAME.C:3019-3020` and `3160-3161`, which is the 2003 release (`2003: 
 `2950`); the 1.5 build stores 199 (`RECON: GAME.C:3022`) and has no second store
 (`RECON: GAME.C:3164-3166`, a comment). `displayrooms` is on no list of `converge.py`: M5-11 has it.
 
+**Seen by its review** (pull request 297 on the head `e27b458`, accepted and merged as `e668caa`),
+2026-12-28: nothing against the change. The command by the coordinator on `master` at `e668caa`:
+exit 0 in 184 s, `converge.py: the counts of tools/check/converge.json hold`,
+`100% tests passed out of 194`, the tree clean after it.
+
+- The review made the change again in a worktree of the base from this text's words (step 1 by
+  `sed`, `rename.sh` written from the ten bullets and run once, the deletions by line number, the
+  allowlist line, the two rows, `converge.py --count`): the whole tree byte for byte the head's.
+- The other way round: each of the 276 changed lines of the eight C files, with `NAME[X]` written
+  back as `tiles[X].FIELD` (296 uses) and `== 0` as `== NULL` in `Game/src/premap.c`, is the base's
+  line; every use keeps its index expression. On the base nothing read or wrote the struct by its
+  size.
+- The hunks: the 66 of the base that hold the token `tiles` are this text's table; those not allowed
+  on the head (24) are the base's (89) less the 66, plus
+  `Game/src/game.c domovethings dd1b7513d85fdc9e`; the allowed ones (179) are the base's (178) plus
+  `Game/src/premap.c cacheit 15f3e7122278a187`.
+- Ten breaks and no survivor, each with the line this text gives; the parentheses of
+  `Engine/src/engine.c:6668` again by hand through the whole command: exit 1 in 1 s,
+  `Engine/src/engine.c: 12 not allowed, committed 11`.
+- 129 traces kept on the base, on the head and in `merged`: the same bytes. `covered.py` with the
+  base and the head: exit 1 in 362 s, the 37 lines of "The proof". In `merged` (the head on
+  `f3436ed`) the command passes.
+- Notes on this text. The Goal says "64 hashes": the table's 66 hunks have 60 distinct hashes, and
+  64 is the number of hunks that go. "The layout" says the struct had 16 bytes: `sizeof(tile_t)` was
+  24 in this build (`lock` at 4, `animFlags` at 8, `data` at 16), the `#pragma pack()` of
+  `Engine/src/build.h:133` ending the packing before `tiles.h` declared it. "The proof" names
+  `Game/src/game.c:9466` as the one changed line without a source line: `Game/src/game.c:3446` has
+  none in the branch the 1.5 build takes either, as "Settled" says. `style.py --check` passes with
+  `column 278` in the lowered row too: the row is held by `style.py --print`. 19 changed lines are
+  over 100 columns; each was longer on the base.
+- For a later issue: the build links with `-fcommon` (`CMakeLists.txt:41`, `63`), so a second file
+  that defined `ENGINE` would not fail the link; that `Engine/src/engine.c:11` alone defines it
+  rests on a `grep`. `docs/evidence/1a-64bit.md` and `1a-departures.md` describe `tiles[]`: both
+  name the commit they read (`e1143cf`) and stay as they are.
+
+
 ## M3-41 loadboard and loadtables read as the source reads
 
 - Kind: fix
