@@ -1731,3 +1731,23 @@ Seen by its review, left as it is (pull request 181):
 - Durations beside other runs: the acceptance command 182 to 193 seconds, `--write` 849.
 
 Not here: the 1.4 and 1.3D lines (M4, M8); a line for a demo of the project's own (M3-02).
+
+## M1-28 The boot floppy check of two runs at once
+
+- Kind: non-simulation
+- Depends: M1-25
+- Traces: unchanged
+- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
+- Runs on: data
+
+Not brought to standard. Known, by the drafting agent of M8-01 on a local trial on `2df58a3`,
+2026-12-28: three `sh tools/oracle/regen.sh --only PREFIX` started in one instant in one tree ended
+in 5 seconds with exit 1, `sha256sum:` and the path of `build/dl/chk.KERNEL.SYS` with
+`No such file or directory`, then `mkboot: KERNEL.SYS sha256 differs`, and wrote nothing; started 30
+seconds apart, none failed. `tools/oracle/mkboot.sh --check` copies each file out of the image to
+`build/dl/chk.NAME` after an `rm -f` of that path (`tools/oracle/mkboot.sh:45-47`), and `regen.py`
+runs it at its start (`tools/oracle/regen.py:192`): two checks at once in one tree share those
+files. The oracle workflow runs one `regen.sh` and is not touched by it.
+
+Missing: the failure made at will (two checks at once, by a test with no emulator); the change (a
+directory of its own for each check, or a lock); the acceptance command; the breaks.
