@@ -11811,38 +11811,434 @@ exit 0 in 184 s, `converge.py: the counts of tools/check/converge.json hold`,
 
 - Kind: fix
 - Depends: M3-40
-- Traces: unchanged: expected, since every corpus map name ends with a byte other than 255 and the records have the source's layout; to be measured
-- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
+- Traces: unchanged: one `kread` of a record array fills the same bytes of the same fields as the reads field by field it replaces (the three records have no padding and the host is little-endian), every corpus map name ends with a byte other than 255, and no test sets a game directory; 129 traces of the port identical before and after on a spike
+- Acceptance: `sh -c 'sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py Engine/src/engine.c >/dev/null && ! python3 -B tools/check/converge.py Engine/src/engine.c | grep -E "4c8100bcaf3991c8|68624e321d8ba8a3|2ba03f8ba9e00e0f|63db869b1fb7632b|8c72ea247e095049|f1b5875ee8cf21c1" && ! grep -rnw mapCRC Engine/src && grep -qF "if ((uint8_t)filename[i] == 255) { filename[i] = 0; i = 1; } else i = 0;" Engine/src/engine.c && test "$(grep -cE "^_Static_assert\(sizeof\((sectortype|walltype|spritetype)\) == " Engine/src/build.h)" = 3 && python3 -B tools/check/converge.py --check && cmake -B build -S . && cmake --build build -j8 && ctest --test-dir build -L "retail|replay|own|unit|selfframes|exeframe" -j8 --no-tests=error --output-on-failure'`
 - Runs on: data
 
-Known, by the drafting agent of M3-20 on `131c786` (`25b3909`), 6 hunks:
+Goal: `loadboard` and `loadtables` of `Engine/src/engine.c` become the text of
+`build/refs/recon-build/ENGINE.C:3012-3054` and `3103-3125`. The six hunks of the two functions
+that `converge.py` does not allow go; three new ones take allowlist lines (the return type, a cast
+that keeps the byte 255 unsigned, the `clearbuf` pointers). The engine's `mapCRC` goes, and the
+three map records get compile-time size checks. The count of `Engine/src/engine.c` falls from 11
+to 5: the five `void` definition lines that wait for the owner (M3-38, "For the owner").
 
-- `loadboard` 4c8100bcaf3991c8: `int` and a local `x` the source has not (`E/engine.c:3184-3193`,
-  `REF:3012-3015`).
-- `loadboard` 68624e321d8ba8a3: the source cuts a last byte 255 off the name and opens with
-  `kopen4load(filename,1)` (`REF:3017-3019`); the tree opens with 0 (`E/engine.c:3195`). In 1.5
-  only a name ending with 255 takes the 1: `RECON: PREMAP.C:1483` appends it under `VOLUMEONE`
-  alone. For an empty name the source reads `filename[-1]`.
-- `loadboard` 2ba03f8ba9e00e0f and 63db869b1fb7632b: `kread32`, `kread16`, `kread8` field by
-  field for `kread(fil,&sector[0],sizeof(sectortype)*numsectors)` and the like, and `clearbuf`
-  with pointers where the source casts them to `long` (64-bit pointer storage, a `pointer` hunk of
-  its own once the reads are the source's).
-- `loadboard` 8c72ea247e095049: `mapCRC = crc16(...)` three times (`E/engine.c:3305-3307`).
-  `mapCRC` (`E/engine.c:276`, `E/build.h:139`) is read nowhere, and `crc16`
-  (`E/filesystem.c:229`, `E/filesystem.h:28`) has no other caller (`grep -rnw`). Neither
-  `REF` nor `build/refs/recon-build/BUILD.H` holds the name.
-- `loadtables` f1b5875ee8cf21c1: `TCkopen4load` (`E/filesystem.c:706-723`, which prefixes a game
-  directory when one is set) for `kopen4load`, and 2048 and 640 `kread16` for two `kread`
-  (`E/engine.c:3492-3498`, `REF:3113-3115`).
+This issue is for the author who has read AGENTS.md and this text and nothing else. A drafting agent
+measured on 2026-12-28 on `3040e37`, a local commit, never pushed: `f3436ed` with the change of
+M3-40 on it as pull request 297 had it. That pull request is merged since as `e668caa`, and the two
+trees are the same (`git diff --quiet 3040e37 e668caa`, exit 0, by the coordinator): what is said of
+`3040e37` below holds for `e668caa`, the line numbers too. The coordinator made the change again
+from this text on `32795f2` (`master`; its files outside `docs/` are those of `e668caa`) and ran it
+("Measured by the coordinator"). `E/` is `Engine/src/`, `G/` is `Game/src/`, `REF` is
+`build/refs/recon-build/ENGINE.C` after `sh tools/check/fetch_refs.sh`; a `RECON:` line is a line of
+`build/refs/recon/`. Line numbers are those of `e668caa`, by `grep -n`.
 
-After it: `loadboard`'s definition line and the `clearbuf` lines are allowed hunks. Expected count
-for `E/engine.c` with M3-38 to M3-40 merged: 5, the `void` definition lines of `alignflorslope`,
-`getzrange`, `getzsofslope`, `keepaway` and `updatesector` (M3-38, "For the owner"), or 0 with them
-allowed (not measured).
+**What the tree has**, by the drafting agent on `3040e37`.
+`python3 -B tools/check/converge.py Engine/src/engine.c` exits 0 and ends
+`Engine/src/engine.c: 11 not allowed, 32 allowed`. Five are the `void` lines of
+`alignflorslope` ce1a71e600e152f5, `getzrange` f72bd8cef4e92d77, `getzsofslope` ad5210e239d301a9,
+`keepaway` 8215a6df8654f6f8 and `updatesector` 9a06489936d93b2e (M3-38, not here). The six of this
+issue (`loadboard` at `E/engine.c:3175-3301`, `loadtables` at `3473-3499`):
 
-Missing: the compile-time size checks of `sectortype`, `walltype`, `spritetype` (AGENTS.md
-section 7) and whether they exist; whether a play sets a game directory; the reads of
-`E/filesystem.c` themselves (M3-44).
+| Unit | Hash | Tree lines | `REF` lines | What differs | Outcome |
+|---|---|---|---|---|---|
+| loadboard | 4c8100bcaf3991c8 | 3175-3176, 3178 | 3012-3013 | `int` return type, and a local `int x;` the source has not | goes; the definition line stays as b4c3e6e402f2c014, allowed `type` |
+| loadboard | 68624e321d8ba8a3 | 3180-3182, 3184, 3186 | 3017-3019 | locals `sect`, `s`, `w` and `x = 0;`; no cut of a last byte 255; `kopen4load(filename, 0)` for `kopen4load(filename,i)` | goes; the 255 test stays as dfa7b2d4c15a6cc2, allowed `type` |
+| loadboard | 2ba03f8ba9e00e0f | 3192 | 3022 | `kread32(fil,&mapversion);` for `kread(fil,&mapversion,4);` | goes |
+| loadboard | 63db869b1fb7632b | 3197-3283 | 3027-3044 | `clearbuf` with pointers where the source casts to `long`; `kread32`, `kread16`, `kread8` one field at a time in three loops for one `kread` per header field and per record array | goes; the three `clearbuf` lines stay as 913d74b7895aba51, allowed `pointer` |
+| loadboard | 8c72ea247e095049 | 3296-3298 | none (between 3052 and 3053) | `mapCRC = crc16(...)` three times, after the comment line 3294 | goes |
+| loadtables | f1b5875ee8cf21c1 | 3483-3489 | 3113-3116 | `TCkopen4load` for `kopen4load`; 2048 and 640 `kread16` in two loops for two `kread` | goes |
+
+**What the source has.** `REF:3012-3054` and `3103-3125`, in no `#if` block (the nearest
+conditionals end at `REF:3008` and are of `transmaskwall`). `loadboard`: no return type (implicit
+`int`), the locals `short fil, i, numsprites;`, then
+`i = strlen(filename)-1;`, `if (filename[i] == 255) { filename[i] = 0; i = 1; } else i = 0;`,
+`if ((fil = kopen4load(filename,i)) == -1)`, `kread(fil,&mapversion,4);`, the three `clearbuf`
+lines with `(long)` casts, five `kread` of 4, 4, 4, 2, 2 bytes, then for sectors, walls and sprites
+`kread(fil,&numsectors,2);` and `kread(fil,&sector[0],sizeof(sectortype)*numsectors);` and the like,
+the `insertsprite` loop, `updatesector`, `kclose(fil); return(0);`. `loadtables`: no return type,
+`kopen4load("tables.dat",0)`, `kread(fil,sintable,2048*2);`, `kread(fil,radarang,640*2);`, the rest
+as the tree. The 1.5 EXE agrees (`loadboard` at EXE 1.5 0x68f67, called from `enterlevel` at
+0x584a5; the drafting agent's disassembly with `tools/tracespike/ledis.py`): `strlen` at 0x68f78,
+`i` kept as a `short` (`movsx ebx, bx`, 0x68f80), `cmp byte ptr [ebx], 0xff` at 0x68f85 (an unsigned
+byte compare), `kopen4load` at 0x68f9b with `i` as its second argument, `kread` of
+`numsectors*40` (`shl 2; add; shl 3`, 0x69072-0x69080), `numwalls*32` (`shl 5`, 0x690a7) and
+`numsprites*44` (`imul ebx, ebx, 0x2c`, 0x690c4); the `clearbuf` calls are inlined as
+`rep stosd` of 0x20, 0x80 and 0x100 dwords.
+
+**The records**, by the drafting agent on `3040e37`. `E/build.h:60-131` and
+`build/refs/recon-build/BUILD.H:60-126` declare `sectortype`, `walltype` and `spritetype` with the
+same fields in the same order. The widths and signs are the same under Watcom, where `long` is 32
+bits, `short` 16 signed and `char` 8 unsigned: the tree spells `long` `int32_t`, `char` `uint8_t`,
+`signed char` `int8_t` and `unsigned char` `uint8_t`, `short` `short`. On this host (a program of
+the drafting agent with `offsetof` over every field, GCC 16.2.1 and Clang 23, the same output): the
+sizes are 40, 32 and 44, as the comments `BUILD.H:59`, `88`, `114` say and as the multipliers of
+the EXE above are. Every field lies at a multiple of its own size, so no padding lies between
+fields or at the end under any packing: `sectortype` `ceilingz` at 4, `floorz` 8, the four shorts
+12-18, `ceilingshade` 20, the three bytes 21-23, `floorpicnum` 24, `floorheinum` 26, `floorshade`
+28, the bytes 29-33, `lotag` 34, `hitag` 36, `extra` 38; `walltype` `x` 0, `y` 4, six shorts 8-18,
+`shade` 20, five bytes 21-25, `lotag` 26, `hitag` 28, `extra` 30; `spritetype` `x`, `y`, `z` 0-8,
+`cstat` 12, `picnum` 14, eight bytes 16-23, ten shorts 24-42 (`sectnum` 24 and `statnum` 26, which
+the EXE reads at 0x690dd-0x690e4 at offsets 0x18 and 0x1a). The tree wraps them in
+`#pragma pack(1)` (`E/build.h:40`, `133`), `BUILD.H:36-39` only from 19970709; with the pragma
+taken out of a copy of `build.h` the program prints the same offsets. A map of version 7 is that
+layout as bytes: the header `mapversion` 4, `posx`, `posy`, `posz` 4 each, `ang` 2, `cursectnum`
+2, then a count of 2 bytes and the records for each of the three arrays, each read whole by
+`REF:3038`, `3041`, `3044`. The tree's loops read the same fields in the same order, each with
+`kread8`, `kread16`, `kread32` of `E/filesystem.c:361-382`, which read 1, 2 or 4 bytes and swap
+nothing on a little-endian host (`BUILDSWAP_INTEL16`, `32`). So one `kread` of a record array
+leaves the bytes the loop left. A big-endian host is refused at compile time:
+`Platform/src/plat_types.h:12-13`, which `CMakeLists.txt:262-272` tests.
+
+No compile-time size check of the three records exists (`grep -rn` of `sizeof(sectortype)`,
+`walltype`, `spritetype` and `_Static_assert` over `E/`, `G/`, `Platform/`); `G/menues.c:331-334`
+and `615-618` read and write them as raw bytes too, in savegames. The tree spells such a check
+`_Static_assert` (`G/duke3d.h:333`, `G/script_dump.c:25-41`). Step 7 adds three.
+
+`loadtables`: `sintable` is `EXTERN short sintable[2048];` (`E/build.h:159`), `radarang` is
+`static short radarang[1280]` (`E/engine.c:81`); `REF` reads 4096 and 1280 bytes, the first 2048
+and 640 shorts, which the loops read two bytes at a time. The same bytes, as above.
+
+A read past the end of the file, or a count above the array's size, reads or writes the same bytes
+in both forms; a count above `MAXSECTORS`, `MAXWALLS` or `MAXSPRITES` overruns the array in both and
+is undefined in both; no shipped map has one (not counted here: the trace test plays them all). A
+negative count, which no shipped map has either, ran no loop in the tree and is a length for `kread`
+in the source's form: not measured.
+
+**The name and the open**, by the drafting agent.
+
+- `kopen4load(char *filename, char searchfirst)` of `build/refs/recon-build/CACHE1D.C:484-566`,
+  the branch `LIBVER_BUILDREV >= 19960724`: with `searchfirst == 0` it opens a file of that name on
+  disk first (505-517), then looks in every group file from the last (539); with any other value it
+  skips the disk and looks in group file 0 alone (541). The tree's `kopen4load`
+  (`E/filesystem.c:272-323`, parameter `openOnlyFromGRP`) skips the disk for a value other than 0
+  too, but then looks in every group file: a difference of `E/filesystem.c`, which is M3-44's, and
+  which no corpus play shows (one group file).
+- The 255: `RECON: PREMAP.C:1479-1491`, the branch `#else` of `#ifndef VOLUMEONE` (1463), copies
+  the name into `levname`, puts 255 and then 0 after it (1483-1484) and calls
+  `loadboard(levname,...)`. Only the shareware build appends it; the 1.5 build calls `loadboard`
+  with `boardfilename` (1467) or with `level_file_names[(ud.volume_number*11)+ud.level_number]`
+  (1473), neither of which ends with 255 (the CON compiler stops a name at a space or a line feed,
+  `RECON: GAMEDEF.C:7415`). The tree's `G/premap.c:1373-1385` is the `#ifndef` branch alone;
+  `VOLUMEONE` is 0 (`G/duke3d.h:97`). So in 1.5 the branch of the 255 never runs and `i` is 0, which
+  is the argument the tree passes today: the change of the open changes nothing at run time.
+- The type: `filename` is plain `char *` in the tree (`E/engine.c:3175`, `E/engine.h:60`), and
+  both callers pass `char` arrays (`G/premap.c:1375`, `1381`). Plain `char` is signed on this host,
+  so `filename[i] == 255` is never true and GCC says so (`-Wtype-limits`). The line the change gives
+  is `if ((uint8_t)filename[i] == 255) { filename[i] = 0; i = 1; } else i = 0;`: it compares the
+  byte as the EXE compares it (EXE 1.5 0x68f85), whatever the sign of `char`. `converge.py` reads
+  `(uint8_t)` as `( u8 )` and prints the line as a hunk (dfa7b2d4c15a6cc2): it takes an allowlist
+  line of reason `type`, as `tools/check/allowlist/global.c.txt:1-3` allows char spellings. The
+  parameter stays `char *`: as `uint8_t *` it would bring `-Wpointer-sign` to `strlen`, `kopen4load`
+  and both callers in `G/premap.c`.
+- An empty name: `strlen` is 0, `i` is -1 and the source reads `filename[-1]`, and writes 0 there
+  when that byte is 255. The callers: `G/premap.c:1375` only when `boardfilename[0] != 0` (1373);
+  `G/premap.c:1381` with a name of `level_file_names`, which is empty only for a volume and level
+  the CON does not define. The 1.5 `USER.CON` defines all 44 (volumes 0 to 3, 11 each), each name
+  8 or 9 bytes long (a script of the drafting agent, counts only). So no caller passes an empty
+  name with the shipped data; a user CON could. For an index k above 0 the byte read is
+  `level_file_names[k-1][127]`, in the tree as in the EXE (the table at 0xee690, 128 bytes an
+  entry: 0x58498-0x584a0); for k equal to 0 it is the byte before the table, 0xee68f in the EXE,
+  which no line of code names but the CON compiler's own store (0x3aa39, an index from 1); what
+  variable lies there is not known (no link map; `level_names` is at 0x185398, not before it). The
+  read stays as the source has it. GCC and Clang say nothing of it; a test program of the drafting
+  agent with the same lines, under `-fsanitize=address,undefined`, gives nothing for k equal to 1
+  and, with GCC, `global-buffer-overflow` for k equal to 0 (Clang put something readable there).
+- `loadtables`: `TCkopen4load` (`E/filesystem.c:706-725`) puts the game directory of `-game_dir`
+  (`G/game.c:7200-7210`, `setGameDir`) before the name when one is set and the file is there, and
+  calls `kopen4load` with the name as it is otherwise. Nothing else sets one; no test, no file of
+  `tests/` and no tool names `-game_dir` (`grep -rln game_dir tests tools CMakeLists.txt`: none).
+  So the change is the same call where none is set. With `-game_dir`, `tables.dat` is no longer
+  looked for in that directory: a switch of the other port (AGENTS.md section 15), which the 1.5
+  source does not have. `E/tiles.c:139`, `231`, `E/engine.c:3549` (`loadpalette`), `G/menues.c`
+  and `G/sounds.c` keep `TCkopen4load`.
+
+**What the source has not.**
+
+- `mapCRC`: the tree names it on `E/engine.c:276` (`uint16_t mapCRC;`), `E/build.h:139`
+  (`EXTERN uint16_t mapCRC;`, a definition in `E/engine.c`, which defines `ENGINE`) and
+  `E/engine.c:3296-3298`, the stores (`grep -rnw` over `E/`, `G/`, `Platform/`). Nothing reads it:
+  `G/game.c:731`, `1168`, `1215` name `ud.mapCRC`, a field of `G/duke3d.h:409`, which M3-18 stopped
+  storing from it (M3-18, row 31) and whose readers are M10's. `REF`, `BUILD.H` and `RECON:` hold no
+  `mapCRC`. The three stores, the comment line 3294 before them, the empty lines 3293 and 3295,
+  `E/engine.c:276` and `E/build.h:139`, each with the empty line after it, go. `crc16`
+  (`E/filesystem.c:229`, `E/filesystem.h:28`) then has no caller (`grep -rnw`); it stays, M3-44's.
+- `int x;` and the locals `sect`, `s`, `w` go with the loops that used them; `x = 0;` goes.
+- The `clearbuf` lines: `REF:3027-3029` passes `(long)(&show2dsector[0])`; the tree's `clearbuf`
+  takes a pointer, and a pointer does not fit a 32-bit `long` here. They stay as the tree has them;
+  `converge.py` then prints them as their own hunk, 913d74b7895aba51, `pointer`.
+- The definition line: `REF:3012` leaves the return type to implicit `int`, which C17 has not; the
+  tree's `int` stays, and the hunk b4c3e6e402f2c014 is of the kind M3-38 allowed with reason `type`
+  for 32 lines of `tools/check/allowlist/engine.c.txt` (`loadtables`'s own is 8f4c6a35bb383d28, at
+  `REF:3103`).
+
+**The change.** `E/engine.c`, `E/build.h`, `tools/check/allowlist/engine.c.txt`,
+`tools/check/converge.json`, `tools/check/style-allow.txt`. No other file. Four spaces as the file
+indents; no tab.
+
+1. `E/engine.c:3178-3186`, from `    int x;` to `    if ((fil = kopen4load(filename, 0)) == -1)`,
+   becomes these five lines:
+   - `    short fil, i, numsprites;`
+   - (an empty line)
+   - `    i = strlen(filename)-1;`
+   - `    if ((uint8_t)filename[i] == 255) { filename[i] = 0; i = 1; } else i = 0;`
+   - `    if ((fil = kopen4load(filename,i)) == -1)`
+
+   Lines 3175-3177 (the definition and `{`) and 3187-3191 stay.
+2. `E/engine.c:3192` `    kread32(fil,&mapversion);` becomes `    kread(fil,&mapversion,4);`.
+   Lines 3193-3200 stay.
+3. `E/engine.c:3201-3285`, from `    kread32(fil,daposx);` to the second empty line after the loop
+   of the sprites, become these fifteen lines; line 3286 (`    for(i=0; i<numsprites; i++)`)
+   follows:
+   - `    kread(fil,daposx,4);`
+   - `    kread(fil,daposy,4);`
+   - `    kread(fil,daposz,4);`
+   - `    kread(fil,daang,2);`
+   - `    kread(fil,dacursectnum,2);`
+   - (an empty line)
+   - `    kread(fil,&numsectors,2);`
+   - `    kread(fil,&sector[0],sizeof(sectortype)*numsectors);`
+   - (an empty line)
+   - `    kread(fil,&numwalls,2);`
+   - `    kread(fil,&wall[0],sizeof(walltype)*numwalls);`
+   - (an empty line)
+   - `    kread(fil,&numsprites,2);`
+   - `    kread(fil,&sprite[0],sizeof(spritetype)*numsprites);`
+   - (an empty line)
+4. `E/engine.c:3293-3299`, the empty line after `    kclose(fil);`, the comment
+   `    // FIX_00009: ...`, an empty line, the three `mapCRC` lines and the empty line after them,
+   go: `    kclose(fil);` is followed by `    return(0);`.
+5. `E/engine.c:276` `uint16_t mapCRC;` and the empty line 277 go.
+6. `E/engine.c:3483-3490`, from `        if ((fil = TCkopen4load("tables.dat",0)) != -1)` to the
+   empty line after the second loop, become these four lines; line 3491 (`for(i=0; i<640; i++) ...`)
+   follows:
+   - `        if ((fil = kopen4load("tables.dat",0)) != -1)`
+   - `        {`
+   - `            kread(fil,sintable,2048*2);`
+   - `            kread(fil,radarang,640*2);`
+7. `E/build.h:139` `EXTERN uint16_t mapCRC;` and the empty line 140 go. After line 133
+   (`#pragma pack()`) and the empty line 134 come these four lines and an empty line, word for word:
+   - `// loadboard reads a map's records as raw bytes: build/refs/recon-build/ENGINE.C:3038-3044.`
+   - `_Static_assert(sizeof(sectortype) == 40, "sectortype: one record of a map is 40 bytes");`
+   - `_Static_assert(sizeof(walltype) == 32, "walltype: one record of a map is 32 bytes");`
+   - `_Static_assert(sizeof(spritetype) == 44, "spritetype: one record of a map is 44 bytes");`
+8. At the end of `tools/check/allowlist/engine.c.txt`, these three lines, word for word:
+
+   | Line of `tools/check/allowlist/engine.c.txt` |
+   |---|
+   | `b4c3e6e402f2c014 type build/refs/recon-build/ENGINE.C:3012: the return type the source leaves to implicit int` |
+   | `dfa7b2d4c15a6cc2 type build/refs/recon-build/ENGINE.C:3018, EXE 1.5 0x68f85: the byte of the name compared as the unsigned char of Watcom, which a cast keeps where plain char is signed (AGENTS.md section 7)` |
+   | `913d74b7895aba51 pointer build/refs/recon-build/ENGINE.C:3027-3029: clearbuf takes the address of each show2d array as a pointer where the source casts it to a long` |
+
+9. `python3 -B tools/check/converge.py --count` writes `"Engine/src/engine.c": 5`; the other
+   counts do not move.
+10. `tools/check/style-allow.txt`: `style.py --print` counts on `3040e37`
+    `Engine/src/build.h type 64`, `Engine/src/engine.c brace 1029`, `Engine/src/engine.c type 1206`,
+    and after steps 1 to 7 63, 1028 and 1183 (`uint16_t` of `mapCRC`; the types of the locals and of
+    the `kread8` casts). Each count fell, so `style.py --check 3040e37` exits 0 without a change of
+    the file; as M3-40 decided for its row, a row allows what the file has and no more, and three
+    rows lower their number, the words kept:
+    - `Engine/src/build.h type 64 the tile arrays of` ... becomes
+      `Engine/src/build.h type 63 the tile arrays of` ...
+    - `Engine/src/engine.c type 1206 casts of the strict build,` ... becomes
+      `Engine/src/engine.c type 1183 casts of the strict build,` ...
+    - `Engine/src/engine.c brace 1029 one-line if,` ... becomes
+      `Engine/src/engine.c brace 1028 one-line if,` ...
+
+After it `converge.py Engine/src/engine.c` ends `Engine/src/engine.c: 5 not allowed, 35 allowed`
+and prints the five `void` lines alone. `loadboard` spans `E/engine.c:3173-3218`, `loadtables`
+`3390-3412`. The diff: 5 files, 31 insertions, 112 deletions.
+
+**The warnings**, by the drafting agent: `python3 -B tools/check/baseline.py --print` on `3040e37`
+and on the spike. `Engine/src/engine.c` 271 before and 269 after; `total warnings` 1959 and 1957;
+`total long functions` 122 and 121, since `loadboard` (`Engine/src/engine.c:3177 125` before) is no
+longer one; every other file the same. By kind, the compile line of `build/compile_commands.json`
+with `-Wall -Wextra -Wconversion -fsyntax-only`: in `loadboard` before, `-Wconversion` at 3186 (the
+`int32_t` of `kopen4load` into the `short fil`) and `-Wconversion` and `-Wsign-conversion` at each
+of 3296-3298 (`mapCRC`), 7; after, `-Wconversion` at 3178 (`strlen` into the `short i`) and 3180
+(the open, as before) and `-Wsign-conversion` at 3202, 3205 and 3208 (the `short` count in
+`sizeof(...)*count`), 5. The four new ones stand on lines made equal to the 1.5 text, which
+AGENTS.md section 6 allows; the file's count falls by 2. `loadtables`: none before or after.
+`baseline.py --check 3040e37` on the spike: exit 0, `baseline: not worse than 3040e37`.
+
+**The proof** (AGENTS.md section 5, a fix toward vanilla). No corpus line diverges before the
+change: the same bytes are read into the same fields. The pull request shows:
+
+- `python3 -B tools/check/covered.py BASE HEAD`: on the spike exit 0 in 335 s, 129 plays
+  `identical`, no line printed: every changed line that gcov calls executable ran. The branch of
+  the 255 (`filename[i] = 0; i = 1;`) shares line 3179 with its test and never runs in a corpus
+  play; for it the pull request gives `REF:3018`, EXE 1.5 0x68f85-0x68f92 and
+  `RECON: PREMAP.C:1483`.
+- The traces of the port on BASE and on HEAD, kept by `DN3D_KEEP_TRACES=DIR` in the environment of
+  the `ctest` run, then `diff -r` of the two directories: nothing. The first line of each trace is
+  taken at the entry of `domovethings` after the map is loaded and holds `nspr` and the checksums
+  `spr`, `sec` and `wal` of the live sprites, the sectors and the walls: a wrong read shows on tic 0
+  (two fields of `walltype` swapped: `first divergence at tic 0: wal differ`, below).
+- `git diff --stat BASE HEAD -- tests/`: nothing.
+
+**Measured by the drafting agent**, 2026-12-28, `LC_ALL=C`, `nice -n 19`, GCC 16.2.1, the game
+files, `TMPDIR` a plain absolute path under the agent's directory, other agents building and
+playing. The spike is the local commit `8d708c1` on `3040e37`, never pushed: the change above.
+
+- The acceptance command on `3040e37`: exit 1 in 0 s; its second `converge.py` prints the six
+  pinned hashes, one line each (`Engine/src/engine.c loadboard 4c8100bcaf3991c8` and the five
+  others). On the spike: exit 0 in 254 s,
+  `converge.py: the counts of tools/check/converge.json hold`, `100% tests passed out of 194` (that
+  run was of the command before its `grep -qF` was added); the command as above: exit 0 in 168 s on
+  the spike, the same two lines, and exit 1 on `3040e37`.
+- On `3040e37` the build and the six labels: `ctest` exit 0 in 214 s,
+  `100% tests passed out of 194`.
+- `converge.py --check`, `--self-test` (`converge.py: self-test passed`), `layers.py`
+  (`layers: no finding in 118 files`), `licences.py` (`licences: no finding in 404 files`),
+  `tools/backlog/check.py`, `tools/trace/status.py --check`, `tools/frame/status.py --check`,
+  `style.py --check 3040e37` (`style: not worse than` and the hash): each exit 0 in under 2 s.
+- Clang 23 (`cmake -B build-clang -S . -DCMAKE_C_COMPILER=clang`): configure exit 0 in 26 s,
+  build exit 0 in 4 s; `ctest -L "unit|retail|replay|own" -j8 --no-tests=error` exit 0 in 141 s,
+  `100% tests passed out of 187`; `-L "^exeframe$"` exit 0, 4 tests; `-L "^selfframes$"` exit 0, 3
+  tests. `-funsigned-char` (`build-uchar`): configure exit 0 in 22 s, build exit 0 in 11 s, the same
+  labels exit 0 in 194 s, 12 s and 14 s, the same lines. No `build-mingw`: its tests run under Wine;
+  the author and the review make it.
+- The traces: the six labels with `DN3D_KEEP_TRACES` on `3040e37` and on the spike, 129 files each,
+  `diff -r` exit 0 with no output. Both directories were deleted.
+
+**Measured by the coordinator**, 2026-12-28, `LC_ALL=C`, `nice -n 19`, GCC 16.2.1, the game files,
+`DISPLAY` and `WAYLAND_DISPLAY` unset, `TMPDIR` a plain absolute path, other agents building and
+running emulators beside it. The trial is the local commit `e4e347f` on `32795f2`, never pushed; the
+runs of the base are of a worktree at `e668caa`, whose files outside `docs/` are those of `32795f2`.
+
+- Steps 1 to 8 and 10, applied to `32795f2` by a script from this text (the bullets and the table
+  rows as they stand), and step 9 by `converge.py --count`: the five files are the bytes of the
+  drafting agent's spike (`cmp`, each exit 0). `git diff --numstat`: `E/build.h` 5 and 2,
+  `E/engine.c` 19 and 106, `tools/check/allowlist/engine.c.txt` 3 and 0, `tools/check/converge.json`
+  1 and 1, `tools/check/style-allow.txt` 3 and 3.
+- The command on `e668caa`: exit 1 in 0 s, the six lines of the pinned hashes. On the trial: exit 0
+  in 247 s and, after the breaks, exit 0 in 170 s; each time
+  `converge.py: the counts of tools/check/converge.json hold` and `100% tests passed out of 194`.
+- The traces: the six labels with `DN3D_KEEP_TRACES` on `e668caa` (exit 0 in 185 s, 194 of 194) and
+  the first run of the command on the trial: 129 files each, `diff -r` exit 0 with no output. Both
+  directories were deleted.
+- On the trial, each exit 0: `converge.py --check`; `converge.py --self-test`,
+  `converge.py: self-test passed`; `style.py --check 32795f2`, `style: not worse than` and the hash;
+  `baseline.py --check 32795f2`, `baseline: not worse than 32795f2`; `layers.py`,
+  `layers: no finding in 118 files`; `licences.py`, `licences: no finding in 404 files`;
+  `tools/trace/status.py --check`; `tools/frame/status.py --check`; `tools/backlog/check.py`.
+  `converge.py Engine/src/engine.c` ends `Engine/src/engine.c: 5 not allowed, 35 allowed`.
+  `baseline.py --print`: `Engine/src/engine.c warnings 269`, `total warnings 1957`,
+  `total long functions 121`. `style.py --print`: `Engine/src/build.h type 63`,
+  `Engine/src/engine.c brace 1028`, `Engine/src/engine.c type 1183`.
+- `covered.py 32795f2 HEAD` on the trial: exit 0 in 268 s, 129 plays `identical`,
+  `Engine/src/engine.c: 4037 of 5426 lines`, no changed line named.
+- The breaks, each alone on the trial and undone by `git checkout`: the thirteen of the first list
+  below, with a control before and after, give the exit statuses and the lines the list has. The two
+  of the records by the whole command: the record 2 bytes too long, exit 2 in 1 s with the line of
+  the list; the two fields swapped, exit 8 in 182 s,
+  `47% tests passed, 103 tests failed out of 194`, `first divergence at tic 0: wal differ`.
+- With M5-05: the trial merged by `git merge` with the coordinator's trial of M5-05 (`13002f4`,
+  never pushed): no conflict. In the merge the part of the command before the build exits 0,
+  `style.py --check 32795f2` exits 0, `style.py --print` gives `Engine/src/engine.c type 1181` under
+  the row's 1183, `converge.py Engine/src/engine.c` ends
+  `Engine/src/engine.c: 5 not allowed, 35 allowed`, and the two lines of M5-05 stand at 1266 and
+  1456. The merge was not built.
+- The sources and the EXE, read by the coordinator: `REF:3012-3054` and `3103-3125`;
+  `build/refs/recon-build/CACHE1D.C:484-566`; `RECON: PREMAP.C:1463-1491`; the three records of
+  `E/build.h:60-131` against `build/refs/recon-build/BUILD.H:60-126`, which differ in comments and
+  in the spelling of the types alone; EXE 1.5 0x68f67-0x68f9b, 0x6906b-0x690f6 and 0x58498-0x584a5,
+  which are as "What the source has" says. Not read: the `rep stosd` of the `clearbuf` calls and the
+  store at 0x3aa39.
+- Not run by the coordinator: `build-clang`, `build-uchar`, `build-mingw`; the `#pragma pack` lines
+  taken out; the drafting agent's program of the layout and its test of the empty name.
+
+**Tested by the acceptance command**, each break alone on the spike, by the drafting agent, judged
+by the part of the command before the build (from `fetch_refs.sh` to `converge.py --check`): its
+exit status and the one line it then prints. A control before the first and after the last: exit 0,
+`converge.py: the counts of tools/check/converge.json hold`.
+
+- `    int x;` put back after the `{` of `loadboard`: exit 1,
+  `Engine/src/engine.c loadboard 4c8100bcaf3991c8`.
+- `kread32(fil,&mapversion);` for `kread(fil,&mapversion,4);`: exit 1,
+  `Engine/src/engine.c loadboard 2ba03f8ba9e00e0f`.
+- `kopen4load(filename,0)` for `kopen4load(filename,i)`: exit 1,
+  `Engine/src/engine.c: 6 not allowed, committed 5`.
+- `TCkopen4load("tables.dat",0)` for `kopen4load("tables.dat",0)`: exit 1, the same line.
+- `sizeof(sectortype)*(numsectors-1)` for `sizeof(sectortype)*numsectors`: exit 1, the same line.
+- `kread(fil,sintable,2047*2);` for `2048*2`: exit 1, the same line.
+- `clearbuf((int32_t)(intptr_t)(&show2dwall[0]),...` for `clearbuf(&show2dwall[0],...`: exit 1, the
+  same line.
+- The cast taken off (`if (filename[i] == 255)`, the source's line; `converge.py` alone then ends
+  `5 not allowed, 34 allowed` and `--check` exits 0, with an allowlist line that no hunk has): exit
+  1, no line (the `grep -qF`). `(int8_t)` for `(uint8_t)`: exit 1, no line.
+- `    mapCRC = 0;` put before `    kclose(fil);`, a store with no declaration: exit 1,
+  `Engine/src/engine.c:3216:    mapCRC = 0;`.
+- The `walltype` size check taken out of `E/build.h`: exit 1, no line (the `test`).
+- The allowlist line 913d74b7895aba51 taken out: exit 1,
+  `Engine/src/engine.c: 6 not allowed, committed 5`.
+- `"Engine/src/engine.c": 6` for `5` in `tools/check/converge.json`: exit 1,
+  `Engine/src/engine.c: 5 not allowed, committed 6`.
+
+The records, by the whole command:
+
+- `hitag, lotag` for `lotag, hitag` in `walltype` (`E/build.h:98`): the part before the build exits
+  0; the whole command exits 8 in 183 s, `47% tests passed, 103 tests failed out of 194`;
+  `trace_1.5/demo1` prints `first divergence at tic 0: wal differ`, and `frames_1.5/demo1` fails.
+- `int32_t wallptr; short wallnum;` for `short wallptr, wallnum;` (a record 2 bytes too long): exit
+  2 at the build,
+  `E/build.h:136:1: error: static assertion failed: "sectortype: one record of a map is 40 bytes"`.
+
+**Not tested by it.** `#pragma pack(1)` and `#pragma pack()` taken out of `E/build.h`: the layout
+does not change ("The records"), and the whole command exits 0 in 183 s,
+`100% tests passed out of 194` (the drafting agent, tried and undone). The behaviour of `kopen4load`
+with a second argument other than 0 (`E/filesystem.c`, M3-44) and the branch of the 255, which no
+corpus play runs. A game directory: no test sets one. The empty name. The comment of step 7 and the
+messages of the size checks: read in the diff. The three lowered rows of `style-allow.txt`: with the
+old numbers `style.py --check BASE` still exits 0. The warnings: `baseline.py`, outside the command.
+
+**Not here.**
+
+- The five `void` definition lines (M3-38, "For the owner").
+- `crc16` of `E/filesystem.c:229`, which has no caller after this change; `kopen4load`, which looks
+  in every group file where the source looks in group file 0 alone for a second argument other
+  than 0, and opens no file for an empty name where the source's loop matches the last file of a
+  group file: M3-44.
+- `E/tiles.c` (`loadpics`, `loadtile`, their `TCkopen4load`): M3-43; nothing here changes it.
+- The shareware branch of `RECON: PREMAP.C:1479-1491` that appends the 255, which `G/premap.c`
+  has not; 1.3D and 1.4 (`loadboard` has no `#if` in `REF`; what the 1.3D EXE does is M8's).
+- `saveboard` and `write8`, `write16`, `write32` (`E/engine.c:3304-3330` onwards): on no list
+  (M5-23).
+- Lines of the drawing issues: `wallscan` 1268 and `maskwallscan` 1458 (M5-05), the calls of
+  `qinterpolatedown16short` at 2006, 2177, 3914, 3919, 5543, 5559 (M5-06): none of the changed lines
+  lies within three lines of one. They move up: 1266, 1456, 2004, 2175, 3827, 3832, 5456, 5472 after
+  the change, by the two lines of step 5 and the 85 of steps 1 to 6. M5-15 and M5-23 name no line of
+  `E/engine.c`. M5-05 is in work beside this issue, on the same base: its two lines are no lines of
+  this change, and the two branches merge without a conflict ("Measured by the coordinator").
+
+**Decided by the coordinator; the owner may overturn.**
+
+- `mapCRC` goes whole: the three stores, `E/engine.c:276` and `E/build.h:139`. Nothing reads it, and
+  the source has no such variable. `E/engine.c:276` stands in the unit `(file)`, which M5-23 has;
+  M5-23 depends on this issue and finds the line gone.
+- The 255 is compared through `(uint8_t)`, an allowed hunk of reason `type`: the byte is original
+  `char` data, which Watcom reads unsigned (AGENTS.md section 7). The parameter stays `char *`, as
+  `E/engine.h:60` and both callers have it.
+- The size checks stand in `E/build.h` after the records, three `_Static_assert` lines with the
+  words of step 7; no `offsetof`.
+- The empty name is left as the source reads it, without code of its own: `filename[-1]` is read, a
+  byte outside the name. No caller passes an empty name with the shipped data; for an entry above 0
+  of `level_file_names` the byte is the one the EXE reads; for entry 0 the EXE reads its 0xee68f,
+  and what lies there is not known. AGENTS.md section 7 asks for explicit code where the original
+  reads outside an object: that is M3-44's, with the empty name of `kopen4load` ("Known since M3-41"
+  there), once the EXE's byte is read.
+- The three rows of `tools/check/style-allow.txt` fall with their counts. M5-05, in work beside this
+  issue, takes two `uint8_t` from `E/engine.c` (lines 1268 and 1458) and leaves the row: after both
+  merges the row `Engine/src/engine.c type` stands 2 above the count, whichever merges second, and
+  `style.py --check` passes in both orders ("Measured by the coordinator"). The next issue that
+  lowers the row takes the 2.
+- The command pins the six hashes that go and no count, and asks that no `mapCRC` be left, for the
+  line of the cast and for the three size checks. The kind is fix, as M3-38 to M3-40.
+- `converge.py --check` says nothing of an allowlist line that no hunk has: with the cast taken off
+  the tool alone passes, and the `grep -qF` of the command is there for that. The tool is not this
+  issue's; no issue is filed for it.
+
+Started on the `master` that first holds this paragraph, 2026-12-28; its files outside `docs/` are
+those of `e668caa`.
 
 ## M3-42 moustat as the source defines it
 
@@ -11904,6 +12300,22 @@ conditionals of `build/refs/recon-build/CACHE1D.C` compare with 19960319, 199604
 gives the 19961207 text. M3-26 noted that `converge.txt` has no row for this file.
 
 Missing: the list, the count, the other port's group-file code that the file holds.
+
+Known since M3-41 was brought to standard (2026-12-28), read by its drafting agent and by the
+coordinator: `loadboard` (`build/refs/recon-build/ENGINE.C:3017-3019`, EXE 1.5 0x68f78-0x68f9b)
+reads `filename[strlen(filename)-1]` and, where that byte is 255, stores 0 there and opens with a
+second argument of 1. For an empty name that is the byte before the name. M3-41 leaves the read as
+the source has it, without code of its own. The callers (`G/premap.c:1375`, `1381`) pass an empty
+name only for an entry of `level_file_names` that the CON does not define; the 1.5 `USER.CON`
+defines all 44. For an entry above 0 the byte is byte 127 of the entry before, in the tree as in the
+EXE (the table at 0xee690, 128 bytes an entry: 0x58498-0x584a0). For entry 0 the EXE reads its
+0xee68f: what lies there is not known (no link map), and on the host it is what the compiler put
+before the table. `kopen4load` then gets the empty name: the source's loop
+(`build/refs/recon-build/CACHE1D.C:549-555`) leaves `bad` 0 at the first byte and takes the last
+file of the last group file, where the tree's `strncasecmp` (`E/filesystem.c:309`) matches none; the
+source's loop also takes a name that is the start of a longer one. Read, not run. This issue reads
+what the EXE holds at 0xee68f and gives the read of an empty name explicit code (AGENTS.md section
+7), or says what is missing.
 
 ## M3-45 MAXTILES as the 1996-11-12 engine has it
 
