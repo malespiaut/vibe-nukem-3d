@@ -506,12 +506,7 @@ extern short spriteq[1024],spriteqloc,spriteqamount;
 extern struct player_struct ps[MAXPLAYERS];
 extern struct player_orig po[MAXPLAYERS];
 extern struct user_defs ud;
-
-// ported build engine has this, too.  --ryan.
-#if PLATFORM_DOS
 extern short int moustat;
-#endif
-
 extern short int global_random;
 extern int32_t scaredfallz;
 extern char  buf[80]; //My own generic input buffer
