@@ -15,43 +15,10 @@
 
 #include "build.h"
 
-
-
-/*
-// The dimension of the tile in texels unit. The sizes can be obtained for
-// any tile by doing a tilesizx * tilesizy
-//EXTERN short tilesizx[MAXTILES], tilesizy[MAXTILES];
 typedef struct dimensions_s{
     short width;
     short height;
 } dimensions_t;
-dimensions_t tiles[MAXTILES];
-
-// An array of locks for each pic: Used to check if a texture is in RAM or in the GRP.
-EXTERN uint8_t  walock[MAXTILES];
-EXTERN int32_t numtiles, picanm[MAXTILES];
-
-//The wall texture data.
-EXTERN uint8_t* waloff[MAXTILES];
-*/
-
-
-
-
-typedef struct dimensions_s{
-    short width;
-    short height;
-} dimensions_t;
-
-typedef struct tile_s{
-    dimensions_t dim;
-    uint8_t lock;
-    int32_t animFlags;
-    uint8_t* data;
-} tile_t;
-
-
-extern tile_t tiles[MAXTILES];
 
 void setviewtotile(short tilenume, int32_t tileWidth, int32_t tileHeight);
 void squarerotatetile(short tilenume);

@@ -1,17 +1,17 @@
 {
- "Engine/src/engine.c": 42,
+ "Engine/src/engine.c": 11,
 
- "Game/src/actors.c": 1,
+ "Game/src/actors.c": 0,
 
  "Game/src/game.c": 4,
 
- "Game/src/gamedef.c": 5,
+ "Game/src/gamedef.c": 4,
 
  "Game/src/global.c": 3,
 
- "Game/src/player.c": 10,
+ "Game/src/player.c": 2,
 
- "Game/src/premap.c": 24,
+ "Game/src/premap.c": 0,
 
  "Game/src/sector.c": 0
 }

@@ -733,16 +733,16 @@ static void ceilscan (int32_t x1, int32_t x2, int32_t sectnum)
     setgotpic(globalpicnum);
     
     //Check the tile dimension are valid.
-    if ((tiles[globalpicnum].dim.width <= 0) ||
-        (tiles[globalpicnum].dim.height <= 0))
+    if ((tilesizx[globalpicnum] <= 0) ||
+        (tilesizy[globalpicnum] <= 0))
         return;
     
-    if (tiles[globalpicnum].animFlags&192)
+    if (picanm[globalpicnum]&192)
         globalpicnum += animateoffs(globalpicnum);
 
     TILE_MakeAvailable(globalpicnum);
     
-    globalbufplc = tiles[globalpicnum].data;
+    globalbufplc = waloff[globalpicnum];
 
     globalshade = (int32_t)sec->ceilingshade;
     globvis = globalcisibility;
@@ -969,19 +969,19 @@ static void florscan (int32_t x1, int32_t x2, int32_t sectnum)
     
     
     //This tile has unvalid dimensions ( negative)
-    if ((tiles[globalpicnum].dim.width <= 0) ||
-        (tiles[globalpicnum].dim.height <= 0))
+    if ((tilesizx[globalpicnum] <= 0) ||
+        (tilesizy[globalpicnum] <= 0))
         return;
     
     //If this is an animated texture: Animate it.
-    if (tiles[globalpicnum].animFlags&192)
+    if (picanm[globalpicnum]&192)
         globalpicnum += animateoffs(globalpicnum);
 
     //If the texture is not in RAM: Load it !!
     TILE_MakeAvailable(globalpicnum);
     
     //Check where is the texture in RAM
-    globalbufplc = tiles[globalpicnum].data;
+    globalbufplc = waloff[globalpicnum];
 
     //Retrieve the shade of the sector (illumination level).
     globalshade = (int32_t)sec->floorshade;
@@ -1232,8 +1232,8 @@ static void wallscan(int32_t x1, int32_t x2,
     int32_t y1ve[4], y2ve[4], u4, d4, z, tileWidth, tsizy;
     uint8_t  bad;
 
-    tileWidth = tiles[globalpicnum].dim.width;
-    tsizy = tiles[globalpicnum].dim.height;
+    tileWidth = tilesizx[globalpicnum];
+    tsizy = tilesizy[globalpicnum];
     
     setgotpic(globalpicnum);
     
@@ -1292,7 +1292,7 @@ static void wallscan(int32_t x1, int32_t x2,
         vince[0] = swal[x]*globalyscale;
         vplce[0] = globalzd + vince[0]*(y1ve[0]-globalhoriz+1);
 
-        vlineasm1(vince[0],palookupoffse[0],y2ve[0]-y1ve[0]-1,vplce[0],bufplce[0]+tiles[globalpicnum].data,x+frameoffset+ylookup[y1ve[0]]);
+        vlineasm1(vince[0],palookupoffse[0],y2ve[0]-y1ve[0]-1,vplce[0],bufplce[0]+waloff[globalpicnum],x+frameoffset+ylookup[y1ve[0]]);
     }
     
     for(; x<=x2-3; x+=4)
@@ -1318,7 +1318,7 @@ static void wallscan(int32_t x1, int32_t x2,
                 i *= tsizy;
             else
                 i <<= tsizy;
-            bufplce[z] = (intptr_t)(tiles[globalpicnum].data+i);
+            bufplce[z] = (intptr_t)(waloff[globalpicnum]+i);
 
             vince[z] = swal[x+z]*globalyscale;
             vplce[z] = globalzd + vince[z]*(y1ve[z]-globalhoriz+1);
@@ -1405,7 +1405,7 @@ static void wallscan(int32_t x1, int32_t x2,
         vince[0] = swal[x]*globalyscale;
         vplce[0] = globalzd + vince[0]*(y1ve[0]-globalhoriz+1);
 
-        vlineasm1(vince[0],palookupoffse[0],y2ve[0]-y1ve[0]-1,vplce[0],bufplce[0]+tiles[globalpicnum].data,x+frameoffset+ylookup[y1ve[0]]);
+        vlineasm1(vince[0],palookupoffse[0],y2ve[0]-y1ve[0]-1,vplce[0],bufplce[0]+waloff[globalpicnum],x+frameoffset+ylookup[y1ve[0]]);
     }
     faketimerhandler();
 }
@@ -1423,8 +1423,8 @@ static void maskwallscan(int32_t x1, int32_t x2,
     uint8_t*  p;
     uint8_t  bad;
 
-    tileWidth = tiles[globalpicnum].dim.width;
-    tileHeight = tiles[globalpicnum].dim.height;
+    tileWidth = tilesizx[globalpicnum];
+    tileHeight = tilesizy[globalpicnum];
     setgotpic(globalpicnum);
     
     if ((tileWidth <= 0) || (tileHeight <= 0))
@@ -1476,7 +1476,7 @@ static void maskwallscan(int32_t x1, int32_t x2,
         vince[0] = swal[x]*globalyscale;
         vplce[0] = globalzd + vince[0]*(y1ve[0]-globalhoriz+1);
 
-        mvlineasm1(vince[0],palookupoffse[0],y2ve[0]-y1ve[0]-1,vplce[0],bufplce[0]+tiles[globalpicnum].data,p+ylookup[y1ve[0]]);
+        mvlineasm1(vince[0],palookupoffse[0],y2ve[0]-y1ve[0]-1,vplce[0],bufplce[0]+waloff[globalpicnum],p+ylookup[y1ve[0]]);
     }
     for(; x<=x2-3; x+=4,p+=4)
     {
@@ -1501,7 +1501,7 @@ static void maskwallscan(int32_t x1, int32_t x2,
             else
                 i <<= tileHeight;
             
-            bufplce[z] = (intptr_t)(tiles[globalpicnum].data+i);
+            bufplce[z] = (intptr_t)(waloff[globalpicnum]+i);
 
             vince[z] = swal[dax]*globalyscale;
             vplce[z] = globalzd + vince[z]*(y1ve[z]-globalhoriz+1);
@@ -1568,7 +1568,7 @@ static void maskwallscan(int32_t x1, int32_t x2,
         vince[0] = swal[x]*globalyscale;
         vplce[0] = globalzd + vince[0]*(y1ve[0]-globalhoriz+1);
 
-        mvlineasm1(vince[0],palookupoffse[0],y2ve[0]-y1ve[0]-1,vplce[0],bufplce[0]+tiles[globalpicnum].data,p+ylookup[y1ve[0]]);
+        mvlineasm1(vince[0],palookupoffse[0],y2ve[0]-y1ve[0]-1,vplce[0],bufplce[0]+waloff[globalpicnum],p+ylookup[y1ve[0]]);
     }
     faketimerhandler();
 }
@@ -1613,15 +1613,15 @@ static void parascan(int32_t dax1, int32_t dax2, int32_t sectnum,uint8_t  dastat
 
     if ((uint32_t)globalpicnum >= (uint32_t)MAXTILES) globalpicnum = 0;
     
-    if (tiles[globalpicnum].animFlags&192) 
+    if (picanm[globalpicnum]&192) 
         globalpicnum += animateoffs(globalpicnum);
     
     globalshiftval = (picsiz[globalpicnum]>>4);
     
-    if (pow2long[globalshiftval] != tiles[globalpicnum].dim.height)
+    if (pow2long[globalshiftval] != tilesizy[globalpicnum])
         globalshiftval++;
     globalshiftval = 32-globalshiftval;
-    globalzd = (((tiles[globalpicnum].dim.height>>1)+parallaxyoffs)<<globalshiftval)+(globalypanning<<24);
+    globalzd = (((tilesizy[globalpicnum]>>1)+parallaxyoffs)<<globalshiftval)+(globalypanning<<24);
     globalyscale = (8<<(globalshiftval-19));
     /*if (globalorientation&256) globalyscale = -globalyscale, globalzd = -globalzd;*/
 
@@ -1756,13 +1756,13 @@ static void grouscan (int32_t dax1, int32_t dax2, int32_t sectnum, uint8_t  dast
         daz = sec->floorz;
     }
 
-    if ((tiles[globalpicnum].animFlags&192) != 0)
+    if ((picanm[globalpicnum]&192) != 0)
         globalpicnum += animateoffs(globalpicnum);
     
     setgotpic(globalpicnum);
     
-    if ((tiles[globalpicnum].dim.width <= 0) ||
-        (tiles[globalpicnum].dim.height <= 0))
+    if ((tilesizx[globalpicnum] <= 0) ||
+        (tilesizy[globalpicnum] <= 0))
         return;
     
     TILE_MakeAvailable(globalpicnum);
@@ -1865,7 +1865,7 @@ static void grouscan (int32_t dax1, int32_t dax2, int32_t sectnum, uint8_t  dast
     globvis = mulscale16(globvis,xdimscale);
     j =(int32_t) FP_OFF(palookup[globalpal]);
 
-    setupslopevlin(((int32_t)(picsiz[globalpicnum]&15))+(((int32_t)(picsiz[globalpicnum]>>4))<<8),(intptr_t)tiles[globalpicnum].data,-ylookup[1]);
+    setupslopevlin(((int32_t)(picsiz[globalpicnum]&15))+(((int32_t)(picsiz[globalpicnum]>>4))<<8),(intptr_t)waloff[globalpicnum],-ylookup[1]);
 
     l = (globalzd>>16);
 
@@ -2316,11 +2316,11 @@ static void drawalls(int32_t bunch)
                     globalxpanning = (int32_t)wal->xpanning;
                     globalypanning = (int32_t)wal->ypanning;
                     globalshiftval = (picsiz[globalpicnum]>>4);
-                    if (pow2long[globalshiftval] != tiles[globalpicnum].dim.height) globalshiftval++;
+                    if (pow2long[globalshiftval] != tilesizy[globalpicnum]) globalshiftval++;
                     globalshiftval = 32-globalshiftval;
                     
                     //Animated
-                    if (tiles[globalpicnum].animFlags&192)
+                    if (picanm[globalpicnum]&192)
                         globalpicnum += animateoffs(globalpicnum);
                     
                     globalshade = (int32_t)wal->shade;
@@ -2406,7 +2406,7 @@ static void drawalls(int32_t bunch)
                         globalxpanning = (int32_t)wal->xpanning;
                         globalypanning = (int32_t)wal->ypanning;
                         
-                        if (tiles[globalpicnum].animFlags&192) 
+                        if (picanm[globalpicnum]&192) 
                             globalpicnum += animateoffs(globalpicnum);
                         
                         globalshade = (int32_t)wal->shade;
@@ -2424,7 +2424,7 @@ static void drawalls(int32_t bunch)
                         globalxpanning = (int32_t)wal->xpanning;
                         globalypanning = (int32_t)wal->ypanning;
                         
-                        if (tiles[globalpicnum].animFlags&192) 
+                        if (picanm[globalpicnum]&192) 
                             globalpicnum += animateoffs(globalpicnum);
                         globalshade = (int32_t)wal->shade;
                         globalpal = (int32_t)wal->pal;
@@ -2434,7 +2434,7 @@ static void drawalls(int32_t bunch)
                         globvis = mulscale4(globvis,(int32_t)((uint8_t )(sec->visibility+16)));
                     globalshiftval = (picsiz[globalpicnum]>>4);
                     
-                    if (pow2long[globalshiftval] != tiles[globalpicnum].dim.height)
+                    if (pow2long[globalshiftval] != tilesizy[globalpicnum])
                         globalshiftval++;
                     
                     globalshiftval = 32-globalshiftval;
@@ -2528,7 +2528,7 @@ static void drawalls(int32_t bunch)
             globalxpanning = (int32_t)wal->xpanning;
             globalypanning = (int32_t)wal->ypanning;
             
-            if (tiles[globalpicnum].animFlags&192)
+            if (picanm[globalpicnum]&192)
                 globalpicnum += animateoffs(globalpicnum);
             
             globalshade = (int32_t)wal->shade;
@@ -2538,7 +2538,7 @@ static void drawalls(int32_t bunch)
             
             globalpal = (int32_t)wal->pal;
             globalshiftval = (picsiz[globalpicnum]>>4);
-            if (pow2long[globalshiftval] != tiles[globalpicnum].dim.height)
+            if (pow2long[globalshiftval] != tilesizy[globalpicnum])
                 globalshiftval++;
             
             globalshiftval = 32-globalshiftval;
@@ -3057,10 +3057,10 @@ static void transmaskvline(int32_t x)
 
     i = lwall[x]+globalxpanning;
     
-    if (i >= tiles[globalpicnum].dim.width)
-        i %= tiles[globalpicnum].dim.width;
+    if (i >= tilesizx[globalpicnum])
+        i %= tilesizx[globalpicnum];
     
-    bufplc = (intptr_t)(tiles[globalpicnum].data+i*tiles[globalpicnum].dim.height);
+    bufplc = (intptr_t)(waloff[globalpicnum]+i*tilesizy[globalpicnum]);
 
     p = (intptr_t)(ylookup[y1v]+x+frameoffset);
 
@@ -3107,14 +3107,14 @@ static void transmaskvline2 (int32_t x)
     vplce[1] = globalzd + vince[1]*(y1ve[1]-globalhoriz+1);
 
     i = lwall[x] + globalxpanning;
-    if (i >= tiles[globalpicnum].dim.width)
-        i %= tiles[globalpicnum].dim.width;
-    bufplce[0] = (intptr_t)(tiles[globalpicnum].data+i*tiles[globalpicnum].dim.height);
+    if (i >= tilesizx[globalpicnum])
+        i %= tilesizx[globalpicnum];
+    bufplce[0] = (intptr_t)(waloff[globalpicnum]+i*tilesizy[globalpicnum]);
 
     i = lwall[x2] + globalxpanning;
-    if (i >= tiles[globalpicnum].dim.width)
-        i %= tiles[globalpicnum].dim.width;
-    bufplce[1] = (intptr_t)(tiles[globalpicnum].data+i*tiles[globalpicnum].dim.height);
+    if (i >= tilesizx[globalpicnum])
+        i %= tilesizx[globalpicnum];
+    bufplce[1] = (intptr_t)(waloff[globalpicnum]+i*tilesizy[globalpicnum]);
 
     
     y1 = max(y1ve[0],y1ve[1]);
@@ -3158,8 +3158,8 @@ static void transmaskwallscan(int32_t x1, int32_t x2)
     setgotpic(globalpicnum);
     
     //Tile dimensions are invalid
-    if ((tiles[globalpicnum].dim.width <= 0) ||
-        (tiles[globalpicnum].dim.height <= 0))
+    if ((tilesizx[globalpicnum] <= 0) ||
+        (tilesizy[globalpicnum] <= 0))
         return;
 
     TILE_MakeAvailable(globalpicnum);
@@ -3626,7 +3626,7 @@ void initengine(void)
         palookup[i] = NULL;
 
     for(i=0 ; i < MAXTILES ; i++)
-        tiles[i].data = NULL;
+        waloff[i] = NULL;
 
     clearbuf(&show2dsector[0],(int32_t)((MAXSECTORS+3)>>5),0L);
     clearbuf(&show2dsprite[0],(int32_t)((MAXSPRITES+3)>>5),0L);
@@ -3776,16 +3776,16 @@ static void dorotatesprite (int32_t sx, int32_t sy, int32_t z, short a, short pi
 
     short tileWidht, tileHeight;
     
-    tileWidht = tiles[picnum].dim.width;
-    tileHeight = tiles[picnum].dim.height;
+    tileWidht = tilesizx[picnum];
+    tileHeight = tilesizy[picnum];
     
     if (dastat&16) {
         xoff = 0;
         yoff = 0;
     }
     else{
-        xoff = (int32_t)((int8_t )((tiles[picnum].animFlags>>8)&255))+(tileWidht>>1);
-        yoff = (int32_t)((int8_t )((tiles[picnum].animFlags>>16)&255))+(tileHeight>>1);
+        xoff = (int32_t)((int8_t )((picanm[picnum]>>8)&255))+(tileWidht>>1);
+        yoff = (int32_t)((int8_t )((picanm[picnum]>>16)&255))+(tileHeight>>1);
     }
 
     if (dastat&4)
@@ -3925,7 +3925,7 @@ static void dorotatesprite (int32_t sx, int32_t sy, int32_t z, short a, short pi
     TILE_MakeAvailable(picnum);
     
     setgotpic(picnum);
-    bufplc = tiles[picnum].data;
+    bufplc = waloff[picnum];
 
     palookupoffs = palookup[dapalnum] + (getpalookup(0L,(int32_t)dashade)<<8);
 
@@ -4649,7 +4649,7 @@ static void drawmaskwall(short damaskwallcnt)
     globalxpanning = (int32_t)wal->xpanning;
     globalypanning = (int32_t)wal->ypanning;
     
-    if (tiles[globalpicnum].animFlags&192)
+    if (picanm[globalpicnum]&192)
         globalpicnum += animateoffs(globalpicnum);
     
     globalshade = (int32_t)wal->shade;
@@ -4658,7 +4658,7 @@ static void drawmaskwall(short damaskwallcnt)
         globvis = mulscale4(globvis,(int32_t)((uint8_t )(sec->visibility+16)));
     globalpal = (int32_t)wal->pal;
     globalshiftval = (picsiz[globalpicnum]>>4);
-    if (pow2long[globalshiftval] != tiles[globalpicnum].dim.height)
+    if (pow2long[globalshiftval] != tilesizy[globalpicnum])
         globalshiftval++;
     
     globalshiftval = 32-globalshiftval;
@@ -4823,10 +4823,10 @@ static void drawsprite (int32_t snum)
 
     if ((cstat&48) != 48)
     {
-        if (tiles[tilenum].animFlags&192)
+        if (picanm[tilenum]&192)
             tilenum += animateoffs(tilenum);
         
-        if ((tiles[tilenum].dim.width <= 0) || (tiles[tilenum].dim.height <= 0) || (spritenum < 0))
+        if ((tilesizx[tilenum] <= 0) || (tilesizy[tilenum] <= 0) || (spritenum < 0))
             return;
     }
     if ((tspr->xrepeat <= 0) || (tspr->yrepeat <= 0)) return;
@@ -4847,8 +4847,8 @@ static void drawsprite (int32_t snum)
 			settrans(TRANS_NORMAL);
     }
 
-    xoff = (int32_t)((int8_t )((tiles[tilenum].animFlags>>8)&255))+((int32_t)tspr->xoffset);
-    yoff = (int32_t)((int8_t )((tiles[tilenum].animFlags>>16)&255))+((int32_t)tspr->yoffset);
+    xoff = (int32_t)((int8_t )((picanm[tilenum]>>8)&255))+((int32_t)tspr->xoffset);
+    yoff = (int32_t)((int8_t )((picanm[tilenum]>>16)&255))+((int32_t)tspr->yoffset);
 
     if ((cstat&48) == 0)
     {
@@ -4859,13 +4859,13 @@ static void drawsprite (int32_t snum)
 
         xv = mulscale16(((int32_t)tspr->xrepeat)<<16,xyaspect);
 
-        spriteDim.width = tiles[tilenum].dim.width;
-        spriteDim.height = tiles[tilenum].dim.height;
+        spriteDim.width = tilesizx[tilenum];
+        spriteDim.height = tilesizy[tilenum];
         
         xsiz = mulscale30(siz,xv * spriteDim.width);
         ysiz = mulscale14(siz,tspr->yrepeat * spriteDim.height);
 
-        if (((tiles[tilenum].dim.width>>11) >= xsiz) || (spriteDim.height >= (ysiz>>1)))
+        if (((tilesizx[tilenum]>>11) >= xsiz) || (spriteDim.height >= (ysiz>>1)))
             return;  /* Watch out for divscale overflow */
 
         x1 = xb-(xsiz>>1);
@@ -5015,7 +5015,7 @@ static void drawsprite (int32_t snum)
         globvis = globalvisibility;
         if (sec->visibility != 0) globvis = mulscale4(globvis,(int32_t)((uint8_t )(sec->visibility+16)));
         globalshiftval = (picsiz[globalpicnum]>>4);
-        if (pow2long[globalshiftval] != tiles[globalpicnum].dim.height)
+        if (pow2long[globalshiftval] != tilesizy[globalpicnum])
             globalshiftval++;
         
         globalshiftval = 32-globalshiftval;
@@ -5040,8 +5040,8 @@ static void drawsprite (int32_t snum)
         if ((cstat&4) > 0) xoff = -xoff;
         if ((cstat&8) > 0) yoff = -yoff;
 
-        spriteDim.width = tiles[tilenum].dim.width;
-        spriteDim.height = tiles[tilenum].dim.height;
+        spriteDim.width = tilesizx[tilenum];
+        spriteDim.height = tilesizy[tilenum];
         
         xv = tspr->xrepeat*sintable[(tspr->ang+2560+1536)&2047];
         yv = tspr->xrepeat*sintable[(tspr->ang+2048+1536)&2047];
@@ -5171,7 +5171,7 @@ static void drawsprite (int32_t snum)
         globvis = globalvisibility;
         if (sec->visibility != 0) globvis = mulscale4(globvis,(int32_t)((uint8_t )(sec->visibility+16)));
         globalshiftval = (picsiz[globalpicnum]>>4);
-        if (pow2long[globalshiftval] != tiles[globalpicnum].dim.height) globalshiftval++;
+        if (pow2long[globalshiftval] != tilesizy[globalpicnum]) globalshiftval++;
         globalshiftval = 32-globalshiftval;
         globalyscale = divscale(512,tspr->yrepeat,globalshiftval-19);
         globalzd = (((globalposz-z1)*globalyscale)<<8);
@@ -5317,8 +5317,8 @@ static void drawsprite (int32_t snum)
 
         if ((cstat&4) > 0) xoff = -xoff;
         if ((cstat&8) > 0) yoff = -yoff;
-        spriteDim.width = tiles[tilenum].dim.width;
-        spriteDim.height = tiles[tilenum].dim.height;
+        spriteDim.width = tilesizx[tilenum];
+        spriteDim.height = tilesizy[tilenum];
 
         /* Rotate center point */
         dax = tspr->x-globalposx;
@@ -5630,7 +5630,7 @@ static void drawsprite (int32_t snum)
         TILE_MakeAvailable(globalpicnum);
         
         setgotpic(globalpicnum);
-        globalbufplc = tiles[globalpicnum].data;
+        globalbufplc = waloff[globalpicnum];
 
         globvis = mulscale16(globalhisibility,viewingrange);
         if (sec->visibility != 0) globvis = mulscale4(globvis,(int32_t)((uint8_t )(sec->visibility+16)));
@@ -5743,9 +5743,9 @@ void drawmasks(void)
                 spritesz[k] = tspriteptr[k]->z;
                 if ((tspriteptr[k]->cstat&48) != 32)
                 {
-                    yoff = (int32_t)((int8_t )((tiles[tspriteptr[k]->picnum].animFlags>>16)&255))+((int32_t)tspriteptr[k]->yoffset);
+                    yoff = (int32_t)((int8_t )((picanm[tspriteptr[k]->picnum]>>16)&255))+((int32_t)tspriteptr[k]->yoffset);
                     spritesz[k] -= ((yoff*tspriteptr[k]->yrepeat)<<2);
-                    yspan = (tiles[tspriteptr[k]->picnum].dim.height*tspriteptr[k]->yrepeat<<2);
+                    yspan = (tilesizy[tspriteptr[k]->picnum]*tspriteptr[k]->yrepeat<<2);
                     if (!(tspriteptr[k]->cstat&128))
                         spritesz[k] -= (yspan>>1);
                     if (klabs(spritesz[k]-globalposz) < (yspan>>1))
@@ -6400,13 +6400,13 @@ int hitscan(int32_t xs, int32_t ys, int32_t zs, short sectnum,
 
                 intz = zs+scale(vz,topt,bot);
 
-                i = (tiles[spr->picnum].dim.height*spr->yrepeat<<2);
+                i = (tilesizy[spr->picnum]*spr->yrepeat<<2);
                     
                 if (cstat&128) 
                     z1 += (i>>1);
                     
-                if (tiles[spr->picnum].animFlags&0x00ff0000) 
-                    z1 -= ((int32_t)((int8_t )((tiles[spr->picnum].animFlags>>16)&255))*spr->yrepeat<<2);
+                if (picanm[spr->picnum]&0x00ff0000) 
+                    z1 -= ((int32_t)((int8_t )((picanm[spr->picnum]>>16)&255))*spr->yrepeat<<2);
                     
                 if ((intz > z1) || (intz < z1-i)) continue;
                 topu = vx*(y1-ys) - vy*(x1-xs);
@@ -6414,7 +6414,7 @@ int hitscan(int32_t xs, int32_t ys, int32_t zs, short sectnum,
                 offx = scale(vx,topu,bot);
                 offy = scale(vy,topu,bot);
                 dist = offx*offx + offy*offy;
-                i = tiles[spr->picnum].dim.width*spr->xrepeat;
+                i = tilesizx[spr->picnum]*spr->xrepeat;
                 i *= i;
                 if (dist > (i>>7)) continue;
                 intx = xs + scale(vx,topt,bot);
@@ -6435,13 +6435,13 @@ int hitscan(int32_t xs, int32_t ys, int32_t zs, short sectnum,
                  * Given: (x1, y1) starts out as the center point
                  */
                 tilenum = spr->picnum;
-                xoff = (int32_t)((int8_t )((tiles[tilenum].animFlags>>8)&255))+((int32_t)spr->xoffset);
+                xoff = (int32_t)((int8_t )((picanm[tilenum]>>8)&255))+((int32_t)spr->xoffset);
                 if ((cstat&4) > 0) xoff = -xoff;
                 k = spr->ang;
                 l = spr->xrepeat;
                 dax = sintable[k&2047]*l;
                 day = sintable[(k+1536)&2047]*l;
-                l = tiles[tilenum].dim.width;
+                l = tilesizx[tilenum];
                 k = (l>>1)+xoff;
                 x1 -= mulscale16(dax,k);
                 x2 = x1+mulscale16(dax,l);
@@ -6455,14 +6455,14 @@ int hitscan(int32_t xs, int32_t ys, int32_t zs, short sectnum,
 
                 if (klabs(intx-xs)+klabs(inty-ys) > klabs((*hitx)-xs)+klabs((*hity)-ys)) continue;
 
-                k = ((tiles[spr->picnum].dim.height*spr->yrepeat)<<2);
+                k = ((tilesizy[spr->picnum]*spr->yrepeat)<<2);
                 if (cstat&128)
                     daz = spr->z+(k>>1);
                 else
                     daz = spr->z;
                     
-                if (tiles[spr->picnum].animFlags&0x00ff0000)
-                    daz -= ((int32_t)((int8_t  )((tiles[spr->picnum].animFlags>>16)&255))*spr->yrepeat<<2);
+                if (picanm[spr->picnum]&0x00ff0000)
+                    daz -= ((int32_t)((int8_t  )((picanm[spr->picnum]>>16)&255))*spr->yrepeat<<2);
                     
                 if ((intz < daz) && (intz > daz-k))
                 {
@@ -6487,17 +6487,17 @@ int hitscan(int32_t xs, int32_t ys, int32_t zs, short sectnum,
                 if (klabs(intx-xs)+klabs(inty-ys) > klabs((*hitx)-xs)+klabs((*hity)-ys)) continue;
 
                 tilenum = spr->picnum;
-                xoff = (int32_t)((int8_t )((tiles[tilenum].animFlags>>8)&255))+((int32_t)spr->xoffset);
-                yoff = (int32_t)((int8_t )((tiles[tilenum].animFlags>>16)&255))+((int32_t)spr->yoffset);
+                xoff = (int32_t)((int8_t )((picanm[tilenum]>>8)&255))+((int32_t)spr->xoffset);
+                yoff = (int32_t)((int8_t )((picanm[tilenum]>>16)&255))+((int32_t)spr->yoffset);
                 if ((cstat&4) > 0) xoff = -xoff;
                 if ((cstat&8) > 0) yoff = -yoff;
 
                 ang = spr->ang;
                 cosang = sintable[(ang+512)&2047];
                 sinang = sintable[ang];
-                xspan = tiles[tilenum].dim.width;
+                xspan = tilesizx[tilenum];
                 xrepeat = spr->xrepeat;
-                yspan = tiles[tilenum].dim.height;
+                yspan = tilesizy[tilenum];
                 yrepeat = spr->yrepeat;
 
                 dax = ((xspan>>1)+xoff)*xrepeat;
@@ -6653,11 +6653,11 @@ int neartag(int32_t xs, int32_t ys, int32_t zs, short sectnum, short ange,
                     if (bot != 0)
                     {
                         intz = zs+scale(vz,topt,bot);
-                        i = tiles[spr->picnum].dim.height*spr->yrepeat;
+                        i = tilesizy[spr->picnum]*spr->yrepeat;
                         if (spr->cstat&128) 
                             z1 += (i<<1);
-                        if (tiles[spr->picnum].animFlags&0x00ff0000) 
-                            z1 -= ((int32_t)((int8_t  )((tiles[spr->picnum].animFlags>>16)&255))*spr->yrepeat<<2);
+                        if (picanm[spr->picnum]&0x00ff0000) 
+                            z1 -= ((int32_t)((int8_t  )((picanm[spr->picnum]>>16)&255))*spr->yrepeat<<2);
                         if ((intz <= z1) && (intz >= z1-(i<<2)))
                         {
                             topu = vx*(y1-ys) - vy*(x1-xs);
@@ -6665,7 +6665,7 @@ int neartag(int32_t xs, int32_t ys, int32_t zs, short sectnum, short ange,
                             offx = scale(vx,topu,bot);
                             offy = scale(vy,topu,bot);
                             dist = offx*offx + offy*offy;
-                            i = (tiles[spr->picnum].dim.width*spr->xrepeat);
+                            i = (tilesizx[spr->picnum]*spr->xrepeat);
                             i *= i;
                             if (dist <= (i>>7))
                             {
@@ -6969,12 +6969,12 @@ int clipmove (int32_t *x, int32_t *y, int32_t *z, short *sectnum,
             case 0:
                 if ((x1 >= xmin) && (x1 <= xmax) && (y1 >= ymin) && (y1 <= ymax))
                 {
-                    k = ((tiles[spr->picnum].dim.height*spr->yrepeat)<<2);
+                    k = ((tilesizy[spr->picnum]*spr->yrepeat)<<2);
                     if (cstat&128) daz = spr->z+(k>>1);
                     else daz = spr->z;
                     
-                    if (tiles[spr->picnum].animFlags&0x00ff0000) 
-                        daz -= ((int32_t)((int8_t )((tiles[spr->picnum].animFlags>>16)&255))*spr->yrepeat<<2);
+                    if (picanm[spr->picnum]&0x00ff0000) 
+                        daz -= ((int32_t)((int8_t )((picanm[spr->picnum]>>16)&255))*spr->yrepeat<<2);
                     
                     if (((*z) < daz+ceildist) && ((*z) > daz-k-flordist)){
                         bsz = (spr->clipdist<<2)+walldist;
@@ -6987,15 +6987,15 @@ int clipmove (int32_t *x, int32_t *y, int32_t *z, short *sectnum,
                 }
                 break;
             case 16:
-                k = ((tiles[spr->picnum].dim.height*spr->yrepeat)<<2);
+                k = ((tilesizy[spr->picnum]*spr->yrepeat)<<2);
                     
                 if (cstat&128) 
                     daz = spr->z+(k>>1);
                 else 
                     daz = spr->z;
                     
-                if (tiles[spr->picnum].animFlags&0x00ff0000) 
-                    daz -= ((int32_t)((int8_t  )((tiles[spr->picnum].animFlags>>16)&255))*spr->yrepeat<<2);
+                if (picanm[spr->picnum]&0x00ff0000) 
+                    daz -= ((int32_t)((int8_t  )((picanm[spr->picnum]>>16)&255))*spr->yrepeat<<2);
                 daz2 = daz-k;
                 daz += ceildist;
                 daz2 -= flordist;
@@ -7006,13 +7006,13 @@ int clipmove (int32_t *x, int32_t *y, int32_t *z, short *sectnum,
                      * Given: (x1, y1) starts out as the center point
                      */
                     tilenum = spr->picnum;
-                    xoff = (int32_t)((int8_t  )((tiles[tilenum].animFlags>>8)&255))+((int32_t)spr->xoffset);
+                    xoff = (int32_t)((int8_t  )((picanm[tilenum]>>8)&255))+((int32_t)spr->xoffset);
                     if ((cstat&4) > 0) xoff = -xoff;
                     k = spr->ang;
                     l = spr->xrepeat;
                     dax = sintable[k&2047]*l;
                     day = sintable[(k+1536)&2047]*l;
-                    l = tiles[tilenum].dim.width;
+                    l = tilesizx[tilenum];
                     k = (l>>1)+xoff;
                     x1 -= mulscale16(dax,k);
                     x2 = x1+mulscale16(dax,l);
@@ -7054,17 +7054,17 @@ int clipmove (int32_t *x, int32_t *y, int32_t *z, short *sectnum,
                         if (((*z) > spr->z) == ((cstat&8)==0)) continue;
 
                     tilenum = spr->picnum;
-                    xoff = (int32_t)((int8_t  )((tiles[tilenum].animFlags>>8)&255))+((int32_t)spr->xoffset);
-                    yoff = (int32_t)((int8_t  )((tiles[tilenum].animFlags>>16)&255))+((int32_t)spr->yoffset);
+                    xoff = (int32_t)((int8_t  )((picanm[tilenum]>>8)&255))+((int32_t)spr->xoffset);
+                    yoff = (int32_t)((int8_t  )((picanm[tilenum]>>16)&255))+((int32_t)spr->yoffset);
                     if ((cstat&4) > 0) xoff = -xoff;
                     if ((cstat&8) > 0) yoff = -yoff;
 
                     k = spr->ang;
                     cosang = sintable[(k+512)&2047];
                     sinang = sintable[k];
-                    xspan = tiles[tilenum].dim.width;
+                    xspan = tilesizx[tilenum];
                     xrepeat = spr->xrepeat;
-                    yspan = tiles[tilenum].dim.height;
+                    yspan = tilesizy[tilenum];
                     yrepeat = spr->yrepeat;
 
                     dax = ((xspan>>1)+xoff)*xrepeat;
@@ -7828,23 +7828,23 @@ void getzrange(int32_t x, int32_t y, int32_t z, short sectnum,
                     if ((klabs(x1-x) <= k) && (klabs(y1-y) <= k))
                     {
                         daz = spr->z;
-                        k = ((tiles[spr->picnum].dim.height*spr->yrepeat)<<1);
+                        k = ((tilesizy[spr->picnum]*spr->yrepeat)<<1);
                         if (cstat&128)
                             daz += k;
-                        if (tiles[spr->picnum].animFlags&0x00ff0000) daz -= ((int32_t)((int8_t  )((tiles[spr->picnum].animFlags>>16)&255))*spr->yrepeat<<2);
+                        if (picanm[spr->picnum]&0x00ff0000) daz -= ((int32_t)((int8_t  )((picanm[spr->picnum]>>16)&255))*spr->yrepeat<<2);
                         daz2 = daz - (k<<1);
                         clipyou = 1;
                     }
                     break;
                 case 16:
                     tilenum = spr->picnum;
-                    xoff = (int32_t)((int8_t  )((tiles[tilenum].animFlags>>8)&255))+((int32_t)spr->xoffset);
+                    xoff = (int32_t)((int8_t  )((picanm[tilenum]>>8)&255))+((int32_t)spr->xoffset);
                     if ((cstat&4) > 0) xoff = -xoff;
                     k = spr->ang;
                     l = spr->xrepeat;
                     dax = sintable[k&2047]*l;
                     day = sintable[(k+1536)&2047]*l;
-                    l = tiles[tilenum].dim.width;
+                    l = tilesizx[tilenum];
                     k = (l>>1)+xoff;
                     x1 -= mulscale16(dax,k);
                     x2 = x1+mulscale16(dax,l);
@@ -7853,12 +7853,12 @@ void getzrange(int32_t x, int32_t y, int32_t z, short sectnum,
                     if (clipinsideboxline(x,y,x1,y1,x2,y2,walldist+1) != 0)
                     {
                         daz = spr->z;
-                        k = ((tiles[spr->picnum].dim.height*spr->yrepeat)<<1);
+                        k = ((tilesizy[spr->picnum]*spr->yrepeat)<<1);
                         if (cstat&128)
                             daz += k;
                         
-                        if (tiles[spr->picnum].animFlags&0x00ff0000) 
-                            daz -= ((int32_t)((int8_t  )((tiles[spr->picnum].animFlags>>16)&255))*spr->yrepeat<<2);
+                        if (picanm[spr->picnum]&0x00ff0000) 
+                            daz -= ((int32_t)((int8_t  )((picanm[spr->picnum]>>16)&255))*spr->yrepeat<<2);
                         
                         daz2 = daz-(k<<1);
                         clipyou = 1;
@@ -7872,17 +7872,17 @@ void getzrange(int32_t x, int32_t y, int32_t z, short sectnum,
                         if ((z > daz) == ((cstat&8)==0)) continue;
 
                     tilenum = spr->picnum;
-                    xoff = (int32_t)((int8_t  )((tiles[tilenum].animFlags>>8)&255))+((int32_t)spr->xoffset);
-                    yoff = (int32_t)((int8_t  )((tiles[tilenum].animFlags>>16)&255))+((int32_t)spr->yoffset);
+                    xoff = (int32_t)((int8_t  )((picanm[tilenum]>>8)&255))+((int32_t)spr->xoffset);
+                    yoff = (int32_t)((int8_t  )((picanm[tilenum]>>16)&255))+((int32_t)spr->yoffset);
                     if ((cstat&4) > 0) xoff = -xoff;
                     if ((cstat&8) > 0) yoff = -yoff;
 
                     ang = spr->ang;
                     cosang = sintable[(ang+512)&2047];
                     sinang = sintable[ang];
-                    xspan = tiles[tilenum].dim.width;
+                    xspan = tilesizx[tilenum];
                     xrepeat = spr->xrepeat;
-                    yspan = tiles[tilenum].dim.height;
+                    yspan = tilesizy[tilenum];
                     yrepeat = spr->yrepeat;
 
                     dax = ((xspan>>1)+xoff)*xrepeat;
@@ -8028,11 +8028,11 @@ void rotatesprite(int32_t sx, int32_t sy, int32_t z, short a, short picnum,
     if (z <= 16)
         return;
     
-    if (tiles[picnum].animFlags&192)
+    if (picanm[picnum]&192)
         picnum += animateoffs(picnum);
     
     //Does the tile has negative dimensions ?
-    if ((tiles[picnum].dim.width <= 0) || (tiles[picnum].dim.height <= 0))
+    if ((tilesizx[picnum] <= 0) || (tilesizy[picnum] <= 0))
         return;
 
     if (((dastat&128) == 0) || (numpages < 2) || (beforedrawrooms != 0))
@@ -8071,10 +8071,10 @@ void rotatesprite(int32_t sx, int32_t sy, int32_t z, short a, short picnum,
                 if (per2->sy != per->sy) continue;
                 if (per2->z != per->z) continue;
                 if (per2->a != per->a) continue;
-                if (tiles[per2->picnum].dim.width > tiles[per->picnum].dim.width)
+                if (tilesizx[per2->picnum] > tilesizx[per->picnum])
                     continue;
                 
-                if (tiles[per2->picnum].dim.height > tiles[per->picnum].dim.height)
+                if (tilesizy[per2->picnum] > tilesizy[per->picnum])
                     continue;
                 if (per2->cx1 < per->cx1) continue;
                 if (per2->cy1 < per->cy1) continue;
@@ -8095,9 +8095,9 @@ void rotatesprite(int32_t sx, int32_t sy, int32_t z, short a, short picnum,
                     if (per2->cy2 > per->cy2) continue;
                     if ((per2->sx>>16) < (per->sx>>16)) continue;
                     if ((per2->sy>>16) < (per->sy>>16)) continue;
-                    if ((per2->sx>>16)+tiles[per2->picnum].dim.width > (per->sx>>16)+tiles[per->picnum].dim.width)
+                    if ((per2->sx>>16)+tilesizx[per2->picnum] > (per->sx>>16)+tilesizx[per->picnum])
                         continue;
-                    if ((per2->sy>>16)+tiles[per2->picnum].dim.height > (per->sy>>16)+tiles[per->picnum].dim.height)
+                    if ((per2->sy>>16)+tilesizy[per2->picnum] > (per->sy>>16)+tilesizy[per->picnum])
                         continue;
                     per2->pagesleft = 0;
                 }
@@ -8711,15 +8711,15 @@ void drawmapview(int32_t dax, int32_t day, int32_t zoome, short ang)
             if ((uint32_t)globalpicnum >= (uint32_t)MAXTILES) globalpicnum = 0;
             setgotpic(globalpicnum);
             
-            if ((tiles[globalpicnum].dim.width <= 0) ||
-                (tiles[globalpicnum].dim.height <= 0)) continue;
+            if ((tilesizx[globalpicnum] <= 0) ||
+                (tilesizy[globalpicnum] <= 0)) continue;
             
-            if ((tiles[globalpicnum].animFlags&192) != 0) 
+            if ((picanm[globalpicnum]&192) != 0) 
                 globalpicnum += animateoffs(globalpicnum);
             
             TILE_MakeAvailable(globalpicnum);
             
-            globalbufplc = tiles[globalpicnum].data;
+            globalbufplc = waloff[globalpicnum];
             
             globalshade = max(min(sec->floorshade,numpalookups-1),0);
             globvis = globalhisibility;
@@ -8811,8 +8811,8 @@ void drawmapview(int32_t dax, int32_t day, int32_t zoome, short ang)
             npoints = 0;
 
             tilenum = spr->picnum;
-            xoff = (int32_t)((int8_t  )((tiles[tilenum].animFlags>>8)&255))+((int32_t)spr->xoffset);
-            yoff = (int32_t)((int8_t  )((tiles[tilenum].animFlags>>16)&255))+((int32_t)spr->yoffset);
+            xoff = (int32_t)((int8_t  )((picanm[tilenum]>>8)&255))+((int32_t)spr->xoffset);
+            yoff = (int32_t)((int8_t  )((picanm[tilenum]>>16)&255))+((int32_t)spr->yoffset);
             
             if ((spr->cstat&4) > 0) 
                 xoff = -xoff;
@@ -8822,9 +8822,9 @@ void drawmapview(int32_t dax, int32_t day, int32_t zoome, short ang)
             k = spr->ang;
             cosang = sintable[(k+512)&2047];
             sinang = sintable[k];
-            xspan = tiles[tilenum].dim.width;
+            xspan = tilesizx[tilenum];
             xrepeat = spr->xrepeat;
-            yspan = tiles[tilenum].dim.height;
+            yspan = tilesizy[tilenum];
             yrepeat = spr->yrepeat;
 
             ox = ((xspan>>1)+xoff)*xrepeat;
@@ -8894,16 +8894,16 @@ void drawmapview(int32_t dax, int32_t day, int32_t zoome, short ang)
                 globalpicnum = 0;
             setgotpic(globalpicnum);
             
-            if ((tiles[globalpicnum].dim.width <= 0) ||
-                (tiles[globalpicnum].dim.height <= 0))
+            if ((tilesizx[globalpicnum] <= 0) ||
+                (tilesizy[globalpicnum] <= 0))
                 continue;
             
-            if ((tiles[globalpicnum].animFlags&192) != 0) 
+            if ((picanm[globalpicnum]&192) != 0) 
                 globalpicnum += animateoffs(globalpicnum);
             
             TILE_MakeAvailable(globalpicnum);
             
-            globalbufplc = tiles[globalpicnum].data;
+            globalbufplc = waloff[globalpicnum];
             if ((sector[spr->sectnum].ceilingstat&1) > 0)
                 globalshade = ((int32_t)sector[spr->sectnum].ceilingshade);
             else
