@@ -37,12 +37,14 @@ import os
 if os.path.exists('%s.tic%s.hit' % (A, tic)) and os.path.getsize('%s.tic%s.hit' % (A, tic)):
     live = [i for i in range(4096) if struct.unpack_from('<h', rd(A, 'sprite'), i * 44 + 26)[0] != 1024]
     diff('hit', HIT, rd(A, 'hit'), rd(B, 'hit'), only=live)
-from psfields import PS_FIELDS
+from tracelib import PS_LAYOUTS
 pa, pb = rd(A, 'ps'), rd(B, 'ps')
-for pl in range(len(pa) // 911):
-    for name, off, sz, n in PS_FIELDS:
+# 1.3D, else 1.5 and 1.4: a dump of 911-byte records is a multiple of 1362 only from 1362 players
+size = 1362 if len(pa) % 1362 == 0 else 911
+for pl in range(len(pa) // size):
+    for name, off, sz, n in PS_LAYOUTS[size]:
         for k in range(n):
-            o = pl * 911 + off + k * sz
+            o = pl * size + off + k * sz
             if pa[o:o+sz] != pb[o:o+sz]:
                 va = int.from_bytes(pa[o:o+sz], 'little', signed=True); vb = int.from_bytes(pb[o:o+sz], 'little', signed=True)
                 print('  ps[%d].%s%s: %d -> %d' % (pl, name, '[%d]' % k if n > 1 else '', va, vb))
