@@ -1672,49 +1672,462 @@ tree clean after it.
   looked into: M5-07 has it.
 
 
-## M5-05 Wall columns four at a time
+## M5-05 Wall columns four at a time, aligned on the DOS address
 
 - Kind: drawing
 - Depends: M5-04
-- Traces: unchanged
-- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
+- Traces: unchanged: `vlineasm4` and the alignment of `wallscan` and `maskwallscan` choose pixels of the frame and nothing a tic reads; 129 traces of the port identical before and after on the coordinator's trial
+- Acceptance: `sh -c 'cmake -B build -S . && cmake --build build -j8 && test "$(grep -cxF -e "1.5/demo1 20 equal" -e "1.5/demo1 60 equal" -e "1.5/demo1 100 equal" -e "1.5/demo1 140 equal" -e "1.5/demo1 200 equal" -e "1.5/demo1 220 equal" -e "1.5/demo1 300 equal" -e "1.5/demo1 340 equal" -e "1.5/demo1 380 equal" -e "1.5/demo1 420 equal" -e "1.5/demo1 460 equal" -e "1.5/demo1 500 equal" -e "1.5/demo1 540 equal" -e "1.5/demo1 580 equal" -e "1.5/demo1 600 equal" -e "1.5/demo1 660 equal" -e "1.5/demo1 740 equal" -e "1.5/demo1 780 equal" -e "1.5/demo1 820 equal" -e "1.5/demo1 860 equal" -e "1.5/demo1 900 equal" -e "1.5/demo1 940 equal" -e "1.5/demo1 980 equal" -e "1.5/demo1 1060 equal" -e "1.5/demo1 1100 equal" -e "1.5/demo1 1140 equal" -e "1.5/demo1 1180 equal" -e "1.5/demo1 1220 equal" -e "1.5/demo1 2460 equal" -e "1.5/demo2 1400 equal" -e "1.5/demo2 1800 equal" -e "1.5/demo3 200 equal" -e "1.5/demo3 600 equal" -e "1.5/demo3 1000 equal" -e "1.5/demo3 1400 equal" tests/frame-status.txt)" = 35 && python3 -B tools/trace/status.py --check && python3 -B tools/frame/status.py --check && ctest --test-dir build -L "retail|replay|own|unit|selfframes|exeframe" -j8 --no-tests=error --output-on-failure'`
 - Runs on: data
 
-Not brought to standard. Known, by the drafting agent of M5-04 on `36d1981`, 2026-12-27, read by it
-in `A.ASM` and the three EXEs and not read again by the coordinator: `vlineasm4` (`E/draw.c:386`;
-`RECON: A_MASM/A.ASM:663-799`, the branch `LIBVER_BUILDREV GE 19960319`; EXE 1.5 0xb5b90, 1.4
-0xb4a20, 1.3D 0xa94e0, the same bytes but relocations; `setupvlineasm` EXE 1.5 0xb5910) packs four
-texture positions in three registers. With `sh = (32-s)&31`, s the shift of `setupvlineasm`: `edx`
-holds the high 16 bits of `rol(vplce[3],sh)` and of `rol(vplce[1],sh)`; `esi` is `vplce[2]` without
-its low 9 bits plus the low 9 bits of `rol(vplce[3],sh)`; `ebp` the same of `vplce[0]` and
-`vplce[1]`; the steps are packed alike. Columns 2 and 0 are `esi >> s` and `ebp >> s`, columns 3 and
-1 their low bits under the mask; the carries run `add edx; adc esi` and `add dl; adc dh; adc ebp`.
-`vplce[]` is written back from that form (`A.ASM:782-795`). No alignment is read: the routine writes
-a dword at the column address its caller has aligned (evidence 1c, cause 3).
+Goal: `vlineasm4` draws four wall columns at a time as the assembly of the 1.5 EXE does: four
+texture positions packed in three registers, columns 2 and 0 without the low 9 bits of position and
+step, columns 3 and 1 with 16 bits of fraction that carry into 2 and 0, and `vplce[]` written back
+from that form. `wallscan` and `maskwallscan` choose which columns go four at a time by the two low
+bits of the pixel's DOS address, not of a host pointer. Thirty-five frames of the corpus become
+equal to the EXE's. One read stays the tree's: the palette entry of a texel row of 256 or more
+(M5-07).
 
-Measured by the same agent on local commits of `36d1981`, with the model of
-`tools/tracespike/port-trace.patch` (a proof, not the port's code): 17 frames of `tests/frames.txt`
-become equal with this change alone; on M5-04 it makes 35 equal (the 17, and 18 that need both); on
-M5-04 and M5-06, 38 (the 35 and `1.5/demo1` 260, 620, 700, which need the three). No frame becomes
-worse.
+This issue is for the author who has read AGENTS.md and this text and nothing else. A drafting agent
+read the routine in `A.ASM` and in the three EXEs, wrote a spike on `ec2a072` (`master` after pull
+request 294) and measured it there on 2026-12-28. The coordinator read the routine again in `A.ASM`
+and in the 1.5 EXE, made the spike again from the steps of the draft by a script (the same bytes),
+changed two things in it (the palette read of `vline_pixel` and the comment over `hline_packed`:
+"Decided by the coordinator") and ran the result ("Measured by the coordinator"): the code of "The
+change" is that result. `E/` is `Engine/src/`. A `RECON:` line of `A_MASM/A.ASM` or `ENGINE.C` is a
+line of `build/refs/recon-build` after `sh tools/check/fetch_refs.sh`. Line numbers are those of
+`e668caa`; the lines of `E/draw.c`, `E/draw.h` and `E/engine.c` named here have the same numbers in
+`ec2a072`.
 
-Also known: `wallscan` (`E/engine.c:1268`) and `maskwallscan` (`E/engine.c:1458`) take the alignment
-of a column from a host pointer, `(x+frameoffset-(uint8_t*)NULL)&3` and `(p-(uint8_t*)NULL)&3`. The
-source reads the DOS address, `(x+frameoffset)&3` and `(p&3)` (`RECON: ENGINE.C:2500`, `2769`): to
-be computed from `DOS_FRAMEPLACE` of M5-04 and the offset (AGENTS.md section 7). On the trial
-machine the host buffer had the same two low bits, so no frame shows the difference; the diff does.
-The draft of this issue says whether that is this pull request's or one of its own.
+**What the tree has**, at `e668caa`.
 
-Known since the review of M5-04 (pull request 294, 2026-12-28): the comment of
-`Engine/src/draw.c:118-121` says of `hline_packed` "The steps are built the same way", which holds
-for the layout and not for the operations: x is `pos.x << xbits`, its step `rol32((u32)asm1, xbits)`
-(`A.ASM:222-249`). The code is right. This issue, which changes the same file, gives those comment
-lines words that say what lines 126 to 129 do; the compiled code of `hlineasm4` stays the same
-bytes.
+- `E/draw.c:476-479` is `setupvlineasm`: `mach3_al = (i1&0x1f)`. `E/draw.c:481` is a comment and
+  482-511 `vlineasm4(int32_t columnIndex, intptr_t framebuffer)`; 512 and 513 are empty. Each row it
+  draws the four columns one by one, each exact: the texel is `bufplce[i][vplce[i] >> mach3_al]`,
+  the pixel `palookupoffse[i][texel]`, then `vplce[i] += vince[i]`. Its loop runs while
+  `(uint32_t)dest - bytesperline < (uint32_t)dest`, `dest` starting at `-ylookup[columnIndex]` cast
+  to a pointer: `columnIndex` is the count of rows.
+- The prototype is `E/draw.h:49`; `vplce`, `vince`, `bufplce` and `palookupoffse` are declared at
+  `E/draw.h:25-27` and defined at `E/engine.c:198-201`. `bytesperline` is the static of
+  `E/draw.c:288`, set by `setBytesPerLine` (289).
+- Callers. `wallscan`: `setupvlineasm(globalshiftval)` (`E/engine.c:1261`), the columns before an
+  address that is 0 modulo 4 drawn one by one (1268), then per group of four `bufplce[z]`,
+  `vince[z]` and `vplce[z]` (1312-1324), `palookupoffse[]` (1330-1342), the tops by `prevlineasm1`
+  (1360-1367), `vlineasm4(d4-u4+1, ...)` (1370) and the bottoms from the `vplce[]` that `vlineasm4`
+  left (1372-1381). `dorotatesprite`: `setupvlineasm(24L)` (3977) for a tile of 256 rows or fewer
+  (3974), and the same pattern with `vlineasm4` at 4044, its address `ylookup[u4]+p` with `p` the
+  column `x` from `x1` by fours, no alignment.
+- `E/engine.c:1268` is `for(; (x<=x2)&&((x+frameoffset-(uint8_t*)NULL)&3); x++)` and 1458, in
+  `maskwallscan`, `for(; (x<=x2)&&((p-(uint8_t*)NULL)&3); x++,p++)`, `p` being `x+frameoffset`
+  (1455): both take the two low bits of a host pointer. A search of `E/` for an alignment taken from
+  a host pointer finds these two lines and no other (the drafting agent, on `ec2a072`).
+- `hline_dos_address` (`E/draw.c:91`, static) gives the DOS address of a pixel from `DOS_FRAMEPLACE`
+  (63) and `pixel - frameplace`; `hlineasm4` calls it at 168 and 173.
 
-Missing: the port's own code word for word, read against `A.ASM` and the EXE by a second reader; the
-acceptance command (the frames named as M5-04's command names its twenty, read again on the base of
-the issue); the breaks.
+**What the original does.** `vlineasm4` and `setupvlineasm` of `A.ASM`:
+`RECON: A_MASM/A.ASM:653-798` (the `ELSE` of `IF LIBVER_BUILDREV LT 19960319` at 571) and `371-404`
+(the `ELSE` at 381); `build/refs/recon-build/MAKEFILE:55-58` assembles `A_MASM/A.ASM` with MASM for
+the revisions before the late ones, and `README.md:17` names the 19960501 object that 1.4 and 1.5
+link. The drafting agent disassembled `setupvlineasm` at EXE 1.5 0xb5910 (24 instructions) and
+`vlineasm4` at EXE 1.5 0xb5b90 (113 instructions with the padding of `ALIGN 16`, to the `ret` at
+0xb5d67): they are the instructions of that branch, and the listings at EXE 1.4 0xb47a0 and 0xb4a20
+and EXE 1.3D 0xa9260 and 0xa94e0 (registered) are the same instructions of the same lengths once the
+immediates and the addresses are masked. The registers (`RECON: ENGINE.C:375`): `ecx` the count,
+`edi` the address.
+
+1. `setupvlineasm` (EXE 1.5 0xb5910-0xb596a) patches the shift `al` (`globalshiftval`, 32 less the
+   log2 of the tile's height, or 24) into the `shr` of columns 2 and 0 and the `shl` of the
+   write-back (0xb5cc5, 0xb5cea, 0xb5d44, 0xb5d49); `-al` into the four `rol` and one `shr`
+   (0xb5c22, 0xb5c25, 0xb5c8d, 0xb5c90, 0xb5d52); `al-16` into one `shl` (0xb5d57); and
+   `(1 << (-al & 31)) - 1` into the two masks (0xb5cca, 0xb5cfe). The CPU takes each count modulo
+   32. Only it writes these places (`A.ASM:373-401`).
+2. The steps (`A.ASM:697-721`, EXE 1.5 0xb5bfd-0xb5c62): `vince[3]` and `vince[1]` rotated left by
+   `-al`, so their integer bits come lowest; `edx` is the top half of the first plus the top half of
+   the second shifted down by 16; `esi` is `vince[2] & 0xfffffe00` plus the low 9 bits of the first,
+   `ebp` the same of `vince[0]` and the second. These are patched into the loop: `edx & 0xffff0000`
+   (0xb5cd0), `esi` (0xb5cd6), `dl` and `dh` (0xb5d04, 0xb5d0d), `ebp` (0xb5d16). `bufplce[]` and
+   `palookupoffse[]` are patched the same way (0xb5bb8-0xb5bf7), the address `ylookup[count] + edi`
+   (0xb5b9a), and `edi` becomes `-ylookup[count]`.
+3. The positions (`A.ASM:723-739`, EXE 1.5 0xb5c68-0xb5cad) are packed as the steps are.
+4. The loop (`A.ASM:747-772`, EXE 1.5 0xb5cc3-0xb5d34). Column 2's index is `esi >> al`, column 3's
+   `esi & mask`, column 0's `ebp >> al`, column 1's `ebp & mask`, each taken before the step. The
+   step: `add edx` and `adc esi` (0xb5cce, 0xb5cd4), the carry out of column 3's fraction into
+   `esi`; `add dl`, `adc dh`, `adc ebp` (0xb5d02, 0xb5d0b, 0xb5d14), a 16-bit add of column 1's
+   fraction and its carry into `ebp`. A carry out of `esi` or of `ebp` is lost (the next `add`
+   replaces it). The low 9 bits of `esi` and `ebp` hold columns 3 and 1, so a carry out of them goes
+   into bit 9 of columns 2 and 0.
+5. Each texel is read by `mov cl, [ecx+buf]` and its pixel by `mov cl, [ecx+pal]` (0xb5cda, 0xb5ceb,
+   and the like for the other three): the palette is read at the texel plus the index without its
+   low byte. For an index under 256 that is the texel alone.
+6. The four pixels are one dword at `edi + ylookup[count] + edi0` (0xb5d26), column 0 at the lowest
+   address; all four texels are read before it. `add edi, bytesperline` (0xb5d2c, patched by
+   `setvlinebpl`, `A.ASM:90`) and `jae` (0xb5d34): the loop ends on the carry of that add, after
+   `count` rows where `ylookup[count]` is `count*bytesperline`. A count of 0 would not end;
+   `RECON: ENGINE.C:2567` and `9199` call it only when `d4 >= u4`.
+7. The write-back (`A.ASM:782-795`, EXE 1.5 0xb5d36-0xb5d60): `vplce[2] = esi` and `vplce[0] = ebp`,
+   with the low 9 bits of columns 3 and 1 in them; `vplce[3] = (esi << al) + (edx >> -al)`;
+   `vplce[1] = (ebp << al) + ((edx & 0xffff) << (al - 16))`. The callers read them for the bottoms
+   (`RECON: ENGINE.C:2570-2573`, `9202-9205`). The routine returns nothing that is read
+   (`ENGINE.C:374-375`, `modify [eax ebx ecx edx esi edi]`).
+8. No alignment is read by `vlineasm4`: `dorotatesprite` passes `ylookup[u4]+p` with
+   `p = x+frameplace`, `x` from `x1` by fours (`RECON: ENGINE.C:9154`, `9178`, `9199`). `wallscan`
+   aligns: `for(;(x<=x2)&&((x+frameoffset)&3);x++)` (`RECON: ENGINE.C:2500`, in the `#else` of
+   `#if (LIBVER_BUILDREV < 19960427L)` at 2378), and `maskwallscan` `for(;(x<=x2)&&(p&3);x++,p++)`
+   with `p = x+frameoffset` (2767-2769, the `#else` at 2763). `frameoffset` is the DOS address
+   `frameplace+viewoffset`; for 1.5 at 320x200 `frameplace` is 0x18c8038 (`docs/evidence/README.md`,
+   1c, "Pixel comparison", cause 2), and a tile drawn to through `setviewtotile` starts at a
+   multiple of 16 (M5-04).
+
+**The change.** Files: `Engine/src/draw.c`, `Engine/src/draw.h`, `Engine/src/engine.c`,
+`tests/frame-status.txt`, `tests/selfframes/1.5/demo1.txt`, `demo2.txt`, `demo3.txt`. No other file.
+
+1. `E/draw.c:62`: `all hlineasm4 reads` becomes `all that is read of it`; the line is
+   `// CACHE1D.C:98, ENGINE.C:4235): its low two bits, all that is read of it, are these too.`
+   `E/draw.c:119-121`, the last three lines of the comment over `hline_packed`, are replaced by the
+   five lines
+
+   - `// x is shifted up by xbits, and the low byte of y becomes that of x >> (32-xbits), x's`
+   - `// integer bits (A.ASM:222-225). step_x is asm1 rotated left by xbits, its integer bits in`
+   - `// its low xbits bits; the low byte of step_y is that of step_x, so under 8 xbits it holds`
+   - `// fraction bits of asm1 too (A.ASM:237-245). y takes the borrow of x. The EXE writes four`
+   - `// pixels at a time; the order of the writes changes no pixel, so they go one by one.`
+
+2. `E/draw.c:91`, `static u32 hline_dos_address(const u8 *pixel)`, is replaced by the two lines
+   - `// hlineasm4 here and wallscan and maskwallscan of engine.c read its low two bits.`
+   - `u32 dos_frame_address(const u8 *pixel)`
+
+   and at 168 and 173 `hline_dos_address(dest)` becomes `dos_frame_address(dest)`.
+3. `E/draw.c:481-511`, the comment and the function, are replaced by the 121 lines below, word for
+   word: each bullet is one line, with spaces and no tab. Lines 476-480 and 512 stay.
+
+   - `// vlineasm4 of A.ASM (RECON: A_MASM/A.ASM:653-798, the branch LIBVER_BUILDREV GE 19960319;`
+   - `// EXE 1.5 0xb5b90, and the same instructions in 1.4 at 0xb4a20 and in 1.3D at 0xa94e0).`
+   - `// Four columns share three registers (A.ASM:689-695): columns 2 and 0 lose the low 9 bits`
+   - `// of position and step, columns 3 and 1 keep 16 bits of fraction and carry into 2 and 0,`
+   - `// and vplce[] is written back from that form.`
+   - (an empty line)
+   - `// The low bits of columns 2 and 0 that hold those of columns 3 and 1: and esi, 0fffffe00h`
+   - `// (EXE 1.5 0xb5c14).`
+   - `#define VLINE_LOW_BITS 0x1ffu`
+   - (an empty line)
+   - `// The halves of a register.`
+   - `#define HIGH_HALF 0xffff0000u`
+   - `#define LOW_HALF 0xffffu`
+   - (an empty line)
+   - `// The registers edx, esi and ebp of vlineasm4. edx: the top 16 fraction bits of columns 3`
+   - `// and 1; esi: column 2 and the low 9 bits of column 3; ebp: column 0 and the low 9 bits of`
+   - `// column 1. Columns 3 and 1 are rotated so that their integer bits come lowest.`
+   - `typedef struct {`
+   - `    u32 frac31;`
+   - `    u32 col23;`
+   - `    u32 col01;`
+   - `} vline_regs;`
+   - (an empty line)
+   - `// Packs four positions or four steps (A.ASM:697-713 and 723-739, EXE 1.5 0xb5bfd and`
+   - `// 0xb5c68): rol by 32-shift, then edx, esi and ebp as above.`
+   - `static vline_regs vline_pack(const i32 value[4], u32 shift)`
+   - `{`
+   - `    vline_regs regs = {0};`
+   - `    u32 rot3 = rol32((u32)value[3], 0u - shift);`
+   - `    u32 rot1 = rol32((u32)value[1], 0u - shift);`
+   - (an empty line)
+   - `    regs.frac31 = (rot3 & HIGH_HALF) + (rot1 >> 16);`
+   - `    regs.col23 = ((u32)value[2] & ~VLINE_LOW_BITS) + (rot3 & VLINE_LOW_BITS);`
+   - `    regs.col01 = ((u32)value[0] & ~VLINE_LOW_BITS) + (rot1 & VLINE_LOW_BITS);`
+   - `    return regs;`
+   - `}`
+   - (an empty line)
+   - `// One texel and its palette entry (EXE 1.5 0xb5cda, 0xb5ceb). The EXE's mov cl, [ecx+pal]`
+   - `// reads at the texel plus the index without its low byte: from texel row 256 on, a later`
+   - `// row of the palette table or past its end. Here the texel alone is read.`
+   - `static u8 vline_pixel(u32 index, i32 column)`
+   - `{`
+   - `    const u8 *texture = (const u8 *)bufplce[column];`
+   - `    u8 texel = texture[index];`
+   - (an empty line)
+   - `    return palookupoffse[column][texel];`
+   - `}`
+   - (an empty line)
+   - `// Steps the registers by one row (EXE 1.5 0xb5cce, 0xb5cd4, 0xb5d02-0xb5d14). add edx then`
+   - `// adc esi carry out of the fraction of column 3; add dl, adc dh then adc ebp, a 16-bit add,`
+   - `// out of that of column 1. A carry out of esi or ebp is lost.`
+   - `static void vline_step(vline_regs *regs, const vline_regs *step)`
+   - `{`
+   - `    u32 high = regs->frac31 + (step->frac31 & HIGH_HALF);`
+   - `    u32 carry_high = high < regs->frac31;`
+   - `    u32 low = (regs->frac31 & LOW_HALF) + (step->frac31 & LOW_HALF);`
+   - `    u32 carry_low = low >> 16;`
+   - (an empty line)
+   - `    regs->col23 = regs->col23 + step->col23 + carry_high;`
+   - `    regs->col01 = regs->col01 + step->col01 + carry_low;`
+   - `    regs->frac31 = (high & HIGH_HALF) | (low & LOW_HALF);`
+   - `}`
+   - (an empty line)
+   - `// One row (EXE 1.5 0xb5cc3-0xb5d26): the four indexes are those before the step. All four`
+   - `// texels are read before the dword write, as there, in case the texture is the buffer.`
+   - `static void vline_row(vline_regs *regs, const vline_regs *step, u32 shift, u8 *pixel)`
+   - `{`
+   - `    u32 mask = (1u << ((0u - shift) & 31u)) - 1u;`
+   - `    u8 col2 = vline_pixel(regs->col23 >> shift, 2);`
+   - `    u8 col3 = vline_pixel(regs->col23 & mask, 3);`
+   - `    u8 col0 = vline_pixel(regs->col01 >> shift, 0);`
+   - `    u8 col1 = vline_pixel(regs->col01 & mask, 1);`
+   - (an empty line)
+   - `    vline_step(regs, step);`
+   - `    pixel[0] = col0;`
+   - `    pixel[1] = col1;`
+   - `    pixel[2] = col2;`
+   - `    pixel[3] = col3;`
+   - `}`
+   - (an empty line)
+   - `// Writes vplce[] back (A.ASM:782-795, EXE 1.5 0xb5d36-0xb5d60): columns 2 and 0 as esi and`
+   - `// ebp, with the low 9 bits of 3 and 1; column 3's bits under its 16 of fraction are the top`
+   - `// bits of column 1's fraction; column 1's are 0.`
+   - `static void vline_unpack(const vline_regs *regs, u32 shift)`
+   - `{`
+   - `    u32 col3 = (regs->col23 << shift) + (regs->frac31 >> ((0u - shift) & 31u));`
+   - `    u32 col1 = (regs->col01 << shift) + ((regs->frac31 & LOW_HALF) << ((shift - 16u) & 31u));`
+   - (an empty line)
+   - `    vplce[2] = (i32)regs->col23;`
+   - `    vplce[0] = (i32)regs->col01;`
+   - `    vplce[3] = (i32)col3;`
+   - `    vplce[1] = (i32)col1;`
+   - `}`
+   - (an empty line)
+   - `// Draws rows of four wall columns down from framebuffer, the pixel of column 0 (RECON:`
+   - `// ENGINE.C:2567, 9199). edi runs from -ylookup[count] up by bytesperline and the loop ends`
+   - `// on the carry of add edi (EXE 1.5 0xb5b91-0xb5b9f, 0xb5d2c-0xb5d34): count rows where`
+   - `// ylookup[count] is count*bytesperline. The callers pass a count of 1 or more.`
+   - `void vlineasm4(i32 count, intptr_t framebuffer)`
+   - `{`
+   - `    u32 shift = mach3_al & 31u;`
+   - `    vline_regs step = vline_pack(vince, shift);`
+   - `    vline_regs regs = vline_pack(vplce, shift);`
+   - `    u8 *pixel = (u8 *)framebuffer;`
+   - `    u32 offset = 0u - (u32)ylookup[count];`
+   - `    u32 carry = 0;`
+   - (an empty line)
+   - `    if (!RENDER_DRAW_WALL_INSIDE) {`
+   - `        return;`
+   - `    }`
+   - (an empty line)
+   - `    // Four pixels a row, then edi steps on; its carry ends the loop.`
+   - `    while (carry == 0) {`
+   - `        vline_row(&regs, &step, shift, pixel);`
+   - `        pixel += bytesperline;`
+   - `        carry = offset + (u32)bytesperline < offset;`
+   - `        offset += (u32)bytesperline;`
+   - `    }`
+   - (an empty line)
+   - `    vline_unpack(&regs, shift);`
+   - `}`
+
+4. `E/draw.h`: after line 11, `#include <inttypes.h>`, comes `#include "plat_types.h"`; after line
+   32, the prototype of `hlineasm4`, comes `u32 dos_frame_address(const u8 *pixel);`. The prototype
+   of `vlineasm4` (49) stays: `i32` is `int32_t`.
+5. `E/engine.c:1268` becomes `    for(; (x<=x2)&&(dos_frame_address(x+frameoffset)&3); x++)` and
+   1458 `    for(; (x<=x2)&&(dos_frame_address(p)&3); x++,p++)`. No other line of `E/engine.c`.
+6. After a build, `tests/frame-status.txt` is written by
+   `python3 -B tools/frame/status.py --write --exe build/duke3d`, and the three self frame files by
+   `python3 -B tools/frame/selfframes.py 1.5/demo1 --exe build/duke3d --write` and the same for
+   `1.5/demo2` and `1.5/demo3`. In the first, 35 lines go from `indexes` to `equal` (lines 1-4, 6,
+   7, 9-17, 19, 21-27, 30-34, 68, 80, 81 and 87-90, the 35 of the command) and no other line
+   changes; 92 of its 96 lines are then `equal`. In the others 415, 331 and 547 lines change, in
+   INDEXES alone.
+7. Not changed: `setupvlineasm`, `mvlineasm4` and the other routines of `E/draw.c`, the calls of
+   `vlineasm4` and every other line of the callers, `rol32` of M5-04, which the new code
+   uses.
+
+**The proof** (AGENTS.md section 5, drawing code: the frame test on the frames named). The frames
+are the 35 of the command: each line goes from `indexes` to `equal`, and no other line of
+`tests/frame-status.txt` changes. The pull request shows, with output and exit status: the
+acceptance command on its base (it fails at its `test`) and on its head;
+`python3 -B tools/frame/status.py --improved BASE`;
+`python3 -B tools/check/baseline.py --check BASE` and
+`python3 -B tools/check/style.py --check BASE`; `python3 -B tools/check/covered.py BASE HEAD`
+(`E/engine.c` is a file of `tools/check/simfiles.txt`);
+`python3 -B tools/check/converge.py --check`; `git diff --stat BASE -- tests`; the traces of the
+port on BASE and on HEAD, kept by `DN3D_KEEP_TRACES=DIR` in the environment of the command's
+`ctest`, then `diff -r` of the two directories; the lines of `A.ASM` beside each step of the code;
+the tests of `build-clang`, `build-uchar` and `build-mingw`, once each on the head.
+
+**Measured by the drafting agent**, 2026-12-28, GCC 16.2.1 and Clang 23.1.7, the game files, no
+emulator, `LC_ALL=C`, `TMPDIR` a plain path, `nice -n 19`, other agents building and playing, on
+`ec2a072` and on local commits of it that are never pushed: `f0daffe` (`vlineasm4` and the four test
+files) and `b687bfa` on it (steps 1, 2, 4 and 5). Together they are "The change" but for the two
+things the coordinator changed after them: the spike read the palette as the EXE does, and had
+the old comment over `hline_packed`.
+
+- The command on `ec2a072`, `build` made: exit 1 in 4 s; it builds and stops at its `test`, the 35
+  lines being `indexes` there. On `b687bfa`: exit 0 in 172 s, `100% tests passed out of 194`.
+- `status.py --write --exe build/duke3d`: on `ec2a072` exit 0 in 28 s, the file unchanged (57 lines
+  `equal`); on `f0daffe` exit 0 in 30 s, 35 lines `indexes` to `equal`, none the other way (92
+  `equal`). `b687bfa` moves no frame: the seven frame tests pass on it with the files of `f0daffe`.
+- The trace tests: `ctest -L "retail|replay|own|unit|selfframes|exeframe"` with `DN3D_KEEP_TRACES`
+  on `ec2a072` (182 s) and on `b687bfa` (193 s), both `100% tests passed out of 194`; `diff -r` of
+  the two trace directories, 129 files each, exit 0.
+- On `b687bfa`, each exit 0: `tools/frame/status.py --improved ec2a072`, no output;
+  `tools/frame/status.py --check`; `tools/trace/status.py --check`; `style.py --check ec2a072`,
+  `style: not worse than` and the hash; `baseline.py --check ec2a072`,
+  `baseline: not worse than ec2a072`; `layers.py`, `layers: no finding in 118 files`; `licences.py`,
+  `licences: no finding in 404 files`; `converge.py --check`,
+  `converge.py: the counts of tools/check/converge.json hold`; `tools/backlog/check.py`.
+  `baseline.py --print` gives `Engine/src/draw.c warnings 111` (117 on `ec2a072`) and
+  `Engine/src/engine.c warnings 271` on both.
+- `covered.py ec2a072 HEAD` on `b687bfa`: exit 0 in 295 s,
+  `Engine/src/engine.c: 4104 of 5493 lines`, no changed line named: lines 1268 and 1458 ran.
+- GCC and Clang with `-std=c17 -Wall -Wextra -Wpedantic -Wconversion -fsyntax-only` on `b687bfa`: no
+  warning on `E/draw.c` lines 54 to 184 and 482 to 602, nor on `E/engine.c:1268` and `1458` (111 and
+  118 warnings in the rest of `E/draw.c`).
+- `build-clang` and `build-uchar` (`-DCMAKE_C_FLAGS=-funsigned-char`) on `b687bfa`:
+  `ctest -L "unit|retail|replay|own"` exit 0, 187 of 187, in 130 s and 199 s; `-L "^exeframe$"` 4 of
+  4 and `-L "^selfframes$"` 3 of 3 in each: Clang gives the self frames GCC wrote.
+- With counters added to a build of `b687bfa` (never committed), the 129 plays of `tests/corpus.txt`
+  by `tools/trace/port.py`: 7945347576 texels read by `vlineasm4`, 100709396 of them at an index of
+  256 or more, in 51 plays; none in `1.5/demo1`, `demo2` and `demo3`.
+- Not run: `build-mingw`.
+
+**Measured by the coordinator**, 2026-12-28, GCC 16.2.1, the game files, no emulator of its own,
+`LC_ALL=C`, `TMPDIR` a plain path, `nice -n 19`, three emulators and two agents building and playing
+beside it, on `f3436ed` (`master`; its files outside `docs/` are those of `fa5a344`) and on a local
+commit of it that is never pushed and holds "The change" (`275d8d0`).
+
+- Steps 1 to 5 of the draft, applied to `fa5a344` by a script from the draft's text: `E/draw.c` and
+  `E/draw.h` are byte for byte those of the spike `b687bfa` (`cmp`), and the changed lines of
+  `E/engine.c` those of its diff. Then the two changes of "Decided by the coordinator": four lines
+  of `vline_pixel` and the comment over `hline_packed`. `git diff --numstat` of the trial: 126 and
+  33 (`E/draw.c`), 2 and 0 (`E/draw.h`), 2 and 2 (`E/engine.c`), 35 and 35
+  (`tests/frame-status.txt`), 415 and 415, 331 and 331, 547 and 547 (the self frames of `demo1`,
+  `demo2`, `demo3`).
+- The command on `f3436ed`, `build` not made yet: exit 1 in 27 s; it configures, builds and stops at
+  its `test`. On the trial: exit 0 in 239 s, `100% tests passed out of 194`. After it
+  `git status --porcelain` printed nothing and `TMPDIR` was empty.
+- Step 6 on the trial: `status.py --write --exe build/duke3d` exit 0 in 37 s, the three
+  `selfframes.py ... --write` exit 0 in 7, 16 and 11 s. The four files are byte for byte those of
+  the spike `b687bfa` (`cmp`), though the spike read the palette as the EXE does; 92 lines of
+  `tests/frame-status.txt` are `equal`.
+- The traces: the six labels with `DN3D_KEEP_TRACES` on `f3436ed` (exit 0 in 212 s, 194 of 194) and,
+  in the environment of the command, on the trial; `diff -r` of the two directories, 129 files each,
+  exit 0.
+- On the trial, each exit 0: `tools/frame/status.py --improved f3436ed`, no output;
+  `tools/frame/status.py --check`; `tools/trace/status.py --check`; `style.py --check f3436ed`,
+  `style: not worse than` and the hash; `baseline.py --check f3436ed`,
+  `baseline: not worse than f3436ed`; `layers.py`, `layers: no finding in 118 files`; `licences.py`,
+  `licences: no finding in 404 files`; `converge.py --check`,
+  `converge.py: the counts of tools/check/converge.json hold`; `tools/backlog/check.py`.
+  `baseline.py --print`: `Engine/src/draw.c warnings 111`, `Engine/src/engine.c warnings 271`,
+  `total warnings 1953` (1959 on `f3436ed`), `total long functions 122`.
+- `covered.py f3436ed HEAD` on the trial: exit 0 in 296 s,
+  `Engine/src/engine.c: 4104 of 5493 lines`, no changed line named: the two lines of `E/engine.c`
+  ran. `E/draw.c` is no file of `tools/check/simfiles.txt`: the tool counts none of its lines.
+- The breaks of the table below and five more, each alone on the trial, 18 runs with the two
+  controls in 411 s. The eleven rows of the table: the tests and the lines the table gives. The
+  seven tests pass, `100% tests passed out of 7`, with `DOS_FRAMEPLACE` 0x18c803cu, with the EXE's
+  palette read, with a loop of `count` rows, with each pixel written as it is read, and with the
+  host pointer for the DOS address.
+- EXE 1.5 read by the coordinator with `tools/tracespike/ledis.py`: `setupvlineasm` at
+  0xb5910-0xb596a and `vlineasm4` at 0xb5b90-0xb5b9f, 0xb5bfd-0xb5c20 and 0xb5cc3-0xb5d67 are the
+  instructions of `A.ASM:373-404`, `664-669`, `697-703` and `748-798`, with the addresses this text
+  names.
+- On `e668caa` (`master` with pull request 297, M3-40): the command exits 1 in 4 s at its `test`,
+  `build` made; on the trial put on it by `git cherry-pick` (`13002f4`, never pushed) it exits 0 in
+  182 s, `100% tests passed out of 194`. There `status.py --write` and the three
+  `selfframes.py ... --write` change no file, and `tools/frame/status.py --improved e668caa`,
+  `style.py --check e668caa`, `baseline.py --check e668caa`, `converge.py --check`, `layers.py` and
+  `licences.py` exit 0; `baseline.py --print` gives the four lines above. The breaks, `covered.py`
+  and the kept traces were not run again there: pull request 297 changes names alone.
+- Not run by the coordinator: `build-clang`, `build-uchar` (the drafting agent ran both on its
+  spike) and `build-mingw`; the listings of the 1.4 and 1.3D EXEs (the drafting agent compared
+  them).
+
+**Tested by the acceptance command**, each break alone on the coordinator's trial (the drafting
+agent had the same rows on its spike), judged by the seven frame tests of the command
+(`cmake --build build -j8`, then
+`ctest --test-dir build -L "selfframes|exeframe" -j8 --no-tests=error --output-on-failure`) and
+undone. The seven are `exeframe_1.5/demo1`, `demo2` and `demo3`, `exeframe_own/scuba`, and
+`frames_1.5/demo1`, `demo2` and `demo3`; before the first break and after the last they pass,
+`100% tests passed out of 7`. Each break is one change in `E/draw.c`:
+
+| Break | Tests that fail, of 7 | Lines it prints |
+|---|---|---|
+| `regs->col23 = regs->col23 + step->col23;`, the carry out of column 3 dropped | 7 | `status.py: tests/frame-status.txt has equal for own/scuba 220, the port gives indexes`, the like for `1.5/demo1 20`, `1.5/demo3 200` and `1.5/demo2 200`; `1.5/demo1: first difference at frame 0, tic 3: indexes`, the like for `1.5/demo3` and `1.5/demo2` |
+| `regs->col01 = regs->col01 + step->col01;`, the carry out of column 1 dropped | 7 | the same lines |
+| `regs.col23 = (u32)value[2];` in `vline_pack` | 7 | the same lines |
+| `regs.col01 = (u32)value[0];` in `vline_pack` | 7 | the same lines |
+| `shift` for `0u - shift` in the two `rol32` of `vline_pack` | 7 | the same lines |
+| `u32 mask = 0x1ffu;` in `vline_row` | 7 | the same lines |
+| `pixel[0] = col1;` and `pixel[1] = col0;` | 7 | the same lines |
+| the line `vline_unpack(&regs, shift);` taken out | 6: all but `exeframe_own/scuba` | `status.py: tests/frame-status.txt has equal for 1.5/demo1 60, the port gives indexes`, the like for `1.5/demo3 200` and `1.5/demo2 200`; `1.5/demo1: first difference at frame 7, tic 24: indexes`, `1.5/demo3` frame 0, tic 3, `1.5/demo2` frame 1, tic 6 |
+| `u32 col3 = regs->col23 << shift;` in `vline_unpack` | 6: all but `exeframe_own/scuba` | `has equal for 1.5/demo1 100`, `1.5/demo3 600`, `1.5/demo2 200`; `1.5/demo1` frame 7, tic 24, `1.5/demo3` frame 48, tic 147, `1.5/demo2` frame 1, tic 6 |
+| `(16u - shift)` for `(shift - 16u)` in `vline_unpack` | 6: all but `exeframe_own/scuba` | as for the line taken out |
+| `DOS_FRAMEPLACE` 0x18c8039u | 6: all but `exeframe_own/scuba` | `has equal for 1.5/demo1 20`, `1.5/demo3 200`, `1.5/demo2 1400`; `1.5/demo1` frame 0, tic 3, `1.5/demo3` frame 3, tic 12, `1.5/demo2` frame 114, tic 345 |
+
+**Not tested by it**. Each "(tried)" is the drafting agent's, on its spike; the coordinator tried
+the loop of `count` rows, the pixels written as they are read, the host pointer and 0x18c803c again
+on the trial ("Measured by the coordinator"):
+
+- The palette read: with the EXE's read in its place,
+  `return palookupoffse[column][(index & ~LOW_BYTE) | texel];`, the seven pass too (tried by the
+  coordinator), since no compared frame draws a texel row of 256 or more through `vlineasm4`: the
+  drafting agent counted, with counters added to a build of its spike and the corpus played,
+  100709396 such texels in 51 of the 129 plays and none in `1.5/demo1`, `demo2` and `demo3`.
+- The loop that ends on the carry of `edi`: a loop of `count` rows,
+  `for (i32 row = 0; row < count; row++)`, passes the seven (tried). The two differ only where
+  `ylookup[count]` is not `count*bytesperline`.
+- The four texels read before the four writes: writing each pixel as it is read passes the seven
+  (tried). It differs only where the texture is the buffer drawn to.
+- The address taken from the host pointer, `return (u32)(uptr)pixel;` in `dos_frame_address`: the
+  seven pass (tried). The host buffer has the two low bits of 0x18c8038 on this machine; the diff
+  shows that the address is not read from it. With `DOS_FRAMEPLACE` 0x18c803a and 0x18c803b the same
+  six fail as with 0x18c8039, and with 0x18c803c the seven pass (tried): the frames of the EXE
+  decide the two low bits through `wallscan` once it reads them from `DOS_FRAMEPLACE`.
+- The `& 31u` of the shift counts and a shift of 0: `globalshiftval` is 32 less the high half of
+  `picsiz[]` (0 to 15), and `setupvlineasm` keeps it modulo 32, so a tile of one row gives 0. Not
+  counted whether the corpus draws one through `vlineasm4`; not tried.
+- The words of the comments and the names, which no frame makes fail: read in the diff.
+- Other screen sizes and other versions: the frames of `tests/frames.txt` are 1.5 at 320x200.
+
+**Not here**:
+
+- `qinterpolatedown16short`: M5-06. With this change 92 of the 96 frames are equal; the four left
+  are `1.5/demo1` 260, 620, 700 and 2620.
+- The EXE's palette read for a texel row of 256 or more (step 5 of "What the original does"), and a
+  read past a tile: M5-07. `vline_pixel` reads the palette at the texel alone, as the tree does
+  today.
+- `setviewtotile` (`E/tiles.c:52`), where `ylookup` steps by the tile's width and the source by
+  `ysiz` (`RECON: ENGINE.C:10831`): M3-43.
+- `mvlineasm4` and the other routines of `E/draw.c`: no issue yet. The text of `wallscan`,
+  `maskwallscan` and `dorotatesprite` against the source: M5-23. The casts of `dorotatesprite`
+  (`E/engine.c:4046`, `(int32_t)(intptr_t)`): M5-15.
+- A frame of the EXE that tells where a span of `hlineasm4` starts: M5-25.
+- The frame buffer address of 1.4, and of every version at another screen size: no measurement holds
+  them.
+
+**Decided by the coordinator**; the owner may overturn each in a line:
+
+- The alignment is in this pull request: two lines of `E/engine.c`, and with them the frames of the
+  EXE decide the two low bits of `DOS_FRAMEPLACE` (the last row of the table).
+- `hline_dos_address` becomes `dos_frame_address`, without `static`, with its prototype in
+  `E/draw.h`: `E/engine.c` needs it, and a copy there would define `DOS_FRAMEPLACE` twice. AGENTS.md
+  section 8 asks that the issue say so before visibility widens: this line does.
+- The palette is read at the texel alone, inside its row, as the tree reads it today and not as the
+  EXE does (step 5). For a texel row of 256 or more the EXE reads a later row of the palette table,
+  and for the last shades what lies behind the table in DOS memory. No measurement holds that
+  memory, a host read past the table is not defined (AGENTS.md section 4, priority 4), and no
+  compared frame draws such a row. M5-07 has both parts, with the drafting agent's counts.
+- The loop ends on the carry of `edi`, as in the EXE, not after `count` rows. The two differ only
+  where `ylookup[count]` is not `count*bytesperline`: today a tile that is not square, drawn to
+  through `setviewtotile` (M3-43). The tree's present loop has the same form.
+- The comment over `hline_packed` gets the words of step 1: the review of M5-04 (pull request 294)
+  found its sentence on the steps inexact. A comment alone.
+- The names `vline_regs`, `frac31`, `col23`, `col01`, `vline_pack`, `vline_pixel`, `vline_step`,
+  `vline_row`, `vline_unpack` and the constants `VLINE_LOW_BITS`, `HIGH_HALF`, `LOW_HALF` are the
+  drafting agent's, kept.
+- The command names the 35 frames and pins no count of `equal` lines: M5-06 makes more of them
+  equal.
+
+Started on the `master` that first holds this paragraph, 2026-12-28; its files outside `docs/` are
+those of `e668caa`.
 
 ## M5-06 Edge arrays two columns per write
 
@@ -1791,6 +2204,21 @@ it; the EXE reads two or four texels and then writes them (the loop at EXE 1.5 0
 pixel can differ only where the texture of a span is the tile being drawn to (`setviewtotile`, a
 view drawn into a tile). This issue says whether a map can show such a span and, if one can, gives
 the reads the EXE's order.
+
+Known since M5-05 was brought to standard (2026-12-28), read by its drafting agent and again by the
+coordinator in `RECON: A_MASM/A.ASM:748-768` and at EXE 1.5 0xb5cc3-0xb5d20: `vlineasm4` reads a
+texel with `mov cl, [ecx+buf]`, `ecx` being the texel's row in its column, and its pixel with
+`mov cl, [ecx+pal]` (0xb5cda, 0xb5ceb, and the like for the other three columns): the palette is
+read at the texel plus the row without its low byte. For a row under 256 that is the texel alone.
+For a row of 256 or more it is a later row of the palette table, and for the last shades it lies
+behind the table. M5-05 leaves the read inside the row, as the tree had it: `vline_pixel` of
+`Engine/src/draw.c` returns `palookupoffse[column][texel]`, and the EXE's read is
+`palookupoffse[column][(index & ~LOW_BYTE) | texel]`. With counters added to a build and the corpus
+played, the drafting agent counted 7945347576 texels read by `vlineasm4`, 100709396 of them at a row
+of 256 or more, in 51 of the 129 plays, none in `1.5/demo1`, `demo2` and `demo3`: no frame of
+`tests/frames.txt` shows the read. Not counted: how many of them lie behind the table. This issue
+gives the read the EXE's address inside the table, says what the EXE reads behind it, and adds a
+frame that shows a row of 256 or more.
 
 ## M5-08 Main menu with its seven entries
 

@@ -11880,6 +11880,13 @@ allowlist `tools/check/allowlist/tiles.c.txt`. M3-32 left the print of `loadtile
 
 Missing: the list, the count, and whether `loadpics` (start-up) belongs on it.
 
+Known since M5-05 was brought to standard (2026-12-28), found by its drafting agent and read by the
+coordinator: in `setviewtotile` (`E/tiles.c:52` on `e668caa`) the tree has `j += tileWidth;` where
+the source has `j += ysiz` (`RECON: ENGINE.C:10831`, the line
+`j = 0; for(i=0;i<=xsiz;i++) { ylookup[i] = j, j += ysiz; }`), so `ylookup` steps by the width while
+`setBytesPerLine(tileHeight)` sets the height. The two differ for a tile that is not square, as the
+one `G/game.c` draws a tilted screen to. Not measured: which frame shows it.
+
 ## M3-44 E/filesystem.c a row of the check
 
 - Kind: non-simulation
