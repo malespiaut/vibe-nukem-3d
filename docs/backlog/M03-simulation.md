@@ -12855,40 +12855,235 @@ one `G/game.c` draws a tilted screen to. Not measured: which frame shows it.
 
 - Kind: non-simulation
 - Depends: M3-41
-- Traces: unchanged: a row, a list, an allowlist and a count
-- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
-- Runs on: data
+- Traces: unchanged: the change touches four files under `tools/check/`, which the build does not compile, and no line of `Engine/`, `Game/` or `Platform/`
+- Acceptance: `sh -c 'sh tools/check/fetch_refs.sh && python3 -B tools/check/converge.py Engine/src/filesystem.c >/dev/null && ! python3 -B tools/check/converge.py Engine/src/filesystem.c | grep -E "302b7b0c412f226b|a16678de84a604c5|65cf3e299439c175|fc0ce54c133e51d0|95bdae70f5df2b4c|a5db3ba701aaf0cc" && python3 -B tools/check/converge.py --check'`
+- Runs on: any
 
-Known, by the drafting agent of M3-20 on `131c786`: `loadboard` and `loadtables` call
-`kopen4load`, `kread`, `klseek`, `kclose`, `kfilelength` of `E/filesystem.c` (each ran, gcov).
-The 1.5 EXE links `CACHE1D.OBJ` of 19961207 (`build/refs/recon-build/DOBUILD.BAT:57`,
-`README.md:31-32`), while `converge.py` predefines `LIBVER_BUILDREV` 19961112 for every row. The
-conditionals of `build/refs/recon-build/CACHE1D.C` compare with 19960319, 19960427, 19960724,
-19960925, 19961012 and 20000614 (grep): none lies between the two dates, so the predefined value
-gives the 19961207 text. M3-26 noted that `converge.txt` has no row for this file.
+Goal: `Engine/src/filesystem.c` becomes a row of `tools/check/converge.txt`, compared with
+`build/refs/recon-build/CACHE1D.C` on the 10 units of a new `tools/check/filesystem-sim.txt`: the
+functions of the file that the compared units of the game and the engine call, closed over the
+calls inside the file, and `initgroupfile`, which fills the tables `kopen4load` and `kread` read.
+Of the 39 hunks of those units, 8 are allowed by 6 lines of a new allowlist and 31 stay not
+allowed, the count `tools/check/converge.json` then holds. No line of code changes. The 31 go to
+M3-47 and M3-48; the empty map name and the negative length that this issue was asked to read go to
+M3-49 and M3-50. The command reads no game file; `fetch_refs.sh` downloads the source releases.
 
-Missing: the list, the count, the other port's group-file code that the file holds.
+This issue is for the author who has read AGENTS.md and this text and nothing else. A drafting agent
+measured on `cf370ef` on 2026-12-28 and wrote the change as a commit of its own (`03c1458`, never
+pushed). `E/` is `Engine/src/`, `G/` is `Game/src/`, `REF` is `build/refs/recon-build/CACHE1D.C`
+after `sh tools/check/fetch_refs.sh`. Line numbers are those of `cf370ef`.
 
-Known since M3-41 was brought to standard (2026-12-28), read by its drafting agent and by the
-coordinator: `loadboard` (`build/refs/recon-build/ENGINE.C:3017-3019`, EXE 1.5 0x68f78-0x68f9b)
-reads `filename[strlen(filename)-1]` and, where that byte is 255, stores 0 there and opens with a
-second argument of 1. For an empty name that is the byte before the name. M3-41 leaves the read as
-the source has it, without code of its own. The callers (`G/premap.c:1375`, `1381`) pass an empty
-name only for an entry of `level_file_names` that the CON does not define; the 1.5 `USER.CON`
-defines all 44. For an entry above 0 the byte is byte 127 of the entry before, in the tree as in the
-EXE (the table at 0xee690, 128 bytes an entry: 0x58498-0x584a0). For entry 0 the EXE reads its
-0xee68f: what lies there is not known (no link map), and on the host it is what the compiler put
-before the table. `kopen4load` then gets the empty name: the source's loop
-(`build/refs/recon-build/CACHE1D.C:549-555`) leaves `bad` 0 at the first byte and takes the last
-file of the last group file, where the tree's `strncasecmp` (`E/filesystem.c:309`) matches none; the
-source's loop also takes a name that is the start of a longer one. Read, not run. This issue reads
-what the EXE holds at 0xee68f and gives the read of an empty name explicit code (AGENTS.md section
-7), or says what is missing.
+The coordinator read every cited line and made the change again from this text on `87708ea`
+(`master` on 2026-12-28; `git diff --stat cf370ef 87708ea` names no file under `tools/check/` but
+`style-allow.txt` and none of `Engine/src/filesystem.c`, `Engine/src/tiles.c`, `Game/src/`: the line
+numbers hold there): "Measured by the coordinator". A spike proves a design: the author writes the
+change from this text and runs its own commands.
 
-Known since the review of M3-41 (pull request 300, 2026-12-28), read and not run: a map whose count
-of sectors, walls or sprites is negative gives the source's `kread` a negative length; in the tree's
-`kread` it reaches `read` as a very large count. This issue says what the source's `kread` does with
-it (`build/refs/recon-build/CACHE1D.C`) and what the tree's must do.
+**What the tree has**, at `cf370ef`, by the drafting agent:
+
+- `tools/check/converge.txt` has eight rows, none for `E/filesystem.c`:
+  `python3 -B tools/check/converge.py Engine/src/filesystem.c` prints
+  `converge.py: Engine/src/filesystem.c is not a row of tools/check/converge.txt` and exits 2.
+- With the row and no list, 70 hunks in 28 units, each unit holding at least one. 18 units are
+  `REF`'s, 23 the tree's, `(file)` counted in both. Five are `REF`'s alone (`initcache`,
+  `allocache`, `suckcache`, `agecache`, `reportandexit`: the tree has them in `E/cache.c`, which no
+  row compares). Ten are the tree's alone (`crc32_table_gen`, `crc32`, `crc32_update`, `crc16`,
+  `kread16`, `kread32`, `kread8`, `TCkopen4load`, `setGameDir`, `getGameDir`).
+  `filelength` (`E/filesystem.c:413-419`) stands under an `#if` of `__APPLE__` and `__linux__`,
+  which the tool does not take, and is no unit.
+- The group-file code of the tree is the other port's (`grpSet`, `openFiles[]`,
+  `E/filesystem.c:56-160`, `272-462`); `REF` keeps `filehan`, `filegrp`, `filepos`, `gfilelist`,
+  `gfileoffs`, `groupfil`, `groupfilpos` (`REF:329-369`). The LZW code (`compress`, `uncompress`,
+  `kdfread`, `dfread`, `dfwrite`) is `REF`'s with casts, locals and platform calls changed.
+
+**The source.** The 1.5 EXE links `CACHE1D.OBJ` of 19961207
+(`build/refs/recon-build/DOBUILD.BAT:54-58`, `README.md:31-32`); `converge.py` predefines
+`LIBVER_BUILDREV` 19961112 for every row (M1-16). The conditionals of `REF` compare with
+19960319, 19960427, 19960724, 19960925, 19961012 and 20000614 (`grep -n LIBVER_BUILDREV`, 62
+lines): none lies after 19961112 and up to 19961207, so the predefined value takes the branches
+of the 19961207 build. The 1.4 EXE links the 19960724 build (`DOBUILD.BAT:31-33`, `README.md:23`),
+which takes the same branches of `kread` (`REF:568-614`) but not of the cache (`REF:183`,
+`216`, `230`); 1.4 is not compared here. Which `CACHE1D` the 1.3D game EXE links,
+recon-build does not say (its 1.3D objects are the Build editor's, `README.md:15-16`).
+
+**How the list was made**, by the drafting agent. The calls: every name of a unit of
+`E/filesystem.c` followed by `(` in the canonical tokens of the units the nine rows compare (the
+whole file where a row has no list), with `converge.py`'s own `units`, then of the units of
+`E/filesystem.c` so reached. Reached directly: `kopen4load`, `kread`, `kclose`, `kfilelength`
+(from `loadboard`, `loadtables`, `opendemoread`, `opendemowrite`, `playback`, `copydefaultcons`,
+`loadefs`, `parsecommand`, `genspriteremaps`, `getsound`), `kdfread` (`playback`), `dfwrite`
+(`record`, `closedemowrite`), `uninitgroupfile` (`gameexit`); through them `uncompress`
+(`kdfread`) and `compress` (`dfwrite`). `initgroupfile` is in for the tables it fills, as M3-20
+took `loadtables`: `G/game.c:7303` and `8240` call it at start-up. Then
+`covered.py --reached` on 23 lines, one in each function (129 plays): `initgroupfile` ran 129
+times, `kopen4load` 8994, `kread` 4211639, `kclose` 8607, `kfilelength` 654, `uncompress` 375,
+`kdfread` 252; `uninitgroupfile`, `compress` and `dfwrite` ran 0 times, as no play records a demo
+or ends through `gameexit`. Its two last lines: `Engine/src/filesystem.c:729: not executed` and
+`Engine/src/filesystem.c:736: 1548`; it exits 1. Left off:
+
+- `klseek` (6 hunks): its one caller is `loadtile` (`E/tiles.c:157`), which no row compares
+  (M3-43).
+- `dfread` (5 hunks): its one caller is `readsavenames` (`G/config.c:570-580`), which reads the
+  names of the savegames for the menu.
+- `kread8`, `kread16`, `kread32`, `TCkopen4load`: called from `E/tiles.c`, `loadpalette`
+  (`E/engine.c:3453`), `G/sounds.c`, `G/menues.c`; none from a compared unit. `REF` has none of
+  them.
+- `crc32_table_gen`, `crc32`, `crc32_update`, `crc16`, `setGameDir`, `getGameDir`: the other
+  port's; none is called from a compared unit.
+- `(file)`: 5 hunks of declarations, the cache's and the other port's structures; M3-19 and M3-20
+  left the `(file)` of their rows off too.
+- The five cache units, which the tree has in `E/cache.c`.
+
+**The change**, in this order:
+
+1. `tools/check/converge.txt`: the row
+   `Engine/src/filesystem.c build/refs/recon-build/CACHE1D.C tools/check/filesystem-sim.txt`, as the
+   last row.
+2. `tools/check/filesystem-sim.txt`, new, a data file with no SPDX line and no comment: 10 names,
+   one per line, in the order `LC_ALL=C sort` gives: `compress`, `dfwrite`, `initgroupfile`,
+   `kclose`, `kdfread`, `kfilelength`, `kopen4load`, `kread`, `uncompress`, `uninitgroupfile`.
+3. `tools/check/allowlist/filesystem.c.txt`, new: the 6 lines of the table below, in its order,
+   each the hash `converge.py` prints, the reason and the citation with its words. The words are
+   those of merged lines: the implicit int of `allowlist/engine.c.txt`, the `clearbuf` pointer
+   of 913d74b7895aba51, the `allocache` pointer of 48d3f4e12bb01222 (`premap.c.txt`), the
+   `fwrite` of 933b05ce6d122ec0 (`gamedef.c.txt`).
+4. `tools/check/converge.json`: `"Engine/src/filesystem.c": 31`, written by `converge.py --count`;
+   no other count moves.
+
+| Unit | Line of the file | `E/filesystem.c` |
+|---|---|---|
+| compress | `302b7b0c412f226b type build/refs/recon-build/CACHE1D.C:808: the return type the source leaves to implicit int` | 475 |
+| uncompress | `a16678de84a604c5 type build/refs/recon-build/CACHE1D.C:914: the return type the source leaves to implicit int` | 537 |
+| compress | `65cf3e299439c175 pointer build/refs/recon-build/CACHE1D.C:825-826: clearbuf takes lzwbuf2 and lzwoutbuf as pointers where the source passes FP_OFF of each, a 32-bit address` | 482-483 |
+| uncompress | `fc0ce54c133e51d0 pointer build/refs/recon-build/CACHE1D.C:930: copybuf takes lzwinbuf+4 and lzwoutbuf as pointers where the source passes FP_OFF of each, a 32-bit address` | 547 |
+| kdfread | `95bdae70f5df2b4c pointer build/refs/recon-build/CACHE1D.C:699-703: the source passes (long *)&lzwbuf1 to (long *)&lzwbuf5, 32-bit pointers of the EXE; the tree keeps 64-bit pointers in lzwbuf1 to lzwbuf5 and allocache takes their address` | 585-589 |
+| dfwrite | `a5db3ba701aaf0cc platform build/refs/recon-build/CACHE1D.C:786, 796, 803: fwrite of dfwrite through plat_fwrite` | 681, 691, 698 |
+
+The last line allows three hunks, one for each pair of `fwrite` calls, which have the same text
+and so the same hash. Each of the six hunks is the one change the line names, with the rest of
+its lines equal (the drafting agent, from the tool's hunks; `REF:699-703` is in `kdfread`).
+`dfread` and `dfwrite` hold the same five `allocache` lines (`E/filesystem.c:623-627`,
+`666-670`), with other hashes: `dfwrite`'s locks differ (below), `dfread` is off the list.
+
+**The proof** (AGENTS.md section 5, non-simulation code): traces unchanged, since nothing compiled
+changes, and the test of its own is the acceptance command: `converge.py` compares the two texts and
+`--check` holds the count. The pull request shows, with output and exit status: the acceptance
+command on its base (it fails) and on its head; `git diff --stat BASE`, which names the four files
+and no other; the last line of `python3 -B tools/check/converge.py Engine/src/filesystem.c`; and
+the build and the six labels of `ctest` once on the head. The other build directories are not
+asked: no file they compile changes (SKEPTIC.md, "Limits").
+
+**Measured by the drafting agent**, 2026-12-28, `LC_ALL=C`, `nice -n 19`, GCC of the machine, other
+agents building and playing, on `cf370ef` and on `03c1458` (the change, one commit on it):
+
+- The acceptance command exits 2 in 0 s on `cf370ef` with
+  `converge.py: Engine/src/filesystem.c is not a row of tools/check/converge.txt`, and 0 in 1 s on
+  `03c1458` with `converge.py: the counts of tools/check/converge.json hold`.
+- On `03c1458`: `converge.py Engine/src/filesystem.c` exit 0, last line
+  `Engine/src/filesystem.c: 31 not allowed, 8 allowed`; with the list taken out of the row,
+  `Engine/src/filesystem.c: 62 not allowed, 8 allowed`. `converge.py --check` exit 0;
+  `--self-test` exit 0, `converge.py: self-test passed`; `--all` exit 1, its nine rows ending
+  with `Engine/src/filesystem.c: 31 not allowed` and the other eight at their counts of
+  `converge.json`. `git diff --stat cf370ef`: the four files, 19 insertions. `licences.py`
+  `licences: no finding in 465 files`; `layers.py` `layers: no finding in 118 files`;
+  `tools/backlog/check.py` `12 milestones, 194 issues, 0 errors`; each exit 0 in under 1 s.
+- On `03c1458`: `cmake -B build -S .` exit 0 in 13 s; `cmake --build build -j8` exit 0 in 6 s;
+  `ctest --test-dir build -L "retail|replay|own|unit|selfframes|exeframe" -j8 --no-tests=error`
+  exit 0 in 177 s, `100% tests passed out of 194`.
+
+**Measured by the coordinator**, 2026-12-28, `LC_ALL=C`, `nice -n 19`, no game file, no build, on
+`87708ea` in a worktree with no `build` directory, and on a local commit of it that is never pushed
+and holds "The change" (`1315c87`):
+
+- The acceptance command on `87708ea`: exit 2 in 7 s (the seconds are those of `fetch_refs.sh`),
+  `converge.py: Engine/src/filesystem.c is not a row of tools/check/converge.txt`.
+- Steps 1 to 3 by a script from this text (the row, the ten names, the six lines of the table), step
+  4 by `python3 -B tools/check/converge.py --count`: the four files are byte for byte those of
+  `03c1458` (`cmp`); 19 lines added, none removed.
+- On `1315c87`: the command exits 0, twice, each in 1 s or less,
+  `converge.py: the counts of tools/check/converge.json hold`; `converge.py Engine/src/filesystem.c`
+  ends `Engine/src/filesystem.c: 31 not allowed, 8 allowed` and prints 31 lines before it, whose
+  hashes are the 19 of M3-47 and the 12 of M3-48 and no other (a script); `--all` exit 1, its last
+  line `Engine/src/filesystem.c: 31 not allowed`; `--self-test` exit 0; `licences.py`
+  `licences: no finding in 465 files`; `layers.py` `layers: no finding in 118 files`;
+  `style.py --check 87708ea` exit 0.
+- Seven of the breaks below again, each alone: the row taken out (exit 2), `kread` off the list
+  (28), `klseek` added (37), the first allowlist line out (the one line of `compress`), the last out
+  (the three lines of `dfwrite`), 32 for 31, `type` made `style` (exit 2): each with the line this
+  text gives; the control after them exits 0.
+- The callers, by `grep` over `Engine/src` and `Game/src`: `klseek` in `E/tiles.c` alone, `dfread`
+  in `G/config.c` alone, `kread16`, `kread32` and `TCkopen4load` in `E/engine.c`, `E/tiles.c`,
+  `G/menues.c` and `G/sounds.c`; `kread8` has no caller. None of `loadpalette`, `loadtile`,
+  `loadpics` and `readsavenames` is a name of `tools/check/engine-sim.txt` or `game-sim.txt`.
+- The words of the six lines against merged ones: the implicit int of 62f045d76d5e5625, the
+  `clearbuf` pointer of 913d74b7895aba51, the `allocache` pointer of 48d3f4e12bb01222, the `fwrite`
+  of 933b05ce6d122ec0. The lines of `REF` and of `E/filesystem.c` in the table read: each is the
+  change its line names.
+- Not run by the coordinator: `covered.py --reached` (the counts of calls are the drafting agent's),
+  the build and `ctest`, `dfread` added to the list, the count taken out, the changes under "Not
+  tested by it".
+
+**Tested by the acceptance command**, each break alone on `03c1458`, with the exit status of the
+command and the line it then printed; a control passed before the first and after the last:
+
+- The row: taken out of `converge.txt`: exit 2,
+  `converge.py: Engine/src/filesystem.c is not a row of tools/check/converge.txt`.
+- The list is read: `filesystem-sim.txt` deleted: exit 2,
+  `converge.py: tools/check/filesystem-sim.txt is missing`; `kread` taken off it: exit 1,
+  `Engine/src/filesystem.c: 28 not allowed, committed 31`; `klseek` added: exit 1,
+  `Engine/src/filesystem.c: 37 not allowed, committed 31`; `dfread` added: exit 1,
+  `Engine/src/filesystem.c: 36 not allowed, committed 31`.
+- Each of the 8 hunks is allowed: the first allowlist line taken out: exit 1,
+  `Engine/src/filesystem.c compress 302b7b0c412f226b`, the line the `grep` finds; the same with
+  `--count` run after it. The last line taken out: exit 1, three lines
+  `Engine/src/filesystem.c dfwrite a5db3ba701aaf0cc`. No allowlist line and `--count` run: exit 1
+  and 8 lines, one `Engine/src/filesystem.c UNIT HASH` for each hunk of the table.
+- The reason is one of the five: `type` of the first line made `style`: exit 2, `converge.py:`, the
+  whole path of `tools/check/allowlist/filesystem.c.txt`, then
+  `:1: expected: hash, one of type, pointer, bug, platform, version, citation`.
+- The committed count: 32 for 31: exit 1, `Engine/src/filesystem.c: 31 not allowed, committed 32`;
+  the count taken out: exit 1, `Engine/src/filesystem.c: 31 not allowed, committed none`.
+
+**Not tested by it**, each tried on `03c1458` and exiting 0: the reason `pointer` of the third line
+made `type`; the words after the reason of the first line changed; the allowlist's lines and the
+list's names in another order; a seventh allowlist line for a hunk of `dfread`, which is off the
+list; a name added to the list that is no unit (`zzz`). The list is held in the diff against step
+2, the words against the table. Every name of the list holds a hunk that is not allowed, so a name
+taken off it moves the count; only `kread` was tried. No test of the tree tells this change from
+its base: nothing the build compiles changes.
+
+**Not here**, each class of the 31 with the issue that takes it:
+
+- The group-file code of the other port in `initgroupfile` (7), `uninitgroupfile` (2, its `void`
+  among them), `kopen4load` (3), `kread` (3), `kfilelength` (2), `kclose` (2): 19 hunks, M3-47.
+- The LZW functions: casts the source has not, `void` and `size_t` locals, and `dfwrite`'s locks
+  (`&lzwbuflock[0]` to `[4]` where `REF:771-775` passes `&lzwbuflock` five times): `compress` (3),
+  `uncompress` (3), `kdfread` (3), `dfwrite` (3), 12 hunks, M3-48.
+- The read before an empty map name (asked of this issue since M3-41): M3-49. The negative length of
+  `kread` (asked since the review of M3-41): M3-50.
+- The units off the list, the `(file)` unit and the units of the other port, 31 hunks, and whether
+  `E/cache.c` becomes a row: M3-51.
+
+**Decided by the coordinator**; the owner may overturn each in a line:
+
+- `Depends: M3-41` is kept from the stub; the change reads no line M3-41 writes, and M3-41 is
+  merged.
+- The command names the 6 hashes and no count: M3-47 and M3-48 move the count of `filesystem.c`.
+- `klseek` is off the list because its one caller, `loadtile`, is off every row; if M3-43 puts
+  `loadtile` on the check, the list takes `klseek` there.
+- `kclose`'s `void` holds `return;` where `REF:669` has `if (handle < 0) return;` in an implicit int
+  function: one of the 19 hunks of M3-47, and the question on `void` definition lines that M3-38
+  left to the owner. The tree tests `handle == -1` (`E/filesystem.c:447`), the source `handle < 0`;
+  `kopen4load` returns -1 or a slot, so the two agree on what the callers pass.
+- The negative length of `kread` is an issue of its own, M3-50, which says what the 1.5 build does
+  with it; M6-11 is about what the port refuses when it loads a file and may take it from there.
+- `E/cache.c` is no row here: the five cache units of `REF` are off the list, and M3-51 asks whether
+  the file becomes a row.
+- Runs on any: the command needs the source releases and no game file. The build and the six labels
+  of `ctest` that "The proof" asks once on the head need the game files; the author has them.
+
+Started on the `master` that first holds this paragraph, 2026-12-28; its `Engine/src/filesystem.c`,
+`tools/check/converge.txt` and `tools/check/converge.json` are those of `cf370ef`.
 
 ## M3-45 MAXTILES as the 1996-11-12 engine has it
 
@@ -12937,3 +13132,134 @@ side by side by the drafting agent, the C does what the instructions do; not tes
 Missing: a test that compares the two over every input (2^32) or a reason why a sample suffices;
 the same for the other pragmas of `PRAGMAS.H` the simulation calls (`E/fixedPoint_math.h`),
 which `simfiles.txt` names and no row compares.
+
+## M3-47 Group files of E/filesystem.c as CACHE1D.C has them
+
+- Kind: fix
+- Depends: M3-44
+- Traces: unchanged: expected, every play opens its files by names the GRP holds whole; to be measured
+- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
+- Runs on: data
+
+Known, by the drafting agent of M3-44 on `cf370ef`: 19 hunks of the row of M3-44 are the other
+port's group-file code against `build/refs/recon-build/CACHE1D.C` (`REF`): `initgroupfile` 7
+(d49ac758d96774e6, 5416593b9dba3b5d, 20bf348f8ec08d7d, 7cd0efcc4f9c3309, a44cb3aa594f79ae,
+1f500e128e393b6d, f1a502bf20fa8088), `uninitgroupfile` 2 (1e6910a1172919e0, its `void`;
+ef41aed614427f9f), `kopen4load` 3 (e69d2047ebe94ef1, 792b010d0e3fa7a4, 6c04d509241be685),
+`kread` 3 (0e37c80459144563, 122d340698b1d487, 9909c43127c0a617), `kfilelength` 2
+(4b6c7d4db5f80112, 6e1ef07c295f4a59), `kclose` 2 (6e50f97e8ac5067c, b89b8aaa40a84e25). The tree
+keeps `grpSet` and `openFiles[64]` (`E/filesystem.c:56-160`, `272-462`); `REF:329-369` keeps
+`filehan`, `filegrp`, `filepos`, `gfilelist`, `gfileoffs`, `groupfil`, `groupfilpos`. Read, not
+run, the texts differ in behaviour too: `REF:548-555` takes a name that is the start of a longer
+entry and stops at 13 bytes, where `strncasecmp(gfilelist[i],filename,12)` (`E/filesystem.c:309`)
+takes a longer name whose first 12 bytes match; with a second argument other than 0 `REF:541`
+searches group file 0 alone; the tree's slot loop (`E/filesystem.c:281`) reads `openFiles[-1]`
+before its test; `REF:669` returns for every negative handle, the tree for -1 alone
+(`E/filesystem.c:447`); the source exits with its own message when 64 files are open
+(`REF:495-501`). `initgroupfile` of the tree also sums a CRC of the whole GRP into
+`groupefil_crc32`, which the netgame's version packets carry (`G/game.c:742-745`, `8001-8008`,
+`8058-8076`; M3-10). `kclose`'s `void` holds `return;`: the question M3-38 left to the owner.
+
+Missing: whether a corpus demo reaches any of the behaviour differences (none known); what the
+source does with the netgame's CRC, which it does not have; the split between a refactor and a
+fix.
+
+## M3-48 The LZW functions of E/filesystem.c as CACHE1D.C has them
+
+- Kind: refactor
+- Depends: M3-44
+- Traces: unchanged: expected, the casts and locals hold the same values; to be measured
+- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
+- Runs on: data
+
+Known, by the drafting agent of M3-44 on `cf370ef`: 12 hunks of the row of M3-44 against
+`build/refs/recon-build/CACHE1D.C` (`REF`): value casts the source has not, in `compress`
+(918b808ad14c6bb7, ff8fc1e74e033aa6, b309ce7daff59888: `E/filesystem.c:481`, `494`, `499`),
+`uncompress` (6b60bd84d919727e, ef39462619ae7c62, 68691d239586fb74: `550`, `561-566`, `569`),
+`kdfread` (e3600bca7cc89a49, 7af8cb7f795e5ab0: `596`, `608`) and `dfwrite` (435aded267e94531:
+`686`); the `void` and `size_t` locals of `kdfread` (3cb3533e6c9cb1a2, `577-580` against
+`REF:692-694`) and `dfwrite` (17d834ddd10d13ae, `659-661` against `REF:764-766`); `dfwrite`'s
+locks (abc6f99bb006cb14): the tree passes `&lzwbuflock[0]` to `&lzwbuflock[4]`
+(`E/filesystem.c:666-670`), `REF:771-775` passes `&lzwbuflock` for all five, which in C17 is a
+pointer to the array and needs a cast to `allocache`'s parameter. Merged issues take such casts
+out (M3-11, M3-17). `covered.py --reached` on 129 plays: `uncompress` ran 375 times, `kdfread`
+252, `compress` and `dfwrite` 0 (no play records a demo). `kdfread` and `dfwrite` define `void`
+where `REF` leaves implicit int; neither returns a value.
+
+Missing: a corpus demo that records, which section 5 asks for before `compress` and `dfwrite`
+change; what the five locks of `REF:771-775` do in the cache of the 1.5 build (`allocache` of
+`E/cache.c`, which no row compares).
+
+## M3-49 The byte before an empty map name
+
+- Kind: fix
+- Depends: M3-44
+- Traces: unchanged: expected, no play loads a map by an empty name; to be measured
+- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
+- Runs on: data
+
+Known, by the drafting agent of M3-44 on `cf370ef`, read in the EXEs as files, not run:
+`loadboard` (`build/refs/recon-build/ENGINE.C:3017-3019`, `E/engine.c:3177-3178`) reads the byte
+before an empty name; for entry 0 of `level_file_names` (EXE 1.5 0xee690) that is EXE 1.5
+0xee68f. 0xee68f is in object 3 (based at 0xd0000) at offset 0x1e68f, a page the file does not
+hold: its value at start is 0. The fixups that point into 0xee610-0xee68f are those of
+`mirrorsector[64]`: `dfwrite` of 0xee610 with 2 and 64 at EXE 1.5 0x41620
+(`RECON: MENUES.C:724`), `kdfread` at 0x422da (`RECON: MENUES.C:388`), the store of `prelevel`
+at 0x56ff0 (`RECON: PREMAP.C:869`), a read at 0x573d1 (`RECON: PREMAP.C:993`). So 0xee68f is the
+high byte of `mirrorsector[63]`. `prelevel` stores there only a `j >= 0`
+(`RECON: PREMAP.C:864`), so the byte is 0x7f or less; a savegame read by `kdfread` can hold any
+value, and 255 there takes `loadboard`'s other branch, which writes 0 to that byte. The CON
+compiler's store at EXE 1.5 0x3aa39 writes the names from index 1 of each entry. In the 1.4 EXE
+the table is at 0xec650 (fixups at 0x58020, 0x5803f) and its byte before, 0xec64f, is the high
+byte of the last element of the array at 0xec5a0, which the CON compiler fills with the second
+time of each level (store at EXE 1.4 0x3a70e). With the byte not 255, `REF:548-555` takes the
+last entry of the last group file for the empty name and `loadboard` reads its first 4 bytes;
+the last entry of the 1.5 and of the 1.4 GRP (456 entries each) does not start with the byte 7,
+so `loadboard` returns -1, as the tree's does, without `kclose`. The tree reads the host's byte
+before the array (`E/engine.c:3177`), which no rule of C17 gives.
+
+Missing: the place of `level_file_names` in the 1.3D EXE (the pattern of the 1.5 CON store was
+not found there); what DOS gives the source's `open` of an empty name (`REF:504-516`, Watcom's C
+library, not read); the code of the fix, which reads `mirrorsector[63]` on 1.5 and the element of
+1.4 by name, and its place (M3-41 owns `loadboard`).
+
+## M3-50 kread with a negative length
+
+- Kind: fix
+- Depends: M3-44
+- Traces: unchanged: expected, no shipped map holds a negative count; to be measured
+- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
+- Runs on: data
+
+Known, by the drafting agent of M3-44 on `cf370ef`, read and not run: `loadboard` passes
+`sizeof(...)*numsectors` (and walls, sprites) to `kread`; a negative count gives a negative
+`leng` in the 1.5 build as in the tree's `int32_t` parameter. `REF:605-609` (the branch of
+19960724 and after) takes `min(leng, rest of the entry)`, which keeps the negative value, and
+passes it to `read` of Watcom's C library, whose count is unsigned; a file outside the GRP goes
+to `read` at `REF:595` unchanged. The tree's `kread` passes it to `plat_read`
+(`Platform/src/plat_file.c:37-40`) as `usize`, `2^64` less the value; `HOST_COUNT` caps it at
+`INT_MAX` on Windows and not elsewhere, and `kread` adds the result, -1 on an error, to the
+cursor (`E/filesystem.c:351-355`). M6-11 plans to refuse counts outside the arrays.
+
+Missing: what Watcom's `read` and DOS do with that count (no source; the EXE's `read` not
+disassembled); whether this belongs to M6-11.
+
+## M3-51 The rest of E/filesystem.c against CACHE1D.C
+
+- Kind: non-simulation
+- Depends: M3-44
+- Traces: unchanged: expected, the units are those the tic does not call; to be measured
+- Acceptance: `sh -c 'echo stand-in: the drafting agent of this issue writes the command; exit 1'`
+- Runs on: data
+
+Known, by the drafting agent of M3-44 on `cf370ef`: with the row of M3-44 and no list, 31 hunks
+lie off its list: `klseek` 6 (only `loadtile`, `E/tiles.c:157`, calls it), `dfread` 5 (only
+`readsavenames`, `G/config.c:570-580`), `(file)` 5, one each for the ten units of the other port
+(`crc32_table_gen`, `crc32`, `crc32_update`, `crc16`, `kread8`, `kread16`, `kread32`,
+`TCkopen4load`, `setGameDir`, `getGameDir`) and for the five cache units of
+`build/refs/recon-build/CACHE1D.C` that the tree has in `E/cache.c` (`initcache`, `allocache`,
+`suckcache`, `agecache`, `reportandexit`). No row compares `E/cache.c`. `filelength`
+(`E/filesystem.c:413-419`) stands under an `#if` the tool does not take. `kread8`
+has no caller in `Engine/src` and `Game/src` (the coordinator, `grep` on `87708ea`).
+
+Missing: whether `E/cache.c` becomes a row of its own; who owns `TCkopen4load` and the CRC.
