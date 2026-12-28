@@ -62,9 +62,9 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' HUP INT TERM
 
-# $tmp with no symbolic link, no . or .. and no doubled /: regen.py names what it makes under
-# it by os.path.abspath (tempfile.mkdtemp), which takes . and .. out as text. The case frames
-# holds the path of a run against $tmp, and scan looks for $tmp in command lines.
+# $tmp with no symbolic link and nothing os.path.abspath takes out (. or .., a doubled / but a
+# leading //): regen.py names what it makes under it by os.path.abspath (tempfile.mkdtemp). The
+# case frames holds the path of a run against $tmp, and scan looks for $tmp in command lines.
 tmp_real=$(cd -P "$tmp" && pwd -P) || exit 2
 tmp=$tmp_real
 
